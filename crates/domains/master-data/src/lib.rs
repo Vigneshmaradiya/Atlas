@@ -1,0 +1,430 @@
+//! Master data: units of measure and products. Rules live here; callers pass a connection that
+//! is already inside a tenant transaction (`atlas_database::begin_tenant`), so RLS scopes every query.
+use atlas_audit::Actor;
+use atlas_errors::ApiError;
+use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct Unit {
+    pub id: Uuid,
+    pub code: String,
+    pub name: String,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct NewUnit {
+    /// 1-10 characters, letters and digits; stored upper-case (e.g. `KG`).
+    pub code: String,
+    pub name: String,
+}
+
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct Product {
+    pub id: Uuid,
+    pub sku: String,
+    pub name: String,
+    pub unit_id: Uuid,
+    pub unit_code: String,
+    pub active: bool,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct NewProduct {
+    /// Letters, digits, `.`, `_`, `-`; up to 40 characters; stored upper-case; unique per tenant.
+    pub sku: String,
+    pub name: String,
+    /// The unit stock is counted in. Cannot be changed later.
+    pub unit_id: Uuid,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct ProductPatch {
+    pub name: Option<String>,
+    pub active: Option<bool>,
+}
+
+use atlas_errors::validate;
+
+fn bad(msg: &str) -> ApiError {
+    ApiError::Validation(msg.into())
+}
+
+/// Lower-cased address with one `@`, something on both sides and a dotted domain.
+fn valid_email(raw: &str) -> Result<String, ApiError> {
+    let e = raw.trim().to_lowercase();
+    let ok = e.len() <= 254
+        && !e.contains(char::is_whitespace)
+        && e.split_once('@').is_some_and(|(l, d)| {
+            !l.is_empty()
+                && !d.contains('@')
+                && d.contains('.')
+                && !d.starts_with('.')
+                && !d.ends_with('.')
+        });
+    if ok {
+        Ok(e)
+    } else {
+        Err(bad("email is not valid"))
+    }
+}
+
+fn valid_phone(raw: &str) -> Result<String, ApiError> {
+    let p = raw.trim();
+    if p.is_empty() || p.chars().count() > 30 {
+        return Err(bad("phone must be 1-30 characters"));
+    }
+    Ok(p.to_owned())
+}
+
+/// Optional text on a patch: absent = leave alone, empty = clear, otherwise validate.
+/// Returns (change?, new value).
+fn patch_text(
+    raw: Option<&str>,
+    check: fn(&str) -> Result<String, ApiError>,
+) -> Result<(bool, Option<String>), ApiError> {
+    match raw {
+        None => Ok((false, None)),
+        Some(s) if s.trim().is_empty() => Ok((true, None)),
+        Some(s) => Ok((true, Some(check(s)?))),
+    }
+}
+
+pub async fn list_units(c: &mut PgConnection) -> Result<Vec<Unit>, ApiError> {
+    Ok(
+        sqlx::query_as("SELECT id, code, name FROM units_of_measure ORDER BY code")
+            .fetch_all(c)
+            .await?,
+    )
+}
+
+pub async fn create_unit(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    input: NewUnit,
+) -> Result<Unit, ApiError> {
+    let (code, name) = (
+        validate::code(&input.code, "unit code", 10, false)?,
+        validate::name(&input.name, 100)?,
+    );
+    let unit: Unit = sqlx::query_as(
+        "INSERT INTO units_of_measure (tenant_id, code, name)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2) RETURNING id, code, name",
+    )
+    .bind(&code)
+    .bind(&name)
+    .fetch_one(&mut *c)
+    .await?;
+    actor
+        .record(
+            c,
+            "unit.created",
+            "unit",
+            unit.id,
+            serde_json::json!({ "code": code }),
+        )
+        .await?;
+    Ok(unit)
+}
+
+// A macro (not a const) so `concat!` can build compile-time SQL: sqlx refuses runtime-built strings.
+macro_rules! product_select {
+    () => {
+        "SELECT p.id, p.sku, p.name, p.uom_id AS unit_id, u.code AS unit_code, p.active
+         FROM products p JOIN units_of_measure u ON u.tenant_id = p.tenant_id AND u.id = p.uom_id"
+    };
+}
+
+pub async fn list_products(c: &mut PgConnection) -> Result<Vec<Product>, ApiError> {
+    Ok(
+        sqlx::query_as(concat!(product_select!(), " ORDER BY p.sku"))
+            .fetch_all(c)
+            .await?,
+    )
+}
+
+async fn get_product(c: &mut PgConnection, id: Uuid) -> Result<Product, ApiError> {
+    sqlx::query_as(concat!(product_select!(), " WHERE p.id = $1"))
+        .bind(id)
+        .fetch_optional(c)
+        .await?
+        .ok_or(ApiError::NotFound("product"))
+}
+
+pub async fn create_product(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    input: NewProduct,
+) -> Result<Product, ApiError> {
+    let (sku, name) = (
+        validate::code(&input.sku, "sku", 40, true)?,
+        validate::name(&input.name, 200)?,
+    );
+    // The composite FK (tenant_id, uom_id) rejects another tenant's unit.
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO products (tenant_id, sku, name, uom_id)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3) RETURNING id",
+    )
+    .bind(&sku)
+    .bind(&name)
+    .bind(input.unit_id)
+    .fetch_one(&mut *c)
+    .await?;
+    actor
+        .record(
+            c,
+            "product.created",
+            "product",
+            id,
+            serde_json::json!({ "sku": sku, "name": name }),
+        )
+        .await?;
+    get_product(c, id).await
+}
+
+pub async fn update_product(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    id: Uuid,
+    patch: ProductPatch,
+) -> Result<Product, ApiError> {
+    let name = patch
+        .name
+        .as_deref()
+        .map(|n| validate::name(n, 200))
+        .transpose()?;
+    let updated: Option<Uuid> = sqlx::query_scalar(
+        "UPDATE products SET name = COALESCE($2, name), active = COALESCE($3, active), updated_at = now()
+         WHERE id = $1 RETURNING id",
+    )
+    .bind(id)
+    .bind(&name)
+    .bind(patch.active)
+    .fetch_optional(&mut *c)
+    .await?;
+    updated.ok_or(ApiError::NotFound("product"))?;
+    actor
+        .record(
+            c,
+            "product.updated",
+            "product",
+            id,
+            serde_json::json!({ "name": name, "active": patch.active }),
+        )
+        .await?;
+    get_product(c, id).await
+}
+
+// ---- Suppliers -------------------------------------------------------------------------------
+
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct Supplier {
+    pub id: Uuid,
+    pub code: String,
+    pub name: String,
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub active: bool,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct NewSupplier {
+    /// Letters, digits, `.`, `_`, `-`; up to 20 characters; stored upper-case; unique per tenant.
+    pub code: String,
+    pub name: String,
+    pub email: Option<String>,
+    pub phone: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct SupplierPatch {
+    pub name: Option<String>,
+    /// Absent: unchanged. Empty string: cleared.
+    pub email: Option<String>,
+    /// Absent: unchanged. Empty string: cleared.
+    pub phone: Option<String>,
+    pub active: Option<bool>,
+}
+
+macro_rules! supplier_select {
+    () => {
+        "SELECT id, code, name, email, phone, active FROM suppliers"
+    };
+}
+
+pub async fn list_suppliers(c: &mut PgConnection) -> Result<Vec<Supplier>, ApiError> {
+    Ok(
+        sqlx::query_as(concat!(supplier_select!(), " ORDER BY code"))
+            .fetch_all(c)
+            .await?,
+    )
+}
+
+async fn get_supplier(c: &mut PgConnection, id: Uuid) -> Result<Supplier, ApiError> {
+    sqlx::query_as(concat!(supplier_select!(), " WHERE id = $1"))
+        .bind(id)
+        .fetch_optional(c)
+        .await?
+        .ok_or(ApiError::NotFound("supplier"))
+}
+
+pub async fn create_supplier(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    input: NewSupplier,
+) -> Result<Supplier, ApiError> {
+    let code = validate::code(&input.code, "supplier code", 20, true)?;
+    let name = validate::name(&input.name, 200)?;
+    let email = input.email.as_deref().map(valid_email).transpose()?;
+    let phone = input.phone.as_deref().map(valid_phone).transpose()?;
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO suppliers (tenant_id, code, name, email, phone)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4) RETURNING id",
+    )
+    .bind(&code)
+    .bind(&name)
+    .bind(&email)
+    .bind(&phone)
+    .fetch_one(&mut *c)
+    .await?;
+    actor
+        .record(
+            c,
+            "supplier.created",
+            "supplier",
+            id,
+            serde_json::json!({ "code": code, "name": name }),
+        )
+        .await?;
+    get_supplier(c, id).await
+}
+
+pub async fn update_supplier(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    id: Uuid,
+    patch: SupplierPatch,
+) -> Result<Supplier, ApiError> {
+    let name = patch
+        .name
+        .as_deref()
+        .map(|n| validate::name(n, 200))
+        .transpose()?;
+    let (set_email, email) = patch_text(patch.email.as_deref(), valid_email)?;
+    let (set_phone, phone) = patch_text(patch.phone.as_deref(), valid_phone)?;
+    let updated: Option<Uuid> = sqlx::query_scalar(
+        "UPDATE suppliers SET name = COALESCE($2, name),
+           email = CASE WHEN $3 THEN $4 ELSE email END,
+           phone = CASE WHEN $5 THEN $6 ELSE phone END,
+           active = COALESCE($7, active), updated_at = now()
+         WHERE id = $1 RETURNING id",
+    )
+    .bind(id)
+    .bind(&name)
+    .bind(set_email)
+    .bind(&email)
+    .bind(set_phone)
+    .bind(&phone)
+    .bind(patch.active)
+    .fetch_optional(&mut *c)
+    .await?;
+    updated.ok_or(ApiError::NotFound("supplier"))?;
+    actor
+        .record(
+            c,
+            "supplier.updated",
+            "supplier",
+            id,
+            serde_json::json!({ "name": name, "active": patch.active }),
+        )
+        .await?;
+    get_supplier(c, id).await
+}
+
+// ---- Unit conversions ------------------------------------------------------------------------
+
+use rust_decimal::Decimal;
+
+/// "1 `from_code` = `factor` `to_code`", e.g. 1 BOX = 12 PCS.
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct UnitConversion {
+    pub id: Uuid,
+    pub from_unit_id: Uuid,
+    pub from_code: String,
+    pub to_unit_id: Uuid,
+    pub to_code: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String, example = "12")]
+    pub factor: Decimal,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct NewUnitConversion {
+    pub from_unit_id: Uuid,
+    pub to_unit_id: Uuid,
+    /// Greater than 0, at most 6 decimal places. A string, e.g. `"12"`.
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String, example = "12")]
+    pub factor: Decimal,
+}
+
+macro_rules! conversion_select {
+    () => {
+        "SELECT c.id, c.from_uom_id AS from_unit_id, f.code AS from_code, c.to_uom_id AS to_unit_id, t.code AS to_code, c.factor
+         FROM unit_conversions c
+         JOIN units_of_measure f ON f.tenant_id = c.tenant_id AND f.id = c.from_uom_id
+         JOIN units_of_measure t ON t.tenant_id = c.tenant_id AND t.id = c.to_uom_id"
+    };
+}
+
+pub async fn list_unit_conversions(c: &mut PgConnection) -> Result<Vec<UnitConversion>, ApiError> {
+    Ok(
+        sqlx::query_as(concat!(conversion_select!(), " ORDER BY f.code, t.code"))
+            .fetch_all(c)
+            .await?,
+    )
+}
+
+pub async fn create_unit_conversion(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    input: NewUnitConversion,
+) -> Result<UnitConversion, ApiError> {
+    if input.from_unit_id == input.to_unit_id {
+        return Err(bad("a unit cannot be converted to itself"));
+    }
+    if input.factor <= Decimal::ZERO
+        || input.factor >= Decimal::from(1_000_000_000_i64)
+        || input.factor.normalize().scale() > 6
+    {
+        return Err(bad(
+            "factor must be greater than 0 with at most 6 decimal places",
+        ));
+    }
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO unit_conversions (tenant_id, from_uom_id, to_uom_id, factor)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3) RETURNING id",
+    )
+    .bind(input.from_unit_id)
+    .bind(input.to_unit_id)
+    .bind(input.factor)
+    .fetch_one(&mut *c)
+    .await?;
+    actor
+        .record(
+            c,
+            "unit_conversion.created",
+            "unit_conversion",
+            id,
+            serde_json::json!({ "factor": input.factor.to_string() }),
+        )
+        .await?;
+    Ok(
+        sqlx::query_as(concat!(conversion_select!(), " WHERE c.id = $1"))
+            .bind(id)
+            .fetch_one(c)
+            .await?,
+    )
+}
