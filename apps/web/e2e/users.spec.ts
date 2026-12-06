@@ -42,7 +42,8 @@ test('an administrator adds a person, who signs in with the temporary password a
   await expect(dana.getByRole('menu').getByText('viewer')).toBeVisible()
 
   // Deactivating ends access at once.
-  await admin.getByRole('row', { name: new RegExp(email) }).getByRole('button', { name: 'Deactivate' }).click()
+  await admin.getByRole('row', { name: new RegExp(email) }).getByRole('button', { name: /^Actions for/ }).click()
+  await admin.getByRole('menuitem', { name: 'Deactivate' }).click()
   await admin.getByRole('alertdialog').getByRole('button', { name: 'Deactivate' }).click()
   await expect(admin.getByRole('row', { name: new RegExp(email) })).toContainText('Deactivated')
   await dana.reload()

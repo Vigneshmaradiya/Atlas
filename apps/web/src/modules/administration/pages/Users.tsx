@@ -6,6 +6,7 @@ import { api } from '@/api/client'
 import { ok } from '@/api/call'
 import type { components } from '@/api/schema'
 import { SearchField } from '@/components/controls'
+import { RowActions } from '@/components/row-actions'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { EmptyState, PageHeader } from '@/components/page'
@@ -89,11 +90,11 @@ export default function Users() {
     { id: 'created', header: 'Added', kind: 'date', sortable: true, value: (u) => u.created_at },
     ...(canWrite ? [{
       id: 'actions', header: 'Actions', value: () => '', render: (u: User) => u.id === me?.user_id ? null : (
-        <span className="flex gap-1">
-          <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>Roles</Button>
-          <Button size="sm" variant="ghost" disabled={reset.isPending} onClick={() => reset.mutate(u)}>Reset password</Button>
-          <Button size="sm" variant="ghost" onClick={() => setToggling(u)}>{u.active ? 'Deactivate' : 'Reactivate'}</Button>
-        </span>
+        <RowActions label={`Actions for ${u.display_name ?? u.email}`} actions={[
+          { label: 'Change roles', onSelect: () => setEditing(u) },
+          { label: 'Reset password', onSelect: () => reset.mutate(u), disabled: reset.isPending },
+          { label: u.active ? 'Deactivate' : 'Reactivate', onSelect: () => setToggling(u) },
+        ]} />
       ),
     } satisfies GridColumn<User>] : []),
   ], [me?.user_id, canWrite, reset])
