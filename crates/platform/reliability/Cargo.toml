@@ -1,0 +1,11 @@
+[package]
+name = "atlas-reliability"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+atlas-errors = { path = "../errors" }
+serde_json = "1.0.154"
+sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "uuid", "json", "runtime-tokio"] }
+uuid = "1.29.3"
