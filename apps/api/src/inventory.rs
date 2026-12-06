@@ -1,5 +1,5 @@
 //! Read-only stock views. Stock only changes through domain operations such as goods receipts.
-use crate::auth::{AppState, AuthUser};
+use crate::auth::{AppState, AuthUser, Scope};
 use crate::extract::ApiQuery;
 use crate::system::ErrorBody;
 use atlas_errors::ApiError;
@@ -13,7 +13,7 @@ pub async fn balances(
     State(s): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<Vec<Balance>>, ApiError> {
-    user.require("stock.read")?;
+    user.require("stock.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_inventory::list_balances(&mut tx).await?))
 }
@@ -27,7 +27,7 @@ pub async fn movements(
     user: AuthUser,
     ApiQuery(p): ApiQuery<MovementParams>,
 ) -> Result<Json<MovementPage>, ApiError> {
-    user.require("stock.read")?;
+    user.require("stock.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_inventory::list_movements(&mut tx, &p).await?))
 }

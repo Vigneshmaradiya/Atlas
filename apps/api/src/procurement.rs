@@ -1,6 +1,6 @@
 //! HTTP layer for purchase orders: authenticate, check permission, open the tenant transaction,
 //! call `atlas_procurement`, commit. Approving needs its own permission (`purchase_order.approve`).
-use crate::auth::{AppState, AuthUser, RequestId};
+use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
@@ -26,7 +26,7 @@ pub async fn list(
     user: AuthUser,
     ApiQuery(params): ApiQuery<ListParams>,
 ) -> Result<Json<SummaryPage>, ApiError> {
-    user.require("purchase_order.read")?;
+    user.require("purchase_order.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_procurement::list(&mut tx, &params).await?))
 }
@@ -41,7 +41,7 @@ pub async fn get(
     user: AuthUser,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<PurchaseOrder>, ApiError> {
-    user.require("purchase_order.read")?;
+    user.require("purchase_order.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_procurement::get(&mut tx, id).await?))
 }
@@ -56,8 +56,14 @@ pub async fn create(
     Extension(rid): Extension<RequestId>,
     ApiJson(body): ApiJson<PurchaseOrderInput>,
 ) -> Result<(StatusCode, Json<PurchaseOrder>), ApiError> {
-    user.authorize(&s, &rid.0, "purchase_order.write", "purchase_order.create")
-        .await?;
+    user.authorize(
+        &s,
+        &rid.0,
+        "purchase_order.write",
+        Scope::Tenant,
+        "purchase_order.create",
+    )
+    .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let po = atlas_procurement::create(
         &mut tx,
@@ -84,8 +90,14 @@ pub async fn update(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(body): ApiJson<PurchaseOrderInput>,
 ) -> Result<Json<PurchaseOrder>, ApiError> {
-    user.authorize(&s, &rid.0, "purchase_order.write", "purchase_order.update")
-        .await?;
+    user.authorize(
+        &s,
+        &rid.0,
+        "purchase_order.write",
+        Scope::Tenant,
+        "purchase_order.update",
+    )
+    .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let po = atlas_procurement::update_draft(
         &mut tx,
@@ -116,6 +128,7 @@ pub async fn approve(
         &s,
         &rid.0,
         "purchase_order.approve",
+        Scope::Tenant,
         "purchase_order.approve",
     )
     .await?;
@@ -144,8 +157,14 @@ pub async fn cancel(
     Extension(rid): Extension<RequestId>,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<PurchaseOrder>, ApiError> {
-    user.authorize(&s, &rid.0, "purchase_order.write", "purchase_order.cancel")
-        .await?;
+    user.authorize(
+        &s,
+        &rid.0,
+        "purchase_order.write",
+        Scope::Tenant,
+        "purchase_order.cancel",
+    )
+    .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let po = atlas_procurement::cancel(
         &mut tx,
@@ -170,7 +189,7 @@ pub async fn list_receipts(
     user: AuthUser,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<Vec<GoodsReceipt>>, ApiError> {
-    user.require("purchase_order.read")?;
+    user.require("purchase_order.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_procurement::list_receipts(&mut tx, id).await?))
 }
@@ -194,8 +213,14 @@ pub async fn receive(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(body): ApiJson<ReceiptInput>,
 ) -> Result<(StatusCode, Json<GoodsReceipt>), ApiError> {
-    user.authorize(&s, &rid.0, "goods_receipt.write", "goods_receipt.create")
-        .await?;
+    user.authorize(
+        &s,
+        &rid.0,
+        "goods_receipt.write",
+        Scope::Tenant,
+        "goods_receipt.create",
+    )
+    .await?;
     let key = headers
         .get("idempotency-key")
         .and_then(|v| v.to_str().ok())
@@ -245,8 +270,14 @@ pub async fn reverse_receipt(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(body): ApiJson<ReverseInput>,
 ) -> Result<(StatusCode, Json<GoodsReceipt>), ApiError> {
-    user.authorize(&s, &rid.0, "goods_receipt.reverse", "goods_receipt.reverse")
-        .await?;
+    user.authorize(
+        &s,
+        &rid.0,
+        "goods_receipt.reverse",
+        Scope::Tenant,
+        "goods_receipt.reverse",
+    )
+    .await?;
     let key = headers
         .get("idempotency-key")
         .and_then(|v| v.to_str().ok())

@@ -24,7 +24,23 @@ pub struct AuthUser {
     pub permissions: std::collections::HashSet<String>,
 }
 
+/// Where a permission is being exercised. Every grant is tenant-wide today, so holding the permission
+/// covers any scope. Call sites already say which scope they mean, so company- or warehouse-scoped
+/// grants can be added later by changing `allows` alone (and loading the grants with their scope).
+/// Use `Company` once the company is known (e.g. after loading the order being acted on).
+#[allow(dead_code)] // `Company` is not constructed by a handler yet; see the test and ADR 0008
+#[derive(Debug, Clone, Copy)]
+pub enum Scope {
+    Tenant,
+    Company(uuid::Uuid),
+}
+
 impl AuthUser {
+    /// The single place that decides whether `permission` holds in `scope`.
+    fn allows(&self, permission: &str, _scope: Scope) -> bool {
+        self.permissions.contains(permission)
+    }
+
     /// Like `require`, but a refusal is also written to the audit log (in its own transaction:
     /// a refused request has no change to roll back with). Used for writes; plain reads are not
     /// audited.
@@ -33,9 +49,10 @@ impl AuthUser {
         state: &AppState,
         request_id: &str,
         permission: &str,
+        scope: Scope,
         action: &str,
     ) -> Result<(), ApiError> {
-        if self.permissions.contains(permission) {
+        if self.allows(permission, scope) {
             return Ok(());
         }
         let entry = atlas_audit::Entry {
@@ -58,8 +75,8 @@ impl AuthUser {
     }
 
     /// Permissions are checked by Rust on every request, never delegated to the identity provider.
-    pub fn require(&self, permission: &str) -> Result<(), ApiError> {
-        if self.permissions.contains(permission) {
+    pub fn require(&self, permission: &str, scope: Scope) -> Result<(), ApiError> {
+        if self.allows(permission, scope) {
             Ok(())
         } else {
             Err(ApiError::Forbidden)
@@ -106,5 +123,35 @@ impl AppState {
         user: &AuthUser,
     ) -> Result<sqlx::Transaction<'static, sqlx::Postgres>, ApiError> {
         Ok(atlas_database::begin_tenant(&self.pool, user.tenant_id).await?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use uuid::Uuid;
+
+    fn user(perms: &[&str]) -> AuthUser {
+        AuthUser {
+            user_id: Uuid::nil(),
+            tenant_id: Uuid::nil(),
+            permissions: perms.iter().map(|p| p.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn tenant_wide_grants_cover_every_scope_and_missing_ones_none() {
+        let u = user(&["stock.read"]);
+        let company = Scope::Company(Uuid::new_v4());
+        assert!(u.require("stock.read", Scope::Tenant).is_ok());
+        assert!(u.require("stock.read", company).is_ok());
+        assert!(matches!(
+            u.require("stock.write", Scope::Tenant),
+            Err(ApiError::Forbidden)
+        ));
+        assert!(matches!(
+            u.require("stock.write", company),
+            Err(ApiError::Forbidden)
+        ));
     }
 }

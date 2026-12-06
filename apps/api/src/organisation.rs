@@ -1,6 +1,6 @@
 //! HTTP layer for companies and warehouses: authenticate, check permission, open the tenant
 //! transaction, call `atlas_organisation`, commit.
-use crate::auth::{AppState, AuthUser, RequestId};
+use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
@@ -16,7 +16,7 @@ pub async fn list_companies(
     State(s): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<Vec<Company>>, ApiError> {
-    user.require("company.read")?;
+    user.require("company.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_organisation::list_companies(&mut tx).await?))
 }
@@ -31,7 +31,7 @@ pub async fn create_company(
     Extension(rid): Extension<RequestId>,
     ApiJson(body): ApiJson<NewCompany>,
 ) -> Result<(StatusCode, Json<Company>), ApiError> {
-    user.authorize(&s, &rid.0, "company.write", "company.create")
+    user.authorize(&s, &rid.0, "company.write", Scope::Tenant, "company.create")
         .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let c = atlas_organisation::create_company(
@@ -54,7 +54,7 @@ pub async fn list_warehouses(
     State(s): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<Vec<Warehouse>>, ApiError> {
-    user.require("warehouse.read")?;
+    user.require("warehouse.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_organisation::list_warehouses(&mut tx).await?))
 }
@@ -69,8 +69,14 @@ pub async fn create_warehouse(
     Extension(rid): Extension<RequestId>,
     ApiJson(body): ApiJson<NewWarehouse>,
 ) -> Result<(StatusCode, Json<Warehouse>), ApiError> {
-    user.authorize(&s, &rid.0, "warehouse.write", "warehouse.create")
-        .await?;
+    user.authorize(
+        &s,
+        &rid.0,
+        "warehouse.write",
+        Scope::Tenant,
+        "warehouse.create",
+    )
+    .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let w = atlas_organisation::create_warehouse(
         &mut tx,
@@ -97,8 +103,14 @@ pub async fn update_warehouse(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(body): ApiJson<WarehousePatch>,
 ) -> Result<Json<Warehouse>, ApiError> {
-    user.authorize(&s, &rid.0, "warehouse.write", "warehouse.update")
-        .await?;
+    user.authorize(
+        &s,
+        &rid.0,
+        "warehouse.write",
+        Scope::Tenant,
+        "warehouse.update",
+    )
+    .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let w = atlas_organisation::update_warehouse(
         &mut tx,

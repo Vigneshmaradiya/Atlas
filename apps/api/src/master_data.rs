@@ -1,6 +1,6 @@
 //! HTTP layer for master data: authenticate, check permission, open the tenant transaction, call
 //! the domain crate, commit. The rules themselves live in `atlas_master_data`.
-use crate::auth::{AppState, AuthUser, RequestId};
+use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
@@ -19,7 +19,7 @@ pub async fn list_units(
     State(s): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<Vec<Unit>>, ApiError> {
-    user.require("product.read")?;
+    user.require("product.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_master_data::list_units(&mut tx).await?))
 }
@@ -34,7 +34,7 @@ pub async fn create_unit(
     Extension(rid): Extension<RequestId>,
     ApiJson(body): ApiJson<NewUnit>,
 ) -> Result<(StatusCode, Json<Unit>), ApiError> {
-    user.authorize(&s, &rid.0, "product.write", "unit.create")
+    user.authorize(&s, &rid.0, "product.write", Scope::Tenant, "unit.create")
         .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let unit = atlas_master_data::create_unit(
@@ -57,7 +57,7 @@ pub async fn list_products(
     State(s): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<Vec<Product>>, ApiError> {
-    user.require("product.read")?;
+    user.require("product.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_master_data::list_products(&mut tx).await?))
 }
@@ -72,7 +72,7 @@ pub async fn create_product(
     Extension(rid): Extension<RequestId>,
     ApiJson(body): ApiJson<NewProduct>,
 ) -> Result<(StatusCode, Json<Product>), ApiError> {
-    user.authorize(&s, &rid.0, "product.write", "product.create")
+    user.authorize(&s, &rid.0, "product.write", Scope::Tenant, "product.create")
         .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let p = atlas_master_data::create_product(
@@ -100,7 +100,7 @@ pub async fn update_product(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(body): ApiJson<ProductPatch>,
 ) -> Result<Json<Product>, ApiError> {
-    user.authorize(&s, &rid.0, "product.write", "product.update")
+    user.authorize(&s, &rid.0, "product.write", Scope::Tenant, "product.update")
         .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let p = atlas_master_data::update_product(
@@ -124,7 +124,7 @@ pub async fn list_suppliers(
     State(s): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<Vec<Supplier>>, ApiError> {
-    user.require("supplier.read")?;
+    user.require("supplier.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_master_data::list_suppliers(&mut tx).await?))
 }
@@ -139,8 +139,14 @@ pub async fn create_supplier(
     Extension(rid): Extension<RequestId>,
     ApiJson(body): ApiJson<NewSupplier>,
 ) -> Result<(StatusCode, Json<Supplier>), ApiError> {
-    user.authorize(&s, &rid.0, "supplier.write", "supplier.create")
-        .await?;
+    user.authorize(
+        &s,
+        &rid.0,
+        "supplier.write",
+        Scope::Tenant,
+        "supplier.create",
+    )
+    .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let sup = atlas_master_data::create_supplier(
         &mut tx,
@@ -167,8 +173,14 @@ pub async fn update_supplier(
     ApiPath(id): ApiPath<Uuid>,
     ApiJson(body): ApiJson<SupplierPatch>,
 ) -> Result<Json<Supplier>, ApiError> {
-    user.authorize(&s, &rid.0, "supplier.write", "supplier.update")
-        .await?;
+    user.authorize(
+        &s,
+        &rid.0,
+        "supplier.write",
+        Scope::Tenant,
+        "supplier.update",
+    )
+    .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let sup = atlas_master_data::update_supplier(
         &mut tx,
@@ -191,7 +203,7 @@ pub async fn list_unit_conversions(
     State(s): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<Vec<UnitConversion>>, ApiError> {
-    user.require("product.read")?;
+    user.require("product.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(
         atlas_master_data::list_unit_conversions(&mut tx).await?,
@@ -208,8 +220,14 @@ pub async fn create_unit_conversion(
     Extension(rid): Extension<RequestId>,
     ApiJson(body): ApiJson<NewUnitConversion>,
 ) -> Result<(StatusCode, Json<UnitConversion>), ApiError> {
-    user.authorize(&s, &rid.0, "product.write", "unit_conversion.create")
-        .await?;
+    user.authorize(
+        &s,
+        &rid.0,
+        "product.write",
+        Scope::Tenant,
+        "unit_conversion.create",
+    )
+    .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let c = atlas_master_data::create_unit_conversion(
         &mut tx,
