@@ -72,6 +72,7 @@ pub async fn world(pool: &PgPool, name: &str) -> W {
         &mut tx,
         &actor,
         atlas_master_data::NewSupplier {
+            extensions: None,
             code: "S1".into(),
             name: "Supplier".into(),
             email: None,
@@ -91,6 +92,7 @@ pub async fn world(pool: &PgPool, name: &str) -> W {
     .await
     .unwrap();
     let mk = |sku: &str| atlas_master_data::NewProduct {
+        extensions: None,
         sku: sku.into(),
         name: sku.into(),
         unit_id: unit.id,

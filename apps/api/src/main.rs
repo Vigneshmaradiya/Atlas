@@ -1,4 +1,5 @@
 mod auth;
+mod custom_fields;
 mod extract;
 mod inventory;
 mod master_data;
@@ -62,6 +63,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         inventory::balances, inventory::movements, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
         modules::list, modules::set,
+        custom_fields::list, custom_fields::create, custom_fields::update,
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
         organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
@@ -82,6 +84,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_inventory::LowStock, atlas_inventory::ReorderLevel, atlas_inventory::SetReorderLevel,
         atlas_procurement::Summary, atlas_procurement::SummaryPage,
         atlas_master_data::UnitConversion, atlas_master_data::NewUnitConversion, atlas_procurement::Header, atlas_procurement::Line,
+        atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
         atlas_master_data::Unit, atlas_master_data::NewUnit, atlas_master_data::Product,
         atlas_master_data::NewProduct, atlas_master_data::ProductPatch
@@ -122,6 +125,11 @@ fn app(state: AppState) -> Router {
                 put(users::update_role).delete(users::delete_role),
             )
             .route("/permissions", get(users::list_permissions))
+            .route(
+                "/custom-fields",
+                get(custom_fields::list).post(custom_fields::create),
+            )
+            .route("/custom-fields/{id}", patch(custom_fields::update))
             .route("/modules", get(modules::list))
             .route("/modules/{id}", put(modules::set))
             .route("/users/{id}/roles", put(users::set_roles))

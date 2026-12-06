@@ -22,6 +22,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/custom-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The custom fields of one kind of record, in display order. Needs that record's read permission (`supplier.read` or
+         *     `product.read`), so the forms of people who cannot configure fields still show them.
+         */
+        get: operations["list_custom_fields"];
+        put?: never;
+        /** Adds a custom field. Needs `custom_field.write`; 409 when the key is already used for that record kind. */
+        post: operations["create_custom_field"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/custom-fields/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes a custom field's label, requirement, options, limits, order or active state. Its key and kind never change.
+         *     Needs `custom_field.write`; 409 when a removed option is still used.
+         */
+        patch: operations["update_custom_field"];
+        trace?: never;
+    };
     "/goods-receipts/{id}/reverse": {
         parameters: {
             query?: never;
@@ -607,6 +648,48 @@ export interface components {
             code: string;
             message: string;
         };
+        FieldDef: {
+            active: boolean;
+            /** @description `supplier` or `product`. */
+            entity: string;
+            /** Format: uuid */
+            id: string;
+            /** @description Lower-case letters, digits and `_`; the name of the value inside `extensions`. Cannot change. */
+            key: string;
+            /** @description `text`, `decimal`, `date`, `boolean` or `select`. Cannot change. */
+            kind: string;
+            label: string;
+            /**
+             * Format: int32
+             * @description Longest `text` value.
+             */
+            max_length?: number | null;
+            /** @description Allowed values of a `select` field. */
+            options: string[];
+            /** Format: int32 */
+            position: number;
+            /** @description Applies when a record is created; existing records are never made invalid. */
+            required: boolean;
+            /**
+             * Format: int32
+             * @description Decimal places a `decimal` value may have.
+             */
+            scale?: number | null;
+        };
+        FieldDefPatch: {
+            /** @description A deactivated field keeps its stored values but takes no new ones. */
+            active?: boolean | null;
+            label?: string | null;
+            /** Format: int32 */
+            max_length?: number | null;
+            /** @description Replaces the allowed values. A value still stored on a record cannot be removed. */
+            options?: string[] | null;
+            /** Format: int32 */
+            position?: number | null;
+            required?: boolean | null;
+            /** Format: int32 */
+            scale?: number | null;
+        };
         GoodsReceipt: components["schemas"]["ReceiptHeader"] & {
             lines: components["schemas"]["ReceiptLine"][];
         };
@@ -748,6 +831,20 @@ export interface components {
             /** @description 1-200 characters after trimming. */
             name: string;
         };
+        NewFieldDef: {
+            entity: string;
+            key: string;
+            kind: string;
+            label: string;
+            /** Format: int32 */
+            max_length?: number | null;
+            options?: string[];
+            /** Format: int32 */
+            position?: number | null;
+            required?: boolean;
+            /** Format: int32 */
+            scale?: number | null;
+        };
         NewLine: {
             /** Format: uuid */
             product_id: string;
@@ -774,6 +871,8 @@ export interface components {
             unit_price: string;
         };
         NewProduct: {
+            /** @description Custom field values by key. Required fields apply here. */
+            extensions?: Record<string, never> | null;
             name: string;
             /** @description Letters, digits, `.`, `_`, `-`; up to 40 characters; stored upper-case; unique per tenant. */
             sku: string;
@@ -787,6 +886,8 @@ export interface components {
             /** @description Letters, digits, `.`, `_`, `-`; up to 20 characters; stored upper-case; unique per tenant. */
             code: string;
             email?: string | null;
+            /** @description Custom field values by key. Required fields apply here. */
+            extensions?: Record<string, never> | null;
             name: string;
             phone?: string | null;
         };
@@ -829,6 +930,8 @@ export interface components {
         };
         Product: {
             active: boolean;
+            /** @description Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`. */
+            extensions: Record<string, never>;
             /** Format: uuid */
             id: string;
             name: string;
@@ -839,6 +942,8 @@ export interface components {
         };
         ProductPatch: {
             active?: boolean | null;
+            /** @description Custom field values to change, by key; others stay. `null` removes a value. */
+            extensions?: Record<string, never> | null;
             name?: string | null;
         };
         PurchaseOrder: components["schemas"]["Header"] & {
@@ -989,6 +1094,8 @@ export interface components {
             active: boolean;
             code: string;
             email?: string | null;
+            /** @description Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`. */
+            extensions: Record<string, never>;
             /** Format: uuid */
             id: string;
             name: string;
@@ -998,6 +1105,8 @@ export interface components {
             active?: boolean | null;
             /** @description Absent: unchanged. Empty string: cleared. */
             email?: string | null;
+            /** @description Custom field values to change, by key; others stay. `null` removes a value. */
+            extensions?: Record<string, never> | null;
             name?: string | null;
             /** @description Absent: unchanged. Empty string: cleared. */
             phone?: string | null;
@@ -1120,6 +1229,173 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_custom_fields: {
+        parameters: {
+            query: {
+                /** @description `supplier` or `product`. */
+                entity: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldDef"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_custom_field: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFieldDef"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldDef"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_custom_field: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Custom field id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldDefPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldDef"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -116,6 +116,233 @@
         ]
       }
     },
+    "/custom-fields": {
+      "get": {
+        "tags": [
+          "custom_fields"
+        ],
+        "summary": "The custom fields of one kind of record, in display order. Needs that record's read permission (`supplier.read` or\n`product.read`), so the forms of people who cannot configure fields still show them.",
+        "operationId": "list_custom_fields",
+        "parameters": [
+          {
+            "name": "entity",
+            "in": "query",
+            "description": "`supplier` or `product`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FieldDef"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "custom_fields"
+        ],
+        "summary": "Adds a custom field. Needs `custom_field.write`; 409 when the key is already used for that record kind.",
+        "operationId": "create_custom_field",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFieldDef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldDef"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/custom-fields/{id}": {
+      "patch": {
+        "tags": [
+          "custom_fields"
+        ],
+        "summary": "Changes a custom field's label, requirement, options, limits, order or active state. Its key and kind never change.\nNeeds `custom_field.write`; 409 when a removed option is still used.",
+        "operationId": "update_custom_field",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Custom field id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldDefPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldDef"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/goods-receipts/{id}/reverse": {
       "post": {
         "tags": [
@@ -2996,6 +3223,130 @@
           }
         }
       },
+      "FieldDef": {
+        "type": "object",
+        "required": [
+          "id",
+          "entity",
+          "key",
+          "label",
+          "kind",
+          "required",
+          "options",
+          "position",
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "entity": {
+            "type": "string",
+            "description": "`supplier` or `product`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "description": "Lower-case letters, digits and `_`; the name of the value inside `extensions`. Cannot change."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`text`, `decimal`, `date`, `boolean` or `select`. Cannot change."
+          },
+          "label": {
+            "type": "string"
+          },
+          "max_length": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Longest `text` value."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Allowed values of a `select` field."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Applies when a record is created; existing records are never made invalid."
+          },
+          "scale": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Decimal places a `decimal` value may have."
+          }
+        }
+      },
+      "FieldDefPatch": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "A deactivated field keeps its stored values but takes no new ones."
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "max_length": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "options": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Replaces the allowed values. A value still stored on a record cannot be removed."
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "required": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "scale": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "GoodsReceipt": {
         "allOf": [
           {
@@ -3439,6 +3790,59 @@
           }
         }
       },
+      "NewFieldDef": {
+        "type": "object",
+        "required": [
+          "entity",
+          "key",
+          "label",
+          "kind"
+        ],
+        "properties": {
+          "entity": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "max_length": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "position": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "scale": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "NewLine": {
         "type": "object",
         "required": [
@@ -3487,6 +3891,13 @@
           "unit_id"
         ],
         "properties": {
+          "extensions": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Custom field values by key. Required fields apply here."
+          },
           "name": {
             "type": "string"
           },
@@ -3517,6 +3928,13 @@
               "string",
               "null"
             ]
+          },
+          "extensions": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Custom field values by key. Required fields apply here."
           },
           "name": {
             "type": "string"
@@ -3635,11 +4053,16 @@
           "name",
           "unit_id",
           "unit_code",
-          "active"
+          "active",
+          "extensions"
         ],
         "properties": {
           "active": {
             "type": "boolean"
+          },
+          "extensions": {
+            "type": "object",
+            "description": "Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`."
           },
           "id": {
             "type": "string",
@@ -3668,6 +4091,13 @@
               "boolean",
               "null"
             ]
+          },
+          "extensions": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Custom field values to change, by key; others stay. `null` removes a value."
           },
           "name": {
             "type": [
@@ -4121,7 +4551,8 @@
           "id",
           "code",
           "name",
-          "active"
+          "active",
+          "extensions"
         ],
         "properties": {
           "active": {
@@ -4135,6 +4566,10 @@
               "string",
               "null"
             ]
+          },
+          "extensions": {
+            "type": "object",
+            "description": "Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`."
           },
           "id": {
             "type": "string",
@@ -4166,6 +4601,13 @@
               "null"
             ],
             "description": "Absent: unchanged. Empty string: cleared."
+          },
+          "extensions": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Custom field values to change, by key; others stay. `null` removes a value."
           },
           "name": {
             "type": [

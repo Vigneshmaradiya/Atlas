@@ -49,6 +49,7 @@ async fn create_normalises_audits_and_rejects_duplicates(pool: PgPool) {
         &mut tx,
         &actor,
         NewProduct {
+            extensions: None,
             sku: " bolt-m8 ".into(),
             name: "  M8 bolt ".into(),
             unit_id: kg.id,
@@ -72,6 +73,7 @@ async fn create_normalises_audits_and_rejects_duplicates(pool: PgPool) {
             &mut tx,
             &actor,
             NewProduct {
+                extensions: None,
                 sku: sku.into(),
                 name: "n".into(),
                 unit_id: kg.id,
@@ -97,6 +99,7 @@ async fn create_normalises_audits_and_rejects_duplicates(pool: PgPool) {
         &mut tx,
         &actor,
         NewProduct {
+            extensions: None,
             sku: "Bolt-M8".into(),
             name: "dup".into(),
             unit_id: kg.id,
@@ -126,6 +129,7 @@ async fn tenants_are_isolated_and_cannot_cross_reference(pool: PgPool) {
         &mut tx,
         &act_a,
         NewProduct {
+            extensions: None,
             sku: "P1".into(),
             name: "one".into(),
             unit_id: unit_a.id,
@@ -143,6 +147,7 @@ async fn tenants_are_isolated_and_cannot_cross_reference(pool: PgPool) {
         &mut tx,
         &act_b,
         NewProduct {
+            extensions: None,
             sku: "P1".into(),
             name: "x".into(),
             unit_id: unit_a.id,
@@ -165,6 +170,7 @@ async fn update_deactivates_and_missing_is_not_found(pool: PgPool) {
         &mut tx,
         &actor,
         NewProduct {
+            extensions: None,
             sku: "P1".into(),
             name: "one".into(),
             unit_id: u.id,
@@ -178,6 +184,7 @@ async fn update_deactivates_and_missing_is_not_found(pool: PgPool) {
         &actor,
         p.id,
         ProductPatch {
+            extensions: None,
             name: None,
             active: Some(false),
         },
@@ -191,6 +198,7 @@ async fn update_deactivates_and_missing_is_not_found(pool: PgPool) {
         &actor,
         Uuid::new_v4(),
         ProductPatch {
+            extensions: None,
             name: Some("x".into()),
             active: None,
         },
@@ -207,6 +215,7 @@ async fn suppliers_validate_normalise_clear_and_isolate(pool: PgPool) {
         request_id: "r",
     };
     let new = |code: &str, email: Option<&str>| NewSupplier {
+        extensions: None,
         code: code.into(),
         name: " Steel Co ".into(),
         email: email.map(Into::into),
@@ -238,6 +247,7 @@ async fn suppliers_validate_normalise_clear_and_isolate(pool: PgPool) {
         &actor,
         s.id,
         SupplierPatch {
+            extensions: None,
             name: Some("Steel Ltd".into()),
             email: None,
             phone: None,
@@ -263,6 +273,7 @@ async fn suppliers_validate_normalise_clear_and_isolate(pool: PgPool) {
         &actor,
         s.id,
         SupplierPatch {
+            extensions: None,
             name: None,
             email: Some("".into()),
             phone: Some("12345".into()),
@@ -296,6 +307,7 @@ async fn suppliers_validate_normalise_clear_and_isolate(pool: PgPool) {
         },
         s.id,
         SupplierPatch {
+            extensions: None,
             name: Some("x".into()),
             email: None,
             phone: None,

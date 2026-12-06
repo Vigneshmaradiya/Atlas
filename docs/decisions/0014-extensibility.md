@@ -51,3 +51,19 @@ render on any list or form with no per-screen code. Zod schemas for extension fi
 ## Not built
 
 Everything above. This ADR is the plan; steps are separate PRs with their own tests.
+
+## Amendment: custom fields, first slice
+
+- Step 1 starts with suppliers and products. Purchase orders and their lines come later because they bring the line-freeze
+  trigger and append-only receipt rules, which need their own tests.
+- Definitions are `custom_field_definitions` rows (`entity`, `key`, `label`, `kind`, `required`, `options`, `max_length`, `scale`,
+  `position`, `active`). Kinds: text, decimal, date, boolean, select. `key` and `kind` never change; there is no delete, a
+  definition is deactivated. Writing them needs `custom_field.write`; reading them needs the record's own read permission, so
+  forms of people who cannot configure fields still show the fields. Every write is audited.
+- Values are validated in Rust (`atlas_master_data::custom_fields`), which procurement can call later. A decimal is a string with
+  at most `scale` places (default 2), never a JSON number. A date is `YYYY-MM-DD`. A select value is one of the options, and an
+  option still stored on a record cannot be removed (409). Errors name the field by its label.
+- Updates merge key by key; `null` removes a value. A deactivated field keeps its data and refuses new values.
+- Master data has no draft stage, so "required" applies when a record is created. Existing records are never made invalid and a
+  required value cannot be cleared by an edit.
+- The UI schemas are not built with Zod: it is not a dependency, and native form constraints already give field-level messages.

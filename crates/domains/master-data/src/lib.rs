@@ -1,5 +1,7 @@
 //! Master data: units of measure and products. Rules live here; callers pass a connection that
 //! is already inside a tenant transaction (`atlas_database::begin_tenant`), so RLS scopes every query.
+pub mod custom_fields;
+
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use serde::{Deserialize, Serialize};
@@ -29,6 +31,9 @@ pub struct Product {
     pub unit_id: Uuid,
     pub unit_code: String,
     pub active: bool,
+    /// Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`.
+    #[schema(value_type = Object)]
+    pub extensions: serde_json::Value,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -38,12 +43,20 @@ pub struct NewProduct {
     pub name: String,
     /// The unit stock is counted in. Cannot be changed later.
     pub unit_id: Uuid,
+    /// Custom field values by key. Required fields apply here.
+    #[serde(default)]
+    #[schema(value_type = Option<Object>)]
+    pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct ProductPatch {
     pub name: Option<String>,
     pub active: Option<bool>,
+    /// Custom field values to change, by key; others stay. `null` removes a value.
+    #[serde(default)]
+    #[schema(value_type = Option<Object>)]
+    pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 use atlas_errors::validate;
@@ -132,7 +145,7 @@ pub async fn create_unit(
 // A macro (not a const) so `concat!` can build compile-time SQL: sqlx refuses runtime-built strings.
 macro_rules! product_select {
     () => {
-        "SELECT p.id, p.sku, p.name, p.uom_id AS unit_id, u.code AS unit_code, p.active
+        "SELECT p.id, p.sku, p.name, p.uom_id AS unit_id, u.code AS unit_code, p.active, p.extensions
          FROM products p JOIN units_of_measure u ON u.tenant_id = p.tenant_id AND u.id = p.uom_id"
     };
 }
@@ -162,14 +175,17 @@ pub async fn create_product(
         validate::code(&input.sku, "sku", 40, true)?,
         validate::name(&input.name, 200)?,
     );
+    let given = input.extensions.unwrap_or_default();
+    let extensions = custom_fields::merge_extensions(c, "product", &given, None).await?;
     // The composite FK (tenant_id, uom_id) rejects another tenant's unit.
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO products (tenant_id, sku, name, uom_id)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3) RETURNING id",
+        "INSERT INTO products (tenant_id, sku, name, uom_id, extensions)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4) RETURNING id",
     )
     .bind(&sku)
     .bind(&name)
     .bind(input.unit_id)
+    .bind(&extensions)
     .fetch_one(&mut *c)
     .await?;
     actor
@@ -178,7 +194,7 @@ pub async fn create_product(
             "product.created",
             "product",
             id,
-            serde_json::json!({ "sku": sku, "name": name }),
+            serde_json::json!({ "sku": sku, "name": name, "extensions": given }),
         )
         .await?;
     get_product(c, id).await
@@ -195,13 +211,27 @@ pub async fn update_product(
         .as_deref()
         .map(|n| validate::name(n, 200))
         .transpose()?;
+    let extensions = match &patch.extensions {
+        None => None,
+        Some(given) => {
+            let cur: serde_json::Value =
+                sqlx::query_scalar("SELECT extensions FROM products WHERE id = $1 FOR UPDATE")
+                    .bind(id)
+                    .fetch_optional(&mut *c)
+                    .await?
+                    .ok_or(ApiError::NotFound("product"))?;
+            Some(custom_fields::merge_extensions(c, "product", given, Some(&cur)).await?)
+        }
+    };
     let updated: Option<Uuid> = sqlx::query_scalar(
-        "UPDATE products SET name = COALESCE($2, name), active = COALESCE($3, active), updated_at = now()
+        "UPDATE products SET name = COALESCE($2, name), active = COALESCE($3, active),
+           extensions = COALESCE($4, extensions), updated_at = now()
          WHERE id = $1 RETURNING id",
     )
     .bind(id)
     .bind(&name)
     .bind(patch.active)
+    .bind(&extensions)
     .fetch_optional(&mut *c)
     .await?;
     updated.ok_or(ApiError::NotFound("product"))?;
@@ -211,7 +241,7 @@ pub async fn update_product(
             "product.updated",
             "product",
             id,
-            serde_json::json!({ "name": name, "active": patch.active }),
+            serde_json::json!({ "name": name, "active": patch.active, "extensions": patch.extensions }),
         )
         .await?;
     get_product(c, id).await
@@ -227,6 +257,9 @@ pub struct Supplier {
     pub email: Option<String>,
     pub phone: Option<String>,
     pub active: bool,
+    /// Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`.
+    #[schema(value_type = Object)]
+    pub extensions: serde_json::Value,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -236,6 +269,10 @@ pub struct NewSupplier {
     pub name: String,
     pub email: Option<String>,
     pub phone: Option<String>,
+    /// Custom field values by key. Required fields apply here.
+    #[serde(default)]
+    #[schema(value_type = Option<Object>)]
+    pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -246,11 +283,15 @@ pub struct SupplierPatch {
     /// Absent: unchanged. Empty string: cleared.
     pub phone: Option<String>,
     pub active: Option<bool>,
+    /// Custom field values to change, by key; others stay. `null` removes a value.
+    #[serde(default)]
+    #[schema(value_type = Option<Object>)]
+    pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 macro_rules! supplier_select {
     () => {
-        "SELECT id, code, name, email, phone, active FROM suppliers"
+        "SELECT id, code, name, email, phone, active, extensions FROM suppliers"
     };
 }
 
@@ -279,14 +320,17 @@ pub async fn create_supplier(
     let name = validate::name(&input.name, 200)?;
     let email = input.email.as_deref().map(valid_email).transpose()?;
     let phone = input.phone.as_deref().map(valid_phone).transpose()?;
+    let given = input.extensions.unwrap_or_default();
+    let extensions = custom_fields::merge_extensions(c, "supplier", &given, None).await?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO suppliers (tenant_id, code, name, email, phone)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4) RETURNING id",
+        "INSERT INTO suppliers (tenant_id, code, name, email, phone, extensions)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5) RETURNING id",
     )
     .bind(&code)
     .bind(&name)
     .bind(&email)
     .bind(&phone)
+    .bind(&extensions)
     .fetch_one(&mut *c)
     .await?;
     actor
@@ -295,7 +339,7 @@ pub async fn create_supplier(
             "supplier.created",
             "supplier",
             id,
-            serde_json::json!({ "code": code, "name": name }),
+            serde_json::json!({ "code": code, "name": name, "extensions": given }),
         )
         .await?;
     get_supplier(c, id).await
@@ -314,11 +358,23 @@ pub async fn update_supplier(
         .transpose()?;
     let (set_email, email) = patch_text(patch.email.as_deref(), valid_email)?;
     let (set_phone, phone) = patch_text(patch.phone.as_deref(), valid_phone)?;
+    let extensions = match &patch.extensions {
+        None => None,
+        Some(given) => {
+            let cur: serde_json::Value =
+                sqlx::query_scalar("SELECT extensions FROM suppliers WHERE id = $1 FOR UPDATE")
+                    .bind(id)
+                    .fetch_optional(&mut *c)
+                    .await?
+                    .ok_or(ApiError::NotFound("supplier"))?;
+            Some(custom_fields::merge_extensions(c, "supplier", given, Some(&cur)).await?)
+        }
+    };
     let updated: Option<Uuid> = sqlx::query_scalar(
         "UPDATE suppliers SET name = COALESCE($2, name),
            email = CASE WHEN $3 THEN $4 ELSE email END,
            phone = CASE WHEN $5 THEN $6 ELSE phone END,
-           active = COALESCE($7, active), updated_at = now()
+           active = COALESCE($7, active), extensions = COALESCE($8, extensions), updated_at = now()
          WHERE id = $1 RETURNING id",
     )
     .bind(id)
@@ -328,6 +384,7 @@ pub async fn update_supplier(
     .bind(set_phone)
     .bind(&phone)
     .bind(patch.active)
+    .bind(&extensions)
     .fetch_optional(&mut *c)
     .await?;
     updated.ok_or(ApiError::NotFound("supplier"))?;
@@ -337,7 +394,7 @@ pub async fn update_supplier(
             "supplier.updated",
             "supplier",
             id,
-            serde_json::json!({ "name": name, "active": patch.active }),
+            serde_json::json!({ "name": name, "active": patch.active, "extensions": patch.extensions }),
         )
         .await?;
     get_supplier(c, id).await

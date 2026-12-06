@@ -71,6 +71,7 @@ async fn world(pool: &PgPool, name: &str) -> W {
         &mut tx,
         &actor,
         atlas_master_data::NewProduct {
+            extensions: None,
             sku: "P1".into(),
             name: "P1".into(),
             unit_id: unit.id,
