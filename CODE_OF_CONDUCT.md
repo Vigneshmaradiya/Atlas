@@ -6,5 +6,7 @@ as its Code of Conduct, in full, for all project spaces (issues, pull requests, 
 In short: be respectful and constructive, assume good faith, accept feedback gracefully, and do not harass or
 demean anyone. Maintainers may remove comments, lock threads, or ban people who do.
 
-To report a problem, use GitHub's private contact for maintainers (the repository's **Security** tab if it involves
-safety, or a message to the owner). Reports are handled confidentially.
+To report a problem, contact the maintainer through their GitHub profile,
+[@Vigneshmaradiya](https://github.com/Vigneshmaradiya), using the contact option shown there. Do not post the
+details in a public issue. Reports are handled confidentially. A dedicated project address will replace this once
+the project has one.
