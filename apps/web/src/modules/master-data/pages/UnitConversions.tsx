@@ -1,88 +1,51 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
+import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
+import type { components } from '@/api/schema'
+import { OptionSelect } from '@/components/controls'
+import { DataGrid } from '@/components/data-grid/DataGrid'
+import type { GridColumn } from '@/components/data-grid/types'
+import { Field, FormDialog } from '@/components/form'
+import { EmptyState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useMe } from '@/shell/me'
 
-const select = 'h-8 rounded-lg border bg-transparent px-2.5 text-sm'
+type Conversion = components['schemas']['UnitConversion']
 
 export default function UnitConversions() {
   const qc = useQueryClient()
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [factor, setFactor] = useState('')
-
-  const units = useQuery({
-    queryKey: ['units'],
-    queryFn: async () => {
-      return ok(api.GET('/units'))
-    },
-  })
-  const conversions = useQuery({
-    queryKey: ['unit-conversions'],
-    queryFn: async () => {
-      return ok(api.GET('/unit-conversions'))
-    },
-  })
+  const { can } = useMe()
+  const canWrite = can('product.write')
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState({ from: '', to: '', factor: '' })
+  const units = useQuery({ queryKey: ['units'], queryFn: () => ok(api.GET('/units')) })
+  const conversions = useQuery({ queryKey: ['unit-conversions'], queryFn: () => ok(api.GET('/unit-conversions')) })
+  const options = (units.data ?? []).map((u) => ({ value: u.id, label: u.code }))
   const create = useMutation({
-    mutationFn: async () => {
-      const first = units.data?.[0]?.id ?? ''
-      await done(api.POST('/unit-conversions', {
-        body: { from_unit_id: from || first, to_unit_id: to || units.data?.[1]?.id || first, factor },
-      }))
-    },
-    onSuccess: () => {
-      setFactor('')
-      return qc.invalidateQueries({ queryKey: ['unit-conversions'] })
-    },
+    mutationFn: () => done(api.POST('/unit-conversions', { body: { from_unit_id: form.from || options[0]?.value || '', to_unit_id: form.to || options[1]?.value || options[0]?.value || '', factor: form.factor } })),
+    onSuccess: () => { toast.success('Conversion added'); setOpen(false); setForm({ from: '', to: '', factor: '' }); return qc.invalidateQueries({ queryKey: ['unit-conversions'] }) },
   })
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    create.mutate()
-  }
-  const options = units.data?.map((u) => <option key={u.id} value={u.id}>{u.code}</option>)
-
+  const columns: GridColumn<Conversion>[] = [
+    { id: 'from', header: 'One of', sortable: true, value: (c) => c.from_code, render: (c) => <span className="font-medium">1 {c.from_code}</span> },
+    { id: 'factor', header: 'Equals', kind: 'number', value: (c) => c.factor },
+    { id: 'to', header: 'Of', sortable: true, value: (c) => c.to_code },
+  ]
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">Unit conversions</h1>
-      <p className="text-sm text-muted-foreground">
-        “1 BOX = 12 PCS” lets a purchase order line be ordered in BOX for a product counted in PCS. Stock is always
-        counted in the product’s own unit. Each conversion goes one way; add the reverse if you need it.
-      </p>
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="uc-from">1 of</Label>
-          <select id="uc-from" className={select} value={from || units.data?.[0]?.id || ''} onChange={(e) => setFrom(e.target.value)}>{options}</select>
+      <PageHeader title="Unit conversions" description="Lets an order line use a unit such as BOX for a product counted in PCS. Stock is always counted in the product's own unit. Each conversion goes one way; add the reverse if you need it."
+        actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add conversion</Button>} />
+      <DataGrid caption="Unit conversions" columns={columns} rows={conversions.data} getRowId={(c) => c.id} loading={conversions.isFetching} error={conversions.error} onRetry={() => conversions.refetch()}
+        columnPicker={false} empty={<EmptyState title="No conversions yet" hint="Add one, for example 1 BOX equals 12 PCS." />} />
+      <FormDialog title="Add conversion" description="For example: 1 BOX equals 12 PCS." open={open} onOpenChange={setOpen} onSubmit={() => create.mutate()} pending={create.isPending} error={create.error} submitLabel="Add conversion" disabled={options.length < 2}>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="One of"><OptionSelect label="From unit" className="w-full" value={form.from || options[0]?.value || ''} onChange={(v) => setForm({ ...form, from: v })} options={options} /></Field>
+          <Field label="Equals" htmlFor="uc-factor"><Input id="uc-factor" inputMode="decimal" pattern="[0-9]+(\\.[0-9]{1,6})?" required value={form.factor} onChange={(e) => setForm({ ...form, factor: e.target.value })} /></Field>
+          <Field label="Of"><OptionSelect label="To unit" className="w-full" value={form.to || options[1]?.value || options[0]?.value || ''} onChange={(v) => setForm({ ...form, to: v })} options={options} /></Field>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="uc-factor">equals</Label>
-          <Input id="uc-factor" className="w-28" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,6})?" required value={factor} onChange={(e) => setFactor(e.target.value)} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="uc-to">of</Label>
-          <select id="uc-to" className={select} value={to || units.data?.[1]?.id || units.data?.[0]?.id || ''} onChange={(e) => setTo(e.target.value)}>{options}</select>
-        </div>
-        <Button type="submit" disabled={create.isPending}>Add</Button>
-      </form>
-      {create.error && <p className="text-sm text-destructive">{create.error.message}</p>}
-      {conversions.error && <p className="text-destructive">{conversions.error.message}</p>}
-      <Table>
-        <TableHeader>
-          <TableRow><TableHead>From</TableHead><TableHead className="text-right">Factor</TableHead><TableHead>To</TableHead></TableRow>
-        </TableHeader>
-        <TableBody>
-          {conversions.data?.map((c) => (
-            <TableRow key={c.id}>
-              <TableCell>1 {c.from_code}</TableCell>
-              <TableCell className="text-right">= {c.factor}</TableCell>
-              <TableCell>{c.to_code}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      </FormDialog>
     </div>
   )
 }

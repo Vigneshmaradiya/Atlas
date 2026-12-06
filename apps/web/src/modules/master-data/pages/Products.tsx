@@ -1,123 +1,66 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
+import type { components } from '@/api/schema'
+import { OptionSelect, SearchField } from '@/components/controls'
+import { DataGrid } from '@/components/data-grid/DataGrid'
+import type { GridColumn } from '@/components/data-grid/types'
+import { Field, FormDialog } from '@/components/form'
+import { ActiveBadge, EmptyState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useMe } from '@/shell/me'
+
+type Product = components['schemas']['Product']
 
 export default function Products() {
   const qc = useQueryClient()
-  const [sku, setSku] = useState('')
-  const [name, setName] = useState('')
-  const [unitId, setUnitId] = useState('')
+  const { can } = useMe()
+  const canWrite = can('product.write')
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState({ sku: '', name: '', unitId: '' })
 
-  const units = useQuery({
-    queryKey: ['units'],
-    queryFn: async () => {
-      return ok(api.GET('/units'))
-    },
-  })
-
-  const products = useQuery({
-    queryKey: ['products'],
-    queryFn: async () => {
-      return ok(api.GET('/products'))
-    },
-  })
-
+  const units = useQuery({ queryKey: ['units'], queryFn: () => ok(api.GET('/units')) })
+  const products = useQuery({ queryKey: ['products'], queryFn: () => ok(api.GET('/products')) })
   const refresh = () => qc.invalidateQueries({ queryKey: ['products'] })
-
+  const unitOptions = (units.data ?? []).map((u) => ({ value: u.id, label: u.code }))
   const create = useMutation({
-    mutationFn: async () => {
-      await done(api.POST('/products', {
-        body: { sku, name, unit_id: unitId || units.data?.[0]?.id || '' },
-      }))
-    },
-    onSuccess: () => {
-      setSku('')
-      setName('')
-      return refresh()
-    },
+    mutationFn: () => done(api.POST('/products', { body: { sku: form.sku, name: form.name, unit_id: form.unitId || unitOptions[0]?.value || '' } })),
+    onSuccess: () => { toast.success(`${form.name} added`); setOpen(false); setForm({ sku: '', name: '', unitId: '' }); return refresh() },
   })
-
   const toggle = useMutation({
-    mutationFn: async (p: { id: string; active: boolean }) => {
-      await done(api.PATCH('/products/{id}', {
-        params: { path: { id: p.id } },
-        body: { active: !p.active },
-      }))
-    },
-    onSuccess: refresh,
+    mutationFn: (p: Product) => done(api.PATCH('/products/{id}', { params: { path: { id: p.id } }, body: { active: !p.active } })),
+    onSuccess: (_, p) => { toast.success(`${p.name} ${p.active ? 'deactivated' : 'activated'}`); return refresh() },
+    onError: (e) => toast.error(e.message),
   })
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    create.mutate()
-  }
-  const problem = create.error ?? toggle.error
+  const columns = useMemo<GridColumn<Product>[]>(() => [
+    { id: 'sku', header: 'SKU', kind: 'mono', sortable: true, value: (p) => p.sku },
+    { id: 'name', header: 'Name', sortable: true, value: (p) => p.name, render: (p) => <span className="font-medium">{p.name}</span> },
+    { id: 'unit', header: 'Counted in', sortable: true, value: (p) => p.unit_code },
+    { id: 'status', header: 'Status', sortable: true, value: (p) => (p.active ? 'Active' : 'Inactive'), render: (p) => <ActiveBadge active={p.active} /> },
+    ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (p: Product) => (
+      <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(p)}>{p.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Product>] : []),
+  ], [canWrite, toggle])
+  const shown = products.data?.filter((p) => `${p.sku} ${p.name}`.toLowerCase().includes(q.trim().toLowerCase()))
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">Products</h1>
-
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="sku">SKU</Label>
-          <Input id="sku" value={sku} onChange={(e) => setSku(e.target.value)} maxLength={40} required />
+      <PageHeader title="Products" description="Items you buy and stock. Each product is counted in one unit; orders can use other units that convert to it."
+        actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add product</Button>} />
+      <DataGrid caption="Products" columns={columns} rows={shown} getRowId={(p) => p.id} loading={products.isFetching} error={products.error} onRetry={() => products.refetch()}
+        empty={<EmptyState title="No products yet" hint={canWrite ? 'Add a product to order and stock it.' : undefined} />}
+        toolbar={<SearchField label="Search products" placeholder="Search SKU or name" value={q} onSearch={setQ} />} />
+      <FormDialog title="Add product" open={open} onOpenChange={setOpen} onSubmit={() => create.mutate()} pending={create.isPending} error={create.error} submitLabel="Add product" disabled={!unitOptions.length}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="SKU" htmlFor="p-sku" hint="Your own item code"><Input id="p-sku" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} maxLength={40} required /></Field>
+          <Field label="Counted in"><OptionSelect label="Unit" className="w-full" value={form.unitId || unitOptions[0]?.value || ''} onChange={(v) => setForm({ ...form, unitId: v })} options={unitOptions} /></Field>
+          <div className="sm:col-span-2"><Field label="Name" htmlFor="p-name"><Input id="p-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={200} required /></Field></div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="pname">Name</Label>
-          <Input id="pname" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="unit">Unit</Label>
-          <select
-            id="unit"
-            className="h-8 rounded-lg border bg-transparent px-2.5 text-sm"
-            value={unitId || units.data?.[0]?.id || ''}
-            onChange={(e) => setUnitId(e.target.value)}
-          >
-            {units.data?.map((u) => (
-              <option key={u.id} value={u.id}>{u.code}</option>
-            ))}
-          </select>
-        </div>
-        <Button type="submit" disabled={create.isPending || !units.data?.length}>Create</Button>
-      </form>
-      {problem && <p className="text-sm text-destructive">{problem.message}</p>}
-
-      {products.isPending && <p>Loading…</p>}
-      {products.error && <p className="text-destructive">{products.error.message}</p>}
-      {products.data && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>SKU</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Unit</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {products.data.map((p) => (
-              <TableRow key={p.id} className={p.active ? '' : 'text-muted-foreground'}>
-                <TableCell className="font-mono">{p.sku}</TableCell>
-                <TableCell>{p.name}</TableCell>
-                <TableCell>{p.unit_code}</TableCell>
-                <TableCell>{p.active ? 'Active' : 'Inactive'}</TableCell>
-                <TableCell>
-                  <Button variant="outline" size="sm" onClick={() => toggle.mutate(p)}>
-                    {p.active ? 'Deactivate' : 'Activate'}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      </FormDialog>
     </div>
   )
 }

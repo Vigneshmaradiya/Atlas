@@ -1,113 +1,67 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
+import type { components } from '@/api/schema'
+import { SearchField } from '@/components/controls'
+import { DataGrid } from '@/components/data-grid/DataGrid'
+import type { GridColumn } from '@/components/data-grid/types'
+import { Field, FormDialog } from '@/components/form'
+import { ActiveBadge, EmptyState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useMe } from '@/shell/me'
+
+type Supplier = components['schemas']['Supplier']
 
 export default function Suppliers() {
   const qc = useQueryClient()
-  const [code, setCode] = useState('')
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
+  const { can } = useMe()
+  const canWrite = can('supplier.write')
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState({ code: '', name: '', email: '', phone: '' })
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
 
-  const suppliers = useQuery({
-    queryKey: ['suppliers'],
-    queryFn: async () => {
-      return ok(api.GET('/suppliers'))
-    },
-  })
+  const suppliers = useQuery({ queryKey: ['suppliers'], queryFn: () => ok(api.GET('/suppliers')) })
   const refresh = () => qc.invalidateQueries({ queryKey: ['suppliers'] })
-
   const create = useMutation({
-    mutationFn: async () => {
-      await done(api.POST('/suppliers', {
-        body: { code, name, email: email || null, phone: phone || null },
-      }))
-    },
-    onSuccess: () => {
-      setCode('')
-      setName('')
-      setEmail('')
-      setPhone('')
-      return refresh()
-    },
+    mutationFn: () => done(api.POST('/suppliers', { body: { code: form.code, name: form.name, email: form.email || null, phone: form.phone || null } })),
+    onSuccess: () => { toast.success(`${form.name} added`); setOpen(false); setForm({ code: '', name: '', email: '', phone: '' }); return refresh() },
   })
   const toggle = useMutation({
-    mutationFn: async (s: { id: string; active: boolean }) => {
-      await done(api.PATCH('/suppliers/{id}', {
-        params: { path: { id: s.id } },
-        body: { active: !s.active },
-      }))
-    },
-    onSuccess: refresh,
+    mutationFn: (s: Supplier) => done(api.PATCH('/suppliers/{id}', { params: { path: { id: s.id } }, body: { active: !s.active } })),
+    onSuccess: (_, s) => { toast.success(`${s.name} ${s.active ? 'deactivated' : 'activated'}`); return refresh() },
+    onError: (e) => toast.error(e.message),
   })
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    create.mutate()
-  }
-  const problem = create.error ?? toggle.error
+  const columns = useMemo<GridColumn<Supplier>[]>(() => [
+    { id: 'code', header: 'Code', kind: 'mono', sortable: true, value: (s) => s.code },
+    { id: 'name', header: 'Name', sortable: true, value: (s) => s.name, render: (s) => <span className="font-medium">{s.name}</span> },
+    { id: 'email', header: 'Email', value: (s) => s.email },
+    { id: 'phone', header: 'Phone', value: (s) => s.phone },
+    { id: 'status', header: 'Status', sortable: true, value: (s) => (s.active ? 'Active' : 'Inactive'), render: (s) => <ActiveBadge active={s.active} /> },
+    ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (s: Supplier) => (
+      <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(s)}>{s.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Supplier>] : []),
+  ], [canWrite, toggle])
+  const shown = suppliers.data?.filter((s) => `${s.code} ${s.name} ${s.email ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">Suppliers</h1>
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="scode">Code</Label>
-          <Input id="scode" value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} required />
+      <PageHeader title="Suppliers" description="Who you buy from. Deactivate a supplier to stop new orders without losing history."
+        actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add supplier</Button>} />
+      <DataGrid caption="Suppliers" columns={columns} rows={shown} getRowId={(s) => s.id} loading={suppliers.isFetching} error={suppliers.error} onRetry={() => suppliers.refetch()}
+        empty={<EmptyState title="No suppliers yet" hint={canWrite ? 'Add the first one to start raising purchase orders.' : undefined} />}
+        toolbar={<SearchField label="Search suppliers" placeholder="Search code, name or email" value={q} onSearch={setQ} />} />
+      <FormDialog title="Add supplier" open={open} onOpenChange={setOpen} onSubmit={() => create.mutate()} pending={create.isPending} error={create.error} submitLabel="Add supplier">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Code" htmlFor="s-code" hint="Short and unique, such as STEELCO"><Input id="s-code" value={form.code} onChange={set('code')} maxLength={20} required /></Field>
+          <Field label="Name" htmlFor="s-name"><Input id="s-name" value={form.name} onChange={set('name')} maxLength={200} required /></Field>
+          <Field label="Email" htmlFor="s-email"><Input id="s-email" type="email" value={form.email} onChange={set('email')} /></Field>
+          <Field label="Phone" htmlFor="s-phone"><Input id="s-phone" value={form.phone} onChange={set('phone')} maxLength={30} /></Field>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="sname">Name</Label>
-          <Input id="sname" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="semail">Email</Label>
-          <Input id="semail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="sphone">Phone</Label>
-          <Input id="sphone" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={30} />
-        </div>
-        <Button type="submit" disabled={create.isPending}>Create</Button>
-      </form>
-      {problem && <p className="text-sm text-destructive">{problem.message}</p>}
-
-      {suppliers.isPending && <p>Loading…</p>}
-      {suppliers.error && <p className="text-destructive">{suppliers.error.message}</p>}
-      {suppliers.data && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Code</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {suppliers.data.map((s) => (
-              <TableRow key={s.id} className={s.active ? '' : 'text-muted-foreground'}>
-                <TableCell className="font-mono">{s.code}</TableCell>
-                <TableCell>{s.name}</TableCell>
-                <TableCell>{s.email}</TableCell>
-                <TableCell>{s.phone}</TableCell>
-                <TableCell>{s.active ? 'Active' : 'Inactive'}</TableCell>
-                <TableCell>
-                  <Button variant="outline" size="sm" onClick={() => toggle.mutate(s)}>
-                    {s.active ? 'Deactivate' : 'Activate'}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      </FormDialog>
     </div>
   )
 }

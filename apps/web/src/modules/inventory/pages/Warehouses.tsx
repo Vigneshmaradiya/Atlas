@@ -1,119 +1,66 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
+import type { components } from '@/api/schema'
+import { OptionSelect, SearchField } from '@/components/controls'
+import { DataGrid } from '@/components/data-grid/DataGrid'
+import type { GridColumn } from '@/components/data-grid/types'
+import { Field, FormDialog } from '@/components/form'
+import { ActiveBadge, EmptyState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useMe } from '@/shell/me'
+
+type Warehouse = components['schemas']['Warehouse']
 
 export default function Warehouses() {
   const qc = useQueryClient()
-  const [code, setCode] = useState('')
-  const [name, setName] = useState('')
-  const [companyId, setCompanyId] = useState('')
+  const { can } = useMe()
+  const canWrite = can('warehouse.write')
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState({ code: '', name: '', companyId: '' })
 
-  const companies = useQuery({
-    queryKey: ['companies'],
-    queryFn: async () => {
-      return ok(api.GET('/companies'))
-    },
-  })
-  const warehouses = useQuery({
-    queryKey: ['warehouses'],
-    queryFn: async () => {
-      return ok(api.GET('/warehouses'))
-    },
-  })
+  const companies = useQuery({ queryKey: ['companies'], queryFn: () => ok(api.GET('/companies')), enabled: canWrite })
+  const warehouses = useQuery({ queryKey: ['warehouses'], queryFn: () => ok(api.GET('/warehouses')) })
   const refresh = () => qc.invalidateQueries({ queryKey: ['warehouses'] })
-
+  const companyOptions = (companies.data ?? []).map((c) => ({ value: c.id, label: c.name }))
   const create = useMutation({
-    mutationFn: async () => {
-      await done(api.POST('/warehouses', {
-        body: { code, name, company_id: companyId || companies.data?.[0]?.id || '' },
-      }))
-    },
-    onSuccess: () => {
-      setCode('')
-      setName('')
-      return refresh()
-    },
+    mutationFn: () => done(api.POST('/warehouses', { body: { code: form.code, name: form.name, company_id: form.companyId || companyOptions[0]?.value || '' } })),
+    onSuccess: () => { toast.success(`${form.name} added`); setOpen(false); setForm({ code: '', name: '', companyId: '' }); return refresh() },
   })
   const toggle = useMutation({
-    mutationFn: async (w: { id: string; active: boolean }) => {
-      await done(api.PATCH('/warehouses/{id}', {
-        params: { path: { id: w.id } },
-        body: { active: !w.active },
-      }))
-    },
-    onSuccess: refresh,
+    mutationFn: (w: Warehouse) => done(api.PATCH('/warehouses/{id}', { params: { path: { id: w.id } }, body: { active: !w.active } })),
+    onSuccess: (_, w) => { toast.success(`${w.name} ${w.active ? 'deactivated' : 'activated'}`); return refresh() },
+    onError: (e) => toast.error(e.message),
   })
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    create.mutate()
-  }
-  const problem = create.error ?? toggle.error
+  const columns = useMemo<GridColumn<Warehouse>[]>(() => [
+    { id: 'code', header: 'Code', kind: 'mono', sortable: true, value: (w) => w.code },
+    { id: 'name', header: 'Name', sortable: true, value: (w) => w.name, render: (w) => <span className="font-medium">{w.name}</span> },
+    { id: 'company', header: 'Company', sortable: true, value: (w) => w.company_name },
+    { id: 'status', header: 'Status', sortable: true, value: (w) => (w.active ? 'Active' : 'Inactive'), render: (w) => <ActiveBadge active={w.active} /> },
+    ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (w: Warehouse) => (
+      <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(w)}>{w.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Warehouse>] : []),
+  ], [canWrite, toggle])
+  const shown = warehouses.data?.filter((w) => `${w.code} ${w.name} ${w.company_name}`.toLowerCase().includes(q.trim().toLowerCase()))
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">Warehouses</h1>
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="wcode">Code</Label>
-          <Input id="wcode" value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} required />
+      <PageHeader title="Warehouses" description="Where stock is held. Goods are received into a warehouse of the company that ordered them."
+        actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add warehouse</Button>} />
+      <DataGrid caption="Warehouses" columns={columns} rows={shown} getRowId={(w) => w.id} loading={warehouses.isFetching} error={warehouses.error} onRetry={() => warehouses.refetch()}
+        empty={<EmptyState title="No warehouses yet" hint={canWrite ? 'Add one before receiving goods.' : undefined} />}
+        toolbar={<SearchField label="Search warehouses" placeholder="Search code, name or company" value={q} onSearch={setQ} />} />
+      <FormDialog title="Add warehouse" open={open} onOpenChange={setOpen} onSubmit={() => create.mutate()} pending={create.isPending} error={create.error} submitLabel="Add warehouse" disabled={!companyOptions.length}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Code" htmlFor="w-code"><Input id="w-code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} maxLength={20} required /></Field>
+          <Field label="Company"><OptionSelect label="Company" className="w-full" value={form.companyId || companyOptions[0]?.value || ''} onChange={(v) => setForm({ ...form, companyId: v })} options={companyOptions} /></Field>
+          <div className="sm:col-span-2"><Field label="Name" htmlFor="w-name"><Input id="w-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={200} required /></Field></div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="wname">Name</Label>
-          <Input id="wname" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="wco">Company</Label>
-          <select
-            id="wco"
-            className="h-8 rounded-lg border bg-transparent px-2.5 text-sm"
-            value={companyId || companies.data?.[0]?.id || ''}
-            onChange={(e) => setCompanyId(e.target.value)}
-          >
-            {companies.data?.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-        </div>
-        <Button type="submit" disabled={create.isPending || !companies.data?.length}>Create</Button>
-      </form>
-      {problem && <p className="text-sm text-destructive">{problem.message}</p>}
-
-      {warehouses.isPending && <p>Loading…</p>}
-      {warehouses.error && <p className="text-destructive">{warehouses.error.message}</p>}
-      {warehouses.data && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Code</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Company</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {warehouses.data.map((w) => (
-              <TableRow key={w.id} className={w.active ? '' : 'text-muted-foreground'}>
-                <TableCell className="font-mono">{w.code}</TableCell>
-                <TableCell>{w.name}</TableCell>
-                <TableCell>{w.company_name}</TableCell>
-                <TableCell>{w.active ? 'Active' : 'Inactive'}</TableCell>
-                <TableCell>
-                  <Button variant="outline" size="sm" onClick={() => toggle.mutate(w)}>
-                    {w.active ? 'Deactivate' : 'Activate'}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      </FormDialog>
     </div>
   )
 }

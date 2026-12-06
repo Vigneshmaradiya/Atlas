@@ -97,3 +97,8 @@ export function StatusBadge({ status }: { status: string }) {
   const s = STATUS[status as keyof typeof STATUS] ?? { label: status.replace('_', ' '), variant: 'neutral' as const }
   return <Badge variant={s.variant}>{s.label}</Badge>
 }
+
+/** Active or inactive master data, as a labelled pill. */
+export function ActiveBadge({ active }: { active: boolean }) {
+  return <Badge variant={active ? 'success' : 'neutral'}>{active ? 'Active' : 'Inactive'}</Badge>
+}
