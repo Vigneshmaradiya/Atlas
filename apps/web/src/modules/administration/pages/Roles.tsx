@@ -33,7 +33,7 @@ function PermissionPicker({ catalogue, held, value, onChange }: { catalogue: str
   return (
     <fieldset className="space-y-3">
       <legend className="mb-1 text-sm font-medium">Permissions</legend>
-      <div className="grid max-h-80 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+      <div className="grid max-h-[50vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
         {groups.map(([group, codes]) => (
           <div key={group} className="rounded-md border p-3">
             <div className="mb-2 text-sm font-medium">{pretty(group)}</div>
@@ -78,7 +78,7 @@ export default function Roles() {
 
   const columns = useMemo<GridColumn<Role>[]>(() => [
     { id: 'name', header: 'Role', sortable: true, value: (r) => r.name, render: (r) => (
-      <span className="flex items-center gap-2 font-medium">{r.name}{r.standard && <Badge variant="neutral">Built in</Badge>}</span>) },
+      <span className="flex items-center gap-2 font-medium first-letter:uppercase">{r.name}{r.standard && <Badge variant="neutral">Built in</Badge>}</span>) },
     { id: 'count', header: 'Permissions', kind: 'number', sortable: true, value: (r) => r.permissions.length },
     { id: 'summary', header: 'Covers', value: (r) => [...new Set(r.permissions.map((p) => pretty(p.split('.')[0])))].join(', ') },
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (r: Role) => (
