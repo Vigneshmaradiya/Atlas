@@ -385,3 +385,76 @@ async fn reactivating_restores_the_user(pool: PgPool) {
             .unwrap();
     assert_eq!(acts, ["user.activated", "user.created", "user.deactivated"]);
 }
+
+async fn switch(pool: &PgPool, w: &World, id: &str, on: bool) -> Result<Vec<ModuleRow>, ApiError> {
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    let out = set_module(&mut tx, &actor(w.admin), id, on).await;
+    if out.is_ok() {
+        tx.commit().await.unwrap();
+    }
+    out
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn switching_a_module_off_removes_its_permissions_and_on_restores_them(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let other = world(&pool, "B").await;
+    assert!(w.admin_perms.contains("module.write"));
+    let perms = |t: Uuid, u: Uuid| {
+        let pool = pool.clone();
+        async move { atlas_identity::permissions(&pool, t, u).await.unwrap() }
+    };
+    assert!(perms(w.tenant, w.admin)
+        .await
+        .contains("purchase_order.read"));
+
+    // Procurement depends on inventory, so inventory cannot go first.
+    assert!(matches!(
+        switch(&pool, &w, "inventory", false).await,
+        Err(ApiError::Conflict(_))
+    ));
+    switch(&pool, &w, "procurement", false).await.unwrap();
+    let off = perms(w.tenant, w.admin).await;
+    assert!(!off.contains("purchase_order.read") && !off.contains("goods_receipt.write"));
+    assert!(off.contains("stock.read") && off.contains("user.write"));
+    // Another organisation is unaffected.
+    assert!(perms(other.tenant, other.admin)
+        .await
+        .contains("purchase_order.read"));
+
+    // Procurement cannot come back while inventory is off.
+    switch(&pool, &w, "inventory", false).await.unwrap();
+    assert!(matches!(
+        switch(&pool, &w, "procurement", true).await,
+        Err(ApiError::Conflict(_))
+    ));
+    switch(&pool, &w, "inventory", true).await.unwrap();
+    switch(&pool, &w, "procurement", true).await.unwrap();
+    assert!(perms(w.tenant, w.admin)
+        .await
+        .contains("purchase_order.read"));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn core_and_unknown_modules_are_refused_and_changes_are_audited(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    assert!(matches!(
+        switch(&pool, &w, "administration", false).await,
+        Err(ApiError::Conflict(_))
+    ));
+    assert!(matches!(
+        switch(&pool, &w, "nope", false).await,
+        Err(ApiError::NotFound(_))
+    ));
+    switch(&pool, &w, "procurement", false).await.unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let rows = list_modules(&mut tx).await.unwrap();
+    assert!(!rows.iter().find(|m| m.id == "procurement").unwrap().enabled);
+    assert!(rows.iter().find(|m| m.id == "inventory").unwrap().enabled);
+    let audited: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM audit_logs WHERE action = 'module.disabled'")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+    assert_eq!(audited, 1);
+}

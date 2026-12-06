@@ -30,6 +30,7 @@ dependencies = [
  "atlas-audit",
  "atlas-database",
  "atlas-errors",
+ "atlas-identity",
  "chrono",
  "serde",
  "serde_json",

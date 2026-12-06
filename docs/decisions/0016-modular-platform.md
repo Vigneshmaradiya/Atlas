@@ -51,3 +51,11 @@ discipline that modules only talk through the shell and the API.
 
 A module needs to be built and deployed by a different team on its own schedule (then consider module federation or separate
 deployables behind the same launchpad), or a public SEO-relevant site is added (build that separately).
+
+## Amendment: enabling modules (step 3)
+
+- Modules are listed in code (`atlas_identity::MODULES`) with an id, whether they are core, what they require and which permission prefixes they own. The ids match the web manifests.
+- Core modules (administration, master data) are always on, so nobody can switch off the page that switches modules back on. Procurement requires inventory because receiving posts stock; the API refuses to break a dependency.
+- `tenant_modules` stores only what an organisation changed. A missing row means on, so new tenants and new modules start enabled with no seeding step.
+- Enforcement is one place: when a request's permissions are loaded, permissions owned by a switched-off module are dropped. Every handler check then refuses with 403, with no per-handler code. `/me` lists the enabled modules so the web app can hide routes and navigation. Data is kept when a module is switched off.
+- Switching needs `module.write` (administrators). Changes take the per-tenant advisory lock and write an audit entry in the same transaction.

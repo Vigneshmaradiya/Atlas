@@ -279,6 +279,137 @@
         ]
       }
     },
+    "/modules": {
+      "get": {
+        "tags": [
+          "modules"
+        ],
+        "summary": "Every business module and whether this organisation has it on. Needs `module.write`.",
+        "operationId": "list_modules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModuleRow"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/modules/{id}": {
+      "put": {
+        "tags": [
+          "modules"
+        ],
+        "summary": "Switches a module on or off for the whole organisation. Switching one off removes its permissions from every user\nat once; data is kept. 409 for a core module or a broken dependency, 404 for an unknown module. Needs `module.write`.",
+        "operationId": "set_module",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Module id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModuleRow"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/products": {
       "get": {
         "tags": [
@@ -2833,7 +2964,8 @@
           "tenant_id",
           "tenant_name",
           "roles",
-          "permissions"
+          "permissions",
+          "modules"
         ],
         "properties": {
           "display_name": {
@@ -2847,6 +2979,13 @@
               "string",
               "null"
             ]
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ids of the business modules this organisation has on. For showing or hiding screens only."
           },
           "permissions": {
             "type": "array",
@@ -2872,6 +3011,50 @@
           "user_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "ModuleInput": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ModuleRow": {
+        "type": "object",
+        "description": "A business module and whether this organisation has it on.",
+        "required": [
+          "id",
+          "label",
+          "enabled",
+          "switchable",
+          "requires"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "requires": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Modules that must be on for this one to work."
+          },
+          "switchable": {
+            "type": "boolean",
+            "description": "False for core modules, which are always on."
           }
         }
       },

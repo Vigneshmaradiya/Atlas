@@ -42,5 +42,13 @@ pub async fn permissions(
     .bind(user_id)
     .fetch_all(&mut *tx)
     .await?;
-    Ok(codes.into_iter().collect())
+    // A module the organisation has switched off takes its permissions away, so every handler check refuses it.
+    let off: Vec<String> =
+        sqlx::query_scalar("SELECT module_id FROM tenant_modules WHERE NOT enabled")
+            .fetch_all(&mut *tx)
+            .await?;
+    Ok(codes
+        .into_iter()
+        .filter(|c| !crate::modules::is_switched_off(c, &off))
+        .collect())
 }

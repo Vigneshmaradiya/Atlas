@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 atlas-audit = { version = "0.1.0", path = "../../platform/audit" }
+atlas-identity = { version = "0.1.0", path = "../../platform/identity" }
 atlas-errors = { version = "0.1.0", path = "../../platform/errors" }
 chrono = { version = "0.4.45", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive"] }

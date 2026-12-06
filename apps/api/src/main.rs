@@ -2,6 +2,7 @@ mod auth;
 mod extract;
 mod inventory;
 mod master_data;
+mod modules;
 mod organisation;
 mod procurement;
 mod system;
@@ -60,6 +61,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
+        modules::list, modules::set,
         users::list, users::list_roles, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
         organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
@@ -69,7 +71,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         master_data::list_products, master_data::create_product, master_data::update_product
     ),
     components(schemas(
-        system::Me, atlas_administration::UserRow, atlas_administration::RoleRow, atlas_administration::NewUser,
+        system::Me, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::RoleRow, atlas_administration::NewUser,
         users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, system::ErrorBody, system::ErrorDetail,
         atlas_organisation::Company, atlas_organisation::NewCompany, atlas_organisation::Warehouse,
         atlas_organisation::NewWarehouse, atlas_organisation::WarehousePatch,
@@ -115,6 +117,8 @@ fn app(state: AppState) -> Router {
             .route("/me", get(system::me))
             .route("/users", get(users::list).post(users::create))
             .route("/roles", get(users::list_roles))
+            .route("/modules", get(modules::list))
+            .route("/modules/{id}", put(modules::set))
             .route("/users/{id}/roles", put(users::set_roles))
             .route("/users/{id}/active", post(users::set_active))
             .route("/users/{id}/reset-password", post(users::reset_password))

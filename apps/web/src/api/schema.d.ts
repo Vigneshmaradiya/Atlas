@@ -78,6 +78,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every business module and whether this organisation has it on. Needs `module.write`. */
+        get: operations["list_modules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switches a module on or off for the whole organisation. Switching one off removes its permissions from every user
+         *     at once; data is kept. 409 for a core module or a broken dependency, 404 for an unknown module. Needs `module.write`.
+         */
+        put: operations["set_module"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products": {
         parameters: {
             query?: never;
@@ -610,6 +647,8 @@ export interface components {
         Me: {
             display_name?: string | null;
             email?: string | null;
+            /** @description Ids of the business modules this organisation has on. For showing or hiding screens only. */
+            modules: string[];
             /** @description What this user may do, sorted. For showing or hiding controls only: the API enforces every permission itself. */
             permissions: string[];
             /** @description The caller's role names, sorted. */
@@ -619,6 +658,19 @@ export interface components {
             tenant_name: string;
             /** Format: uuid */
             user_id: string;
+        };
+        ModuleInput: {
+            enabled: boolean;
+        };
+        /** @description A business module and whether this organisation has it on. */
+        ModuleRow: {
+            enabled: boolean;
+            id: string;
+            label: string;
+            /** @description Modules that must be on for this one to work. */
+            requires: string[];
+            /** @description False for core modules, which are always on. */
+            switchable: boolean;
         };
         Movement: {
             /** Format: uuid */
@@ -1161,6 +1213,99 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_modules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleRow"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_module: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Module id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleRow"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

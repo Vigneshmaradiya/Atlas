@@ -16,6 +16,8 @@ pub struct Me {
     pub roles: Vec<String>,
     /// What this user may do, sorted. For showing or hiding controls only: the API enforces every permission itself.
     pub permissions: Vec<String>,
+    /// Ids of the business modules this organisation has on. For showing or hiding screens only.
+    pub modules: Vec<String>,
 }
 
 /// The authenticated caller, their tenant and their permissions.
@@ -28,6 +30,12 @@ pub async fn me(State(s): State<AppState>, user: AuthUser) -> Result<Json<Me>, A
         .fetch_one(&mut *tx)
         .await?;
     let me = atlas_administration::get_user(&mut tx, user.user_id).await?;
+    let modules = atlas_administration::list_modules(&mut tx)
+        .await?
+        .into_iter()
+        .filter(|m| m.enabled)
+        .map(|m| m.id)
+        .collect();
     let mut permissions: Vec<String> = user.permissions.iter().cloned().collect();
     permissions.sort();
     Ok(Json(Me {
@@ -38,6 +46,7 @@ pub async fn me(State(s): State<AppState>, user: AuthUser) -> Result<Json<Me>, A
         display_name: me.display_name,
         roles: me.roles,
         permissions,
+        modules,
     }))
 }
 

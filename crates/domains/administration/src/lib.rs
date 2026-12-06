@@ -319,3 +319,93 @@ async fn audit(
     .await?;
     Ok(())
 }
+
+/// A business module and whether this organisation has it on.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ModuleRow {
+    pub id: String,
+    pub label: String,
+    pub enabled: bool,
+    /// False for core modules, which are always on.
+    pub switchable: bool,
+    /// Modules that must be on for this one to work.
+    pub requires: Vec<String>,
+}
+
+/// Every module with this tenant's setting (on unless switched off).
+pub async fn list_modules(c: &mut PgConnection) -> Result<Vec<ModuleRow>, ApiError> {
+    let off: Vec<String> =
+        sqlx::query_scalar("SELECT module_id FROM tenant_modules WHERE NOT enabled")
+            .fetch_all(c)
+            .await?;
+    Ok(atlas_identity::MODULES
+        .iter()
+        .map(|m| ModuleRow {
+            id: m.id.into(),
+            label: m.label.into(),
+            enabled: !off.iter().any(|o| o == m.id),
+            switchable: !m.core,
+            requires: m.requires.iter().map(|r| r.to_string()).collect(),
+        })
+        .collect())
+}
+
+/// Switches a module on or off. Core modules cannot be switched; a module cannot be turned on while one it needs is off,
+/// or off while another one that is on needs it.
+pub async fn set_module(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    module_id: &str,
+    enabled: bool,
+) -> Result<Vec<ModuleRow>, ApiError> {
+    let module = atlas_identity::module(module_id).ok_or(ApiError::NotFound("module"))?;
+    if module.core {
+        return Err(ApiError::Conflict(format!("{} is always on", module.label)));
+    }
+    lock_tenant(&mut *c).await?;
+    let current = list_modules(&mut *c).await?;
+    let on = |id: &str| current.iter().any(|m| m.id == id && m.enabled);
+    if enabled {
+        if let Some(missing) = module.requires.iter().find(|r| !on(r)) {
+            return Err(ApiError::Conflict(format!(
+                "turn on {} first; {} needs it",
+                atlas_identity::module(missing).map_or(*missing, |m| m.label),
+                module.label
+            )));
+        }
+    } else if let Some(user) = current
+        .iter()
+        .find(|m| m.enabled && m.requires.iter().any(|r| r == module_id))
+    {
+        return Err(ApiError::Conflict(format!(
+            "turn off {} first; it needs {}",
+            user.label, module.label
+        )));
+    }
+    sqlx::query(
+        "INSERT INTO tenant_modules (tenant_id, module_id, enabled)
+         VALUES (current_setting('app.tenant_id')::uuid, $1, $2)
+         ON CONFLICT (tenant_id, module_id) DO UPDATE SET enabled = $2, updated_at = now()",
+    )
+    .bind(module_id)
+    .bind(enabled)
+    .execute(&mut *c)
+    .await?;
+    record(
+        &mut *c,
+        Entry {
+            actor: Some(actor.user_id),
+            action: if enabled {
+                "module.enabled"
+            } else {
+                "module.disabled"
+            },
+            entity_type: "module",
+            entity_id: None,
+            request_id: Some(actor.request_id),
+            metadata: serde_json::json!({ "module": module_id }),
+        },
+    )
+    .await?;
+    list_modules(c).await
+}
