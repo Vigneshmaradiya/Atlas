@@ -1,0 +1,22 @@
+name: Dependency licences
+
+# Rust dependencies must use a licence listed in deny.toml (compatible with Apache-2.0, see ADR 0010).
+on:
+  pull_request:
+    paths: ["Cargo.lock", "Cargo.toml", "**/Cargo.toml", "deny.toml"]
+  push:
+    branches: [main]
+    paths: ["Cargo.lock", "Cargo.toml", "**/Cargo.toml", "deny.toml"]
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-deny:
+    name: Dependency licences
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+        with:
+          command: check licenses bans sources

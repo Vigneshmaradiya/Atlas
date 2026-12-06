@@ -24,6 +24,7 @@ AGPL-3.0 would have restricted hosted forks, at the cost of enterprise adoption 
 
 - Changing the licence later needs agreement from every contributor (or their code removed), so this is hard to undo.
   That is a reason to decide now, and a reason the DCO (not a CLA) is the honest choice.
-- Dependencies' licences must be compatible with Apache-2.0 (no GPL/AGPL runtime dependencies). A licence check in CI
-  (`cargo deny`, `license-checker`) is not set up yet.
+- Dependencies' licences must be compatible with Apache-2.0 (no GPL/AGPL runtime dependencies). Rust dependencies are checked in CI by
+  `cargo deny` (`deny.toml`, workflow `licenses.yml`, runs when manifests or the lockfile change). npm dependencies are
+  not checked yet.
 - Files carry no per-file headers; `LICENSE` and `NOTICE` at the root cover the repository.
