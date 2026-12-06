@@ -1,14 +1,20 @@
-import type { FormEvent, ReactNode } from 'react'
+import { Children, cloneElement, createContext, isValidElement, useContext, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 
-/** A label above a control, with an optional hint below. One spacing everywhere. */
+/** Messages for the controls of the enclosing FormDialog that failed their native checks, keyed by control id. */
+const FieldErrors = createContext<Record<string, string>>({})
+
+/** A label above a control, with an optional hint below. One spacing everywhere. A failed check shows under the control. */
 export function Field({ label, htmlFor, hint, children }: { label: string; htmlFor?: string; hint?: ReactNode; children: ReactNode }) {
+  const error = useContext(FieldErrors)[htmlFor ?? '']
+  const only = Children.count(children) === 1 && isValidElement(children) ? (children as ReactElement<Record<string, unknown>>) : null
   return (
     <div className="space-y-1.5">
       <Label htmlFor={htmlFor}>{label}</Label>
-      {children}
+      {error && only ? cloneElement(only, { 'aria-invalid': true, 'aria-describedby': `${htmlFor}-error` }) : children}
+      {error && <p id={`${htmlFor}-error`} className="text-xs text-destructive">{error}</p>}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   )
@@ -29,16 +35,25 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
   wide?: boolean
   children: ReactNode
 }) {
-  const submit = (e: FormEvent) => { e.preventDefault(); onSubmit() }
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  // Checks the browser's own rules (required, email, length) ourselves, so the message sits under the field in our style.
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const bad = Array.from(e.currentTarget.elements).filter((el): el is HTMLInputElement => 'validity' in el && 'id' in el && !(el as HTMLInputElement).validity.valid && !!(el as HTMLInputElement).id)
+    setErrors(Object.fromEntries(bad.map((el) => [el.id, el.validationMessage])))
+    if (bad.length) bad[0].focus()
+    else onSubmit()
+  }
+  const clear = (e: FormEvent) => { const id = (e.target as HTMLElement).id; if (id && errors[id]) setErrors((prev) => { const next = { ...prev }; delete next[id]; return next }) }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={wide ? "sm:max-w-3xl" : "sm:max-w-xl"}>
-        <form onSubmit={submit} className="space-y-4">
+        <form noValidate onSubmit={submit} onInput={clear} className="space-y-4">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
-          <div className="space-y-4">{children}</div>
+          <FieldErrors.Provider value={errors}><div className="space-y-4">{children}</div></FieldErrors.Provider>
           {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
