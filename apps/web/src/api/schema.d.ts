@@ -22,6 +22,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/goods-receipts/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverses a whole goods receipt: counter-movements take its stock back out (the original movements
+         *     stay in the ledger), and the order's received quantities and status go back. 409 if the stock has
+         *     already left the warehouse or the receipt was already reversed. Needs `goods_receipt.reverse` and an
+         *     `Idempotency-Key` header, which works like it does when receiving.
+         */
+        post: operations["reverse_receipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -573,6 +595,12 @@ export interface components {
             received_at: string;
             /** Format: uuid */
             received_by: string;
+            reversal_reason?: string | null;
+            /**
+             * Format: date-time
+             * @description Set once the receipt has been reversed; its stock was taken back by counter-movements.
+             */
+            reversed_at?: string | null;
             warehouse_code: string;
             /** Format: uuid */
             warehouse_id: string;
@@ -605,6 +633,11 @@ export interface components {
              * @example 60
              */
             quantity: string;
+        };
+        /** @description Why a goods receipt is being reversed. */
+        ReverseInput: {
+            /** @description 1-500 characters, kept with the reversal for the audit trail. */
+            reason: string;
         };
         Summary: {
             currency: string;
@@ -755,6 +788,85 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reverse_receipt: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 1-64 characters: letters, digits, _ . : - */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Goods receipt id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseInput"];
+            };
+        };
+        responses: {
+            /** @description The same request was already done */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceipt"];
+                };
+            };
+            /** @description Reversed */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoodsReceipt"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

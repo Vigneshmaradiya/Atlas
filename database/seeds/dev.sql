@@ -76,3 +76,8 @@ SELECT u.tenant_id, p.sku, p.name, u.id
 FROM units_of_measure u, (VALUES ('NUT-M8', 'M8 nut'), ('WASHER-8', 'M8 washer')) AS p(sku, name)
 WHERE u.code = 'KG' AND u.tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'
 ON CONFLICT DO NOTHING;
+
+-- Reversing goods receipts (migration 0012): admins only.
+INSERT INTO role_permissions (tenant_id, role_id, permission_code)
+SELECT r.tenant_id, r.id, 'goods_receipt.reverse' FROM roles r WHERE r.name = 'admin'
+ON CONFLICT DO NOTHING;

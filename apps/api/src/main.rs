@@ -56,7 +56,7 @@ async fn request_id(req: Request, next: Next) -> Response {
     info(title = "Atlas ERP API", version = "0.1.0"),
     paths(
         procurement::list, procurement::get, procurement::create, procurement::update,
-        procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive,
+        procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements,
         system::health, system::me,
         organisation::list_companies, organisation::create_company,
@@ -71,7 +71,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_organisation::Company, atlas_organisation::NewCompany, atlas_organisation::Warehouse,
         atlas_organisation::NewWarehouse, atlas_organisation::WarehousePatch,
         atlas_procurement::PurchaseOrder, atlas_procurement::PurchaseOrderInput, atlas_procurement::NewLine,
-        atlas_procurement::GoodsReceipt, atlas_procurement::ReceiptInput, atlas_procurement::ReceiptLineInput,
+        procurement::ReverseInput, atlas_procurement::GoodsReceipt, atlas_procurement::ReceiptInput, atlas_procurement::ReceiptLineInput,
         atlas_procurement::ReceiptHeader, atlas_procurement::ReceiptLine,
         atlas_inventory::Balance, atlas_inventory::Movement, atlas_inventory::MovementPage,
         atlas_procurement::Summary, atlas_procurement::SummaryPage,
@@ -136,6 +136,10 @@ fn app(state: AppState) -> Router {
             .route(
                 "/purchase-orders/{id}/receipts",
                 get(procurement::list_receipts).post(procurement::receive),
+            )
+            .route(
+                "/goods-receipts/{id}/reverse",
+                post(procurement::reverse_receipt),
             )
             .route("/stock/balances", get(inventory::balances))
             .route("/stock/movements", get(inventory::movements))

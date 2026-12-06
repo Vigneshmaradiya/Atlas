@@ -115,6 +115,118 @@
         ]
       }
     },
+    "/goods-receipts/{id}/reverse": {
+      "post": {
+        "tags": [
+          "procurement"
+        ],
+        "summary": "Reverses a whole goods receipt: counter-movements take its stock back out (the original movements\nstay in the ledger), and the order's received quantities and status go back. 409 if the stock has\nalready left the warehouse or the receipt was already reversed. Needs `goods_receipt.reverse` and an\n`Idempotency-Key` header, which works like it does when receiving.",
+        "operationId": "reverse_receipt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Goods receipt id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "1-64 characters: letters, digits, _ . : -",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The same request was already done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoodsReceipt"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Reversed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoodsReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -2464,6 +2576,20 @@
             "type": "string",
             "format": "uuid"
           },
+          "reversal_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reversed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Set once the receipt has been reversed; its stock was taken back by counter-movements."
+          },
           "warehouse_code": {
             "type": "string"
           },
@@ -2553,6 +2679,19 @@
             "type": "string",
             "description": "Greater than 0, at most 4 decimals, in the product's unit (see the order line's `base_unit_code`).",
             "example": "60"
+          }
+        }
+      },
+      "ReverseInput": {
+        "type": "object",
+        "description": "Why a goods receipt is being reversed.",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "1-500 characters, kept with the reversal for the audit trail."
           }
         }
       },

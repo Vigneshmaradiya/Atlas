@@ -70,6 +70,22 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   await expect(carol.getByRole('cell', { name: '+2.5000 KG' }).first()).toBeVisible()
   await expect(carol.getByRole('cell', { name: '+1.5000 KG' }).first()).toBeVisible()
 
+  // The second delivery was a mistake: reverse it. The order goes back to partially received and the
+  // ledger gains counter-movements (the original rows stay).
+  await carol.getByRole('link', { name: 'Purchase orders' }).click()
+  await carol.getByLabel('Search purchase orders').fill(number)
+  await carol.getByRole('link', { name: number }).click()
+  await carol.getByRole('button', { name: 'Reverse' }).first().click() // newest receipt first
+  await carol.getByLabel('Reversal reason').fill('wrong truck')
+  await carol.getByRole('button', { name: 'Confirm reversal' }).click()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`) })).toBeVisible()
+  await expect(carol.getByText('Reversed: wrong truck')).toBeVisible()
+  await expect(carol.getByRole('button', { name: 'Reverse' })).toHaveCount(1) // only the first receipt is left
+  await carol.getByRole('link', { name: 'Stock' }).click()
+  await expect(carol.getByRole('cell', { name: '-2.0000 KG' }).first()).toBeVisible()
+  await expect(carol.getByRole('cell', { name: '-2.5000 KG' }).first()).toBeVisible()
+  await expect(carol.getByRole('cell', { name: /reversal/ }).first()).toBeVisible()
+
   await alice.context().close()
   await carol.context().close()
 })

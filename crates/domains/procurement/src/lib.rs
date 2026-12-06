@@ -681,6 +681,9 @@ pub struct ReceiptHeader {
     pub notes: Option<String>,
     pub received_by: Uuid,
     pub received_at: chrono::DateTime<chrono::Utc>,
+    /// Set once the receipt has been reversed; its stock was taken back by counter-movements.
+    pub reversed_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub reversal_reason: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -699,11 +702,27 @@ pub enum Received {
 
 const RECEIPT_SCOPE: &str = "goods_receipt";
 
+fn check_key(key: &str) -> Result<(), ApiError> {
+    if key.is_empty()
+        || key.len() > 64
+        || !key
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || "_.:-".contains(ch))
+    {
+        return Err(bad(
+            "Idempotency-Key must be 1-64 characters: letters, digits, _ . : -",
+        ));
+    }
+    Ok(())
+}
+
 pub async fn get_receipt(c: &mut PgConnection, id: Uuid) -> Result<GoodsReceipt, ApiError> {
     let header: ReceiptHeader = sqlx::query_as(
         "SELECT g.id, g.number, g.purchase_order_id, po.number AS po_number, g.warehouse_id,
-                w.code AS warehouse_code, g.notes, g.received_by, g.received_at
+                w.code AS warehouse_code, g.notes, g.received_by, g.received_at,
+                rv.reversed_at, rv.reason AS reversal_reason
          FROM goods_receipts g
+         LEFT JOIN goods_receipt_reversals rv ON rv.tenant_id = g.tenant_id AND rv.goods_receipt_id = g.id
          JOIN purchase_orders po ON po.tenant_id = g.tenant_id AND po.id = g.purchase_order_id
          JOIN warehouses w ON w.tenant_id = g.tenant_id AND w.id = g.warehouse_id
          WHERE g.id = $1",
@@ -767,16 +786,7 @@ pub async fn receive(
     key: &str,
     input: ReceiptInput,
 ) -> Result<Received, ApiError> {
-    if key.is_empty()
-        || key.len() > 64
-        || !key
-            .chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || "_.:-".contains(ch))
-    {
-        return Err(bad(
-            "Idempotency-Key must be 1-64 characters: letters, digits, _ . : -",
-        ));
-    }
+    check_key(key)?;
     if input.lines.is_empty() || input.lines.len() > MAX_LINES {
         return Err(bad(format!("a receipt needs 1-{MAX_LINES} lines")));
     }
@@ -957,6 +967,136 @@ pub async fn receive(
         "goods_receipt",
         receipt_id,
         payload,
+    )
+    .await?;
+    atlas_reliability::complete(c, &scope, key, receipt_id).await?;
+    Ok(Received::Created(get_receipt(c, receipt_id).await?))
+}
+
+/// Reverses a whole goods receipt in ONE transaction: counter-movements take the stock back out (the
+/// original movements stay), the order's received quantities and status go back, and the reversal is
+/// recorded with its reason, audited and enqueued. Fails with a conflict if the stock is no longer
+/// there (already used) or the receipt was already reversed. Idempotent like `receive`.
+pub async fn reverse(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    receipt_id: Uuid,
+    key: &str,
+    reason: &str,
+) -> Result<Received, ApiError> {
+    check_key(key)?;
+    let reason = reason.trim();
+    if reason.is_empty() || reason.chars().count() > 500 {
+        return Err(bad("a reason of 1-500 characters is required"));
+    }
+    let scope = format!("goods_receipt_reversal:{receipt_id}");
+    let request = serde_json::json!({ "goods_receipt_id": receipt_id, "reason": reason });
+    if let atlas_reliability::Claim::Replay(id) =
+        atlas_reliability::claim(c, &scope, key, &request).await?
+    {
+        return Ok(Received::Replayed(get_receipt(c, id).await?));
+    }
+
+    let (purchase_order_id, warehouse_id): (Uuid, Uuid) =
+        sqlx::query_as("SELECT purchase_order_id, warehouse_id FROM goods_receipts WHERE id = $1")
+            .bind(receipt_id)
+            .fetch_optional(&mut *c)
+            .await?
+            .ok_or(ApiError::NotFound("goods receipt"))?;
+    // Same lock order as `receive` (order row first), so the two never deadlock.
+    lock_status(c, purchase_order_id).await?;
+    let already: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM goods_receipt_reversals WHERE goods_receipt_id = $1)",
+    )
+    .bind(receipt_id)
+    .fetch_one(&mut *c)
+    .await?;
+    if already {
+        return Err(ApiError::Conflict(
+            "this receipt was already reversed".into(),
+        ));
+    }
+
+    let lines: Vec<(Uuid, Uuid, Decimal)> = sqlx::query_as(
+        "SELECT purchase_order_line_id, product_id, quantity FROM goods_receipt_lines
+         WHERE goods_receipt_id = $1 ORDER BY purchase_order_line_id",
+    )
+    .bind(receipt_id)
+    .fetch_all(&mut *c)
+    .await?;
+    for (line_id, product_id, qty) in &lines {
+        sqlx::query(
+            "UPDATE purchase_order_lines SET received_quantity = received_quantity - $2 WHERE id = $1",
+        )
+        .bind(line_id)
+        .bind(qty)
+        .execute(&mut *c)
+        .await?;
+        atlas_inventory::post(
+            c,
+            &atlas_inventory::Posting {
+                product_id: *product_id,
+                warehouse_id,
+                quantity: -*qty,
+                movement_type: "reversal",
+                source_type: "goods_receipt",
+                source_id: receipt_id,
+                created_by: actor.user_id,
+            },
+        )
+        .await
+        .map_err(|e| match e {
+            ApiError::Conflict(_) => ApiError::Conflict(
+                "cannot reverse: some of this stock has already left the warehouse".into(),
+            ),
+            other => other,
+        })?;
+    }
+    sqlx::query(
+        "INSERT INTO goods_receipt_reversals (tenant_id, goods_receipt_id, reason, reversed_by)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3)",
+    )
+    .bind(receipt_id)
+    .bind(reason)
+    .bind(actor.user_id)
+    .execute(&mut *c)
+    .await?;
+
+    let (received, open): (Decimal, i64) = sqlx::query_as(
+        "SELECT coalesce(sum(received_quantity), 0), count(*) FILTER (WHERE received_quantity < base_quantity)
+         FROM purchase_order_lines WHERE purchase_order_id = $1",
+    )
+    .bind(purchase_order_id)
+    .fetch_one(&mut *c)
+    .await?;
+    let new_status = if received.is_zero() {
+        "approved"
+    } else if open == 0 {
+        "received"
+    } else {
+        "partially_received"
+    };
+    sqlx::query("UPDATE purchase_orders SET status = $2, updated_at = now() WHERE id = $1")
+        .bind(purchase_order_id)
+        .bind(new_status)
+        .execute(&mut *c)
+        .await?;
+
+    actor
+        .record(
+            c,
+            "goods_receipt.reversed",
+            "goods_receipt",
+            receipt_id,
+            serde_json::json!({ "reason": reason, "order_status": new_status }),
+        )
+        .await?;
+    atlas_reliability::enqueue(
+        c,
+        "goods_receipt.reversed",
+        "goods_receipt",
+        receipt_id,
+        serde_json::json!({ "purchase_order_id": purchase_order_id, "reason": reason }),
     )
     .await?;
     atlas_reliability::complete(c, &scope, key, receipt_id).await?;

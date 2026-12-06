@@ -19,6 +19,10 @@ export default function ReceiveGoods({ order }: { order: Order }) {
   // One key per form fill: a double click or a network retry resends the SAME key, so the server
   // recognises it and adds no second receipt. It changes only after a success.
   const [key, setKey] = useState(() => crypto.randomUUID())
+  // Reversing a receipt: which one, why, and its own retry key (same idea as above).
+  const [reversing, setReversing] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
+  const [reverseKey, setReverseKey] = useState(() => crypto.randomUUID())
 
   const receipts = useQuery({
     queryKey: ['receipts', id],
@@ -44,6 +48,23 @@ export default function ReceiveGoods({ order }: { order: Order }) {
       setQty({})
       setNotes('')
       setKey(crypto.randomUUID())
+      await Promise.all(
+        [['purchase-order', id], ['purchase-orders'], ['receipts', id], ['stock']].map((k) => qc.invalidateQueries({ queryKey: k })),
+      )
+    },
+  })
+  const reverse = useMutation({
+    mutationFn: async (receiptId: string) => {
+      const { error, response } = await api.POST('/goods-receipts/{id}/reverse', {
+        params: { path: { id: receiptId }, header: { 'Idempotency-Key': reverseKey } },
+        body: { reason },
+      })
+      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+    },
+    onSuccess: async () => {
+      setReversing(null)
+      setReason('')
+      setReverseKey(crypto.randomUUID())
       await Promise.all(
         [['purchase-order', id], ['purchase-orders'], ['receipts', id], ['stock']].map((k) => qc.invalidateQueries({ queryKey: k })),
       )
@@ -91,7 +112,7 @@ export default function ReceiveGoods({ order }: { order: Order }) {
           <h2 className="font-semibold">Receipts</h2>
           <Table>
             <TableHeader>
-              <TableRow><TableHead>Number</TableHead><TableHead>Received</TableHead><TableHead>Lines</TableHead><TableHead>Notes</TableHead></TableRow>
+              <TableRow><TableHead>Number</TableHead><TableHead>Received</TableHead><TableHead>Lines</TableHead><TableHead>Notes</TableHead><TableHead /></TableRow>
             </TableHeader>
             <TableBody>
               {receipts.data.map((r) => (
@@ -100,11 +121,29 @@ export default function ReceiveGoods({ order }: { order: Order }) {
                   <TableCell>{new Date(r.received_at).toLocaleString()}</TableCell>
                   <TableCell>{r.lines.map((l) => `${l.sku} ${l.quantity} ${l.unit_code}`).join(', ')}</TableCell>
                   <TableCell>{r.notes}</TableCell>
+                  <TableCell>
+                    {r.reversed_at ? (
+                      <span className="text-sm text-neutral-500">Reversed: {r.reversal_reason}</span>
+                    ) : (
+                      <Button variant="outline" size="sm" onClick={() => { setReversing(r.id); reverse.reset() }}>Reverse</Button>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </div>
+      )}
+      {reversing && (
+        <form
+          className="flex flex-wrap items-center gap-3"
+          onSubmit={(e) => { e.preventDefault(); reverse.mutate(reversing) }}
+        >
+          <Input aria-label="Reversal reason" className="w-80" placeholder="Why is this receipt being reversed?" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Button type="submit" disabled={reverse.isPending}>Confirm reversal</Button>
+          <Button type="button" variant="outline" onClick={() => setReversing(null)}>Keep receipt</Button>
+          {reverse.error && <p className="w-full text-sm text-red-600">{reverse.error.message}</p>}
+        </form>
       )}
       {receipts.error && <p className="text-sm text-red-600">{receipts.error.message}</p>}
     </div>

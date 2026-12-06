@@ -17,3 +17,14 @@ Status: accepted
 - **Over-receipt** is blocked (409 with the quantity left) and also by a database CHECK.
 - **Not built (deliberately):** receipt reversal/return (correction is a reversing movement, a later step),
   stock issue/transfer/adjustment screens, per-line receipt notes, idempotency-key expiry/cleanup.
+
+## Addendum: reversing a receipt
+
+- `reverse` takes a whole receipt back in one transaction: counter-movements (`movement_type = 'reversal'`), received
+  quantities and order status go back (`received -> partially_received -> approved`; migration 0012 allows these moves),
+  and a row in `goods_receipt_reversals` records who, when and why. Original movements are never edited.
+- One reversal per receipt (UNIQUE), idempotent with its own `Idempotency-Key`, own permission `goods_receipt.reverse`.
+- If the stock already left the warehouse the reversal is refused (409) and nothing changes.
+- Partial reversal of a receipt, and returns that are not tied to a receipt, are not built.
+- Bug found by this work: `atlas_inventory::post` used an upsert for every posting, and Postgres checks the proposed
+  row's `quantity >= 0` before looking at the conflict, so any stock-out failed. Outgoing postings now use an UPDATE.
