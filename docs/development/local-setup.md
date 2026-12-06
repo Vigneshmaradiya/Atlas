@@ -28,3 +28,15 @@ Edit handlers, then `UPDATE_OPENAPI=1 cargo test -p atlas-api openapi` rewrites 
 ## Resetting
 `./scripts/reset-dev-db.sh` DESTROYS the dev Postgres volume, migrates and re-seeds. Dev only.
 To re-import the Keycloak realm after editing it: `docker compose rm -sfv keycloak && docker compose up -d keycloak`.
+
+## End-to-end tests (Playwright)
+
+With the dev stack up (`docker compose up -d`, the dev seed loaded, the API on :3000 and `npm run dev` on :5173):
+
+```bash
+cd apps/web && npm run test:e2e
+```
+
+They drive the installed Google Chrome through the real Keycloak login (alice creates an order, carol approves and
+receives it in two deliveries, stock history is checked). Each run creates new orders, so no reset is needed between
+runs. Failures leave a screenshot and trace in `apps/web/test-results/`.

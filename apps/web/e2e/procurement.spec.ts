@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test'
+import { loginAs } from './auth'
+
+test('an unauthenticated visitor only sees the sign-in screen', async ({ page }) => {
+  await page.goto('/purchase-orders')
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Purchase orders' })).toHaveCount(0)
+})
+
+// The Phase 2 milestone, through the real UI: alice creates, carol approves, goods arrive in two
+// deliveries, stock and history show it. Notes are unique so repeated runs never collide.
+test('order -> approve (by someone else) -> receive in two parts -> stock', async ({ browser }) => {
+  const note = `e2e ${Date.now()}`
+  const alice = await loginAs(browser, 'alice', 'alice-dev')
+  const carol = await loginAs(browser, 'carol', 'carol-dev')
+
+  // Alice creates a draft for 4 of the first product and 2 of the second.
+  await alice.getByRole('link', { name: 'Purchase orders' }).click()
+  await alice.getByRole('link', { name: 'New purchase order' }).click()
+  await alice.getByLabel('Notes').fill(note)
+  await alice.getByLabel('Quantity 1').fill('4')
+  await alice.getByLabel('Unit price 1').fill('10')
+  await alice.getByLabel('Tax % 1').fill('18')
+  await alice.getByRole('button', { name: 'Add line' }).click()
+  await alice.getByLabel('Product 2').selectOption({ index: 1 })
+  await alice.getByLabel('Quantity 2').fill('2')
+  await alice.getByLabel('Unit price 2').fill('0.5')
+  await alice.getByRole('button', { name: 'Create draft' }).click()
+
+  await expect(alice.getByRole('heading', { name: /PO-\d+ draft/ })).toBeVisible()
+  const number = (await alice.getByRole('heading', { level: 1 }).innerText()).match(/PO-\d+/)![0]
+  // 4 x 10 = 40.00 + 18% = 7.20 ; 2 x 0.5 = 1.00 ; total 48.20
+  await expect(alice.getByRole('cell', { name: '48.20' })).toBeVisible()
+
+  // Segregation of duties: the creator cannot approve.
+  await expect(alice.getByRole('button', { name: 'Approve' })).toBeDisabled()
+
+  // Carol finds the order and approves it.
+  await carol.getByRole('link', { name: 'Purchase orders' }).click()
+  await carol.getByLabel('Search purchase orders').fill(number)
+  await carol.getByRole('link', { name: number }).click()
+  await carol.getByRole('button', { name: 'Approve' }).click()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} approved`) })).toBeVisible()
+
+  // First delivery: only part of line 1.
+  await carol.getByLabel('Receive quantity 1').fill('1.5')
+  await carol.getByLabel('Receipt notes').fill('first truck')
+  await carol.getByRole('button', { name: 'Receive' }).click()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`) })).toBeVisible()
+  await expect(carol.getByRole('cell', { name: 'GR-' }).first()).toBeVisible()
+
+  // Over-receipt is refused by the server and the page says why; the order is unchanged.
+  await carol.getByLabel('Receive quantity 1').fill('9')
+  await carol.getByRole('button', { name: 'Receive' }).click()
+  await expect(carol.getByText(/only 2.5 left to receive/)).toBeVisible()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`) })).toBeVisible()
+
+  // Second delivery completes the order.
+  await carol.getByLabel('Receive quantity 1').fill('2.5')
+  await carol.getByLabel('Receive quantity 2').fill('2')
+  await carol.getByRole('button', { name: 'Receive' }).click()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} received`) })).toBeVisible()
+  await expect(carol.getByRole('button', { name: 'Receive' })).toHaveCount(0)
+  await expect(carol.getByRole('cell', { name: /^GR-/ })).toHaveCount(2)
+
+  // Stock history shows the three movements this order caused, newest first.
+  await carol.getByRole('link', { name: 'Stock' }).click()
+  await expect(carol.getByRole('heading', { name: 'Movement history' })).toBeVisible()
+  await expect(carol.getByRole('cell', { name: '+2.0000 KG' }).first()).toBeVisible()
+  await expect(carol.getByRole('cell', { name: '+2.5000 KG' }).first()).toBeVisible()
+  await expect(carol.getByRole('cell', { name: '+1.5000 KG' }).first()).toBeVisible()
+
+  await alice.context().close()
+  await carol.context().close()
+})
