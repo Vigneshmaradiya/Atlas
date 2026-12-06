@@ -13,14 +13,24 @@ test('main screens have no serious accessibility violations in light and dark', 
   const failures: string[] = []
   for (const theme of ['light', 'dark']) {
     await page.evaluate((t) => { localStorage.setItem('atlas-theme', t); document.documentElement.dataset.theme = t }, theme)
-    for (const path of PAGES) {
-      await page.goto(path)
-      await page.getByRole('navigation', { name: 'Main' }).waitFor()
+    const check = async (name: string) => {
       await page.waitForLoadState('networkidle')
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
       for (const v of violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')) {
-        failures.push(`${theme} ${path}: ${v.id} (${v.impact}) x${v.nodes.length} ${v.nodes[0]?.target.join(' ')}`)
+        failures.push(`${theme} ${name}: ${v.id} (${v.impact}) x${v.nodes.length} ${v.nodes[0]?.target.join(' ')}`)
       }
+    }
+    for (const path of PAGES) {
+      await page.goto(path)
+      await page.getByRole('navigation', { name: 'Main' }).waitFor()
+      await check(path)
+    }
+    // Record pages have an id in the address, so open the first row of their list.
+    for (const list of ['/suppliers', '/products']) {
+      await page.goto(list)
+      await page.locator('main table a').first().click()
+      await page.getByRole('heading', { level: 1 }).waitFor()
+      await check(`${list}/:id`)
     }
   }
   expect(failures, failures.join('\n')).toEqual([])

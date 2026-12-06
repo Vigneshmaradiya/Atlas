@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
@@ -41,7 +42,7 @@ export default function Suppliers() {
 
   const columns = useMemo<GridColumn<Supplier>[]>(() => [
     { id: 'code', header: 'Code', kind: 'mono', sortable: true, value: (s) => s.code },
-    { id: 'name', header: 'Name', sortable: true, value: (s) => s.name, render: (s) => <span className="font-medium">{s.name}</span> },
+    { id: 'name', header: 'Name', sortable: true, value: (s) => s.name, render: (s) => <Link to={`/suppliers/${s.id}`} className="font-medium hover:underline">{s.name}</Link> },
     { id: 'email', header: 'Email', value: (s) => s.email },
     { id: 'phone', header: 'Phone', value: (s) => s.phone },
     ...customColumns<Supplier>(defs.data),

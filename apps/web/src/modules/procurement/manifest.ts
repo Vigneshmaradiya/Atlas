@@ -16,6 +16,7 @@ export const procurement: ModuleManifest = {
     { path: 'purchase-orders/new', page: lazy(() => import('./pages/PurchaseOrderForm')) },
     { path: 'purchase-orders/:id', page: lazy(() => import('./pages/PurchaseOrderDetail')) },
     { path: 'purchase-orders/:id/edit', page: lazy(() => import('./pages/PurchaseOrderForm')) },
+    { path: 'suppliers/:id', page: lazy(() => import('./pages/SupplierDetail')) },
     { path: 'suppliers', page: lazy(() => import('./pages/Suppliers')) },
   ],
 }

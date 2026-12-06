@@ -12,11 +12,14 @@ const isId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(s)
 /** Where you are, from the URL. Every ancestor is a link. */
 export function Breadcrumbs() {
   const parts = useLocation().pathname.split('/').filter(Boolean)
-  // An order's crumb shows its number once the page has loaded it; this only watches the cache, it never fetches.
-  const orderId = parts[0] === 'purchase-orders' && isId(parts[1] ?? '') ? parts[1] : ''
-  const order = useQuery<components['schemas']['PurchaseOrder']>({ queryKey: ['purchase-order', orderId], enabled: false })
+  // A record's crumb shows its number or name once its page has loaded it; this only watches the cache, it never fetches.
+  const id = isId(parts[1] ?? '') ? parts[1] : ''
+  const order = useQuery<components['schemas']['PurchaseOrder']>({ queryKey: ['purchase-order', parts[0] === 'purchase-orders' ? id : ''], enabled: false })
+  const suppliers = useQuery<components['schemas']['Supplier'][]>({ queryKey: ['suppliers'], enabled: false })
+  const products = useQuery<components['schemas']['Product'][]>({ queryKey: ['products'], enabled: false })
   if (parts.length === 0) return null
-  const crumbs = parts.map((p, i) => ({ to: '/' + parts.slice(0, i + 1).join('/'), label: isId(p) ? (order.data?.number ?? 'Record') : (NAMES[p] ?? p) }))
+  const recordName = parts[0] === 'purchase-orders' ? order.data?.number : parts[0] === 'suppliers' ? suppliers.data?.find((s) => s.id === id)?.name : parts[0] === 'products' ? products.data?.find((p) => p.id === id)?.name : undefined
+  const crumbs = parts.map((p, i) => ({ to: '/' + parts.slice(0, i + 1).join('/'), label: isId(p) ? (recordName ?? 'Record') : (NAMES[p] ?? p) }))
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex items-center gap-1 text-sm text-muted-foreground">

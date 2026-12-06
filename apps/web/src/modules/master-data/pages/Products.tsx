@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
@@ -42,7 +43,7 @@ export default function Products() {
 
   const columns = useMemo<GridColumn<Product>[]>(() => [
     { id: 'sku', header: 'SKU', kind: 'mono', sortable: true, value: (p) => p.sku },
-    { id: 'name', header: 'Name', sortable: true, value: (p) => p.name, render: (p) => <span className="font-medium">{p.name}</span> },
+    { id: 'name', header: 'Name', sortable: true, value: (p) => p.name, render: (p) => <Link to={`/products/${p.id}`} className="font-medium hover:underline">{p.name}</Link> },
     { id: 'unit', header: 'Counted in', sortable: true, value: (p) => p.unit_code },
     ...customColumns<Product>(defs.data),
     { id: 'status', header: 'Status', sortable: true, value: (p) => (p.active ? 'Active' : 'Inactive'), render: (p) => <ActiveBadge active={p.active} /> },

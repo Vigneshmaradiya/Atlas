@@ -13,6 +13,7 @@ export const masterData: ModuleManifest = {
   },
   routes: [
     { path: 'products', page: lazy(() => import('./pages/Products')) },
+    { path: 'products/:id', page: lazy(() => import('./pages/ProductDetail')) },
     { path: 'unit-conversions', page: lazy(() => import('./pages/UnitConversions')) },
   ],
 }

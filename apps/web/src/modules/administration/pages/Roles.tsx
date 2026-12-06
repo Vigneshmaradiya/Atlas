@@ -78,7 +78,7 @@ export default function Roles() {
 
   const columns = useMemo<GridColumn<Role>[]>(() => [
     { id: 'name', header: 'Role', sortable: true, value: (r) => r.name, render: (r) => (
-      <span className="flex items-center gap-2 font-medium first-letter:uppercase">{r.name}{r.standard && <Badge variant="neutral">Built in</Badge>}</span>) },
+      <span className="flex items-center gap-2 font-medium"><span className="inline-block first-letter:uppercase">{r.name}</span>{r.standard && <Badge variant="neutral">Built in</Badge>}</span>) },
     { id: 'count', header: 'Permissions', kind: 'number', sortable: true, value: (r) => r.permissions.length },
     { id: 'summary', header: 'Covers', value: (r) => [...new Set(r.permissions.map((p) => pretty(p.split('.')[0])))].join(', ') },
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (r: Role) => (

@@ -52,14 +52,35 @@ export function CustomFieldInputs({ defs, values, onChange }: { defs: FieldDef[]
   )
 }
 
-/** The `extensions` a create request sends: only fields that have a value (a boolean always has one). Never converts a decimal to a number. */
-export function extensionsBody(defs: FieldDef[] | undefined, values: CustomValues): Record<string, string | boolean> {
-  const out: Record<string, string | boolean> = {}
+/** What a form holds for a record's stored values, to start an edit from. */
+export function valuesFrom(defs: FieldDef[] | undefined, extensions: unknown): CustomValues {
+  const stored = (extensions ?? {}) as Record<string, unknown>
+  const out: CustomValues = {}
+  for (const d of defs ?? []) {
+    const v = stored[d.key]
+    if (typeof v === 'boolean' || typeof v === 'string') out[d.key] = v
+  }
+  return out
+}
+
+/**
+ * The `extensions` a request sends: only what changed from `original` (nothing, when creating). A cleared value is `null`.
+ * A boolean is sent only when the person touched it, or the field is required, so no record gets a "no" it never chose.
+ * A decimal stays a string and is never converted to a number.
+ */
+export function extensionsBody(defs: FieldDef[] | undefined, values: CustomValues, original?: unknown): Record<string, string | boolean | null> {
+  const before = (original ?? {}) as Record<string, unknown>
+  const out: Record<string, string | boolean | null> = {}
   for (const d of defs ?? []) {
     if (!d.active) continue
     const v = values[d.key]
-    if (d.kind === 'boolean') out[d.key] = v === true
-    else if (typeof v === 'string' && v.trim()) out[d.key] = v.trim()
+    const was = before[d.key]
+    if (d.kind === 'boolean') {
+      if (v !== undefined) { if (v !== was) out[d.key] = v as boolean }
+      else if (d.required && was === undefined) out[d.key] = false
+    } else if (typeof v === 'string' && v.trim()) {
+      if (v.trim() !== was) out[d.key] = v.trim()
+    } else if (was !== undefined) out[d.key] = null
   }
   return out
 }
