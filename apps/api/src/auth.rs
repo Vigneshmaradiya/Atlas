@@ -1,5 +1,5 @@
 use atlas_errors::ApiError;
-use atlas_identity::Verifier;
+use atlas_identity::{Provisioner, Verifier};
 use axum::{
     extract::FromRequestParts,
     http::{header::AUTHORIZATION, request::Parts},
@@ -15,6 +15,10 @@ pub struct RequestId(pub String);
 pub struct AppState {
     pub pool: PgPool,
     pub verifier: Arc<Verifier>,
+    /// Creates accounts in the identity provider. `None` when not configured (ADR 0015).
+    pub provisioner: Option<Arc<Provisioner>>,
+    /// The identity provider's issuer, recorded on the users this API creates.
+    pub issuer: Arc<str>,
 }
 
 /// The caller, from a verified bearer token. The tenant comes from the `users` row, never the token.
@@ -105,6 +109,10 @@ impl FromRequestParts<AppState> for AuthUser {
                 tracing::warn!(sub = %claims.sub, "valid token for unknown user");
                 ApiError::Unauthorized
             })?;
+        if !user.active {
+            tracing::warn!(user = %user.id, "deactivated user refused");
+            return Err(ApiError::Forbidden);
+        }
         let permissions = atlas_identity::permissions(&state.pool, user.tenant_id, user.id)
             .await
             .map_err(ApiError::internal)?;

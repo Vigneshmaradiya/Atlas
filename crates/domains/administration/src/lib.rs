@@ -1,0 +1,321 @@
+//! User administration (ADR 0015). The identity provider owns credentials; this crate owns who belongs to the
+//! tenant, which roles they hold and whether they are active. Every change is audited in the same transaction.
+//!
+//! Safety rules enforced here, not in the UI:
+//! - an administrator may only hand out roles whose permissions they hold themselves (no escalation);
+//! - nobody changes their own roles or deactivates themselves;
+//! - the last active person able to manage users cannot be removed (changes are serialised per tenant).
+
+use atlas_audit::{record, Actor, Entry};
+use atlas_errors::ApiError;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
+use std::collections::HashSet;
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+/// The permission that makes someone an administrator: the last active holder is protected.
+pub const MANAGE_USERS: &str = "user.write";
+
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct UserRow {
+    pub id: Uuid,
+    pub email: Option<String>,
+    pub display_name: Option<String>,
+    pub active: bool,
+    /// Role names, sorted.
+    pub roles: Vec<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct RoleRow {
+    pub id: Uuid,
+    pub name: String,
+    /// Permission codes, sorted.
+    pub permissions: Vec<String>,
+}
+
+/// A person to add.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct NewUser {
+    pub email: String,
+    pub display_name: String,
+    pub role_ids: Vec<Uuid>,
+}
+
+fn bad(m: &str) -> ApiError {
+    ApiError::Validation(m.into())
+}
+
+/// The shared SELECT, as a macro so queries are joined at compile time (sqlx refuses runtime-built SQL).
+macro_rules! user_select {
+    () => {
+        "SELECT u.id, u.email, u.display_name, u.active, u.created_at,
+       COALESCE(array_agg(r.name ORDER BY r.name) FILTER (WHERE r.id IS NOT NULL), '{}') AS roles
+     FROM users u
+     LEFT JOIN user_roles ur ON ur.user_id = u.id
+     LEFT JOIN roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id"
+    };
+}
+
+pub async fn list_users(c: &mut PgConnection) -> Result<Vec<UserRow>, ApiError> {
+    Ok(sqlx::query_as(concat!(
+        user_select!(),
+        " GROUP BY u.id ORDER BY lower(COALESCE(u.display_name, u.email, '')), u.created_at"
+    ))
+    .fetch_all(c)
+    .await?)
+}
+
+pub async fn get_user(c: &mut PgConnection, id: Uuid) -> Result<UserRow, ApiError> {
+    sqlx::query_as(concat!(user_select!(), " WHERE u.id = $1 GROUP BY u.id"))
+        .bind(id)
+        .fetch_optional(c)
+        .await?
+        .ok_or(ApiError::NotFound("user"))
+}
+
+pub async fn list_roles(c: &mut PgConnection) -> Result<Vec<RoleRow>, ApiError> {
+    Ok(sqlx::query_as(
+        "SELECT r.id, r.name,
+                COALESCE(array_agg(rp.permission_code ORDER BY rp.permission_code) FILTER (WHERE rp.role_id IS NOT NULL), '{}') AS permissions
+         FROM roles r LEFT JOIN role_permissions rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.id
+         GROUP BY r.id ORDER BY r.name",
+    )
+    .fetch_all(c)
+    .await?)
+}
+
+/// The identity-provider account behind one of this tenant's users. Row-level security means a user of
+/// another tenant is simply not found, so a provider action can never reach them.
+pub async fn provider_account(
+    c: &mut PgConnection,
+    user_id: Uuid,
+) -> Result<(String, String), ApiError> {
+    sqlx::query_as("SELECT issuer, subject FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_optional(c)
+        .await?
+        .ok_or(ApiError::NotFound("user"))
+}
+
+/// Serialises user-administration changes within the tenant, so two administrators cannot each remove
+/// the other at the same moment and leave nobody in charge.
+async fn lock_tenant(c: &mut PgConnection) -> Result<(), ApiError> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtext(current_setting('app.tenant_id', true)))")
+        .execute(c)
+        .await?;
+    Ok(())
+}
+
+/// Roles must exist in this tenant, and the caller must hold every permission in them.
+async fn check_assignable(
+    c: &mut PgConnection,
+    caller_permissions: &HashSet<String>,
+    role_ids: &[Uuid],
+) -> Result<Vec<String>, ApiError> {
+    if role_ids.is_empty() {
+        return Err(bad("choose at least one role"));
+    }
+    let roles: Vec<(String, Vec<String>)> = sqlx::query_as(
+        "SELECT r.name, COALESCE(array_agg(rp.permission_code) FILTER (WHERE rp.role_id IS NOT NULL), '{}')
+         FROM roles r LEFT JOIN role_permissions rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.id
+         WHERE r.id = ANY($1) GROUP BY r.id, r.name",
+    )
+    .bind(role_ids)
+    .fetch_all(&mut *c)
+    .await?;
+    let distinct: HashSet<_> = role_ids.iter().collect();
+    if roles.len() != distinct.len() {
+        return Err(bad("a chosen role does not exist"));
+    }
+    for (_, perms) in &roles {
+        if perms.iter().any(|p| !caller_permissions.contains(p)) {
+            return Err(ApiError::Forbidden);
+        }
+    }
+    let mut names: Vec<String> = roles.into_iter().map(|(n, _)| n).collect();
+    names.sort();
+    Ok(names)
+}
+
+/// Someone must still be able to manage users after any change.
+async fn ensure_an_administrator_remains(c: &mut PgConnection) -> Result<(), ApiError> {
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(DISTINCT u.id) FROM users u
+         JOIN user_roles ur ON ur.user_id = u.id
+         JOIN role_permissions rp ON rp.role_id = ur.role_id AND rp.tenant_id = ur.tenant_id
+         WHERE u.active AND rp.permission_code = $1",
+    )
+    .bind(MANAGE_USERS)
+    .fetch_one(c)
+    .await?;
+    if n == 0 {
+        return Err(ApiError::Conflict(
+            "at least one active administrator must remain".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn trimmed(v: &str, what: &str, max: usize) -> Result<String, ApiError> {
+    let v = v.trim();
+    if v.is_empty() || v.chars().count() > max {
+        return Err(bad(&format!("{what} must be 1 to {max} characters")));
+    }
+    Ok(v.to_string())
+}
+
+/// Adds a user whose provider account (`issuer`, `subject`) already exists. The caller has created that
+/// account first; if this fails the account is left without any Atlas access.
+pub async fn create_user(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    caller_permissions: &HashSet<String>,
+    issuer: &str,
+    subject: &str,
+    new: NewUser,
+) -> Result<UserRow, ApiError> {
+    let email = trimmed(&new.email, "email", 254)?.to_lowercase();
+    if !email.contains('@') || email.starts_with('@') || email.ends_with('@') || email.contains(' ')
+    {
+        return Err(bad("enter a valid email address"));
+    }
+    let display_name = trimmed(&new.display_name, "name", 100)?;
+    lock_tenant(&mut *c).await?;
+    let role_names = check_assignable(&mut *c, caller_permissions, &new.role_ids).await?;
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO users (tenant_id, issuer, subject, email, display_name)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4) RETURNING id",
+    )
+    .bind(issuer)
+    .bind(subject)
+    .bind(&email)
+    .bind(&display_name)
+    .fetch_one(&mut *c)
+    .await
+    .map_err(|e| match e.as_database_error().and_then(|d| d.code()).as_deref() {
+        Some("23505") => ApiError::Conflict("a user with this email already exists".into()),
+        _ => e.into(),
+    })?;
+    for role in &new.role_ids {
+        sqlx::query(
+            "INSERT INTO user_roles (tenant_id, user_id, role_id)
+             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2)",
+        )
+        .bind(id)
+        .bind(role)
+        .execute(&mut *c)
+        .await?;
+    }
+    audit(
+        c,
+        actor,
+        "user.created",
+        id,
+        serde_json::json!({ "email": email, "roles": role_names }),
+    )
+    .await?;
+    get_user(c, id).await
+}
+
+/// Replaces the user's roles.
+pub async fn set_user_roles(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    caller_permissions: &HashSet<String>,
+    user_id: Uuid,
+    role_ids: Vec<Uuid>,
+) -> Result<UserRow, ApiError> {
+    if user_id == actor.user_id {
+        return Err(ApiError::Forbidden); // nobody changes their own access
+    }
+    lock_tenant(&mut *c).await?;
+    get_user(&mut *c, user_id).await?; // 404 across tenants
+    let names = check_assignable(&mut *c, caller_permissions, &role_ids).await?;
+    sqlx::query("DELETE FROM user_roles WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&mut *c)
+        .await?;
+    for role in &role_ids {
+        sqlx::query(
+            "INSERT INTO user_roles (tenant_id, user_id, role_id)
+             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2)",
+        )
+        .bind(user_id)
+        .bind(role)
+        .execute(&mut *c)
+        .await?;
+    }
+    ensure_an_administrator_remains(&mut *c).await?;
+    audit(
+        c,
+        actor,
+        "user.roles_changed",
+        user_id,
+        serde_json::json!({ "roles": names }),
+    )
+    .await?;
+    get_user(c, user_id).await
+}
+
+/// Deactivates or reactivates a user. Never deletes: the audit trail keeps pointing at them.
+pub async fn set_active(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    user_id: Uuid,
+    active: bool,
+) -> Result<UserRow, ApiError> {
+    if user_id == actor.user_id {
+        return Err(ApiError::Forbidden);
+    }
+    lock_tenant(&mut *c).await?;
+    get_user(&mut *c, user_id).await?;
+    sqlx::query("UPDATE users SET active = $2 WHERE id = $1")
+        .bind(user_id)
+        .bind(active)
+        .execute(&mut *c)
+        .await?;
+    ensure_an_administrator_remains(&mut *c).await?;
+    let action = if active {
+        "user.activated"
+    } else {
+        "user.deactivated"
+    };
+    audit(c, actor, action, user_id, serde_json::json!({})).await?;
+    get_user(c, user_id).await
+}
+
+/// Writes an audit entry about a user, for actions whose effect lives in the identity provider (a password reset).
+pub async fn record_event(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    action: &str,
+    user_id: Uuid,
+) -> Result<(), ApiError> {
+    audit(c, actor, action, user_id, serde_json::json!({})).await
+}
+
+async fn audit(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    action: &str,
+    id: Uuid,
+    metadata: serde_json::Value,
+) -> Result<(), ApiError> {
+    record(
+        c,
+        Entry {
+            actor: Some(actor.user_id),
+            action,
+            entity_type: "user",
+            entity_id: Some(id),
+            request_id: Some(actor.request_id),
+            metadata,
+        },
+    )
+    .await?;
+    Ok(())
+}

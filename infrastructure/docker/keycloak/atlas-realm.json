@@ -31,6 +31,18 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:5173/*"
       }
+    },
+    {
+      "clientId": "atlas-provisioner",
+      "name": "Atlas user provisioning (DEV ONLY secret)",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "secret": "atlas-provisioner-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false
     }
   ],
   "users": [
@@ -81,6 +93,18 @@
           "temporary": false
         }
       ]
+    },
+    {
+      "username": "service-account-atlas-provisioner",
+      "enabled": true,
+      "serviceAccountClientId": "atlas-provisioner",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users"
+        ]
+      }
     }
   ]
 }

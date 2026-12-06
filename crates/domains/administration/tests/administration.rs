@@ -1,0 +1,387 @@
+use atlas_administration::*;
+use atlas_audit::Actor;
+use atlas_database::begin_tenant;
+use atlas_errors::ApiError;
+use sqlx::PgPool;
+use std::collections::HashSet;
+use uuid::Uuid;
+
+struct World {
+    tenant: Uuid,
+    admin: Uuid,
+    admin_perms: HashSet<String>,
+    roles: std::collections::HashMap<String, Uuid>,
+}
+
+/// A tenant with the standard roles and one administrator.
+async fn world(pool: &PgPool, name: &str) -> World {
+    let tenant: Uuid = sqlx::query_scalar("INSERT INTO tenants (name) VALUES ($1) RETURNING id")
+        .bind(name)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    sqlx::query("SELECT atlas_seed_standard_roles($1)")
+        .bind(tenant)
+        .execute(pool)
+        .await
+        .unwrap();
+    let rows: Vec<(String, Uuid)> =
+        sqlx::query_as("SELECT name, id FROM roles WHERE tenant_id = $1")
+            .bind(tenant)
+            .fetch_all(pool)
+            .await
+            .unwrap();
+    let roles: std::collections::HashMap<_, _> = rows.into_iter().collect();
+    let admin: Uuid = sqlx::query_scalar(
+        "INSERT INTO users (tenant_id, issuer, subject, email) VALUES ($1, 'iss', $2, $3) RETURNING id",
+    )
+    .bind(tenant)
+    .bind(format!("{name}-admin"))
+    .bind(format!("admin@{name}.test"))
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)")
+        .bind(tenant)
+        .bind(admin)
+        .bind(roles["admin"])
+        .execute(pool)
+        .await
+        .unwrap();
+    let admin_perms: HashSet<String> =
+        sqlx::query_scalar("SELECT permission_code FROM role_permissions WHERE role_id = $1")
+            .bind(roles["admin"])
+            .fetch_all(pool)
+            .await
+            .unwrap()
+            .into_iter()
+            .collect();
+    World {
+        tenant,
+        admin,
+        admin_perms,
+        roles,
+    }
+}
+
+fn actor(id: Uuid) -> Actor<'static> {
+    Actor {
+        user_id: id,
+        request_id: "r",
+    }
+}
+
+fn new_user(email: &str, roles: Vec<Uuid>) -> NewUser {
+    NewUser {
+        email: email.into(),
+        display_name: "Dana Doe".into(),
+        role_ids: roles,
+    }
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn standard_roles_exist_and_admin_holds_everything(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    for r in ["admin", "buyer", "approver", "storekeeper", "viewer"] {
+        assert!(w.roles.contains_key(r), "{r}");
+    }
+    assert!(
+        w.admin_perms.contains("user.write") && w.admin_perms.contains("purchase_order.approve")
+    );
+    // Running the seed again changes nothing.
+    sqlx::query("SELECT atlas_seed_standard_roles($1)")
+        .bind(w.tenant)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let viewer = list_roles(&mut tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|r| r.name == "viewer")
+        .unwrap();
+    assert!(viewer.permissions.contains(&"stock.read".to_string()));
+    assert!(!viewer
+        .permissions
+        .iter()
+        .any(|p| p == "user.read" || p.ends_with(".write")));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn create_assigns_roles_audits_and_refuses_a_repeat_email(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let u = create_user(
+        &mut tx,
+        &actor(w.admin),
+        &w.admin_perms,
+        "iss",
+        "sub-1",
+        new_user(" Dana@A.test ", vec![w.roles["buyer"]]),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (u.email.as_deref(), u.roles.as_slice(), u.active),
+        (Some("dana@a.test"), &["buyer".to_string()][..], true)
+    );
+    let dup = create_user(
+        &mut tx,
+        &actor(w.admin),
+        &w.admin_perms,
+        "iss",
+        "sub-2",
+        new_user("DANA@a.test", vec![w.roles["viewer"]]),
+    )
+    .await;
+    assert!(matches!(dup, Err(ApiError::Conflict(_))), "{dup:?}");
+    drop(tx); // the duplicate aborted the transaction
+
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let n: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM audit_logs WHERE action = 'user.created'")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+    assert_eq!(n, 0, "the aborted transaction left nothing behind");
+    let u = create_user(
+        &mut tx,
+        &actor(w.admin),
+        &w.admin_perms,
+        "iss",
+        "sub-1",
+        new_user("dana@a.test", vec![w.roles["buyer"]]),
+    )
+    .await
+    .unwrap();
+    assert_eq!(u.display_name.as_deref(), Some("Dana Doe"));
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_logs WHERE action = 'user.created' AND entity_id = $1",
+    )
+    .bind(u.id)
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(n, 1);
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn bad_input_is_refused(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    for (email, name, roles) in [
+        ("not-an-email", "Dana", vec![w.roles["viewer"]]),
+        ("a@b.test", "  ", vec![w.roles["viewer"]]),
+        ("a@b.test", "Dana", vec![]),
+        ("a@b.test", "Dana", vec![Uuid::from_u128(0xdead_beef)]),
+    ] {
+        let r = create_user(
+            &mut tx,
+            &actor(w.admin),
+            &w.admin_perms,
+            "iss",
+            "s",
+            NewUser {
+                email: email.into(),
+                display_name: name.into(),
+                role_ids: roles,
+            },
+        )
+        .await;
+        assert!(
+            matches!(r, Err(ApiError::Validation(_))),
+            "{email} {name}: {r:?}"
+        );
+    }
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn nobody_can_hand_out_more_than_they_hold(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    // A buyer-level manager: may manage users but holds only some permissions.
+    let manager: HashSet<String> = [
+        "user.read",
+        "user.write",
+        "stock.read",
+        "purchase_order.read",
+    ]
+    .map(String::from)
+    .into();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let r = create_user(
+        &mut tx,
+        &actor(w.admin),
+        &manager,
+        "iss",
+        "s1",
+        new_user("x@a.test", vec![w.roles["admin"]]),
+    )
+    .await;
+    assert!(matches!(r, Err(ApiError::Forbidden)), "{r:?}");
+    let r = create_user(
+        &mut tx,
+        &actor(w.admin),
+        &manager,
+        "iss",
+        "s2",
+        new_user("y@a.test", vec![w.roles["approver"]]),
+    )
+    .await;
+    assert!(
+        matches!(r, Err(ApiError::Forbidden)),
+        "approve is not held: {r:?}"
+    );
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn nobody_changes_their_own_access(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let r = set_user_roles(
+        &mut tx,
+        &actor(w.admin),
+        &w.admin_perms,
+        w.admin,
+        vec![w.roles["viewer"]],
+    )
+    .await;
+    assert!(matches!(r, Err(ApiError::Forbidden)));
+    let r = set_active(&mut tx, &actor(w.admin), w.admin, false).await;
+    assert!(matches!(r, Err(ApiError::Forbidden)));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn the_last_administrator_cannot_be_removed(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    // A stale caller that still holds the permission but no longer has a role: it must not strip the only admin.
+    let stale = Uuid::from_u128(0xdead_beef);
+    let r = set_active(&mut tx, &actor(stale), w.admin, false).await;
+    assert!(matches!(r, Err(ApiError::Conflict(_))), "{r:?}");
+    drop(tx);
+
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let r = set_user_roles(
+        &mut tx,
+        &actor(stale),
+        &w.admin_perms,
+        w.admin,
+        vec![w.roles["viewer"]],
+    )
+    .await;
+    assert!(matches!(r, Err(ApiError::Conflict(_))), "{r:?}");
+    drop(tx);
+
+    // With a second administrator, removing the first is allowed.
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let second = create_user(
+        &mut tx,
+        &actor(w.admin),
+        &w.admin_perms,
+        "iss",
+        "s2",
+        new_user("two@a.test", vec![w.roles["admin"]]),
+    )
+    .await
+    .unwrap();
+    let r = set_active(&mut tx, &actor(second.id), w.admin, false)
+        .await
+        .unwrap();
+    assert!(!r.active);
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn another_tenant_cannot_see_or_touch_these_users(pool: PgPool) {
+    let a = world(&pool, "A").await;
+    let b = world(&pool, "B").await;
+    let mut tx = begin_tenant(&pool, a.tenant).await.unwrap();
+    let u = create_user(
+        &mut tx,
+        &actor(a.admin),
+        &a.admin_perms,
+        "iss",
+        "sub-a",
+        new_user("u@a.test", vec![a.roles["viewer"]]),
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+
+    let mut tx = begin_tenant(&pool, b.tenant).await.unwrap();
+    assert_eq!(
+        list_users(&mut tx).await.unwrap().len(),
+        1,
+        "B sees only its own administrator"
+    );
+    assert!(matches!(
+        get_user(&mut tx, u.id).await,
+        Err(ApiError::NotFound(_))
+    ));
+    assert!(matches!(
+        provider_account(&mut tx, u.id).await,
+        Err(ApiError::NotFound(_))
+    ));
+    assert!(matches!(
+        set_active(&mut tx, &actor(b.admin), u.id, false).await,
+        Err(ApiError::NotFound(_))
+    ));
+    // Nor can B give A's user one of B's roles, or use A's role on B's user.
+    let r = set_user_roles(
+        &mut tx,
+        &actor(b.admin),
+        &b.admin_perms,
+        u.id,
+        vec![b.roles["viewer"]],
+    )
+    .await;
+    assert!(matches!(r, Err(ApiError::NotFound(_))), "{r:?}");
+    let r = create_user(
+        &mut tx,
+        &actor(b.admin),
+        &b.admin_perms,
+        "iss",
+        "sub-b",
+        new_user("v@b.test", vec![a.roles["viewer"]]),
+    )
+    .await;
+    assert!(
+        matches!(r, Err(ApiError::Validation(_))),
+        "a role of another tenant does not exist here: {r:?}"
+    );
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn reactivating_restores_the_user(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let u = create_user(
+        &mut tx,
+        &actor(w.admin),
+        &w.admin_perms,
+        "iss",
+        "s",
+        new_user("u@a.test", vec![w.roles["viewer"]]),
+    )
+    .await
+    .unwrap();
+    assert!(
+        !set_active(&mut tx, &actor(w.admin), u.id, false)
+            .await
+            .unwrap()
+            .active
+    );
+    assert!(
+        set_active(&mut tx, &actor(w.admin), u.id, true)
+            .await
+            .unwrap()
+            .active
+    );
+    let acts: Vec<String> =
+        sqlx::query_scalar("SELECT action FROM audit_logs WHERE entity_id = $1 ORDER BY action")
+            .bind(u.id)
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap();
+    assert_eq!(acts, ["user.activated", "user.created", "user.deactivated"]);
+}

@@ -230,6 +230,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roles of the caller's organisation and the permissions each grants. Needs `role.read`. */
+        get: operations["list_roles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock/balances": {
         parameters: {
             query?: never;
@@ -352,6 +369,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People in the caller's organisation, with their roles and whether they are active. Needs `user.read`. */
+        get: operations["list"];
+        put?: never;
+        /**
+         * Creates the account in the identity provider and adds the person to the organisation with the chosen roles.
+         *     The temporary password is returned once. Needs `user.write`; 503 when account creation is not configured; 409
+         *     when the email is already used. Retrying after a failure is safe: the email must be unique.
+         */
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivates or reactivates a user. Access stops at once (permissions are read on every request) and, when the
+         *     identity provider is connected, its sessions end too. You cannot deactivate yourself or the last administrator.
+         *     Needs `user.write`.
+         */
+        post: operations["set_active"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sets a new temporary password for a user of your organisation (not yourself). Needs `user.write`; 503 when account
+         *     management is not configured.
+         */
+        post: operations["reset_password"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replaces a user's roles. You may hand out only roles whose permissions you hold, cannot change your own access, and the
+         *     last active administrator cannot be removed. Needs `user.write`.
+         */
+        put: operations["set_roles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouses": {
         parameters: {
             query?: never;
@@ -391,6 +491,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Whether the user can sign in to Atlas. */
+        ActiveInput: {
+            active: boolean;
+        };
         Balance: {
             /** Format: uuid */
             company_id: string;
@@ -412,12 +516,18 @@ export interface components {
             id: string;
             name: string;
         };
+        /** @description A new account and its one-time password. */
+        CreatedUser: {
+            /** @description Shown once. The person must change it at first sign-in. Never stored, logged or audited. */
+            temporary_password: string;
+            user: components["schemas"]["UserRow"];
+        };
         /** @description Error body shared by every non-2xx response (see `atlas_errors::ApiError`). */
         ErrorBody: {
             error: components["schemas"]["ErrorDetail"];
         };
         ErrorDetail: {
-            /** @description Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, internal. */
+            /** @description Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, unavailable, internal. */
             code: string;
             message: string;
         };
@@ -498,8 +608,12 @@ export interface components {
             warehouse_id: string;
         };
         Me: {
+            display_name?: string | null;
+            email?: string | null;
             /** @description What this user may do, sorted. For showing or hiding controls only: the API enforces every permission itself. */
             permissions: string[];
+            /** @description The caller's role names, sorted. */
+            roles: string[];
             /** Format: uuid */
             tenant_id: string;
             tenant_name: string;
@@ -601,6 +715,12 @@ export interface components {
             /** Format: uuid */
             to_unit_id: string;
         };
+        /** @description A person to add. */
+        NewUser: {
+            display_name: string;
+            email: string;
+            role_ids: string[];
+        };
         NewWarehouse: {
             /** @description Letters, digits, `.`, `_`, `-`; up to 20 characters; stored upper-case; unique per tenant. */
             code: string;
@@ -610,6 +730,11 @@ export interface components {
              */
             company_id: string;
             name: string;
+        };
+        /** @description A fresh one-time password. */
+        PasswordReset: {
+            /** @description Shown once. The person must change it at next sign-in. */
+            temporary_password: string;
         };
         Product: {
             active: boolean;
@@ -718,6 +843,17 @@ export interface components {
             /** @description 1-500 characters, kept with the reversal for the audit trail. */
             reason: string;
         };
+        RoleRow: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Permission codes, sorted. */
+            permissions: string[];
+        };
+        /** @description The roles to give a user (replaces the current ones). */
+        RolesInput: {
+            role_ids: string[];
+        };
         SetReorderLevel: {
             level: string;
             /** Format: uuid */
@@ -786,6 +922,17 @@ export interface components {
             to_code: string;
             /** Format: uuid */
             to_unit_id: string;
+        };
+        UserRow: {
+            active: boolean;
+            /** Format: date-time */
+            created_at: string;
+            display_name?: string | null;
+            email?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Role names, sorted. */
+            roles: string[];
         };
         Warehouse: {
             active: boolean;
@@ -1700,6 +1847,41 @@ export interface operations {
             };
         };
     };
+    list_roles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleRow"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     balances: {
         parameters: {
             query?: never;
@@ -2123,6 +2305,290 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRow"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUser"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedUser"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_active: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActiveInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRow"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reset_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordReset"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_roles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RolesInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRow"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

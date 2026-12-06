@@ -90,7 +90,19 @@ async fn user_lookup_returns_tenant_from_the_row(pool: PgPool) {
     .unwrap();
 
     let u = find_user(&pool, ISS, "user-1").await.unwrap().unwrap();
-    assert_eq!((u.id, u.tenant_id), (id, t));
+    assert_eq!((u.id, u.tenant_id, u.active), (id, t, true));
+    sqlx::query("UPDATE users SET active = false WHERE id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(
+        !find_user(&pool, ISS, "user-1")
+            .await
+            .unwrap()
+            .unwrap()
+            .active
+    );
     assert!(find_user(&pool, ISS, "stranger").await.unwrap().is_none());
     assert!(find_user(&pool, "http://other-issuer", "user-1")
         .await
@@ -165,4 +177,143 @@ async fn permissions_come_from_roles_and_cannot_cross_tenants(pool: PgPool) {
         .await
         .unwrap()
         .is_empty());
+}
+
+// Keycloak's Admin API, played by a small local server so the provisioner's requests and error handling are checked.
+mod provisioning {
+    use atlas_identity::{temporary_password, ProvisionError, Provisioner};
+    use axum::{
+        extract::State,
+        http::{HeaderMap, StatusCode},
+        routing::{post, put},
+        Json, Router,
+    };
+    use std::sync::{Arc, Mutex};
+
+    type Log = Arc<Mutex<Vec<String>>>;
+
+    async fn serve(create_status: u16) -> (String, Log) {
+        let log: Log = Default::default();
+        async fn token(State(l): State<Log>) -> Json<serde_json::Value> {
+            l.lock().unwrap().push("token".into());
+            Json(serde_json::json!({ "access_token": "svc-token" }))
+        }
+        let create = move |State(l): State<Log>, h: HeaderMap, Json(b): Json<serde_json::Value>| async move {
+            assert_eq!(h["authorization"], "Bearer svc-token");
+            l.lock().unwrap().push(format!(
+                "create {} temporary={} actions={}",
+                b["email"], b["credentials"][0]["temporary"], b["requiredActions"]
+            ));
+            match create_status {
+                201 => (
+                    StatusCode::CREATED,
+                    [("location", "http://kc/admin/realms/atlas/users/new-id-1")],
+                )
+                    .into_response_parts(),
+                s => (StatusCode::from_u16(s).unwrap(), [("location", "")]).into_response_parts(),
+            }
+        };
+        let app = Router::new()
+            .route("/realms/atlas/protocol/openid-connect/token", post(token))
+            .route("/admin/realms/atlas/users", post(create))
+            .route(
+                "/admin/realms/atlas/users/{id}",
+                put(
+                    |State(l): State<Log>, Json(b): Json<serde_json::Value>| async move {
+                        l.lock().unwrap().push(format!("update {b}"));
+                        StatusCode::NO_CONTENT
+                    },
+                ),
+            )
+            .route(
+                "/admin/realms/atlas/users/{id}/logout",
+                post(|State(l): State<Log>| async move {
+                    l.lock().unwrap().push("logout".into());
+                    StatusCode::NO_CONTENT
+                }),
+            )
+            .with_state(log.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (format!("http://127.0.0.1:{port}/realms/atlas"), log)
+    }
+
+    trait Parts {
+        fn into_response_parts(self) -> (StatusCode, HeaderMap);
+    }
+    impl<const N: usize> Parts for (StatusCode, [(&'static str, &'static str); N]) {
+        fn into_response_parts(self) -> (StatusCode, HeaderMap) {
+            let mut h = HeaderMap::new();
+            for (k, v) in self.1 {
+                if !v.is_empty() {
+                    h.insert(k, v.parse().unwrap());
+                }
+            }
+            (self.0, h)
+        }
+    }
+
+    #[tokio::test]
+    async fn creates_an_account_that_must_change_its_password() {
+        let (issuer, log) = serve(201).await;
+        let p = Provisioner::new(&issuer, "svc".into(), "secret".into()).unwrap();
+        let id = p
+            .create_user("dana@a.test", "Dana Doe", "pw-1")
+            .await
+            .unwrap();
+        assert_eq!(id, "new-id-1");
+        let l = log.lock().unwrap().join("|");
+        assert!(
+            l.contains("token")
+                && l.contains(r#"create "dana@a.test" temporary=true actions=["UPDATE_PASSWORD"]"#),
+            "{l}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_existing_account_is_a_conflict_never_reused() {
+        let (issuer, _) = serve(409).await;
+        let p = Provisioner::new(&issuer, "svc".into(), "secret".into()).unwrap();
+        assert!(matches!(
+            p.create_user("bob@globex.test", "Bob G", "pw").await,
+            Err(ProvisionError::Exists)
+        ));
+    }
+
+    #[tokio::test]
+    async fn disabling_also_ends_sessions_and_an_unreachable_provider_is_reported() {
+        let (issuer, log) = serve(201).await;
+        let p = Provisioner::new(&issuer, "svc".into(), "secret".into()).unwrap();
+        p.set_enabled("u1", false).await.unwrap();
+        let l = log.lock().unwrap().join("|");
+        assert!(
+            l.contains(r#"update {"enabled":false}"#) && l.contains("logout"),
+            "{l}"
+        );
+        p.set_enabled("u1", true).await.unwrap();
+        assert_eq!(
+            log.lock()
+                .unwrap()
+                .iter()
+                .filter(|e| *e == "logout")
+                .count(),
+            1,
+            "enabling does not log out"
+        );
+
+        let down =
+            Provisioner::new("http://127.0.0.1:1/realms/atlas", "svc".into(), "s".into()).unwrap();
+        assert!(matches!(
+            down.create_user("x@a.test", "X Y", "pw").await,
+            Err(ProvisionError::Unavailable(_))
+        ));
+    }
+
+    #[test]
+    fn temporary_passwords_are_long_and_different() {
+        let (a, b) = (temporary_password(), temporary_password());
+        assert_ne!(a, b);
+        assert!(a.len() >= 27 && a.matches('-').count() == 3, "{a}");
+    }
 }

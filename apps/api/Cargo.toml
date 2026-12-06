@@ -6,6 +6,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+atlas-administration = { version = "0.1.0", path = "../../crates/domains/administration" }
 atlas-audit = { version = "0.1.0", path = "../../crates/platform/audit" }
 atlas-database = { version = "0.1.0", path = "../../crates/infrastructure/database" }
 atlas-errors = { version = "0.1.0", path = "../../crates/platform/errors" }

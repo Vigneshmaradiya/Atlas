@@ -6,6 +6,8 @@ use uuid::Uuid;
 pub struct User {
     pub id: Uuid,
     pub tenant_id: Uuid,
+    /// A deactivated user still resolves (so the caller can say "disabled") but must be refused.
+    pub active: bool,
 }
 
 /// Looks the user up by identity-provider issuer and subject. The tenant is read from this row,
@@ -17,7 +19,7 @@ pub async fn find_user(
     issuer: &str,
     subject: &str,
 ) -> Result<Option<User>, sqlx::Error> {
-    sqlx::query_as("SELECT id, tenant_id FROM users WHERE issuer = $1 AND subject = $2")
+    sqlx::query_as("SELECT id, tenant_id, active FROM users WHERE issuer = $1 AND subject = $2")
         .bind(issuer)
         .bind(subject)
         .fetch_optional(pool)

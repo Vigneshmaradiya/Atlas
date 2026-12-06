@@ -10,6 +10,10 @@ pub struct Me {
     pub user_id: uuid::Uuid,
     pub tenant_id: uuid::Uuid,
     pub tenant_name: String,
+    pub email: Option<String>,
+    pub display_name: Option<String>,
+    /// The caller's role names, sorted.
+    pub roles: Vec<String>,
     /// What this user may do, sorted. For showing or hiding controls only: the API enforces every permission itself.
     pub permissions: Vec<String>,
 }
@@ -23,12 +27,16 @@ pub async fn me(State(s): State<AppState>, user: AuthUser) -> Result<Json<Me>, A
         .bind(user.tenant_id)
         .fetch_one(&mut *tx)
         .await?;
+    let me = atlas_administration::get_user(&mut tx, user.user_id).await?;
     let mut permissions: Vec<String> = user.permissions.iter().cloned().collect();
     permissions.sort();
     Ok(Json(Me {
         user_id: user.user_id,
         tenant_id: user.tenant_id,
         tenant_name,
+        email: me.email,
+        display_name: me.display_name,
+        roles: me.roles,
         permissions,
     }))
 }
@@ -41,7 +49,7 @@ pub struct ErrorBody {
 
 #[derive(Serialize, ToSchema)]
 pub struct ErrorDetail {
-    /// Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, internal.
+    /// Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, unavailable, internal.
     code: String,
     message: String,
 }

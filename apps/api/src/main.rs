@@ -5,15 +5,16 @@ mod master_data;
 mod organisation;
 mod procurement;
 mod system;
+mod users;
 
-use atlas_identity::Verifier;
+use atlas_identity::{Provisioner, Verifier};
 use auth::{AppState, RequestId};
 use axum::{
     extract::Request,
     http::HeaderValue,
     middleware::{self, Next},
     response::Response,
-    routing::{get, patch, post},
+    routing::{get, patch, post, put},
     Json, Router,
 };
 use std::{sync::Arc, time::Instant};
@@ -59,6 +60,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
+        users::list, users::list_roles, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
         organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
         master_data::list_suppliers, master_data::create_supplier, master_data::update_supplier,
@@ -67,7 +69,8 @@ async fn request_id(req: Request, next: Next) -> Response {
         master_data::list_products, master_data::create_product, master_data::update_product
     ),
     components(schemas(
-        system::Me, system::ErrorBody, system::ErrorDetail,
+        system::Me, atlas_administration::UserRow, atlas_administration::RoleRow, atlas_administration::NewUser,
+        users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, system::ErrorBody, system::ErrorDetail,
         atlas_organisation::Company, atlas_organisation::NewCompany, atlas_organisation::Warehouse,
         atlas_organisation::NewWarehouse, atlas_organisation::WarehousePatch,
         atlas_procurement::PurchaseOrder, atlas_procurement::PurchaseOrderInput, atlas_procurement::NewLine,
@@ -110,6 +113,11 @@ fn app(state: AppState) -> Router {
             .route("/openapi.json", get(|| async { Json(ApiDoc::openapi()) }))
             .route("/health", get(system::health))
             .route("/me", get(system::me))
+            .route("/users", get(users::list).post(users::create))
+            .route("/roles", get(users::list_roles))
+            .route("/users/{id}/roles", put(users::set_roles))
+            .route("/users/{id}/active", post(users::set_active))
+            .route("/users/{id}/reset-password", post(users::reset_password))
             .route(
                 "/companies",
                 get(organisation::list_companies).post(organisation::create_company),
@@ -182,10 +190,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::env::var("OIDC_AUDIENCE")?,
         std::env::var("OIDC_JWKS_URL")?,
     );
+    let provisioner = Provisioner::from_env(&issuer).map(Arc::new);
+    if provisioner.is_none() {
+        tracing::warn!("ATLAS_PROVISION_CLIENT_ID/SECRET not set: creating users is disabled");
+    }
+    let issuer_name: Arc<str> = Arc::from(issuer.as_str());
     let verifier = Arc::new(Verifier::from_url(issuer, audience, jwks_url));
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await?;
     tracing::info!("listening on :3000");
-    axum::serve(listener, app(AppState { pool, verifier })).await?;
+    axum::serve(
+        listener,
+        app(AppState {
+            pool,
+            verifier,
+            provisioner,
+            issuer: issuer_name,
+        }),
+    )
+    .await?;
     Ok(())
 }
 
