@@ -37,19 +37,43 @@ pub async fn post(c: &mut PgConnection, p: &Posting<'_>) -> Result<Uuid, ApiErro
     .bind(p.created_by)
     .fetch_one(&mut *c)
     .await?;
-    let balance = sqlx::query(
-        "INSERT INTO stock_balances (tenant_id, product_id, warehouse_id, quantity)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3)
-         ON CONFLICT (tenant_id, product_id, warehouse_id)
-         DO UPDATE SET quantity = stock_balances.quantity + EXCLUDED.quantity, updated_at = now()",
-    )
-    .bind(p.product_id)
-    .bind(p.warehouse_id)
-    .bind(p.quantity)
-    .execute(c)
-    .await;
+    // Incoming stock may create the balance row. Outgoing stock must find one: an upsert cannot be used,
+    // because its proposed (negative) row is checked against `quantity >= 0` before any conflict.
+    let balance = if p.quantity.is_sign_negative() {
+        sqlx::query(
+            "UPDATE stock_balances SET quantity = quantity + $3, updated_at = now()
+             WHERE product_id = $1 AND warehouse_id = $2",
+        )
+        .bind(p.product_id)
+        .bind(p.warehouse_id)
+        .bind(p.quantity)
+        .execute(c)
+        .await
+        .and_then(|r| {
+            if r.rows_affected() == 0 {
+                Err(sqlx::Error::RowNotFound)
+            } else {
+                Ok(())
+            }
+        })
+    } else {
+        sqlx::query(
+            "INSERT INTO stock_balances (tenant_id, product_id, warehouse_id, quantity)
+             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3)
+             ON CONFLICT (tenant_id, product_id, warehouse_id)
+             DO UPDATE SET quantity = stock_balances.quantity + EXCLUDED.quantity, updated_at = now()",
+        )
+        .bind(p.product_id)
+        .bind(p.warehouse_id)
+        .bind(p.quantity)
+        .execute(c)
+        .await
+        .map(|_| ())
+    };
     match balance {
-        Ok(_) => Ok(id),
+        Ok(()) => Ok(id),
+        // No balance row to take from, or the CHECK refused a negative result.
+        Err(sqlx::Error::RowNotFound) => Err(ApiError::Conflict("not enough stock".into())),
         Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("23514") => {
             Err(ApiError::Conflict("not enough stock".into()))
         }

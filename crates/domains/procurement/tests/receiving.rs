@@ -365,3 +365,44 @@ async fn stock_cannot_go_negative(pool: PgPool) {
     .await;
     assert!(matches!(r, Err(ApiError::Conflict(m)) if m.contains("not enough stock")));
 }
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn stock_can_leave_down_to_exactly_zero_and_no_further(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let post = |qty: &'static str| {
+        let (pool, w) = (pool.clone(), &w);
+        async move {
+            let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+            let r = atlas_inventory::post(
+                &mut tx,
+                &atlas_inventory::Posting {
+                    product_id: w.p1,
+                    warehouse_id: w.warehouse,
+                    quantity: d(qty),
+                    movement_type: "adjustment",
+                    source_type: "test",
+                    source_id: Uuid::new_v4(),
+                    created_by: w.user,
+                },
+            )
+            .await;
+            if r.is_ok() {
+                tx.commit().await.unwrap();
+            }
+            r.map(|_| ())
+        }
+    };
+    post("10").await.unwrap();
+    post("-4").await.unwrap(); // partly out
+    assert!(matches!(post("-6.0001").await, Err(ApiError::Conflict(_)))); // more than there is
+    post("-6").await.unwrap(); // exactly the rest
+    assert!(matches!(post("-0.0001").await, Err(ApiError::Conflict(_)))); // nothing left
+    assert_eq!(
+        count(&pool, "SELECT quantity::bigint FROM stock_balances").await,
+        0
+    );
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM stock_movements").await,
+        3
+    ); // refused postings left no row
+}
