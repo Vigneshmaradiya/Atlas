@@ -3,7 +3,7 @@ import { loginAs } from './auth.js'
 
 test('an administrator adds a person, who signs in with the temporary password and sees only what the role allows', async ({ browser }) => {
   const admin = await loginAs(browser, 'carol', 'carol-dev')
-  await admin.getByRole('link', { name: 'Users' }).click()
+  await admin.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click()
   await expect(admin.getByRole('heading', { name: 'Users' })).toBeVisible()
 
   const email = `dana.${Date.now()}@acme.test`
@@ -36,8 +36,8 @@ test('an administrator adds a person, who signs in with the temporary password a
   await dana.getByLabel('New Password', { exact: true }).fill('Dana-new-pass-1!')
   await dana.getByLabel('Confirm password').fill('Dana-new-pass-1!')
   await dana.getByRole('button', { name: 'Submit' }).click()
-  await expect(dana.getByRole('link', { name: 'Purchase orders' })).toBeVisible()
-  await expect(dana.getByRole('link', { name: 'Users' })).toHaveCount(0) // a viewer cannot manage people
+  await expect(dana.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Purchase orders' })).toBeVisible()
+  await expect(dana.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' })).toHaveCount(0) // a viewer cannot manage people
   await dana.getByRole('button', { name: /Account menu/ }).click()
   await expect(dana.getByRole('menu').getByText('viewer')).toBeVisible()
 
@@ -46,7 +46,7 @@ test('an administrator adds a person, who signs in with the temporary password a
   await admin.getByRole('alertdialog').getByRole('button', { name: 'Deactivate' }).click()
   await expect(admin.getByRole('row', { name: new RegExp(email) })).toContainText('Deactivated')
   await dana.reload()
-  await expect(dana.getByRole('link', { name: 'Purchase orders' })).toHaveCount(0)
+  await expect(dana.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Purchase orders' })).toHaveCount(0)
 
   await dana.context().close()
   await admin.context().close()
@@ -54,6 +54,6 @@ test('an administrator adds a person, who signs in with the temporary password a
 
 test('a person without user permissions has no Users page', async ({ browser }) => {
   const page = await loginAs(browser, 'bob', 'bob-dev')
-  await expect(page.getByRole('link', { name: 'Users' })).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' })).toHaveCount(0)
   await page.context().close()
 })

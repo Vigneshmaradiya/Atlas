@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, PageHeader, Section, StatusBadge } from '@/comp
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { visibleNav } from '@/shell/nav'
 import { useMe } from '@/shell/me'
 
 function Tile({ to, icon, label, value, note, tone }: { to: string; icon: ReactNode; label: string; value?: number; note: string; tone?: 'attention' }) {
@@ -23,6 +24,31 @@ function Tile({ to, icon, label, value, note, tone }: { to: string; icon: ReactN
         <div className="mt-2 text-sm text-muted-foreground">{note}</div>
       </div>
     </Link>
+  )
+}
+
+/** Every screen the user may open, grouped by module. Built from the same manifests as the sidebar, so a module that is switched off disappears here too. */
+function Launchpad() {
+  const { can } = useMe()
+  const groups = visibleNav(can).filter((g) => g.label !== 'Overview')
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {groups.map((g) => (
+        <section key={g.label} aria-label={g.label} className="rounded-xl border bg-card p-2">
+          <h2 className="px-3 pt-2 pb-1 text-sm font-semibold">{g.label}</h2>
+          <ul>
+            {g.items.map(({ to, label, icon: Icon }) => (
+              <li key={to}>
+                <Link to={to} className="group flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-accent active:bg-accent/70">
+                  <Icon className="size-[1.125rem] shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={1.6} aria-hidden />
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   )
 }
 
@@ -65,6 +91,8 @@ export default function Dashboard() {
         {stock && <Tile to="/stock" icon={<AlertTriangle className="size-4" aria-hidden />} label="Below reorder level" value={low.data?.length}
           note="items at or under their level" tone="attention" />}
       </div>
+
+      <Launchpad />
 
       <div className="grid gap-8 lg:grid-cols-2">
         {orders && (
