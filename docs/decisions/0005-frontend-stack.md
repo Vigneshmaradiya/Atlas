@@ -1,5 +1,8 @@
 # 0005: Frontend stack
 
+> Amended by [0016](0016-modular-platform.md): the app is a launchpad hosting lazy-loaded modules. The tools below are unchanged; only the structure is.
+
+
 Status: accepted
 
 ## Decision
