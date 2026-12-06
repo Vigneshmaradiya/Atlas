@@ -134,7 +134,7 @@ export default function PurchaseOrderDetail() {
       {o.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{o.notes}</p>}
 
       <Section title="Items" description={`${o.lines.length} ${o.lines.length === 1 ? 'line' : 'lines'}`}>
-        <DataGrid caption="Order items" columns={lineColumns(o.currency)} rows={o.lines} getRowId={(l) => l.id} />
+        <DataGrid caption="Order items" columns={lineColumns(o.currency)} rows={o.lines} getRowId={(l) => l.id} columnPicker={false} />
         <dl aria-label="Order totals" className="ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-8 gap-y-1 text-sm">
           <dt className="text-muted-foreground">Subtotal</dt><dd className="text-right tabular-nums">{money(o.subtotal)}</dd>
           <dt className="text-muted-foreground">Tax</dt><dd className="text-right tabular-nums">{money(o.tax_total)}</dd>

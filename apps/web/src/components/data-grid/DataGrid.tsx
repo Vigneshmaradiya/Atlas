@@ -53,13 +53,15 @@ type Props<T> = {
   /** Filters and actions above the table. */
   toolbar?: ReactNode
   empty?: ReactNode
+  /** The column chooser. On by default; turn off for small tables embedded in a record page. */
+  columnPicker?: boolean
 }
 
 /**
  * The one table for lists. Columns are data (`GridColumn`), so every list gets sorting, a column picker, paging, loading,
  * empty and error states the same way. Built on TanStack Table; React owns the markup and accessibility.
  */
-export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, toolbar, empty }: Props<T>) {
+export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, toolbar, empty, columnPicker = true }: Props<T>) {
   const [localSort, setLocalSort] = useState<SortState>(null)
   const serverSide = !!onSortChange
   const active = serverSide ? (sort ?? null) : localSort
@@ -97,17 +99,17 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {(toolbar || columnPicker) && <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">{toolbar}</div>
-        <DropdownMenu>
+        {columnPicker && <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}><Columns3 className="size-4" aria-hidden />Columns</DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {columns.map((c) => (
               <DropdownMenuCheckboxItem key={c.id} checked={visibility[c.id] !== false} onCheckedChange={(v) => setVisibility((s) => ({ ...s, [c.id]: v }))} closeOnClick={false}>{c.header}</DropdownMenuCheckboxItem>
             ))}
           </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+        </DropdownMenu>}
+      </div>}
 
       {error ? <ErrorState error={error} onRetry={onRetry} /> : loading && !rows ? <TableSkeleton cols={Math.max(visible.length, 3)} /> : rows && rows.length === 0 ? (
         empty ?? <EmptyState title="Nothing to show" />

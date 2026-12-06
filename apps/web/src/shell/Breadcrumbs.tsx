@@ -11,7 +11,7 @@ const isId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(s)
 export function Breadcrumbs() {
   const parts = useLocation().pathname.split('/').filter(Boolean)
   if (parts.length === 0) return null
-  const crumbs = parts.map((p, i) => ({ to: '/' + parts.slice(0, i + 1).join('/'), label: isId(p) ? 'Document' : (NAMES[p] ?? p) }))
+  const crumbs = parts.map((p, i) => ({ to: '/' + parts.slice(0, i + 1).join('/'), label: isId(p) ? 'Record' : (NAMES[p] ?? p) }))
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex items-center gap-1 text-sm text-muted-foreground">

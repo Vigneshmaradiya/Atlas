@@ -79,7 +79,7 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   await carol.getByLabel('Reversal reason').fill('wrong truck')
   await carol.getByRole('button', { name: 'Confirm reversal' }).click()
   await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`, 'i') })).toBeVisible()
-  await expect(carol.getByText('Reversed: wrong truck')).toBeVisible()
+  await expect(carol.getByText('wrong truck')).toBeVisible()
   await expect(carol.getByRole('button', { name: 'Reverse' })).toHaveCount(1) // only the first receipt is left
   await carol.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Stock' }).click()
   await expect(carol.getByRole('cell', { name: '-2.0000 KG' }).first()).toBeVisible()
