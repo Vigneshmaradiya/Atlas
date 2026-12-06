@@ -11,8 +11,8 @@
   --lp-color-rule: oklch(31% 0.01 250); --lp-color-rule-2: oklch(42% 0.012 250);
   --lp-color-accent: oklch(82% 0.15 80); --lp-color-accent-ink: oklch(18% 0.04 75); --lp-color-accent-soft: oklch(29% 0.05 80); --lp-color-focus: oklch(82% 0.15 80);
   --lp-color-cool: oklch(77% 0.12 245); --lp-color-cool-soft: oklch(29% 0.05 245);
-  --lp-font-display: "Instrument Serif", ui-serif, Georgia, serif;
-  --lp-font-body: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --lp-font-display: "72", Arial, Helvetica, sans-serif;
+  --lp-font-body: "72", Arial, Helvetica, sans-serif;
   --lp-radius-card: 10px; --lp-radius-pill: 6px;
   --lp-container: 1200px; --lp-gutter: 32px; --lp-gap: 24px; --lp-section-gap: 128px;
   --lp-text-display: clamp(2.75rem, 6.5vw, 5.5rem); --lp-text-section: clamp(2rem, 4vw, 3.25rem); --lp-text-title: 1.375rem; --lp-text-lead: 1.25rem;

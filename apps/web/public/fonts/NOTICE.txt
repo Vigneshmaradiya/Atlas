@@ -1,0 +1,1 @@
+The 72 typeface files in this folder come from @sap-theming/theming-base-content 11.36.5 (SAP SE), licensed under the Apache License 2.0 (see LICENSE-72.txt).

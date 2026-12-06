@@ -1,20 +1,21 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console structure (hairline panels, restrained accent) with Atlas ink, brass, Instrument Serif and Geist kept by request · job: operate · draw: manual
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console structure (hairline panels, restrained accent) with Atlas ink, brass and SAP's 72 typeface · job: operate · draw: manual
  * nav: grouped sidebar, shell bar, command palette · signature: the purchase order queue and its record · states: loading, empty, error, full · console: graphite
- * axes: light+dark/serif-display+grotesk/chromatic-brass · posture: restrained · contrast: pass · v2.0.0 */
+ * axes: light+dark/72-light-display+72-text/chromatic-brass · posture: restrained · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, tables still need field-level form errors */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
-@import "@fontsource/instrument-serif/400.css";
-@import "@fontsource/instrument-serif/400-italic.css";
+@font-face { font-family: "72"; src: url("/fonts/72-Light.woff2") format("woff2"); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: "72"; src: url("/fonts/72-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "72"; src: url("/fonts/72-SemiboldDuplex.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "72"; src: url("/fonts/72-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
 
 @custom-variant dark (&:is([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-display: '72', Arial, Helvetica, sans-serif;
+    --font-sans: '72', Arial, Helvetica, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -146,13 +147,13 @@
 }
 
 @layer base {
+  .font-display { font-weight: 300; }
   * {
     @apply border-border outline-ring/50;
   }
   html {
     scrollbar-color: var(--muted-foreground) var(--background);
     @apply font-sans antialiased;
-    font-feature-settings: 'cv11', 'ss01';
   }
   body {
     @apply bg-background text-foreground;

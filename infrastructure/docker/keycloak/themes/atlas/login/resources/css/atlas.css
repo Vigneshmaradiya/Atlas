@@ -1,6 +1,8 @@
 /* Atlas look for the Keycloak sign-in pages: warm canvas, ink card, brass action, Instrument Serif + Geist. */
-@font-face { font-family: "Instrument Serif"; src: url("../fonts/instrument-serif-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Geist"; src: url("../fonts/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "72"; src: url("../fonts/72-Light.woff2") format("woff2"); font-weight: 300; font-display: swap; }
+@font-face { font-family: "72"; src: url("../fonts/72-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "72"; src: url("../fonts/72-SemiboldDuplex.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "72"; src: url("../fonts/72-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 
 :root {
   --a-bg: #f6f4ef; --a-card: #ffffff; --a-ink: #14181f; --a-muted: #5b6270; --a-line: #e3e0d8;
@@ -13,7 +15,7 @@
 
 .login-pf body, body#keycloak-bg {
   background: var(--a-bg);
-  font-family: "Geist", system-ui, sans-serif;
+  font-family: "72", Arial, sans-serif;
   color: var(--a-ink);
 }
 .pf-v5-c-login { background: transparent; }
@@ -21,7 +23,7 @@
 /* The wordmark above the card: logo mark + serif name. */
 #kc-header-wrapper {
   display: flex; align-items: center; justify-content: center; gap: .6rem;
-  font-family: "Instrument Serif", Georgia, serif; font-size: 2.6rem; font-weight: 400;
+  font-family: "72", Arial, sans-serif; font-size: 2.2rem; font-weight: 300;
   text-transform: none; letter-spacing: 0; color: var(--a-ink) !important;
 }
 #kc-header-wrapper::before {
@@ -34,7 +36,7 @@
 }
 .pf-v5-c-login__main-header { border: 0; }
 .pf-v5-c-title, #kc-page-title {
-  font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; color: var(--a-ink);
+  font-family: "72", Arial, sans-serif; font-weight: 300; font-size: 1.75rem; color: var(--a-ink);
 }
 .pf-v5-c-form__label-text, .pf-v5-c-form__label, label { color: var(--a-ink); font-weight: 500; }
 .pf-v5-c-form-control, .pf-v5-c-form-control input {
