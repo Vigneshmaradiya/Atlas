@@ -24,10 +24,10 @@ type Role = components['schemas']['RoleRow']
 /** Picks roles. Each role says what it allows, so an administrator knows what they are granting. */
 function RolePicker({ roles, value, onChange }: { roles: Role[]; value: string[]; onChange: (ids: string[]) => void }) {
   return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">Roles</legend>
+    <fieldset className="grid gap-2 sm:grid-cols-2">
+      <legend className="col-span-full mb-1 text-sm font-medium">Roles</legend>
       {roles.map((r) => (
-        <div key={r.id} className="flex items-start gap-3 rounded-md border p-3">
+        <div key={r.id} className="flex items-start gap-3 rounded-md border p-3 transition-colors hover:bg-accent/50 has-[:checked]:border-ring/70">
           <Checkbox id={`role-${r.id}`} aria-label={r.name} checked={value.includes(r.id)} onCheckedChange={(c) => onChange(c ? [...value, r.id] : value.filter((v) => v !== r.id))} />
           <Label htmlFor={`role-${r.id}`} className="grid cursor-pointer gap-0.5 font-normal">
             <span className="font-medium capitalize">{r.name}</span>
@@ -131,7 +131,7 @@ function CreateUser({ roles, onClose, onCreated }: { roles: Role[]; onClose: () 
   const submit = (e: FormEvent) => { e.preventDefault(); create.mutate() }
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-xl">
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
             <DialogTitle>Add user</DialogTitle>
@@ -159,7 +159,7 @@ function EditRoles({ user, roles, onClose, onSaved }: { user: User; roles: Role[
   })
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Roles for {user.display_name ?? user.email}</DialogTitle>
           <DialogDescription>You can only grant roles whose permissions you hold yourself.</DialogDescription>
