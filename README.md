@@ -178,6 +178,9 @@ and support:
 Any paid offering should provide operational value without making the
 public project an intentionally crippled edition.
 
+**Contributing:** see [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and
+[SECURITY.md](SECURITY.md) for reporting vulnerabilities. Outside code contributions open once the licence is chosen.
+
 **Licence:** The final licence has not yet been selected. Apache-2.0 and
 AGPL-3.0 are under consideration. The licence will be chosen and added
 before the project is presented as having a definitive open-source

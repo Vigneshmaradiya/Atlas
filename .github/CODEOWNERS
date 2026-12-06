@@ -1,0 +1,8 @@
+# Code owners are asked to review changes to the paths below (and must approve, see branch protection).
+# Replace the single owner with GitHub teams as maintainers join, e.g. @atlas-erp/core.
+*                          @Vigneshmaradiya
+/crates/platform/          @Vigneshmaradiya
+/database/migrations/      @Vigneshmaradiya
+/docs/decisions/           @Vigneshmaradiya
+/.github/                  @Vigneshmaradiya
+/contracts/                @Vigneshmaradiya

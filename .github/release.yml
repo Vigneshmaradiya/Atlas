@@ -1,0 +1,12 @@
+# Groups the generated GitHub release notes by label.
+changelog:
+  exclude:
+    labels: ["skip-changelog"]
+    authors: ["dependabot"]
+  categories:
+    - { title: "Breaking changes", labels: ["breaking"] }
+    - { title: "Features", labels: ["type: feature"] }
+    - { title: "Fixes", labels: ["type: bug"] }
+    - { title: "Security", labels: ["security"] }
+    - { title: "Documentation", labels: ["type: docs"] }
+    - { title: "Other changes", labels: ["*"] }

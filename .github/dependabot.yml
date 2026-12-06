@@ -1,7 +1,15 @@
-# Pinned action SHAs go stale silently; this opens a PR when an action releases a new version.
+# Updates arrive as small PRs, grouped so a week of minor bumps is one review, not twenty.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
+    schedule: { interval: weekly }
+    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: weekly }
+    groups: { rust-minor-patch: { update-types: [minor, patch] } }
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule: { interval: weekly }
+    groups: { web-minor-patch: { update-types: [minor, patch] } }
