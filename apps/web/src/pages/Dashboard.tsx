@@ -65,6 +65,9 @@ export default function Dashboard() {
     queryFn: async () => (await ok(api.GET('/purchase-orders', { params: { query: { status, limit: 1 } } }))).total,
   })
   const drafts = count('draft')
+  const approver = can('purchase_order.approve')
+  // Approvers count what they can decide now (the server applies the policy); everyone else sees all drafts.
+  const inbox = useQuery({ queryKey: ['approvals-inbox'], enabled: approver, queryFn: () => ok(api.GET('/approvals/inbox')) })
   const approved = count('approved')
   const partial = count('partially_received')
   const low = useQuery({ queryKey: ['stock', 'low'], enabled: stock, queryFn: () => ok(api.GET('/stock/low')) })
@@ -84,8 +87,8 @@ export default function Dashboard() {
       <PageHeader title={`${greeting()}${first ? `, ${first}` : ''}`} description="Here is what needs attention today." />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {orders && <Tile to="/purchase-orders?status=draft" icon={<ClipboardCheck className="size-4" aria-hidden />} label="Awaiting approval" value={drafts.data}
-          note={can('purchase_order.approve') ? 'draft orders to review and approve' : 'draft orders not yet approved'} tone="attention" />}
+        {orders && <Tile to={approver ? '/approvals' : '/purchase-orders?status=draft'} icon={<ClipboardCheck className="size-4" aria-hidden />} label="Awaiting approval" value={approver ? inbox.data?.length : drafts.data}
+          note={approver ? 'orders waiting for your decision' : 'draft orders not yet approved'} tone="attention" />}
         {orders && <Tile to="/purchase-orders?status=approved" icon={<PackageCheck className="size-4" aria-hidden />} label="Ready to receive" value={approved.isPending || partial.isPending ? undefined : open}
           note="approved or partly received" />}
         {stock && <Tile to="/stock" icon={<AlertTriangle className="size-4" aria-hidden />} label="Below reorder level" value={low.data?.length}

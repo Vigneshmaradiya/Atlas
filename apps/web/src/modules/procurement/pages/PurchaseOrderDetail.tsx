@@ -8,11 +8,11 @@ import type { components } from '@/api/schema'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { ErrorState, Section, StatusBadge } from '@/components/page'
-import { RecordHeader } from '@/components/record'
+import { RecordHeader, RecordSection } from '@/components/record'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDate, formatMoney } from '@/lib/format'
+import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import ReceiveGoods from './ReceiveGoods'
 
@@ -67,7 +67,7 @@ export default function PurchaseOrderDetail() {
   const qc = useQueryClient()
   const [confirmCancel, setConfirmCancel] = useState(false)
   const order = useQuery({ queryKey: ['purchase-order', id], queryFn: () => ok(api.GET('/purchase-orders/{id}', { params: { path: { id } } })) })
-  const me = useQuery({ queryKey: ['me'], queryFn: async () => (await api.GET('/me')).data })
+  const approval = useQuery({ queryKey: ['purchase-order', id, 'approval'], queryFn: () => ok(api.GET('/purchase-orders/{id}/approval', { params: { path: { id } } })) })
   const act = useMutation({
     mutationFn: async (action: 'approve' | 'cancel') => {
       const path = action === 'approve' ? '/purchase-orders/{id}/approve' : '/purchase-orders/{id}/cancel'
@@ -76,6 +76,7 @@ export default function PurchaseOrderDetail() {
     onSuccess: async () => {
       setConfirmCancel(false)
       await qc.invalidateQueries({ queryKey: ['purchase-order', id] })
+      await qc.invalidateQueries({ queryKey: ['approvals-inbox'] })
       await qc.invalidateQueries({ queryKey: ['purchase-orders'] })
     },
   })
@@ -83,7 +84,10 @@ export default function PurchaseOrderDetail() {
   if (order.isPending) return <div className="space-y-4" role="status" aria-label="Loading order"><Skeleton className="h-10 w-72" /><Skeleton className="h-24 w-full" /><Skeleton className="h-64 w-full" /></div>
   if (order.error) return <ErrorState error={order.error} onRetry={() => order.refetch()} />
   const o = order.data
-  const ownOrder = me.data?.user_id === o.created_by
+  // The server applies the approval policy; the page only shows its answer.
+  const canApprove = approval.data?.can_act ?? false
+  const why = approval.data?.reason ?? undefined
+  const decided = approval.data?.steps.some((st) => st.decided_by) ?? false
   const money = (v: string) => formatMoney(v, o.currency)
 
   return (
@@ -94,8 +98,8 @@ export default function PurchaseOrderDetail() {
           {o.status === 'draft' && (
             <>
               <Button variant="outline" render={<Link to={`/purchase-orders/${id}/edit`} />}>Edit</Button>
-              <Button onClick={() => act.mutate('approve')} disabled={act.isPending || ownOrder}
-                title={ownOrder ? 'Someone other than the creator must approve this order' : undefined}>Approve</Button>
+              <Button onClick={() => act.mutate('approve')} disabled={act.isPending || !canApprove}
+                title={why}>Approve</Button>
             </>
           )}
           {(o.status === 'draft' || o.status === 'approved') && (
@@ -111,10 +115,25 @@ export default function PurchaseOrderDetail() {
           { label: 'Expected by', value: o.expected_date ? formatDate(o.expected_date) : 'Not set' },
         ]} />
 
-      {o.status === 'draft' && ownOrder && <p className="text-sm text-muted-foreground">You created this order, so someone else must approve it.</p>}
+      {o.status === 'draft' && why && <p className="text-sm text-muted-foreground">{why}</p>}
       {act.error && <p role="alert" className="text-sm text-destructive">{act.error.message}</p>}
 
       <Stepper status={o.status} />
+
+      {approval.data && (o.status === 'draft' || decided) && o.status !== 'cancelled' && (
+        <RecordSection title="Approvals">
+          <ol className="divide-y text-sm">
+            {approval.data.steps.map((st) => (
+              <li key={st.step_no} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span><span className="font-medium">Step {st.step_no}</span>{st.role_name && <span className="text-muted-foreground"> as {st.role_name}</span>}</span>
+                <span className={st.decided_by ? 'text-success' : 'text-muted-foreground'}>
+                  {st.decided_by ? `Approved by ${st.decided_by_name ?? 'a user'}, ${formatDateTime(st.decided_at!)}` : 'Waiting'}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </RecordSection>
+      )}
 
       {o.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{o.notes}</p>}
 

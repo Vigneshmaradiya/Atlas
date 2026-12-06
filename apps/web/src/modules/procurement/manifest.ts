@@ -1,4 +1,4 @@
-import { ClipboardList, Truck } from 'lucide-react'
+import { ClipboardList, Inbox as InboxIcon, ListChecks, Truck } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -7,11 +7,15 @@ export const procurement: ModuleManifest = {
   nav: {
     label: 'Purchasing',
     items: [
+      { to: '/approvals', label: 'My inbox', icon: InboxIcon, permission: 'purchase_order.approve', keywords: 'approve approvals waiting review tasks' },
       { to: '/purchase-orders', label: 'Purchase orders', icon: ClipboardList, permission: 'purchase_order.read', keywords: 'po buy order approve receive' },
       { to: '/suppliers', label: 'Suppliers', icon: Truck, permission: 'supplier.read', keywords: 'vendor' },
+      { to: '/approval-policy', label: 'Approval policy', icon: ListChecks, permission: 'approval_policy.write', keywords: 'workflow thresholds steps approvers limits' },
     ],
   },
   routes: [
+    { path: 'approvals', page: lazy(() => import('./pages/Inbox')) },
+    { path: 'approval-policy', page: lazy(() => import('./pages/ApprovalPolicy')) },
     { path: 'purchase-orders', page: lazy(() => import('./pages/PurchaseOrders')) },
     { path: 'purchase-orders/new', page: lazy(() => import('./pages/PurchaseOrderForm')) },
     { path: 'purchase-orders/:id', page: lazy(() => import('./pages/PurchaseOrderDetail')) },
