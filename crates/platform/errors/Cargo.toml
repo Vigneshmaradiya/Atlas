@@ -1,0 +1,12 @@
+[package]
+name = "atlas-errors"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum = "0.8.9"
+serde_json = "1.0.154"
+sqlx = { version = "0.9.1", default-features = false }
+thiserror = "2.0.21"
+tracing = "0.1.44"

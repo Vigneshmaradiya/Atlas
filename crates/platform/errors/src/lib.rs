@@ -1,0 +1,142 @@
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json,
+};
+use serde_json::json;
+
+/// Error returned by every API handler. Renders as
+/// `{"error": {"code": "...", "message": "..."}}` with a matching status.
+#[derive(Debug, thiserror::Error)]
+pub enum ApiError {
+    #[error("{0}")]
+    Validation(String),
+    #[error("authentication required")]
+    Unauthorized,
+    #[error("not permitted")]
+    Forbidden,
+    #[error("{0} not found")]
+    NotFound(&'static str),
+    #[error("{0}")]
+    Conflict(String),
+    /// Detail is logged, never sent to the client.
+    #[error("internal error: {0}")]
+    Internal(String),
+}
+
+impl ApiError {
+    pub fn internal(e: impl std::fmt::Display) -> Self {
+        Self::Internal(e.to_string())
+    }
+
+    fn parts(&self) -> (StatusCode, &'static str, String) {
+        match self {
+            Self::Validation(m) => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "validation_failed",
+                m.clone(),
+            ),
+            Self::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized", self.to_string()),
+            Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden", self.to_string()),
+            Self::NotFound(_) => (StatusCode::NOT_FOUND, "not_found", self.to_string()),
+            Self::Conflict(m) => (StatusCode::CONFLICT, "conflict", m.clone()),
+            Self::Internal(_) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal",
+                "internal server error".into(),
+            ),
+        }
+    }
+}
+
+/// Database failures map in one place: constraint violations are the caller's problem (and say
+/// nothing about our schema); anything else is internal.
+impl From<sqlx::Error> for ApiError {
+    fn from(e: sqlx::Error) -> Self {
+        match e.as_database_error().and_then(|d| d.code()).as_deref() {
+            Some("23505") => Self::Conflict("already exists".into()),
+            Some("23503") => Self::Validation("a referenced record does not exist".into()),
+            _ => Self::internal(e),
+        }
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        if let Self::Internal(detail) = &self {
+            tracing::error!(%detail, "internal error");
+        }
+        let (status, code, message) = self.parts();
+        (
+            status,
+            Json(json!({ "error": { "code": code, "message": message } })),
+        )
+            .into_response()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn internal_error_hides_detail() {
+        let (status, code, message) = ApiError::internal("db password leaked").parts();
+        assert_eq!(
+            (status, code),
+            (StatusCode::INTERNAL_SERVER_ERROR, "internal")
+        );
+        assert!(!message.contains("password"));
+    }
+
+    #[test]
+    fn not_found_maps_to_404() {
+        assert_eq!(
+            ApiError::NotFound("product").parts().0,
+            StatusCode::NOT_FOUND
+        );
+    }
+}
+
+/// Input checks shared by every domain crate; each returns the cleaned value.
+pub mod validate {
+    use super::ApiError;
+
+    /// Trimmed, 1..=max characters.
+    pub fn name(raw: &str, max: usize) -> Result<String, ApiError> {
+        let name = raw.trim();
+        if name.is_empty() || name.chars().count() > max {
+            return Err(ApiError::Validation(format!(
+                "name must be 1-{max} characters"
+            )));
+        }
+        Ok(name.to_owned())
+    }
+
+    /// Trimmed, upper-cased identifier: 1..=max characters, starting with a letter or digit, then
+    /// letters, digits and (if `punct`) `.` `_` `-`.
+    pub fn code(raw: &str, what: &str, max: usize, punct: bool) -> Result<String, ApiError> {
+        let code = raw.trim().to_uppercase();
+        let ok = !code.is_empty()
+            && code.len() <= max
+            && code
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphanumeric())
+            && code
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || (punct && matches!(c, '.' | '_' | '-')));
+        if ok {
+            Ok(code)
+        } else {
+            let allowed = if punct {
+                "letters, digits, '.', '_' or '-'"
+            } else {
+                "letters or digits"
+            };
+            Err(ApiError::Validation(format!(
+                "{what} must be 1-{max} characters: {allowed}, starting with a letter or digit"
+            )))
+        }
+    }
+}
