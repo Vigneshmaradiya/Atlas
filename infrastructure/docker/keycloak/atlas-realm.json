@@ -106,5 +106,8 @@
         ]
       }
     }
-  ]
+  ],
+  "loginTheme": "atlas",
+  "displayName": "Atlas",
+  "displayNameHtml": "Atlas"
 }

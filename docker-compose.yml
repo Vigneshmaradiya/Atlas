@@ -20,5 +20,6 @@ services:
     ports: ["8080:8080"]
     volumes:
       - ./infrastructure/docker/keycloak/atlas-realm.json:/opt/keycloak/data/import/atlas-realm.json:ro
+      - ./infrastructure/docker/keycloak/themes/atlas:/opt/keycloak/themes/atlas:ro
 volumes:
   pgdata:

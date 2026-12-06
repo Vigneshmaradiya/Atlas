@@ -1,0 +1,54 @@
+/* Atlas look for the Keycloak sign-in pages: warm canvas, ink card, brass action, Instrument Serif + Geist. */
+@font-face { font-family: "Instrument Serif"; src: url("../fonts/instrument-serif-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("../fonts/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root {
+  --a-bg: #f6f4ef; --a-card: #ffffff; --a-ink: #14181f; --a-muted: #5b6270; --a-line: #e3e0d8;
+  --a-brass: #e8b04a; --a-brass-ink: #2a2008; --a-input: #cfcbc0;
+}
+.pf-v5-theme-dark {
+  --a-bg: #0e1218; --a-card: #171c25; --a-ink: #f3f1ec; --a-muted: #a4aab6; --a-line: #2a313d;
+  --a-input: #3a4352;
+}
+
+.login-pf body, body#keycloak-bg {
+  background: var(--a-bg);
+  font-family: "Geist", system-ui, sans-serif;
+  color: var(--a-ink);
+}
+.pf-v5-c-login { background: transparent; }
+
+/* The wordmark above the card: logo mark + serif name. */
+#kc-header-wrapper {
+  display: flex; align-items: center; justify-content: center; gap: .6rem;
+  font-family: "Instrument Serif", Georgia, serif; font-size: 2.6rem; font-weight: 400;
+  text-transform: none; letter-spacing: 0; color: var(--a-ink) !important;
+}
+#kc-header-wrapper::before {
+  content: ""; width: 2.1rem; height: 2.1rem; background: url("../img/favicon.svg") no-repeat center / contain;
+}
+
+.pf-v5-c-login__main {
+  background: var(--a-card); color: var(--a-ink);
+  border: 1px solid var(--a-line); border-radius: 14px; box-shadow: none;
+}
+.pf-v5-c-login__main-header { border: 0; }
+.pf-v5-c-title, #kc-page-title {
+  font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 2rem; color: var(--a-ink);
+}
+.pf-v5-c-form__label-text, .pf-v5-c-form__label, label { color: var(--a-ink); font-weight: 500; }
+.pf-v5-c-form-control, .pf-v5-c-form-control input {
+  font-family: inherit; background: var(--a-card); color: var(--a-ink); border-radius: 8px;
+}
+.pf-v5-c-form-control { --pf-v5-c-form-control--BorderColor: var(--a-input); --pf-v5-c-form-control--BorderRadius: 8px; }
+.pf-v5-c-form-control { --pf-v5-c-form-control--focus--BorderBottomColor: var(--a-brass); --pf-v5-c-form-control--hover--BorderBottomColor: var(--a-muted); }
+.pf-v5-c-form-control:focus-within { outline: 2px solid var(--a-brass); outline-offset: 2px; }
+.pf-v5-c-form-control:focus-within::after, .pf-v5-c-form-control input:focus { border-color: var(--a-brass) !important; }
+.pf-v5-c-button.pf-m-primary {
+  background: var(--a-brass); color: var(--a-brass-ink); border-radius: 8px; font-weight: 600;
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: #f0bd62;
+}
+.pf-v5-c-button.pf-m-primary:focus-visible, .pf-v5-c-button:focus-visible { outline: 2px solid var(--a-brass); outline-offset: 2px; }
+.pf-v5-c-button.pf-m-control { color: var(--a-muted); }
+a, .pf-v5-c-button.pf-m-link { color: var(--a-ink); text-underline-offset: 3px; }
+.pf-v5-c-helper-text__item-text, .pf-v5-c-login__main-footer-band { color: var(--a-muted); }
