@@ -69,3 +69,10 @@ ON CONFLICT DO NOTHING;
 INSERT INTO role_permissions (tenant_id, role_id, permission_code)
 SELECT r.tenant_id, r.id, 'stock.read' FROM roles r WHERE r.name = 'viewer'
 ON CONFLICT DO NOTHING;
+
+-- Two Acme products (counted in KG) so the end-to-end tests have something to order on a fresh database.
+INSERT INTO products (tenant_id, sku, name, uom_id)
+SELECT u.tenant_id, p.sku, p.name, u.id
+FROM units_of_measure u, (VALUES ('NUT-M8', 'M8 nut'), ('WASHER-8', 'M8 washer')) AS p(sku, name)
+WHERE u.code = 'KG' AND u.tenant_id = 'aaaaaaaa-0000-0000-0000-000000000001'
+ON CONFLICT DO NOTHING;
