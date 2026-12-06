@@ -42,8 +42,8 @@
 .landing .nav ul { display: flex; gap: 32px; }
 .landing .nav a { font-size: 0.9375rem; color: var(--lp-color-muted); text-decoration: none; }
 .landing .nav a:hover { color: var(--lp-color-ink); }
-.landing .mark { display: flex; align-items: center; gap: 12px; font-family: var(--lp-font-display); font-size: 1.75rem; color: var(--lp-color-ink); text-decoration: none; }
-.landing .mark-glyph { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--lp-radius-pill); background: var(--lp-color-accent); color: var(--lp-color-accent-ink); font-size: 1.25rem; }
+.landing .nav a.mark svg { width: 32px; height: 32px; }
+.landing .nav a.mark { display: flex; align-items: center; gap: 12px; font-family: var(--lp-font-display); font-size: 2rem; line-height: 1; color: var(--lp-color-ink); text-decoration: none; }
 
 /* hero */
 .landing section.hero { padding-block: 72px 0; }

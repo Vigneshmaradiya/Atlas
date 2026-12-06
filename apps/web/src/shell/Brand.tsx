@@ -1,14 +1,25 @@
 import { cn } from '@/lib/utils'
+import { LogoMark } from '@/shell/Logo'
+import { useMe } from '@/shell/me'
 
-/** The Atlas mark: a brass tile with a serif A, and the wordmark. */
-export function Brand({ collapsed, tenant }: { collapsed?: boolean; tenant?: string }) {
+/** Mark and wordmark. Collapsed, the mark alone; the name stays available to screen readers. */
+export function Brand({ collapsed }: { collapsed?: boolean }) {
   return (
-    <div className="flex items-center gap-3">
-      <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-brass font-display text-2xl leading-none text-brass-foreground" aria-hidden>A</div>
-      <div className={cn('min-w-0', collapsed && 'sr-only')}>
-        <div className="font-display text-xl leading-none tracking-tight">Atlas</div>
-        {tenant && <div className="mt-1 truncate text-xs text-sidebar-foreground/75">{tenant}</div>}
-      </div>
+    <div className="flex items-center gap-2.5">
+      <LogoMark className="size-7" />
+      <span className={cn('font-display text-[1.65rem] leading-none tracking-tight', collapsed && 'sr-only')}>Atlas</span>
+    </div>
+  )
+}
+
+/** The signed-in organisation, as its own labelled block: it is the customer's name, not part of the brand. */
+export function OrgBlock({ collapsed }: { collapsed?: boolean }) {
+  const { me } = useMe()
+  if (!me) return null
+  return (
+    <div className={cn('mx-3 mt-3 rounded-lg border border-sidebar-border px-3 py-2', collapsed && 'sr-only')}>
+      <div className="text-xs text-sidebar-foreground/70">Organisation</div>
+      <div className="truncate text-sm font-medium">{me.tenant_name}</div>
     </div>
   )
 }

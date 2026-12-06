@@ -1,5 +1,6 @@
 import { userManager } from '@/auth'
 import '@/landing.css'
+import { LogoMark } from '@/shell/Logo'
 
 // The public front page, shown to signed-out visitors. Facts here are what Atlas does today; the roadmap
 // separates what is built from what is planned (ADR 0014). No metrics, quotes or logos: none exist yet.
@@ -7,7 +8,7 @@ export default function Landing() {
   return (
     <div className="landing">
       <header className="container nav">
-        <a className="mark" href="/"><span className="mark-glyph" aria-hidden>A</span>Atlas</a>
+        <a className="mark" href="/"><LogoMark />Atlas</a>
         <nav aria-label="Page"><ul>
           <li><a href="#record">The record</a></li>
           <li><a href="#rules">Rules</a></li>

@@ -1,7 +1,7 @@
 import { ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { cn } from '@/lib/utils'
-import { Brand } from '@/shell/Brand'
+import { Brand, OrgBlock } from '@/shell/Brand'
 import { useMe } from '@/shell/me'
 import { visibleNav } from '@/shell/nav'
 
@@ -44,12 +44,12 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
 }
 
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  const { me } = useMe()
   return (
     <aside className={cn('hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex', collapsed ? 'w-[4.5rem]' : 'w-64')}>
       <div className={cn('flex h-14 items-center border-b border-sidebar-border px-4', collapsed && 'justify-center px-0')}>
-        <Brand collapsed={collapsed} tenant={me?.tenant_name} />
+        <Brand collapsed={collapsed} />
       </div>
+      <OrgBlock collapsed={collapsed} />
       <NavList collapsed={collapsed} />
       <button
         type="button"
