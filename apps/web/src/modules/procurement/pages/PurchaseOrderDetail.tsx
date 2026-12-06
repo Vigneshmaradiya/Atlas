@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
@@ -8,6 +8,7 @@ import type { components } from '@/api/schema'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { ErrorState, Section, StatusBadge } from '@/components/page'
+import { RecordHeader } from '@/components/record'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -50,10 +51,6 @@ function Stepper({ status }: { status: string }) {
   )
 }
 
-const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 truncate text-sm font-medium">{children}</dd></div>
-)
-
 const lineColumns = (currency: string): GridColumn<Line>[] => [
   { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
   { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
@@ -91,14 +88,9 @@ export default function PurchaseOrderDetail() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <h1 className="flex flex-wrap items-center gap-3 text-2xl leading-tight font-semibold tracking-tight">
-            {o.number} <StatusBadge status={o.status} />
-          </h1>
-          <p className="text-sm text-muted-foreground">Purchase order from {o.supplier_name} for {o.company_name}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <RecordHeader backTo="/purchase-orders" backLabel="Purchase orders"
+        title={<>{o.number} <StatusBadge status={o.status} /></>}
+        actions={<>
           {o.status === 'draft' && (
             <>
               <Button variant="outline" render={<Link to={`/purchase-orders/${id}/edit`} />}>Edit</Button>
@@ -109,28 +101,21 @@ export default function PurchaseOrderDetail() {
           {(o.status === 'draft' || o.status === 'approved') && (
             <Button variant="outline" onClick={() => setConfirmCancel(true)} disabled={act.isPending}>Cancel order</Button>
           )}
-        </div>
-      </header>
+        </>}
+        facts={[
+          { label: `Total, ${o.currency}`, value: <span className="text-lg tabular-nums">{money(o.total)}</span> },
+          { label: 'Supplier', value: o.supplier_name },
+          { label: 'Company', value: o.company_name },
+          { label: 'Deliver to warehouse', value: o.warehouse_code },
+          { label: 'Order date', value: formatDate(o.order_date) },
+          { label: 'Expected by', value: o.expected_date ? formatDate(o.expected_date) : 'Not set' },
+        ]} />
 
       {o.status === 'draft' && ownOrder && <p className="text-sm text-muted-foreground">You created this order, so someone else must approve it.</p>}
       {act.error && <p role="alert" className="text-sm text-destructive">{act.error.message}</p>}
 
       <Stepper status={o.status} />
 
-      <section aria-label="Key facts" className="grid gap-6 rounded-xl border bg-card p-5 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-        <div>
-          <p className="text-xs text-muted-foreground">Order total, {o.currency}</p>
-          <p className="mt-1 font-display text-3xl leading-none tabular-nums">{money(o.total)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">including {money(o.tax_total)} tax</p>
-        </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-          <Fact label="Supplier">{o.supplier_name}</Fact>
-          <Fact label="Company">{o.company_name}</Fact>
-          <Fact label="Deliver to warehouse">{o.warehouse_code}</Fact>
-          <Fact label="Order date">{formatDate(o.order_date)}</Fact>
-          <Fact label="Expected by">{o.expected_date ? formatDate(o.expected_date) : 'Not set'}</Fact>
-        </dl>
-      </section>
       {o.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{o.notes}</p>}
 
       <Section title="Items" description={`${o.lines.length} ${o.lines.length === 1 ? 'line' : 'lines'}`}>
