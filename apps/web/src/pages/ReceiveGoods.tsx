@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api } from '@/api/client'
+import { ok, done } from '@/api/call'
 import type { components } from '@/api/schema'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { message } from '@/lib/errors'
 
 type Order = components['schemas']['PurchaseOrder']
 
@@ -27,9 +27,7 @@ export default function ReceiveGoods({ order }: { order: Order }) {
   const receipts = useQuery({
     queryKey: ['receipts', id],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/purchase-orders/{id}/receipts', { params: { path: { id } } })
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/purchase-orders/{id}/receipts', { params: { path: { id } } }))
     },
   })
 
@@ -38,11 +36,10 @@ export default function ReceiveGoods({ order }: { order: Order }) {
       const lines = order.lines
         .filter((l) => qty[l.id])
         .map((l) => ({ purchase_order_line_id: l.id, quantity: qty[l.id] }))
-      const { error, response } = await api.POST('/purchase-orders/{id}/receipts', {
+      await done(api.POST('/purchase-orders/{id}/receipts', {
         params: { path: { id }, header: { 'Idempotency-Key': key } },
         body: { notes: notes || null, lines },
-      })
-      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+      }))
     },
     onSuccess: async () => {
       setQty({})
@@ -55,11 +52,10 @@ export default function ReceiveGoods({ order }: { order: Order }) {
   })
   const reverse = useMutation({
     mutationFn: async (receiptId: string) => {
-      const { error, response } = await api.POST('/goods-receipts/{id}/reverse', {
+      await done(api.POST('/goods-receipts/{id}/reverse', {
         params: { path: { id: receiptId }, header: { 'Idempotency-Key': reverseKey } },
         body: { reason },
-      })
-      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+      }))
     },
     onSuccess: async () => {
       setReversing(null)
@@ -81,13 +77,13 @@ export default function ReceiveGoods({ order }: { order: Order }) {
       {canReceive && (
         <form onSubmit={submit} className="space-y-3">
           <h2 className="font-semibold">Receive goods</h2>
-          <p className="text-sm text-neutral-500">Quantities are in the product’s own unit. Leave a line empty if nothing arrived for it.</p>
+          <p className="text-sm text-muted-foreground">Quantities are in the product’s own unit. Leave a line empty if nothing arrived for it.</p>
           {order.lines.map((l) => {
             const left = Number(l.base_quantity) - Number(l.received_quantity) // display only; the server decides
             return (
               <div key={l.id} className="flex items-center gap-3 text-sm">
                 <span className="w-64">{l.sku} — {l.product_name}</span>
-                <span className="w-40 text-neutral-500">{left > 0 ? `${left} ${l.base_unit_code} left` : 'fully received'}</span>
+                <span className="w-40 text-muted-foreground">{left > 0 ? `${left} ${l.base_unit_code} left` : 'fully received'}</span>
                 <Input
                   aria-label={`Receive quantity ${l.line_no}`}
                   className="w-28"
@@ -102,7 +98,7 @@ export default function ReceiveGoods({ order }: { order: Order }) {
             )
           })}
           <Input aria-label="Receipt notes" className="max-w-md" placeholder="Notes (optional)" maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />
-          {receive.error && <p className="text-sm text-red-600">{receive.error.message}</p>}
+          {receive.error && <p className="text-sm text-destructive">{receive.error.message}</p>}
           <Button type="submit" disabled={receive.isPending || nothingEntered}>Receive</Button>
         </form>
       )}
@@ -123,7 +119,7 @@ export default function ReceiveGoods({ order }: { order: Order }) {
                   <TableCell>{r.notes}</TableCell>
                   <TableCell>
                     {r.reversed_at ? (
-                      <span className="text-sm text-neutral-500">Reversed: {r.reversal_reason}</span>
+                      <span className="text-sm text-muted-foreground">Reversed: {r.reversal_reason}</span>
                     ) : (
                       <Button variant="outline" size="sm" onClick={() => { setReversing(r.id); reverse.reset() }}>Reverse</Button>
                     )}
@@ -142,10 +138,10 @@ export default function ReceiveGoods({ order }: { order: Order }) {
           <Input aria-label="Reversal reason" className="w-80" placeholder="Why is this receipt being reversed?" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
           <Button type="submit" disabled={reverse.isPending}>Confirm reversal</Button>
           <Button type="button" variant="outline" onClick={() => setReversing(null)}>Keep receipt</Button>
-          {reverse.error && <p className="w-full text-sm text-red-600">{reverse.error.message}</p>}
+          {reverse.error && <p className="w-full text-sm text-destructive">{reverse.error.message}</p>}
         </form>
       )}
-      {receipts.error && <p className="text-sm text-red-600">{receipts.error.message}</p>}
+      {receipts.error && <p className="text-sm text-destructive">{receipts.error.message}</p>}
     </div>
   )
 }

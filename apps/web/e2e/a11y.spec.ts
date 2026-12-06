@@ -1,0 +1,27 @@
+/// <reference lib="dom" />
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+import { loginAs } from './auth.js'
+
+// Automated WCAG 2.2 AA checks on every main screen, in both themes. Catches contrast, missing names, bad landmarks.
+// Not a substitute for keyboard and screen-reader testing, but it stops regressions.
+const PAGES = ['/', '/purchase-orders', '/purchase-orders/new', '/stock', '/products', '/suppliers', '/warehouses', '/companies', '/unit-conversions']
+
+test('main screens have no serious accessibility violations in light and dark', async ({ browser }) => {
+  const page = await loginAs(browser, 'carol', 'carol-dev')
+  const failures: string[] = []
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((t) => { localStorage.setItem('atlas-theme', t); document.documentElement.classList.toggle('dark', t === 'dark') }, theme)
+    for (const path of PAGES) {
+      await page.goto(path)
+      await page.getByRole('navigation', { name: 'Main' }).waitFor()
+      await page.waitForLoadState('networkidle')
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+      for (const v of violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')) {
+        failures.push(`${theme} ${path}: ${v.id} (${v.impact}) x${v.nodes.length} ${v.nodes[0]?.target.join(' ')}`)
+      }
+    }
+  }
+  expect(failures, failures.join('\n')).toEqual([])
+  await page.context().close()
+})

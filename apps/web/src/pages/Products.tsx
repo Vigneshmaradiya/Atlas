@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api } from '@/api/client'
-import { message } from '@/lib/errors'
+import { ok, done } from '@/api/call'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,18 +16,14 @@ export default function Products() {
   const units = useQuery({
     queryKey: ['units'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/units')
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/units'))
     },
   })
 
   const products = useQuery({
     queryKey: ['products'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/products')
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/products'))
     },
   })
 
@@ -35,10 +31,9 @@ export default function Products() {
 
   const create = useMutation({
     mutationFn: async () => {
-      const { error, response } = await api.POST('/products', {
+      await done(api.POST('/products', {
         body: { sku, name, unit_id: unitId || units.data?.[0]?.id || '' },
-      })
-      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+      }))
     },
     onSuccess: () => {
       setSku('')
@@ -49,11 +44,10 @@ export default function Products() {
 
   const toggle = useMutation({
     mutationFn: async (p: { id: string; active: boolean }) => {
-      const { error, response } = await api.PATCH('/products/{id}', {
+      await done(api.PATCH('/products/{id}', {
         params: { path: { id: p.id } },
         body: { active: !p.active },
-      })
-      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+      }))
     },
     onSuccess: refresh,
   })
@@ -92,10 +86,10 @@ export default function Products() {
         </div>
         <Button type="submit" disabled={create.isPending || !units.data?.length}>Create</Button>
       </form>
-      {problem && <p className="text-sm text-red-600">{problem.message}</p>}
+      {problem && <p className="text-sm text-destructive">{problem.message}</p>}
 
       {products.isPending && <p>Loading…</p>}
-      {products.error && <p className="text-red-600">{products.error.message}</p>}
+      {products.error && <p className="text-destructive">{products.error.message}</p>}
       {products.data && (
         <Table>
           <TableHeader>
@@ -109,7 +103,7 @@ export default function Products() {
           </TableHeader>
           <TableBody>
             {products.data.map((p) => (
-              <TableRow key={p.id} className={p.active ? '' : 'text-neutral-400'}>
+              <TableRow key={p.id} className={p.active ? '' : 'text-muted-foreground'}>
                 <TableCell className="font-mono">{p.sku}</TableCell>
                 <TableCell>{p.name}</TableCell>
                 <TableCell>{p.unit_code}</TableCell>

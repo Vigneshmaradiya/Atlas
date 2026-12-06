@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api } from '@/api/client'
+import { ok, done } from '@/api/call'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { message } from '@/lib/errors'
 
 const select = 'h-8 rounded-lg border bg-transparent px-2.5 text-sm'
 
@@ -19,37 +19,30 @@ export default function ReorderLevels() {
   const low = useQuery({
     queryKey: ['stock', 'low'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/stock/low')
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/stock/low'))
     },
   })
   const products = useQuery({
     queryKey: ['products'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/products')
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/products'))
     },
   })
   const warehouses = useQuery({
     queryKey: ['warehouses'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/warehouses')
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/warehouses'))
     },
   })
   const save = useMutation({
     mutationFn: async () => {
-      const { error, response } = await api.PUT('/reorder-levels', {
+      await done(api.PUT('/reorder-levels', {
         body: {
           product_id: product || products.data?.[0]?.id || '',
           warehouse_id: warehouse || warehouses.data?.[0]?.id || '',
           level,
         },
-      })
-      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+      }))
     },
     onSuccess: () => {
       setLevel('')
@@ -64,7 +57,7 @@ export default function ReorderLevels() {
   return (
     <section className="space-y-3">
       <h2 className="font-semibold">Needs reordering</h2>
-      {low.error && <p className="text-red-600">{low.error.message}</p>}
+      {low.error && <p className="text-destructive">{low.error.message}</p>}
       <Table>
         <TableHeader>
           <TableRow><TableHead>Company</TableHead><TableHead>Product</TableHead><TableHead>Warehouse</TableHead><TableHead className="text-right">On hand</TableHead><TableHead className="text-right">Reorder level</TableHead></TableRow>
@@ -79,7 +72,7 @@ export default function ReorderLevels() {
               <TableCell className="text-right">{l.level} {l.unit_code}</TableCell>
             </TableRow>
           ))}
-          {low.data?.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-neutral-500">Nothing is at or below its reorder level.</TableCell></TableRow>}
+          {low.data?.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">Nothing is at or below its reorder level.</TableCell></TableRow>}
         </TableBody>
       </Table>
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
@@ -101,7 +94,7 @@ export default function ReorderLevels() {
         </div>
         <Button type="submit" disabled={save.isPending}>Set level</Button>
       </form>
-      {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
+      {save.error && <p className="text-sm text-destructive">{save.error.message}</p>}
     </section>
   )
 }

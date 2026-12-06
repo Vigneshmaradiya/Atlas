@@ -15,7 +15,7 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   const carol = await loginAs(browser, 'carol', 'carol-dev')
 
   // Alice creates a draft for 4 of the first product and 2 of the second.
-  await alice.getByRole('link', { name: 'Purchase orders' }).click()
+  await alice.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Purchase orders' }).click()
   await alice.getByRole('link', { name: 'New purchase order' }).click()
   await alice.getByLabel('Notes').fill(note)
   await alice.getByLabel('Quantity 1').fill('4')
@@ -36,7 +36,7 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   await expect(alice.getByRole('button', { name: 'Approve' })).toBeDisabled()
 
   // Carol finds the order and approves it.
-  await carol.getByRole('link', { name: 'Purchase orders' }).click()
+  await carol.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Purchase orders' }).click()
   await carol.getByLabel('Search purchase orders').fill(number)
   await carol.getByRole('link', { name: number }).click()
   await carol.getByRole('button', { name: 'Approve' }).click()
@@ -64,7 +64,7 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   await expect(carol.getByRole('cell', { name: /^GR-/ })).toHaveCount(2)
 
   // Stock history shows the three movements this order caused, newest first.
-  await carol.getByRole('link', { name: 'Stock' }).click()
+  await carol.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Stock' }).click()
   await expect(carol.getByRole('heading', { name: 'Movement history' })).toBeVisible()
   await expect(carol.getByRole('cell', { name: '+2.0000 KG' }).first()).toBeVisible()
   await expect(carol.getByRole('cell', { name: '+2.5000 KG' }).first()).toBeVisible()
@@ -72,7 +72,7 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
 
   // The second delivery was a mistake: reverse it. The order goes back to partially received and the
   // ledger gains counter-movements (the original rows stay).
-  await carol.getByRole('link', { name: 'Purchase orders' }).click()
+  await carol.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Purchase orders' }).click()
   await carol.getByLabel('Search purchase orders').fill(number)
   await carol.getByRole('link', { name: number }).click()
   await carol.getByRole('button', { name: 'Reverse' }).first().click() // newest receipt first
@@ -81,7 +81,7 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`) })).toBeVisible()
   await expect(carol.getByText('Reversed: wrong truck')).toBeVisible()
   await expect(carol.getByRole('button', { name: 'Reverse' })).toHaveCount(1) // only the first receipt is left
-  await carol.getByRole('link', { name: 'Stock' }).click()
+  await carol.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Stock' }).click()
   await expect(carol.getByRole('cell', { name: '-2.0000 KG' }).first()).toBeVisible()
   await expect(carol.getByRole('cell', { name: '-2.5000 KG' }).first()).toBeVisible()
   await expect(carol.getByRole('cell', { name: /reversal/ }).first()).toBeVisible()

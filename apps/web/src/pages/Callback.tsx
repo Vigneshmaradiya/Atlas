@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { userManager } from '@/auth'
+import { Splash } from '@/shell/Gate'
 
 export default function Callback() {
   const navigate = useNavigate()
@@ -11,5 +12,6 @@ export default function Callback() {
     started.current = true
     userManager.signinRedirectCallback().then(() => navigate('/', { replace: true }), (e) => setError(String(e)))
   }, [navigate])
-  return <p className="p-8">{error ? `Sign-in failed: ${error}` : 'Signing in…'}</p>
+  if (!error) return <Splash />
+  return <p role="alert" className="p-8 text-destructive">Sign-in failed: {error}</p>
 }

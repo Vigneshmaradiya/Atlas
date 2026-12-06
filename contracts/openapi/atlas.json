@@ -250,7 +250,7 @@
         "tags": [
           "system"
         ],
-        "summary": "The authenticated caller.",
+        "summary": "The authenticated caller, their tenant and their permissions.",
         "operationId": "me",
         "responses": {
           "200": {
@@ -2356,12 +2356,24 @@
         "type": "object",
         "required": [
           "user_id",
-          "tenant_id"
+          "tenant_id",
+          "tenant_name",
+          "permissions"
         ],
         "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this user may do, sorted. For showing or hiding controls only: the API enforces every permission itself."
+          },
           "tenant_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "tenant_name": {
+            "type": "string"
           },
           "user_id": {
             "type": "string",

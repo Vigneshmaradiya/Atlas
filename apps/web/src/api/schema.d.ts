@@ -68,7 +68,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The authenticated caller. */
+        /** The authenticated caller, their tenant and their permissions. */
         get: operations["me"];
         put?: never;
         post?: never;
@@ -498,8 +498,11 @@ export interface components {
             warehouse_id: string;
         };
         Me: {
+            /** @description What this user may do, sorted. For showing or hiding controls only: the API enforces every permission itself. */
+            permissions: string[];
             /** Format: uuid */
             tenant_id: string;
+            tenant_name: string;
             /** Format: uuid */
             user_id: string;
         };

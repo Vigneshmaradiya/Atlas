@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api } from '@/api/client'
+import { ok, done } from '@/api/call'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { message } from '@/lib/errors'
 
 export default function Warehouses() {
   const qc = useQueryClient()
@@ -16,27 +16,22 @@ export default function Warehouses() {
   const companies = useQuery({
     queryKey: ['companies'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/companies')
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/companies'))
     },
   })
   const warehouses = useQuery({
     queryKey: ['warehouses'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/warehouses')
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/warehouses'))
     },
   })
   const refresh = () => qc.invalidateQueries({ queryKey: ['warehouses'] })
 
   const create = useMutation({
     mutationFn: async () => {
-      const { error, response } = await api.POST('/warehouses', {
+      await done(api.POST('/warehouses', {
         body: { code, name, company_id: companyId || companies.data?.[0]?.id || '' },
-      })
-      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+      }))
     },
     onSuccess: () => {
       setCode('')
@@ -46,11 +41,10 @@ export default function Warehouses() {
   })
   const toggle = useMutation({
     mutationFn: async (w: { id: string; active: boolean }) => {
-      const { error, response } = await api.PATCH('/warehouses/{id}', {
+      await done(api.PATCH('/warehouses/{id}', {
         params: { path: { id: w.id } },
         body: { active: !w.active },
-      })
-      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+      }))
     },
     onSuccess: refresh,
   })
@@ -88,10 +82,10 @@ export default function Warehouses() {
         </div>
         <Button type="submit" disabled={create.isPending || !companies.data?.length}>Create</Button>
       </form>
-      {problem && <p className="text-sm text-red-600">{problem.message}</p>}
+      {problem && <p className="text-sm text-destructive">{problem.message}</p>}
 
       {warehouses.isPending && <p>Loading…</p>}
-      {warehouses.error && <p className="text-red-600">{warehouses.error.message}</p>}
+      {warehouses.error && <p className="text-destructive">{warehouses.error.message}</p>}
       {warehouses.data && (
         <Table>
           <TableHeader>
@@ -105,7 +99,7 @@ export default function Warehouses() {
           </TableHeader>
           <TableBody>
             {warehouses.data.map((w) => (
-              <TableRow key={w.id} className={w.active ? '' : 'text-neutral-400'}>
+              <TableRow key={w.id} className={w.active ? '' : 'text-muted-foreground'}>
                 <TableCell className="font-mono">{w.code}</TableCell>
                 <TableCell>{w.name}</TableCell>
                 <TableCell>{w.company_name}</TableCell>

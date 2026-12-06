@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api } from '@/api/client'
+import { ok, done } from '@/api/call'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { message } from '@/lib/errors'
 
 export default function Suppliers() {
   const qc = useQueryClient()
@@ -17,19 +17,16 @@ export default function Suppliers() {
   const suppliers = useQuery({
     queryKey: ['suppliers'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/suppliers')
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/suppliers'))
     },
   })
   const refresh = () => qc.invalidateQueries({ queryKey: ['suppliers'] })
 
   const create = useMutation({
     mutationFn: async () => {
-      const { error, response } = await api.POST('/suppliers', {
+      await done(api.POST('/suppliers', {
         body: { code, name, email: email || null, phone: phone || null },
-      })
-      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+      }))
     },
     onSuccess: () => {
       setCode('')
@@ -41,11 +38,10 @@ export default function Suppliers() {
   })
   const toggle = useMutation({
     mutationFn: async (s: { id: string; active: boolean }) => {
-      const { error, response } = await api.PATCH('/suppliers/{id}', {
+      await done(api.PATCH('/suppliers/{id}', {
         params: { path: { id: s.id } },
         body: { active: !s.active },
-      })
-      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+      }))
     },
     onSuccess: refresh,
   })
@@ -78,10 +74,10 @@ export default function Suppliers() {
         </div>
         <Button type="submit" disabled={create.isPending}>Create</Button>
       </form>
-      {problem && <p className="text-sm text-red-600">{problem.message}</p>}
+      {problem && <p className="text-sm text-destructive">{problem.message}</p>}
 
       {suppliers.isPending && <p>Loading…</p>}
-      {suppliers.error && <p className="text-red-600">{suppliers.error.message}</p>}
+      {suppliers.error && <p className="text-destructive">{suppliers.error.message}</p>}
       {suppliers.data && (
         <Table>
           <TableHeader>
@@ -96,7 +92,7 @@ export default function Suppliers() {
           </TableHeader>
           <TableBody>
             {suppliers.data.map((s) => (
-              <TableRow key={s.id} className={s.active ? '' : 'text-neutral-400'}>
+              <TableRow key={s.id} className={s.active ? '' : 'text-muted-foreground'}>
                 <TableCell className="font-mono">{s.code}</TableCell>
                 <TableCell>{s.name}</TableCell>
                 <TableCell>{s.email}</TableCell>

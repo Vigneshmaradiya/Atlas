@@ -33,6 +33,10 @@ level above stock alerts with no movement; one tenant's levels never alert anoth
 published without a failed attempt and malformed ones retry. Mutation check: changing `<=` to `<` fails a test. Run
 live: the worker drained 19 old events with no failures and opened the expected alert.
 
+## Known limits
+
+`GET /stock/low` hides inactive products; `recheck` does not look at `active`, so an alert can stay open for a product that was later deactivated. Resolve alerts when a product is deactivated if this matters.
+
 ## Not built
 
 Reorder quantity, safety stock, lead-time maths, suggested purchase orders, email/webhook notifications (alert rows are

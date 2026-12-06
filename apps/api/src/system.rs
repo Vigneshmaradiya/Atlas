@@ -9,16 +9,28 @@ use utoipa::ToSchema;
 pub struct Me {
     pub user_id: uuid::Uuid,
     pub tenant_id: uuid::Uuid,
+    pub tenant_name: String,
+    /// What this user may do, sorted. For showing or hiding controls only: the API enforces every permission itself.
+    pub permissions: Vec<String>,
 }
 
-/// The authenticated caller.
+/// The authenticated caller, their tenant and their permissions.
 #[utoipa::path(get, path = "/me", security(("bearer" = [])), responses(
     (status = 200, body = Me), (status = 401, body = ErrorBody)))]
-pub async fn me(user: AuthUser) -> Json<Me> {
-    Json(Me {
+pub async fn me(State(s): State<AppState>, user: AuthUser) -> Result<Json<Me>, ApiError> {
+    let mut tx = s.tenant_tx(&user).await?;
+    let tenant_name: String = sqlx::query_scalar("SELECT name FROM tenants WHERE id = $1")
+        .bind(user.tenant_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    let mut permissions: Vec<String> = user.permissions.iter().cloned().collect();
+    permissions.sort();
+    Ok(Json(Me {
         user_id: user.user_id,
         tenant_id: user.tenant_id,
-    })
+        tenant_name,
+        permissions,
+    }))
 }
 
 /// Error body shared by every non-2xx response (see `atlas_errors::ApiError`).

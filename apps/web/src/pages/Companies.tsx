@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api } from '@/api/client'
-import { message } from '@/lib/errors'
+import { ok, done } from '@/api/call'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -14,16 +14,13 @@ export default function Companies() {
   const list = useQuery({
     queryKey: ['companies'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/companies')
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/companies'))
     },
   })
 
   const create = useMutation({
     mutationFn: async (name: string) => {
-      const { error, response } = await api.POST('/companies', { body: { name } })
-      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+      await done(api.POST('/companies', { body: { name } }))
     },
     onSuccess: () => {
       setName('')
@@ -47,10 +44,10 @@ export default function Companies() {
         </div>
         <Button type="submit" disabled={create.isPending}>Create</Button>
       </form>
-      {create.error && <p className="text-sm text-red-600">{create.error.message}</p>}
+      {create.error && <p className="text-sm text-destructive">{create.error.message}</p>}
 
       {list.isPending && <p>Loading…</p>}
-      {list.error && <p className="text-red-600">{list.error.message}</p>}
+      {list.error && <p className="text-destructive">{list.error.message}</p>}
       {list.data && (
         <Table>
           <TableHeader>
@@ -63,7 +60,7 @@ export default function Companies() {
             {list.data.map((c) => (
               <TableRow key={c.id}>
                 <TableCell>{c.name}</TableCell>
-                <TableCell className="font-mono text-xs text-neutral-500">{c.id}</TableCell>
+                <TableCell className="font-mono text-xs text-muted-foreground">{c.id}</TableCell>
               </TableRow>
             ))}
           </TableBody>

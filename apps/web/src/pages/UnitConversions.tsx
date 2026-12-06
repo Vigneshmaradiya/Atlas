@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api } from '@/api/client'
+import { ok, done } from '@/api/call'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { message } from '@/lib/errors'
 
 const select = 'h-8 rounded-lg border bg-transparent px-2.5 text-sm'
 
@@ -18,26 +18,21 @@ export default function UnitConversions() {
   const units = useQuery({
     queryKey: ['units'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/units')
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/units'))
     },
   })
   const conversions = useQuery({
     queryKey: ['unit-conversions'],
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/unit-conversions')
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/unit-conversions'))
     },
   })
   const create = useMutation({
     mutationFn: async () => {
       const first = units.data?.[0]?.id ?? ''
-      const { error, response } = await api.POST('/unit-conversions', {
+      await done(api.POST('/unit-conversions', {
         body: { from_unit_id: from || first, to_unit_id: to || units.data?.[1]?.id || first, factor },
-      })
-      if (!response.ok) throw new Error(message(response.status, error?.error?.message))
+      }))
     },
     onSuccess: () => {
       setFactor('')
@@ -53,7 +48,7 @@ export default function UnitConversions() {
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-semibold">Unit conversions</h1>
-      <p className="text-sm text-neutral-500">
+      <p className="text-sm text-muted-foreground">
         “1 BOX = 12 PCS” lets a purchase order line be ordered in BOX for a product counted in PCS. Stock is always
         counted in the product’s own unit. Each conversion goes one way; add the reverse if you need it.
       </p>
@@ -72,8 +67,8 @@ export default function UnitConversions() {
         </div>
         <Button type="submit" disabled={create.isPending}>Add</Button>
       </form>
-      {create.error && <p className="text-sm text-red-600">{create.error.message}</p>}
-      {conversions.error && <p className="text-red-600">{conversions.error.message}</p>}
+      {create.error && <p className="text-sm text-destructive">{create.error.message}</p>}
+      {conversions.error && <p className="text-destructive">{conversions.error.message}</p>}
       <Table>
         <TableHeader>
           <TableRow><TableHead>From</TableHead><TableHead className="text-right">Factor</TableHead><TableHead>To</TableHead></TableRow>

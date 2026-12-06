@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api } from '@/api/client'
+import { ok } from '@/api/call'
 import type { components } from '@/api/schema'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -45,9 +46,7 @@ export default function PurchaseOrderForm() {
     queryKey: ['purchase-order', id],
     enabled: !!id,
     queryFn: async () => {
-      const { data, error, response } = await api.GET('/purchase-orders/{id}', { params: { path: { id: id! } } })
-      if (!response.ok || !data) throw new Error(message(response.status, error?.error?.message))
-      return data
+      return ok(api.GET('/purchase-orders/{id}', { params: { path: { id: id! } } }))
     },
   })
   useEffect(() => {
@@ -108,7 +107,7 @@ export default function PurchaseOrderForm() {
   return (
     <form onSubmit={submit} className="max-w-3xl space-y-6">
       <h1 className="text-xl font-semibold">{id ? 'Edit draft purchase order' : 'New purchase order'}</h1>
-      {existing.error && <p className="text-red-600">{existing.error.message}</p>}
+      {existing.error && <p className="text-destructive">{existing.error.message}</p>}
 
       <div className="flex flex-wrap gap-4">
         <div className="space-y-1.5">
@@ -156,7 +155,7 @@ export default function PurchaseOrderForm() {
         <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, blankRow])}>Add line</Button>
       </div>
 
-      {save.error && <p className="text-sm text-red-600">{save.error.message}</p>}
+      {save.error && <p className="text-sm text-destructive">{save.error.message}</p>}
       <Button type="submit" disabled={save.isPending}>{id ? 'Save draft' : 'Create draft'}</Button>
     </form>
   )
