@@ -30,7 +30,7 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
   const submit = (e: FormEvent) => { e.preventDefault(); onSubmit() }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-xl">
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>

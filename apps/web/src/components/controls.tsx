@@ -21,7 +21,7 @@ export function OptionSelect({ value, onChange, options, label, className }: {
       <SelectTrigger aria-label={label} className={cn('h-9 min-w-36', className)}>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} align="start" className="min-w-44">
+      <SelectContent alignItemWithTrigger={false} align="start">
         {options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
       </SelectContent>
     </Select>
