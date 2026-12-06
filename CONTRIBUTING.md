@@ -15,11 +15,11 @@ money, ledgers, audit) that every change must respect.
 2. Branch from `main`: `feat/short-name`, `fix/short-name`, `docs/…`, `refactor/…`, `test/…`, `chore/…`.
 3. Keep the PR **small and focused** (one concern). Add or update tests. Update docs and ADRs if behaviour or a decision changes.
 4. Run the checks below locally, then open a PR. **The PR title must be a Conventional Commit** (it becomes the commit message).
-5. CI (including the DCO and PR-title checks) must pass and a code owner must approve. Maintainers **squash-merge**.
+5. CI (including the DCO and PR-title checks) must pass; code owners are asked to review. Maintainers **squash-merge**.
 
 ## Branches and merging
 
-- `main` is always releasable and protected: no direct pushes, PRs only, CI required, one approval, linear history.
+- `main` is always releasable and protected: no direct pushes, PRs only, all CI checks required, linear history (a required approval is added once there is a second maintainer).
 - Work happens on short-lived branches (days, not weeks). Contributors without write access use a fork.
 - There are no long-lived `develop` or feature branches. Unfinished work merges behind a flag or stays in a draft PR.
 - Release branches `release/0.x` are created only when an older line needs a security backport.
