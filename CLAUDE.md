@@ -11,3 +11,4 @@ Setup and checks: `docs/development/local-setup.md`. Decisions: `docs/decisions/
 - New migration files: `database/migrations/NNNN_name.sql` (a build.rs makes the app rebuild).
 - No new dependency without a stated reason. Record material decisions as ADRs.
 - Never claim a check passed unless it was run.
+- Changes reach `main` only through a pull request from a short-lived branch (`feat/…`, `fix/…`). PR title = Conventional Commit; sign off commits (`git commit -s`). See `CONTRIBUTING.md`.

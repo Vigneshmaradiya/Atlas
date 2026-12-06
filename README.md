@@ -179,13 +179,13 @@ Any paid offering should provide operational value without making the
 public project an intentionally crippled edition.
 
 **Contributing:** see [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and
-[SECURITY.md](SECURITY.md) for reporting vulnerabilities. Outside code contributions open once the licence is chosen.
+[SECURITY.md](SECURITY.md) for reporting vulnerabilities. Contributions are
+accepted under the Developer Certificate of Origin (sign off your commits).
 
-**Licence:** The final licence has not yet been selected. Apache-2.0 and
-AGPL-3.0 are under consideration. The licence will be chosen and added
-before the project is presented as having a definitive open-source
-licence. Until then, do not assume that the repository grants permission
-to use, modify, or redistribute its contents.
+**Licence:** Atlas is licensed under the [Apache License 2.0](LICENSE).
+The managed-cloud and enterprise offerings described above are built on
+the same open codebase; see [ADR 0010](docs/decisions/0010-license-apache-2.md)
+for why this licence was chosen and what it means for hosted competitors.
 
 ## Development principles
 

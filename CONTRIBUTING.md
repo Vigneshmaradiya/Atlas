@@ -4,9 +4,10 @@ Thanks for helping. This page is the whole workflow; the reasons behind it are i
 [ADR 0009](docs/decisions/0009-repository-governance.md). Read `CLAUDE.md` for the engineering rules (tenancy,
 money, ledgers, audit) that every change must respect.
 
-> **Licence and contribution terms.** The licence has not been chosen yet (see `README.md`). Until it is, we
-> cannot accept outside code contributions; issues and discussion are welcome. Whether contributors sign a DCO
-> or a CLA is decided together with the licence.
+> **Licence and sign-off.** Atlas is licensed under [Apache-2.0](LICENSE). By contributing you agree your work
+> is released under it. We use the [Developer Certificate of Origin](https://developercertificate.org/): sign off
+> every commit with `git commit -s` (adds `Signed-off-by: Your Name <you@example.com>`). The **DCO** check fails
+> a PR with unsigned commits; fix it with `git rebase --signoff main` and a force-push to your branch.
 
 ## The short version
 
@@ -14,7 +15,7 @@ money, ledgers, audit) that every change must respect.
 2. Branch from `main`: `feat/short-name`, `fix/short-name`, `docs/…`, `refactor/…`, `test/…`, `chore/…`.
 3. Keep the PR **small and focused** (one concern). Add or update tests. Update docs and ADRs if behaviour or a decision changes.
 4. Run the checks below locally, then open a PR. **The PR title must be a Conventional Commit** (it becomes the commit message).
-5. CI must pass and a code owner must approve. Maintainers **squash-merge**.
+5. CI (including the DCO and PR-title checks) must pass and a code owner must approve. Maintainers **squash-merge**.
 
 ## Branches and merging
 
