@@ -33,6 +33,8 @@ pub struct UserRow {
 pub struct RoleRow {
     pub id: Uuid,
     pub name: String,
+    /// The built-in roles, which cannot be changed. Duplicate one to customise it.
+    pub standard: bool,
     /// Permission codes, sorted.
     pub permissions: Vec<String>,
 }
@@ -77,15 +79,230 @@ pub async fn get_user(c: &mut PgConnection, id: Uuid) -> Result<UserRow, ApiErro
         .ok_or(ApiError::NotFound("user"))
 }
 
+macro_rules! role_select {
+    ($tail:literal) => {
+        concat!(
+            "SELECT r.id, r.name, r.standard,
+                    COALESCE(array_agg(rp.permission_code ORDER BY rp.permission_code) FILTER (WHERE rp.role_id IS NOT NULL), '{}') AS permissions
+             FROM roles r LEFT JOIN role_permissions rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.id ",
+            $tail
+        )
+    };
+}
+
 pub async fn list_roles(c: &mut PgConnection) -> Result<Vec<RoleRow>, ApiError> {
-    Ok(sqlx::query_as(
-        "SELECT r.id, r.name,
-                COALESCE(array_agg(rp.permission_code ORDER BY rp.permission_code) FILTER (WHERE rp.role_id IS NOT NULL), '{}') AS permissions
-         FROM roles r LEFT JOIN role_permissions rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.id
-         GROUP BY r.id ORDER BY r.name",
+    Ok(
+        sqlx::query_as(role_select!("GROUP BY r.id ORDER BY r.name"))
+            .fetch_all(c)
+            .await?,
     )
-    .fetch_all(c)
-    .await?)
+}
+
+async fn get_role(c: &mut PgConnection, id: Uuid) -> Result<RoleRow, ApiError> {
+    sqlx::query_as(role_select!("WHERE r.id = $1 GROUP BY r.id"))
+        .bind(id)
+        .fetch_optional(c)
+        .await?
+        .ok_or(ApiError::NotFound("role"))
+}
+
+/// Every permission code that exists, for building a role.
+pub async fn list_permissions(c: &mut PgConnection) -> Result<Vec<String>, ApiError> {
+    Ok(
+        sqlx::query_scalar("SELECT code FROM permissions ORDER BY code")
+            .fetch_all(c)
+            .await?,
+    )
+}
+
+/// A custom role to create or the new contents of one.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct RoleInput {
+    pub name: String,
+    pub permissions: Vec<String>,
+}
+
+fn clean_role(input: &RoleInput) -> Result<(String, Vec<String>), ApiError> {
+    let name = trimmed(&input.name, "name", 60)?;
+    let mut perms = input.permissions.clone();
+    perms.sort();
+    perms.dedup();
+    if perms.is_empty() {
+        return Err(bad("choose at least one permission"));
+    }
+    Ok((name, perms))
+}
+
+/// Nobody hands out more than they hold, so every permission named must be one the caller's own roles grant.
+fn within(held: &HashSet<String>, perms: &[String]) -> Result<(), ApiError> {
+    if perms.iter().any(|p| !held.contains(p)) {
+        return Err(ApiError::Forbidden);
+    }
+    Ok(())
+}
+
+async fn write_permissions(
+    c: &mut PgConnection,
+    role: Uuid,
+    perms: &[String],
+) -> Result<(), ApiError> {
+    for p in perms {
+        sqlx::query(
+            "INSERT INTO role_permissions (tenant_id, role_id, permission_code)
+             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2)",
+        )
+        .bind(role)
+        .bind(p)
+        .execute(&mut *c)
+        .await
+        .map_err(
+            |e| match e.as_database_error().and_then(|d| d.code()).as_deref() {
+                Some("23503") => bad(&format!("{p} is not a permission")),
+                _ => e.into(),
+            },
+        )?;
+    }
+    Ok(())
+}
+
+pub async fn create_role(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    input: RoleInput,
+) -> Result<RoleRow, ApiError> {
+    let (name, perms) = clean_role(&input)?;
+    lock_tenant(&mut *c).await?;
+    within(&grants_of(&mut *c, actor.user_id).await?, &perms)?;
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO roles (tenant_id, name) VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1) RETURNING id",
+    )
+    .bind(&name)
+    .fetch_one(&mut *c)
+    .await
+    .map_err(|e| match e.as_database_error().and_then(|d| d.code()).as_deref() {
+        Some("23505") => ApiError::Conflict("a role with this name already exists".into()),
+        _ => e.into(),
+    })?;
+    write_permissions(&mut *c, id, &perms).await?;
+    audit_as(
+        c,
+        actor,
+        "role",
+        "role.created",
+        id,
+        serde_json::json!({ "name": name, "permissions": perms }),
+    )
+    .await?;
+    get_role(c, id).await
+}
+
+/// The role a change may touch: it exists in this tenant, is not built in, and is not one the caller holds.
+async fn editable(c: &mut PgConnection, actor: &Actor<'_>, id: Uuid) -> Result<RoleRow, ApiError> {
+    let role = get_role(&mut *c, id).await?;
+    if role.standard {
+        return Err(ApiError::Conflict(
+            "built-in roles cannot be changed; duplicate it instead".into(),
+        ));
+    }
+    let held: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM user_roles WHERE role_id = $1 AND user_id = $2)",
+    )
+    .bind(id)
+    .bind(actor.user_id)
+    .fetch_one(&mut *c)
+    .await?;
+    if held {
+        return Err(ApiError::Forbidden); // nobody changes their own access
+    }
+    Ok(role)
+}
+
+pub async fn update_role(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    id: Uuid,
+    input: RoleInput,
+) -> Result<RoleRow, ApiError> {
+    let (name, perms) = clean_role(&input)?;
+    lock_tenant(&mut *c).await?;
+    let old = editable(&mut *c, actor, id).await?;
+    let held = grants_of(&mut *c, actor.user_id).await?;
+    within(&held, &perms)?;
+    within(&held, &old.permissions)?; // cannot edit a role that holds more than you do
+    sqlx::query("UPDATE roles SET name = $2 WHERE id = $1")
+        .bind(id)
+        .bind(&name)
+        .execute(&mut *c)
+        .await
+        .map_err(
+            |e| match e.as_database_error().and_then(|d| d.code()).as_deref() {
+                Some("23505") => ApiError::Conflict("a role with this name already exists".into()),
+                _ => e.into(),
+            },
+        )?;
+    sqlx::query("DELETE FROM role_permissions WHERE role_id = $1")
+        .bind(id)
+        .execute(&mut *c)
+        .await?;
+    write_permissions(&mut *c, id, &perms).await?;
+    ensure_an_administrator_remains(&mut *c).await?;
+    let added: Vec<_> = perms
+        .iter()
+        .filter(|p| !old.permissions.contains(p))
+        .collect();
+    let removed: Vec<_> = old
+        .permissions
+        .iter()
+        .filter(|p| !perms.contains(p))
+        .collect();
+    audit_as(
+        c,
+        actor,
+        "role",
+        "role.updated",
+        id,
+        serde_json::json!({ "name": name, "added": added, "removed": removed }),
+    )
+    .await?;
+    get_role(c, id).await
+}
+
+pub async fn delete_role(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    id: Uuid,
+) -> Result<(), ApiError> {
+    lock_tenant(&mut *c).await?;
+    let old = editable(&mut *c, actor, id).await?;
+    within(&grants_of(&mut *c, actor.user_id).await?, &old.permissions)?;
+    let people: i64 = sqlx::query_scalar("SELECT count(*) FROM user_roles WHERE role_id = $1")
+        .bind(id)
+        .fetch_one(&mut *c)
+        .await?;
+    if people > 0 {
+        return Err(ApiError::Conflict(format!(
+            "{people} {} still hold this role; change their roles first",
+            if people == 1 { "person" } else { "people" }
+        )));
+    }
+    sqlx::query("DELETE FROM role_permissions WHERE role_id = $1")
+        .bind(id)
+        .execute(&mut *c)
+        .await?;
+    sqlx::query("DELETE FROM roles WHERE id = $1")
+        .bind(id)
+        .execute(&mut *c)
+        .await?;
+    ensure_an_administrator_remains(&mut *c).await?;
+    audit_as(
+        c,
+        actor,
+        "role",
+        "role.deleted",
+        id,
+        serde_json::json!({ "name": old.name }),
+    )
+    .await
 }
 
 /// The identity-provider account behind one of this tenant's users. Row-level security means a user of
@@ -318,12 +535,23 @@ async fn audit(
     id: Uuid,
     metadata: serde_json::Value,
 ) -> Result<(), ApiError> {
+    audit_as(c, actor, "user", action, id, metadata).await
+}
+
+async fn audit_as(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    entity_type: &str,
+    action: &str,
+    id: Uuid,
+    metadata: serde_json::Value,
+) -> Result<(), ApiError> {
     record(
         c,
         Entry {
             actor: Some(actor.user_id),
             action,
-            entity_type: "user",
+            entity_type,
             entity_id: Some(id),
             request_id: Some(actor.request_id),
             metadata,

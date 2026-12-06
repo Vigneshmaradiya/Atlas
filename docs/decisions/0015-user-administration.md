@@ -45,3 +45,11 @@ fresh. The service-account secret in the realm file is a dev-only value and is l
 ## Not built
 
 External provider binding and SCIM, role editing, email invitations (needs SMTP), password and MFA policy screens, session listing.
+
+## Amendment: custom roles
+
+- The five standard roles (admin, buyer, approver, storekeeper, viewer) are read-only and marked `standard`. Migrations re-seed them, and the seed only adds, so an edited standard role would quietly get permissions back. To customise one, create a custom role with the permissions you want.
+- Custom roles are created, edited and deleted with `role.write`. Creating or editing needs every permission in the role to be one the caller's own roles grant; editing also needs the role's current permissions to be within the caller's grants, so nobody can edit what they could not have granted.
+- Nobody edits or deletes a role they hold, and a role someone holds cannot be deleted. After any role change at least one active administrator must remain.
+- Custom roles do not pick up permissions added to the platform later, which keeps access least-privilege. An administrator adds them on purpose.
+- Every change is audited with the permissions added and removed.

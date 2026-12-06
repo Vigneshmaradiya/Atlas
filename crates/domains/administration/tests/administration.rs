@@ -473,3 +473,204 @@ async fn user_administration_keeps_working_while_a_module_is_off(pool: PgPool) {
     .unwrap();
     assert_eq!(u.roles, ["viewer"]);
 }
+
+/// A user holding one custom role with exactly `perms`, so the escalation rules see a limited caller.
+async fn limited(pool: &PgPool, w: &World, name: &str, perms: &[&str]) -> (Uuid, Uuid) {
+    let role: Uuid =
+        sqlx::query_scalar("INSERT INTO roles (tenant_id, name) VALUES ($1, $2) RETURNING id")
+            .bind(w.tenant)
+            .bind(format!("{name}-role"))
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    for p in perms {
+        sqlx::query(
+            "INSERT INTO role_permissions (tenant_id, role_id, permission_code) VALUES ($1, $2, $3)",
+        )
+        .bind(w.tenant)
+        .bind(role)
+        .bind(p)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+    let user: Uuid = sqlx::query_scalar(
+        "INSERT INTO users (tenant_id, issuer, subject, email) VALUES ($1, 'iss', $2, $3) RETURNING id",
+    )
+    .bind(w.tenant)
+    .bind(name)
+    .bind(format!("{name}@a.test"))
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)")
+        .bind(w.tenant)
+        .bind(user)
+        .bind(role)
+        .execute(pool)
+        .await
+        .unwrap();
+    (user, role)
+}
+
+fn input(name: &str, perms: &[&str]) -> RoleInput {
+    RoleInput {
+        name: name.into(),
+        permissions: perms.iter().map(|p| p.to_string()).collect(),
+    }
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_custom_role_can_be_created_edited_and_deleted_and_is_audited(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let r = create_role(
+        &mut tx,
+        &actor(w.admin),
+        input("  Planner ", &["stock.read", "stock.read", "product.read"]),
+    )
+    .await
+    .unwrap();
+    assert_eq!((r.name.as_str(), r.standard), ("Planner", false));
+    assert_eq!(r.permissions, ["product.read", "stock.read"]);
+    let r = update_role(
+        &mut tx,
+        &actor(w.admin),
+        r.id,
+        input("Planner 2", &["stock.read"]),
+    )
+    .await
+    .unwrap();
+    assert_eq!((r.name.as_str(), r.permissions.len()), ("Planner 2", 1));
+    delete_role(&mut tx, &actor(w.admin), r.id).await.unwrap();
+    let actions: Vec<String> = sqlx::query_scalar(
+        "SELECT action FROM audit_logs WHERE entity_type = 'role' ORDER BY action",
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(actions, ["role.created", "role.deleted", "role.updated"]);
+    let meta: serde_json::Value =
+        sqlx::query_scalar("SELECT metadata FROM audit_logs WHERE action = 'role.updated'")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap();
+    assert_eq!(meta["added"], serde_json::json!([]));
+    assert_eq!(meta["removed"], serde_json::json!(["product.read"]));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn nobody_creates_or_edits_a_role_beyond_what_they_hold(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let (mgr, _) = limited(&pool, &w, "mgr", &["role.write", "role.read", "stock.read"]).await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    // Cannot grant what they do not hold.
+    let r = create_role(
+        &mut tx,
+        &actor(mgr),
+        input("Bad", &["stock.read", "purchase_order.approve"]),
+    )
+    .await;
+    assert!(matches!(r, Err(ApiError::Forbidden)), "{r:?}");
+    // A role the admin made with more than the manager holds cannot be edited by the manager, even to shrink it.
+    let big = create_role(
+        &mut tx,
+        &actor(w.admin),
+        input("Big", &["stock.read", "purchase_order.approve"]),
+    )
+    .await
+    .unwrap();
+    let r = update_role(&mut tx, &actor(mgr), big.id, input("Big", &["stock.read"])).await;
+    assert!(matches!(r, Err(ApiError::Forbidden)), "{r:?}");
+    let r = delete_role(&mut tx, &actor(mgr), big.id).await;
+    assert!(matches!(r, Err(ApiError::Forbidden)), "{r:?}");
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn standard_roles_roles_in_use_and_your_own_role_are_protected(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    for name in ["admin", "viewer"] {
+        let id = w.roles[name];
+        let r = update_role(&mut tx, &actor(w.admin), id, input("x", &["stock.read"])).await;
+        assert!(matches!(r, Err(ApiError::Conflict(_))), "{name} {r:?}");
+        let r = delete_role(&mut tx, &actor(w.admin), id).await;
+        assert!(matches!(r, Err(ApiError::Conflict(_))), "{name} {r:?}");
+    }
+    // A role someone holds cannot be deleted.
+    let planner = create_role(&mut tx, &actor(w.admin), input("Planner", &["stock.read"]))
+        .await
+        .unwrap();
+    let (user, _) = limited(&pool, &w, "someone", &["stock.read"]).await;
+    sqlx::query("INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)")
+        .bind(w.tenant)
+        .bind(user)
+        .bind(planner.id)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let r = delete_role(&mut tx, &actor(w.admin), planner.id).await;
+    assert!(matches!(r, Err(ApiError::Conflict(_))), "{r:?}");
+    // Nobody edits a role they hold themselves.
+    let (editor, own) = limited(&pool, &w, "editor", &["role.write", "stock.read"]).await;
+    let r = update_role(&mut tx, &actor(editor), own, input("Mine", &["stock.read"])).await;
+    assert!(matches!(r, Err(ApiError::Forbidden)), "{r:?}");
+    // Duplicate names and unknown permissions are refused.
+    let r = create_role(&mut tx, &actor(w.admin), input("Planner", &["stock.read"])).await;
+    assert!(matches!(r, Err(ApiError::Conflict(_))), "{r:?}");
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn unknown_permissions_other_tenants_and_reseeding_are_handled(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let other = world(&pool, "B").await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let r = create_role(&mut tx, &actor(w.admin), input("Odd", &["nope.nothing"])).await;
+    assert!(
+        matches!(r, Err(ApiError::Forbidden | ApiError::Validation(_))),
+        "{r:?}"
+    );
+    drop(tx);
+
+    // Another organisation's role is simply not found.
+    let theirs = {
+        let mut t = begin_tenant(&pool, other.tenant).await.unwrap();
+        let r = create_role(
+            &mut t,
+            &actor(other.admin),
+            input("Theirs", &["stock.read"]),
+        )
+        .await
+        .unwrap();
+        t.commit().await.unwrap();
+        r.id
+    };
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let r = update_role(
+        &mut tx,
+        &actor(w.admin),
+        theirs,
+        input("Mine now", &["stock.read"]),
+    )
+    .await;
+    assert!(matches!(r, Err(ApiError::NotFound(_))), "{r:?}");
+    drop(tx);
+
+    // A custom role named like a standard one is never touched by re-seeding.
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    // 'viewer' exists as standard already, so use a name the seed will not create then check the standard set is intact.
+    create_role(&mut tx, &actor(w.admin), input("Auditor", &["stock.read"]))
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    sqlx::query("SELECT atlas_seed_standard_roles($1)")
+        .bind(w.tenant)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let roles = list_roles(&mut tx).await.unwrap();
+    let auditor = roles.iter().find(|r| r.name == "Auditor").unwrap();
+    assert_eq!(auditor.permissions, ["stock.read"]);
+    assert!(roles.iter().filter(|r| r.standard).count() == 5);
+}

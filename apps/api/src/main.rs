@@ -62,7 +62,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         inventory::balances, inventory::movements, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
         modules::list, modules::set,
-        users::list, users::list_roles, users::create, users::set_roles, users::set_active, users::reset_password,
+        users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
         organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
         master_data::list_suppliers, master_data::create_supplier, master_data::update_supplier,
@@ -71,7 +71,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         master_data::list_products, master_data::create_product, master_data::update_product
     ),
     components(schemas(
-        system::Me, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::RoleRow, atlas_administration::NewUser,
+        system::Me, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::RoleRow, atlas_administration::NewUser,
         users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, system::ErrorBody, system::ErrorDetail,
         atlas_organisation::Company, atlas_organisation::NewCompany, atlas_organisation::Warehouse,
         atlas_organisation::NewWarehouse, atlas_organisation::WarehousePatch,
@@ -116,7 +116,12 @@ fn app(state: AppState) -> Router {
             .route("/health", get(system::health))
             .route("/me", get(system::me))
             .route("/users", get(users::list).post(users::create))
-            .route("/roles", get(users::list_roles))
+            .route("/roles", get(users::list_roles).post(users::create_role))
+            .route(
+                "/roles/{id}",
+                put(users::update_role).delete(users::delete_role),
+            )
+            .route("/permissions", get(users::list_permissions))
             .route("/modules", get(modules::list))
             .route("/modules/{id}", put(modules::set))
             .route("/users/{id}/roles", put(users::set_roles))

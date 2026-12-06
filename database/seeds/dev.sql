@@ -9,9 +9,9 @@ INSERT INTO companies (id, tenant_id, name) VALUES
 INSERT INTO users (id, tenant_id, issuer, subject, email) VALUES
   ('aaaaaaaa-2222-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'http://localhost:8080/realms/atlas', 'bb4f95c5-2aba-4131-a9dd-fa1e890656a3', 'alice@acme.test'),
   ('bbbbbbbb-2222-0000-0000-000000000002', 'bbbbbbbb-0000-0000-0000-000000000002', 'http://localhost:8080/realms/atlas', '186647bc-7a72-49fe-9a56-601356292853', 'bob@globex.test') ON CONFLICT DO NOTHING;
-INSERT INTO roles (id, tenant_id, name) VALUES
-  ('aaaaaaaa-3333-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'admin'),
-  ('bbbbbbbb-3333-0000-0000-000000000002', 'bbbbbbbb-0000-0000-0000-000000000002', 'viewer') ON CONFLICT DO NOTHING;
+INSERT INTO roles (id, tenant_id, name, standard) VALUES
+  ('aaaaaaaa-3333-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000001', 'admin', true),
+  ('bbbbbbbb-3333-0000-0000-000000000002', 'bbbbbbbb-0000-0000-0000-000000000002', 'viewer', true) ON CONFLICT DO NOTHING;
 INSERT INTO role_permissions (tenant_id, role_id, permission_code) VALUES
   ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-3333-0000-0000-000000000001', 'company.read'),
   ('aaaaaaaa-0000-0000-0000-000000000001', 'aaaaaaaa-3333-0000-0000-000000000001', 'company.write'),

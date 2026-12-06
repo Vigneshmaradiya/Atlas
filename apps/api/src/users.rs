@@ -3,7 +3,7 @@
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath};
 use crate::system::ErrorBody;
-use atlas_administration::{NewUser, RoleRow, UserRow};
+use atlas_administration::{NewUser, RoleInput, RoleRow, UserRow};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use atlas_identity::{temporary_password, ProvisionError, Provisioner};
@@ -52,6 +52,88 @@ pub async fn list_roles(
     user.require("role.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_administration::list_roles(&mut tx).await?))
+}
+
+/// Every permission code that exists, for building a role. Needs `role.read`.
+#[utoipa::path(get, path = "/permissions", operation_id = "list_permissions", security(("bearer" = [])), responses(
+    (status = 200, body = Vec<String>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+pub async fn list_permissions(
+    State(s): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<Vec<String>>, ApiError> {
+    user.require("role.read", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(atlas_administration::list_permissions(&mut tx).await?))
+}
+
+/// Creates a custom role. You can only include permissions you hold yourself. Needs `role.write`; 409 when the name is taken.
+#[utoipa::path(post, path = "/roles", operation_id = "create_role", security(("bearer" = [])), request_body = RoleInput, responses(
+    (status = 201, body = RoleRow), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
+    (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn create_role(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiJson(body): ApiJson<RoleInput>,
+) -> Result<(StatusCode, Json<RoleRow>), ApiError> {
+    user.authorize(&s, &rid.0, "role.write", Scope::Tenant, "role.create")
+        .await?;
+    let mut tx = s.tenant_tx(&user).await?;
+    let actor = Actor {
+        user_id: user.user_id,
+        request_id: &rid.0,
+    };
+    let role = atlas_administration::create_role(&mut tx, &actor, body).await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(role)))
+}
+
+/// Replaces a custom role's name and permissions. Built-in roles and roles you hold yourself cannot be changed, and you
+/// cannot edit a role that grants more than you hold. Needs `role.write`.
+#[utoipa::path(put, path = "/roles/{id}", operation_id = "update_role", security(("bearer" = [])), request_body = RoleInput,
+    params(("id" = Uuid, Path, description = "Role id")), responses(
+    (status = 200, body = RoleRow), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
+    (status = 404, body = ErrorBody), (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn update_role(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiJson(body): ApiJson<RoleInput>,
+) -> Result<Json<RoleRow>, ApiError> {
+    user.authorize(&s, &rid.0, "role.write", Scope::Tenant, "role.update")
+        .await?;
+    let mut tx = s.tenant_tx(&user).await?;
+    let actor = Actor {
+        user_id: user.user_id,
+        request_id: &rid.0,
+    };
+    let role = atlas_administration::update_role(&mut tx, &actor, id, body).await?;
+    tx.commit().await?;
+    Ok(Json(role))
+}
+
+/// Deletes a custom role nobody holds. 409 for a built-in role or one still assigned. Needs `role.write`.
+#[utoipa::path(delete, path = "/roles/{id}", operation_id = "delete_role", security(("bearer" = [])),
+    params(("id" = Uuid, Path, description = "Role id")), responses(
+    (status = 204, description = "Deleted"), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
+    (status = 404, body = ErrorBody), (status = 409, body = ErrorBody)))]
+pub async fn delete_role(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    user.authorize(&s, &rid.0, "role.write", Scope::Tenant, "role.delete")
+        .await?;
+    let mut tx = s.tenant_tx(&user).await?;
+    let actor = Actor {
+        user_id: user.user_id,
+        request_id: &rid.0,
+    };
+    atlas_administration::delete_role(&mut tx, &actor, id).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// A new account and its one-time password.
