@@ -17,13 +17,22 @@ pub enum Claim {
 
 /// Claims `(scope, key)` for `request`. The insert takes a lock on the key, so two concurrent
 /// requests with one key queue: the second waits for the first to commit, then sees `Replay`.
-/// A rolled-back attempt leaves no key behind, so a failed request can be retried.
+/// A rolled-back attempt leaves no key behind, so a failed request can be retried. Keys expire after
+/// 7 days (`expires_at`).
 pub async fn claim(
     c: &mut PgConnection,
     scope: &str,
     key: &str,
     request: &Value,
 ) -> Result<Claim, ApiError> {
+    // A key past its retry window is forgotten, so the same key may be used again.
+    sqlx::query(
+        "DELETE FROM idempotency_keys WHERE scope = $1 AND key = $2 AND expires_at < now()",
+    )
+    .bind(scope)
+    .bind(key)
+    .execute(&mut *c)
+    .await?;
     let inserted = sqlx::query(
         "INSERT INTO idempotency_keys (tenant_id, scope, key, request)
          VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3)
@@ -91,4 +100,14 @@ pub async fn enqueue(
     .execute(c)
     .await?;
     Ok(())
+}
+
+/// Deletes this tenant's expired idempotency keys; returns how many. Meant for a periodic job.
+pub async fn purge_expired(c: &mut PgConnection) -> Result<u64, ApiError> {
+    Ok(
+        sqlx::query("DELETE FROM idempotency_keys WHERE expires_at < now()")
+            .execute(c)
+            .await?
+            .rows_affected(),
+    )
 }

@@ -406,3 +406,50 @@ async fn stock_can_leave_down_to_exactly_zero_and_no_further(pool: PgPool) {
         3
     ); // refused postings left no row
 }
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn expired_idempotency_keys_are_forgotten_and_purged(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let req = serde_json::json!({ "x": 1 });
+    let claim = |key: &'static str| {
+        let (pool, w, req) = (pool.clone(), &w, &req);
+        async move {
+            let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+            let c = atlas_reliability::claim(&mut tx, "t", key, req)
+                .await
+                .unwrap();
+            if let atlas_reliability::Claim::New = c {
+                atlas_reliability::complete(&mut tx, "t", key, Uuid::new_v4())
+                    .await
+                    .unwrap();
+            }
+            tx.commit().await.unwrap();
+            c
+        }
+    };
+    assert_eq!(claim("k").await, atlas_reliability::Claim::New);
+    assert!(matches!(
+        claim("k").await,
+        atlas_reliability::Claim::Replay(_)
+    ));
+    // Past its window the key is forgotten: the same key claims again, and old rows can be purged.
+    sqlx::query("UPDATE idempotency_keys SET expires_at = now() - interval '1 second'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(claim("k").await, atlas_reliability::Claim::New);
+    claim("other").await;
+    sqlx::query(
+        "UPDATE idempotency_keys SET expires_at = now() - interval '1 second' WHERE key = 'other'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    assert_eq!(atlas_reliability::purge_expired(&mut tx).await.unwrap(), 1);
+    tx.commit().await.unwrap();
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM idempotency_keys").await,
+        1
+    );
+}
