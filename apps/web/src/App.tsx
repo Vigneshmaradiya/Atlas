@@ -9,8 +9,26 @@ import { MODULES } from '@/modules'
 import { AppShell } from '@/shell/AppShell'
 import { CrashGuard, NotFound, SignIn, Splash } from '@/shell/Gate'
 import { MeProvider } from '@/shell/MeProvider'
+import { useMe } from '@/shell/me'
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: retryRead } } })
+
+/** Routes of the modules this organisation has on. A switched-off module's address is simply not found. */
+function AppRoutes() {
+  const { hasModule, loading } = useMe()
+  if (loading) return <Splash />
+  return (
+    <Routes>
+      <Route element={<CrashGuard><AppShell /></CrashGuard>}>
+        <Route index element={<CrashGuard><Dashboard /></CrashGuard>} />
+        {MODULES.filter((m) => hasModule(m.id)).flatMap((m) => m.routes).map(({ path, page: Page }) => (
+          <Route key={path} path={path} element={<Suspense fallback={<Splash />}><Page /></Suspense>} />
+        ))}
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  )
+}
 
 function Authenticated() {
   const { user, loading } = useAuth()
@@ -18,15 +36,7 @@ function Authenticated() {
   if (!user) return <SignIn />
   return (
     <MeProvider>
-      <Routes>
-        <Route element={<CrashGuard><AppShell /></CrashGuard>}>
-          <Route index element={<CrashGuard><Dashboard /></CrashGuard>} />
-          {MODULES.flatMap((m) => m.routes).map(({ path, page: Page }) => (
-            <Route key={path} path={path} element={<Suspense fallback={<Splash />}><Page /></Suspense>} />
-          ))}
-          <Route path="*" element={<NotFound />} />
-        </Route>
-      </Routes>
+      <AppRoutes />
     </MeProvider>
   )
 }
