@@ -115,7 +115,6 @@ async fn create_assigns_roles_audits_and_refuses_a_repeat_email(pool: PgPool) {
     let u = create_user(
         &mut tx,
         &actor(w.admin),
-        &w.admin_perms,
         "iss",
         "sub-1",
         new_user(" Dana@A.test ", vec![w.roles["buyer"]]),
@@ -129,7 +128,6 @@ async fn create_assigns_roles_audits_and_refuses_a_repeat_email(pool: PgPool) {
     let dup = create_user(
         &mut tx,
         &actor(w.admin),
-        &w.admin_perms,
         "iss",
         "sub-2",
         new_user("DANA@a.test", vec![w.roles["viewer"]]),
@@ -148,7 +146,6 @@ async fn create_assigns_roles_audits_and_refuses_a_repeat_email(pool: PgPool) {
     let u = create_user(
         &mut tx,
         &actor(w.admin),
-        &w.admin_perms,
         "iss",
         "sub-1",
         new_user("dana@a.test", vec![w.roles["buyer"]]),
@@ -179,7 +176,6 @@ async fn bad_input_is_refused(pool: PgPool) {
         let r = create_user(
             &mut tx,
             &actor(w.admin),
-            &w.admin_perms,
             "iss",
             "s",
             NewUser {
@@ -199,20 +195,46 @@ async fn bad_input_is_refused(pool: PgPool) {
 #[sqlx::test(migrations = "../../../database/migrations")]
 async fn nobody_can_hand_out_more_than_they_hold(pool: PgPool) {
     let w = world(&pool, "A").await;
-    // A buyer-level manager: may manage users but holds only some permissions.
-    let manager: HashSet<String> = [
+    // A manager who may manage users but holds only some permissions, through a real role.
+    let role: Uuid = sqlx::query_scalar(
+        "INSERT INTO roles (tenant_id, name) VALUES ($1, 'manager') RETURNING id",
+    )
+    .bind(w.tenant)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    for p in [
         "user.read",
         "user.write",
         "stock.read",
         "purchase_order.read",
-    ]
-    .map(String::from)
-    .into();
+    ] {
+        sqlx::query("INSERT INTO role_permissions (tenant_id, role_id, permission_code) VALUES ($1, $2, $3)")
+            .bind(w.tenant)
+            .bind(role)
+            .bind(p)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let manager: Uuid = sqlx::query_scalar(
+        "INSERT INTO users (tenant_id, issuer, subject, email) VALUES ($1, 'iss', 'mgr', 'm@a.test') RETURNING id",
+    )
+    .bind(w.tenant)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)")
+        .bind(w.tenant)
+        .bind(manager)
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
     let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
     let r = create_user(
         &mut tx,
-        &actor(w.admin),
-        &manager,
+        &actor(manager),
         "iss",
         "s1",
         new_user("x@a.test", vec![w.roles["admin"]]),
@@ -221,8 +243,7 @@ async fn nobody_can_hand_out_more_than_they_hold(pool: PgPool) {
     assert!(matches!(r, Err(ApiError::Forbidden)), "{r:?}");
     let r = create_user(
         &mut tx,
-        &actor(w.admin),
-        &manager,
+        &actor(manager),
         "iss",
         "s2",
         new_user("y@a.test", vec![w.roles["approver"]]),
@@ -238,14 +259,7 @@ async fn nobody_can_hand_out_more_than_they_hold(pool: PgPool) {
 async fn nobody_changes_their_own_access(pool: PgPool) {
     let w = world(&pool, "A").await;
     let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
-    let r = set_user_roles(
-        &mut tx,
-        &actor(w.admin),
-        &w.admin_perms,
-        w.admin,
-        vec![w.roles["viewer"]],
-    )
-    .await;
+    let r = set_user_roles(&mut tx, &actor(w.admin), w.admin, vec![w.roles["viewer"]]).await;
     assert!(matches!(r, Err(ApiError::Forbidden)));
     let r = set_active(&mut tx, &actor(w.admin), w.admin, false).await;
     assert!(matches!(r, Err(ApiError::Forbidden)));
@@ -262,15 +276,9 @@ async fn the_last_administrator_cannot_be_removed(pool: PgPool) {
     drop(tx);
 
     let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
-    let r = set_user_roles(
-        &mut tx,
-        &actor(stale),
-        &w.admin_perms,
-        w.admin,
-        vec![w.roles["viewer"]],
-    )
-    .await;
-    assert!(matches!(r, Err(ApiError::Conflict(_))), "{r:?}");
+    // Holding no role, the stale caller cannot assign any either.
+    let r = set_user_roles(&mut tx, &actor(stale), w.admin, vec![w.roles["viewer"]]).await;
+    assert!(matches!(r, Err(ApiError::Forbidden)), "{r:?}");
     drop(tx);
 
     // With a second administrator, removing the first is allowed.
@@ -278,7 +286,6 @@ async fn the_last_administrator_cannot_be_removed(pool: PgPool) {
     let second = create_user(
         &mut tx,
         &actor(w.admin),
-        &w.admin_perms,
         "iss",
         "s2",
         new_user("two@a.test", vec![w.roles["admin"]]),
@@ -299,7 +306,6 @@ async fn another_tenant_cannot_see_or_touch_these_users(pool: PgPool) {
     let u = create_user(
         &mut tx,
         &actor(a.admin),
-        &a.admin_perms,
         "iss",
         "sub-a",
         new_user("u@a.test", vec![a.roles["viewer"]]),
@@ -327,19 +333,11 @@ async fn another_tenant_cannot_see_or_touch_these_users(pool: PgPool) {
         Err(ApiError::NotFound(_))
     ));
     // Nor can B give A's user one of B's roles, or use A's role on B's user.
-    let r = set_user_roles(
-        &mut tx,
-        &actor(b.admin),
-        &b.admin_perms,
-        u.id,
-        vec![b.roles["viewer"]],
-    )
-    .await;
+    let r = set_user_roles(&mut tx, &actor(b.admin), u.id, vec![b.roles["viewer"]]).await;
     assert!(matches!(r, Err(ApiError::NotFound(_))), "{r:?}");
     let r = create_user(
         &mut tx,
         &actor(b.admin),
-        &b.admin_perms,
         "iss",
         "sub-b",
         new_user("v@b.test", vec![a.roles["viewer"]]),
@@ -358,7 +356,6 @@ async fn reactivating_restores_the_user(pool: PgPool) {
     let u = create_user(
         &mut tx,
         &actor(w.admin),
-        &w.admin_perms,
         "iss",
         "s",
         new_user("u@a.test", vec![w.roles["viewer"]]),
@@ -457,4 +454,22 @@ async fn core_and_unknown_modules_are_refused_and_changes_are_audited(pool: PgPo
             .await
             .unwrap();
     assert_eq!(audited, 1);
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn user_administration_keeps_working_while_a_module_is_off(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    switch(&pool, &w, "procurement", false).await.unwrap();
+    // The viewer role carries purchase_order.read, which is not active now, but the administrator still holds it.
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let u = create_user(
+        &mut tx,
+        &actor(w.admin),
+        "iss",
+        "dana",
+        new_user("dana@a.test", vec![w.roles["viewer"]]),
+    )
+    .await
+    .unwrap();
+    assert_eq!(u.roles, ["viewer"]);
 }

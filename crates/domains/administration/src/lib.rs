@@ -113,7 +113,7 @@ async fn lock_tenant(c: &mut PgConnection) -> Result<(), ApiError> {
 /// Roles must exist in this tenant, and the caller must hold every permission in them.
 async fn check_assignable(
     c: &mut PgConnection,
-    caller_permissions: &HashSet<String>,
+    caller: Uuid,
     role_ids: &[Uuid],
 ) -> Result<Vec<String>, ApiError> {
     if role_ids.is_empty() {
@@ -131,14 +131,29 @@ async fn check_assignable(
     if roles.len() != distinct.len() {
         return Err(bad("a chosen role does not exist"));
     }
+    let held = grants_of(&mut *c, caller).await?;
     for (_, perms) in &roles {
-        if perms.iter().any(|p| !caller_permissions.contains(p)) {
+        if perms.iter().any(|p| !held.contains(p)) {
             return Err(ApiError::Forbidden);
         }
     }
     let mut names: Vec<String> = roles.into_iter().map(|(n, _)| n).collect();
     names.sort();
     Ok(names)
+}
+
+/// What the caller's roles grant, whatever modules are switched on. Authorisation uses the narrower set of what works
+/// right now; the no-escalation rule compares against this one, or switching a module off would block user administration.
+async fn grants_of(c: &mut PgConnection, user_id: Uuid) -> Result<HashSet<String>, ApiError> {
+    let codes: Vec<String> = sqlx::query_scalar(
+        "SELECT rp.permission_code FROM user_roles ur
+         JOIN role_permissions rp ON rp.role_id = ur.role_id AND rp.tenant_id = ur.tenant_id
+         WHERE ur.user_id = $1",
+    )
+    .bind(user_id)
+    .fetch_all(c)
+    .await?;
+    Ok(codes.into_iter().collect())
 }
 
 /// Someone must still be able to manage users after any change.
@@ -173,7 +188,6 @@ fn trimmed(v: &str, what: &str, max: usize) -> Result<String, ApiError> {
 pub async fn create_user(
     c: &mut PgConnection,
     actor: &Actor<'_>,
-    caller_permissions: &HashSet<String>,
     issuer: &str,
     subject: &str,
     new: NewUser,
@@ -185,7 +199,7 @@ pub async fn create_user(
     }
     let display_name = trimmed(&new.display_name, "name", 100)?;
     lock_tenant(&mut *c).await?;
-    let role_names = check_assignable(&mut *c, caller_permissions, &new.role_ids).await?;
+    let role_names = check_assignable(&mut *c, actor.user_id, &new.role_ids).await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO users (tenant_id, issuer, subject, email, display_name)
          VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4) RETURNING id",
@@ -225,7 +239,6 @@ pub async fn create_user(
 pub async fn set_user_roles(
     c: &mut PgConnection,
     actor: &Actor<'_>,
-    caller_permissions: &HashSet<String>,
     user_id: Uuid,
     role_ids: Vec<Uuid>,
 ) -> Result<UserRow, ApiError> {
@@ -234,7 +247,7 @@ pub async fn set_user_roles(
     }
     lock_tenant(&mut *c).await?;
     get_user(&mut *c, user_id).await?; // 404 across tenants
-    let names = check_assignable(&mut *c, caller_permissions, &role_ids).await?;
+    let names = check_assignable(&mut *c, actor.user_id, &role_ids).await?;
     sqlx::query("DELETE FROM user_roles WHERE user_id = $1")
         .bind(user_id)
         .execute(&mut *c)

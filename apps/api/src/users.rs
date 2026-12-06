@@ -100,7 +100,6 @@ pub async fn create(
         atlas_administration::create_user(
             &mut tx,
             &actor,
-            &user.permissions,
             "dry-run",
             "dry-run",
             NewUser {
@@ -121,15 +120,8 @@ pub async fn create(
     let saved = async {
         let mut tx = s.tenant_tx(&user).await?;
         let issuer: &str = &s.issuer;
-        let created = atlas_administration::create_user(
-            &mut tx,
-            &actor,
-            &user.permissions,
-            issuer,
-            &subject,
-            body,
-        )
-        .await?;
+        let created =
+            atlas_administration::create_user(&mut tx, &actor, issuer, &subject, body).await?;
         tx.commit().await?;
         Ok::<_, ApiError>(created)
     }
@@ -178,9 +170,7 @@ pub async fn set_roles(
         user_id: user.user_id,
         request_id: &rid.0,
     };
-    let out =
-        atlas_administration::set_user_roles(&mut tx, &actor, &user.permissions, id, body.role_ids)
-            .await?;
+    let out = atlas_administration::set_user_roles(&mut tx, &actor, id, body.role_ids).await?;
     tx.commit().await?;
     Ok(Json(out))
 }
