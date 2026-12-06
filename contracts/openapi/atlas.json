@@ -1105,6 +1105,112 @@
         ]
       }
     },
+    "/reorder-levels": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "All reorder levels. Needs `stock.read`.",
+        "operationId": "list_reorder_levels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReorderLevel"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Sets or changes the reorder level for a product in a warehouse (same call creates or updates). Needs\n`reorder_level.write`.",
+        "operationId": "set_reorder_level",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetReorderLevel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReorderLevel"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/stock/balances": {
       "get": {
         "tags": [
@@ -1120,6 +1226,52 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/Balance"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/stock/low": {
+      "get": {
+        "tags": [
+          "inventory"
+        ],
+        "summary": "Warehouse/product pairs at or below their reorder level right now. Needs `stock.read`.",
+        "operationId": "low_stock",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LowStock"
                   }
                 }
               }
@@ -2149,6 +2301,57 @@
           }
         }
       },
+      "LowStock": {
+        "type": "object",
+        "description": "A (warehouse, product) at or below its reorder level right now. Computed from balances and levels, so it is\nalways current, with or without the worker running.",
+        "required": [
+          "company_id",
+          "company_name",
+          "warehouse_id",
+          "warehouse_code",
+          "product_id",
+          "sku",
+          "product_name",
+          "unit_code",
+          "quantity",
+          "level"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit_code": {
+            "type": "string"
+          },
+          "warehouse_code": {
+            "type": "string"
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "Me": {
         "type": "object",
         "required": [
@@ -2705,6 +2908,41 @@
           }
         }
       },
+      "ReorderLevel": {
+        "type": "object",
+        "description": "A reorder point: stock of `product_id` in `warehouse_id` at or below `level` (product unit) needs reordering.",
+        "required": [
+          "warehouse_id",
+          "warehouse_code",
+          "product_id",
+          "sku",
+          "level",
+          "updated_at"
+        ],
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "warehouse_code": {
+            "type": "string"
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "ReverseInput": {
         "type": "object",
         "description": "Why a goods receipt is being reversed.",
@@ -2715,6 +2953,27 @@
           "reason": {
             "type": "string",
             "description": "1-500 characters, kept with the reversal for the audit trail."
+          }
+        }
+      },
+      "SetReorderLevel": {
+        "type": "object",
+        "required": [
+          "warehouse_id",
+          "product_id",
+          "level"
+        ],
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },

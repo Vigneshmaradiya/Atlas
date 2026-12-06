@@ -1,0 +1,54 @@
+use atlas_worker::dispatch;
+use std::time::Duration;
+use tokio::sync::watch;
+
+const BATCH: u32 = 50;
+const MAX_ATTEMPTS: i32 = 5;
+const IDLE: Duration = Duration::from_secs(2);
+const ERROR_BACKOFF: Duration = Duration::from_secs(10);
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    tracing_subscriber::fmt().init();
+    // No migrations here: the API owns them. The worker only needs a pool.
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(5)
+        .connect(&std::env::var("DATABASE_URL")?)
+        .await?;
+
+    // On SIGTERM/Ctrl-C finish the batch in hand, then stop. A claim is one transaction, so even a hard stop
+    // only means the event is delivered again.
+    let (stop_tx, mut stop) = watch::channel(false);
+    tokio::spawn(async move {
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("signal");
+        tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }
+        let _ = stop_tx.send(true);
+    });
+
+    tracing::info!("worker started");
+    while !*stop.borrow() {
+        let wait = match atlas_reliability::drain(&pool, BATCH, MAX_ATTEMPTS, |e| {
+            dispatch(&pool, e)
+        })
+        .await
+        {
+            Ok(d) if d.published + d.failed > 0 => {
+                tracing::info!(published = d.published, failed = d.failed, "drained");
+                if d.published + d.failed >= BATCH {
+                    Duration::ZERO
+                } else {
+                    IDLE
+                }
+            }
+            Ok(_) => IDLE,
+            Err(e) => {
+                tracing::error!(error = ?e, "drain failed");
+                ERROR_BACKOFF
+            }
+        };
+        tokio::select! { _ = tokio::time::sleep(wait) => {}, _ = stop.changed() => {} }
+    }
+    tracing::info!("worker stopped");
+    Ok(())
+}

@@ -57,7 +57,7 @@ async fn request_id(req: Request, next: Next) -> Response {
     paths(
         procurement::list, procurement::get, procurement::create, procurement::update,
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
-        inventory::balances, inventory::movements,
+        inventory::balances, inventory::movements, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
         organisation::list_companies, organisation::create_company,
         organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
@@ -74,6 +74,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         procurement::ReverseInput, atlas_procurement::GoodsReceipt, atlas_procurement::ReceiptInput, atlas_procurement::ReceiptLineInput,
         atlas_procurement::ReceiptHeader, atlas_procurement::ReceiptLine,
         atlas_inventory::Balance, atlas_inventory::Movement, atlas_inventory::MovementPage,
+        atlas_inventory::LowStock, atlas_inventory::ReorderLevel, atlas_inventory::SetReorderLevel,
         atlas_procurement::Summary, atlas_procurement::SummaryPage,
         atlas_master_data::UnitConversion, atlas_master_data::NewUnitConversion, atlas_procurement::Header, atlas_procurement::Line,
         atlas_master_data::Supplier, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
@@ -143,6 +144,11 @@ fn app(state: AppState) -> Router {
             )
             .route("/stock/balances", get(inventory::balances))
             .route("/stock/movements", get(inventory::movements))
+            .route("/stock/low", get(inventory::low_stock))
+            .route(
+                "/reorder-levels",
+                get(inventory::list_reorder_levels).put(inventory::set_reorder_level),
+            )
             .route(
                 "/units",
                 get(master_data::list_units).post(master_data::create_unit),

@@ -86,6 +86,12 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   await expect(carol.getByRole('cell', { name: '-2.5000 KG' }).first()).toBeVisible()
   await expect(carol.getByRole('cell', { name: /reversal/ }).first()).toBeVisible()
 
+  // A reorder level far above what is on hand puts the product on the "Needs reordering" list straight away.
+  await carol.getByLabel('Product').selectOption({ label: 'NUT-M8' })
+  await carol.getByLabel('Reorder level').fill('1000000')
+  await carol.getByRole('button', { name: 'Set level' }).click()
+  await expect(carol.getByRole('row', { name: /NUT-M8.*1000000\.0000 KG/ })).toBeVisible()
+
   await alice.context().close()
   await carol.context().close()
 })

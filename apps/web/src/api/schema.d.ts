@@ -209,6 +209,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reorder-levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All reorder levels. Needs `stock.read`. */
+        get: operations["list_reorder_levels"];
+        /**
+         * Sets or changes the reorder level for a product in a warehouse (same call creates or updates). Needs
+         *     `reorder_level.write`.
+         */
+        put: operations["set_reorder_level"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock/balances": {
         parameters: {
             query?: never;
@@ -218,6 +239,23 @@ export interface paths {
         };
         /** Current stock per product and warehouse. Needs `stock.read`. */
         get: operations["balances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/low": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Warehouse/product pairs at or below their reorder level right now. Needs `stock.read`. */
+        get: operations["low_stock"];
         put?: never;
         post?: never;
         delete?: never;
@@ -440,6 +478,25 @@ export interface components {
             /** @description 1 line unit = `uom_factor` base units, copied when the line was written. */
             uom_factor: string;
         };
+        /**
+         * @description A (warehouse, product) at or below its reorder level right now. Computed from balances and levels, so it is
+         *     always current, with or without the worker running.
+         */
+        LowStock: {
+            /** Format: uuid */
+            company_id: string;
+            company_name: string;
+            level: string;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+            quantity: string;
+            sku: string;
+            unit_code: string;
+            warehouse_code: string;
+            /** Format: uuid */
+            warehouse_id: string;
+        };
         Me: {
             /** Format: uuid */
             tenant_id: string;
@@ -641,10 +698,29 @@ export interface components {
              */
             quantity: string;
         };
+        /** @description A reorder point: stock of `product_id` in `warehouse_id` at or below `level` (product unit) needs reordering. */
+        ReorderLevel: {
+            level: string;
+            /** Format: uuid */
+            product_id: string;
+            sku: string;
+            /** Format: date-time */
+            updated_at: string;
+            warehouse_code: string;
+            /** Format: uuid */
+            warehouse_id: string;
+        };
         /** @description Why a goods receipt is being reversed. */
         ReverseInput: {
             /** @description 1-500 characters, kept with the reversal for the audit trail. */
             reason: string;
+        };
+        SetReorderLevel: {
+            level: string;
+            /** Format: uuid */
+            product_id: string;
+            /** Format: uuid */
+            warehouse_id: string;
         };
         Summary: {
             company_name: string;
@@ -1535,6 +1611,88 @@ export interface operations {
             };
         };
     };
+    list_reorder_levels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderLevel"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_reorder_level: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReorderLevel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReorderLevel"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     balances: {
         parameters: {
             query?: never;
@@ -1550,6 +1708,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Balance"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    low_stock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LowStock"][];
                 };
             };
             401: {

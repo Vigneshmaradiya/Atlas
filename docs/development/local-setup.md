@@ -8,6 +8,7 @@ cp .env.example .env                    # dev-only values
 docker compose up -d                    # Postgres 17 + Keycloak (realm `atlas`, imported on first start)
 set -a; . ./.env; set +a
 cargo run -p atlas-api                  # applies migrations, listens on :3000
+cargo run -p atlas-worker               # separate terminal: delivers outbox events (low-stock alerts); stops on Ctrl-C/SIGTERM
 ./scripts/seed-dev.sh                   # two tenants + users (run once, after the API has migrated)
 cd apps/web && npm install && npm run dev   # http://localhost:5173, proxies /api to :3000
 ```

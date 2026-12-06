@@ -1,6 +1,7 @@
 //! Inventory: the stock ledger and its balance projection. `post` is the only way stock changes:
 //! it appends an immutable movement and updates the balance in the caller's transaction, so the two
 //! can never disagree. Other domains (e.g. goods receipts) call it; nothing edits stock directly.
+use atlas_audit::{Actor, Entry};
 use atlas_errors::ApiError;
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
@@ -49,7 +50,7 @@ pub async fn post(c: &mut PgConnection, p: &Posting<'_>) -> Result<Uuid, ApiErro
         .bind(p.product_id)
         .bind(p.warehouse_id)
         .bind(p.quantity)
-        .execute(c)
+        .execute(&mut *c)
         .await
         .and_then(|r| {
             if r.rows_affected() == 0 {
@@ -68,12 +69,23 @@ pub async fn post(c: &mut PgConnection, p: &Posting<'_>) -> Result<Uuid, ApiErro
         .bind(p.product_id)
         .bind(p.warehouse_id)
         .bind(p.quantity)
-        .execute(c)
+        .execute(&mut *c)
         .await
         .map(|_| ())
     };
     match balance {
-        Ok(()) => Ok(id),
+        Ok(()) => {
+            // Every stock change, whatever caused it, tells interested parties which pair moved. Same transaction.
+            atlas_reliability::enqueue(
+                c,
+                "stock.moved",
+                "stock_movement",
+                id,
+                serde_json::json!({ "product_id": p.product_id, "warehouse_id": p.warehouse_id, "movement_type": p.movement_type }),
+            )
+            .await?;
+            Ok(id)
+        }
         // No balance row to take from, or the CHECK refused a negative result.
         Err(sqlx::Error::RowNotFound) => Err(ApiError::Conflict("not enough stock".into())),
         Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("23514") => {
@@ -199,4 +211,222 @@ pub async fn list_movements(
         limit,
         offset,
     })
+}
+
+/// A reorder point: stock of `product_id` in `warehouse_id` at or below `level` (product unit) needs reordering.
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct ReorderLevel {
+    pub warehouse_id: Uuid,
+    pub warehouse_code: String,
+    pub product_id: Uuid,
+    pub sku: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub level: Decimal,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct SetReorderLevel {
+    pub warehouse_id: Uuid,
+    pub product_id: Uuid,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub level: Decimal,
+}
+
+/// Sets (or changes) a reorder level. Audited, and queues a recheck so raising a level above current stock
+/// raises the alert now, not at the next movement.
+pub async fn set_reorder_level(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    input: SetReorderLevel,
+) -> Result<ReorderLevel, ApiError> {
+    if input.level.is_sign_negative()
+        || input.level.scale() > 4
+        || input.level >= Decimal::new(1, 0) * Decimal::from(10u64.pow(14))
+    {
+        return Err(ApiError::Validation(
+            "level must be 0 or more, with at most 4 decimal places".into(),
+        ));
+    }
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO reorder_levels (tenant_id, warehouse_id, product_id, level, updated_by)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4)
+         ON CONFLICT (tenant_id, warehouse_id, product_id)
+         DO UPDATE SET level = EXCLUDED.level, updated_by = EXCLUDED.updated_by, updated_at = now()
+         RETURNING id",
+    )
+    .bind(input.warehouse_id)
+    .bind(input.product_id)
+    .bind(input.level)
+    .bind(actor.user_id)
+    .fetch_one(&mut *c)
+    .await
+    .map_err(|e| match e {
+        sqlx::Error::Database(d) if d.code().as_deref() == Some("23503") => {
+            ApiError::Validation("warehouse or product does not exist".into())
+        }
+        e => e.into(),
+    })?;
+    actor
+        .record(
+            c,
+            "reorder_level.set",
+            "reorder_level",
+            id,
+            serde_json::json!({ "warehouse_id": input.warehouse_id, "product_id": input.product_id, "level": input.level.to_string() }),
+        )
+        .await?;
+    atlas_reliability::enqueue(
+        c,
+        "stock.recheck",
+        "reorder_level",
+        id,
+        serde_json::json!({ "product_id": input.product_id, "warehouse_id": input.warehouse_id }),
+    )
+    .await?;
+    Ok(sqlx::query_as(
+        "SELECT l.warehouse_id, w.code AS warehouse_code, l.product_id, p.sku, l.level, l.updated_at
+         FROM reorder_levels l
+         JOIN warehouses w ON w.tenant_id = l.tenant_id AND w.id = l.warehouse_id
+         JOIN products p ON p.tenant_id = l.tenant_id AND p.id = l.product_id
+         WHERE l.id = $1",
+    )
+    .bind(id)
+    .fetch_one(c)
+    .await?)
+}
+
+pub async fn list_reorder_levels(c: &mut PgConnection) -> Result<Vec<ReorderLevel>, ApiError> {
+    Ok(sqlx::query_as(
+        "SELECT l.warehouse_id, w.code AS warehouse_code, l.product_id, p.sku, l.level, l.updated_at
+         FROM reorder_levels l
+         JOIN warehouses w ON w.tenant_id = l.tenant_id AND w.id = l.warehouse_id
+         JOIN products p ON p.tenant_id = l.tenant_id AND p.id = l.product_id
+         ORDER BY p.sku, w.code",
+    )
+    .fetch_all(c)
+    .await?)
+}
+
+/// A (warehouse, product) at or below its reorder level right now. Computed from balances and levels, so it is
+/// always current, with or without the worker running.
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct LowStock {
+    pub company_id: Uuid,
+    pub company_name: String,
+    pub warehouse_id: Uuid,
+    pub warehouse_code: String,
+    pub product_id: Uuid,
+    pub sku: String,
+    pub product_name: String,
+    pub unit_code: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub quantity: Decimal,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub level: Decimal,
+}
+
+pub async fn list_low_stock(c: &mut PgConnection) -> Result<Vec<LowStock>, ApiError> {
+    Ok(sqlx::query_as(
+        "SELECT w.company_id, co.name AS company_name, w.id AS warehouse_id, w.code AS warehouse_code,
+                p.id AS product_id, p.sku, p.name AS product_name, u.code AS unit_code,
+                coalesce(b.quantity, 0) AS quantity, l.level
+         FROM reorder_levels l
+         JOIN warehouses w ON w.tenant_id = l.tenant_id AND w.id = l.warehouse_id
+         JOIN companies co ON co.tenant_id = w.tenant_id AND co.id = w.company_id
+         JOIN products p ON p.tenant_id = l.tenant_id AND p.id = l.product_id
+         JOIN units_of_measure u ON u.tenant_id = p.tenant_id AND u.id = p.uom_id
+         LEFT JOIN stock_balances b ON b.tenant_id = l.tenant_id AND b.warehouse_id = l.warehouse_id AND b.product_id = l.product_id
+         WHERE coalesce(b.quantity, 0) <= l.level AND p.active
+         ORDER BY co.name, p.sku, w.code",
+    )
+    .fetch_all(c)
+    .await?)
+}
+
+/// What `recheck` did to the alert for one pair.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Alert {
+    Opened,
+    Resolved,
+    Unchanged,
+}
+
+/// Brings the alert for (warehouse, product) in line with the CURRENT balance and level: opens one if stock is at
+/// or below the level and none is open, resolves the open one if not. It reads state instead of applying the
+/// event's change, so running it twice, late or out of order gives the same result. The partial unique index
+/// `stock_alerts_one_open` guards against concurrent runs. Run it on a tenant transaction.
+pub async fn recheck(
+    c: &mut PgConnection,
+    warehouse_id: Uuid,
+    product_id: Uuid,
+) -> Result<Alert, ApiError> {
+    let state: Option<(Decimal, Decimal)> = sqlx::query_as(
+        "SELECT coalesce(b.quantity, 0), l.level
+         FROM reorder_levels l
+         LEFT JOIN stock_balances b ON b.tenant_id = l.tenant_id AND b.warehouse_id = l.warehouse_id AND b.product_id = l.product_id
+         WHERE l.warehouse_id = $1 AND l.product_id = $2",
+    )
+    .bind(warehouse_id)
+    .bind(product_id)
+    .fetch_optional(&mut *c)
+    .await?;
+    let low = state.filter(|(qty, level)| qty <= level);
+    let Some((quantity, level)) = low else {
+        let resolved: Option<Uuid> = sqlx::query_scalar(
+            "UPDATE stock_alerts SET resolved_at = now()
+             WHERE warehouse_id = $1 AND product_id = $2 AND resolved_at IS NULL RETURNING id",
+        )
+        .bind(warehouse_id)
+        .bind(product_id)
+        .fetch_optional(&mut *c)
+        .await?;
+        return match resolved {
+            Some(id) => {
+                system_audit(c, "stock_alert.resolved", id).await?;
+                Ok(Alert::Resolved)
+            }
+            None => Ok(Alert::Unchanged),
+        };
+    };
+    let opened: Option<Uuid> = sqlx::query_scalar(
+        "INSERT INTO stock_alerts (tenant_id, company_id, warehouse_id, product_id, quantity, level)
+         SELECT w.tenant_id, w.company_id, w.id, $2, $3, $4 FROM warehouses w WHERE w.id = $1
+         ON CONFLICT (tenant_id, warehouse_id, product_id) WHERE resolved_at IS NULL DO NOTHING
+         RETURNING id",
+    )
+    .bind(warehouse_id)
+    .bind(product_id)
+    .bind(quantity)
+    .bind(level)
+    .fetch_optional(&mut *c)
+    .await?;
+    match opened {
+        Some(id) => {
+            system_audit(c, "stock_alert.opened", id).await?;
+            Ok(Alert::Opened)
+        }
+        None => Ok(Alert::Unchanged),
+    }
+}
+
+/// Alert changes are made by the system, not a user, so the audit entry has no actor.
+async fn system_audit(c: &mut PgConnection, action: &str, id: Uuid) -> Result<(), ApiError> {
+    atlas_audit::record(
+        c,
+        Entry {
+            actor: None,
+            action,
+            entity_type: "stock_alert",
+            entity_id: Some(id),
+            request_id: None,
+            metadata: serde_json::json!({}),
+        },
+    )
+    .await?;
+    Ok(())
 }

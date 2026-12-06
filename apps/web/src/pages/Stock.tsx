@@ -4,6 +4,7 @@ import { api } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { message } from '@/lib/errors'
+import ReorderLevels from '@/pages/ReorderLevels'
 
 const PAGE = 25
 
@@ -30,6 +31,7 @@ export default function Stock() {
   return (
     <div className="space-y-8">
       <h1 className="text-xl font-semibold">Stock</h1>
+      <ReorderLevels />
       <section className="space-y-2">
         <h2 className="font-semibold">Balances</h2>
         {balances.error && <p className="text-red-600">{balances.error.message}</p>}

@@ -6,7 +6,10 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+atlas-audit = { path = "../../platform/audit" }
 atlas-errors = { path = "../../platform/errors" }
+atlas-reliability = { path = "../../platform/reliability" }
+serde_json = "1.0.154"
 serde = { version = "1.0.229", features = ["derive"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "uuid", "runtime-tokio", "chrono", "rust_decimal", "derive"] }
 uuid = { version = "1.29.3", features = ["serde"] }

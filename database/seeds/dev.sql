@@ -81,3 +81,8 @@ ON CONFLICT DO NOTHING;
 INSERT INTO role_permissions (tenant_id, role_id, permission_code)
 SELECT r.tenant_id, r.id, 'goods_receipt.reverse' FROM roles r WHERE r.name = 'admin'
 ON CONFLICT DO NOTHING;
+
+-- Reorder levels (migration 0016): admins set them; viewers read stock (and so the low-stock list).
+INSERT INTO role_permissions (tenant_id, role_id, permission_code)
+SELECT r.tenant_id, r.id, 'reorder_level.write' FROM roles r WHERE r.name = 'admin'
+ON CONFLICT DO NOTHING;
