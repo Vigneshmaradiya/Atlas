@@ -35,17 +35,18 @@ export default function Stock() {
         {balances.error && <p className="text-red-600">{balances.error.message}</p>}
         <Table>
           <TableHeader>
-            <TableRow><TableHead>Product</TableHead><TableHead>Warehouse</TableHead><TableHead className="text-right">On hand</TableHead></TableRow>
+            <TableRow><TableHead>Company</TableHead><TableHead>Product</TableHead><TableHead>Warehouse</TableHead><TableHead className="text-right">On hand</TableHead></TableRow>
           </TableHeader>
           <TableBody>
             {balances.data?.map((b) => (
               <TableRow key={`${b.product_id}-${b.warehouse_id}`}>
+                <TableCell>{b.company_name}</TableCell>
                 <TableCell>{b.sku} — {b.product_name}</TableCell>
                 <TableCell>{b.warehouse_code}</TableCell>
                 <TableCell className="text-right">{b.quantity} {b.unit_code}</TableCell>
               </TableRow>
             ))}
-            {balances.data?.length === 0 && <TableRow><TableCell colSpan={3} className="text-center text-neutral-500">No stock yet. Receive goods against an approved purchase order.</TableCell></TableRow>}
+            {balances.data?.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-neutral-500">No stock yet. Receive goods against an approved purchase order.</TableCell></TableRow>}
           </TableBody>
         </Table>
       </section>
@@ -54,12 +55,13 @@ export default function Stock() {
         {moves.error && <p className="text-red-600">{moves.error.message}</p>}
         <Table>
           <TableHeader>
-            <TableRow><TableHead>When</TableHead><TableHead>Product</TableHead><TableHead>Warehouse</TableHead><TableHead>Type</TableHead><TableHead className="text-right">Quantity</TableHead></TableRow>
+            <TableRow><TableHead>When</TableHead><TableHead>Company</TableHead><TableHead>Product</TableHead><TableHead>Warehouse</TableHead><TableHead>Type</TableHead><TableHead className="text-right">Quantity</TableHead></TableRow>
           </TableHeader>
           <TableBody>
             {moves.data?.items.map((m) => (
               <TableRow key={m.id}>
                 <TableCell>{new Date(m.created_at).toLocaleString()}</TableCell>
+                <TableCell>{m.company_name}</TableCell>
                 <TableCell>{m.sku}</TableCell>
                 <TableCell>{m.warehouse_code}</TableCell>
                 <TableCell>{m.movement_type} ({m.source_type.replace('_', ' ')})</TableCell>

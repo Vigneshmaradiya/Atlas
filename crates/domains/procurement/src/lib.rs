@@ -95,6 +95,7 @@ pub struct Summary {
     /// draft, approved, partially_received, received or cancelled.
     pub status: String,
     pub currency: String,
+    pub company_name: String,
     pub supplier_name: String,
     pub warehouse_code: String,
     pub order_date: NaiveDate,
@@ -110,6 +111,7 @@ pub struct Header {
     pub status: String,
     pub currency: String,
     pub company_id: Uuid,
+    pub company_name: String,
     pub supplier_id: Uuid,
     pub supplier_name: String,
     pub warehouse_id: Uuid,
@@ -193,19 +195,21 @@ fn validate(input: &PurchaseOrderInput) -> Result<(String, Option<String>), ApiE
     Ok((currency, notes))
 }
 
-/// Next number for `doc_type` in this tenant. The upsert locks the counter row until the caller's
-/// transaction ends, so concurrent requests queue and never share a number.
+/// Next number for `doc_type` in one company (each company numbers its own documents). The upsert locks
+/// the counter row until the caller's transaction ends, so concurrent requests queue and never share a number.
 pub async fn next_number(
     c: &mut PgConnection,
+    company_id: Uuid,
     doc_type: &str,
     prefix: &str,
 ) -> Result<String, ApiError> {
     let n: i64 = sqlx::query_scalar(
-        "INSERT INTO document_sequences (tenant_id, doc_type, last_value)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, 1)
-         ON CONFLICT (tenant_id, doc_type) DO UPDATE SET last_value = document_sequences.last_value + 1
+        "INSERT INTO document_sequences (tenant_id, company_id, doc_type, last_value)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, 1)
+         ON CONFLICT (tenant_id, company_id, doc_type) DO UPDATE SET last_value = document_sequences.last_value + 1
          RETURNING last_value",
     )
+    .bind(company_id)
     .bind(doc_type)
     .fetch_one(c)
     .await?;
@@ -335,7 +339,7 @@ pub async fn create(
 ) -> Result<PurchaseOrder, ApiError> {
     let (currency, notes) = validate(&input)?;
     let company = check_references(c, &input).await?;
-    let number = next_number(c, "purchase_order", "PO").await?;
+    let number = next_number(c, company, "purchase_order", "PO").await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO purchase_orders (tenant_id, number, company_id, supplier_id, warehouse_id, currency, expected_date, notes, created_by)
          VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
@@ -365,10 +369,11 @@ pub async fn create(
 
 macro_rules! header_select {
     () => {
-        "SELECT po.id, po.number, po.status, po.currency, po.company_id, po.supplier_id, s.name AS supplier_name,
+        "SELECT po.id, po.number, po.status, po.currency, po.company_id, co.name AS company_name, po.supplier_id, s.name AS supplier_name,
                 po.warehouse_id, w.code AS warehouse_code, po.order_date, po.expected_date, po.notes,
                 po.created_by, po.approved_by
          FROM purchase_orders po
+         JOIN companies co ON co.tenant_id = po.tenant_id AND co.id = po.company_id
          JOIN suppliers s ON s.tenant_id = po.tenant_id AND s.id = po.supplier_id
          JOIN warehouses w ON w.tenant_id = po.tenant_id AND w.id = po.warehouse_id"
     };
@@ -471,9 +476,10 @@ pub async fn list(c: &mut PgConnection, p: &ListParams) -> Result<SummaryPage, A
     .fetch_one(&mut *c)
     .await?;
     let items = sqlx::query_as(
-        "SELECT po.id, po.number, po.status, po.currency, s.name AS supplier_name, w.code AS warehouse_code, po.order_date,
+        "SELECT po.id, po.number, po.status, po.currency, co.name AS company_name, s.name AS supplier_name, w.code AS warehouse_code, po.order_date,
                 COALESCE((SELECT sum(l.line_total + l.tax_amount) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id), 0) AS total
          FROM purchase_orders po
+         JOIN companies co ON co.tenant_id = po.tenant_id AND co.id = po.company_id
          JOIN suppliers s ON s.tenant_id = po.tenant_id AND s.id = po.supplier_id
          JOIN warehouses w ON w.tenant_id = po.tenant_id AND w.id = po.warehouse_id
          WHERE ($1::text IS NULL OR po.number ILIKE $1 OR s.name ILIKE $1)
@@ -840,8 +846,8 @@ pub async fn receive(
             "an order in status {status} cannot receive goods"
         )));
     }
-    let warehouse_id: Uuid =
-        sqlx::query_scalar("SELECT warehouse_id FROM purchase_orders WHERE id = $1")
+    let (warehouse_id, company_id): (Uuid, Uuid) =
+        sqlx::query_as("SELECT warehouse_id, company_id FROM purchase_orders WHERE id = $1")
             .bind(purchase_order_id)
             .fetch_one(&mut *c)
             .await?;
@@ -877,16 +883,17 @@ pub async fn receive(
         }
     }
 
-    let number = next_number(c, "goods_receipt", "GR").await?;
+    let number = next_number(c, company_id, "goods_receipt", "GR").await?;
     let receipt_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO goods_receipts (tenant_id, number, purchase_order_id, warehouse_id, notes, received_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5) RETURNING id",
+        "INSERT INTO goods_receipts (tenant_id, number, company_id, purchase_order_id, warehouse_id, notes, received_by)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $6, $2, $3, $4, $5) RETURNING id",
     )
     .bind(&number)
     .bind(purchase_order_id)
     .bind(warehouse_id)
     .bind(&notes)
     .bind(actor.user_id)
+    .bind(company_id)
     .fetch_one(&mut *c)
     .await?;
     for (line_id, product_id, _, _, _) in &rows {

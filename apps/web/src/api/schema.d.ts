@@ -355,6 +355,9 @@ export interface components {
     schemas: {
         Balance: {
             /** Format: uuid */
+            company_id: string;
+            company_name: string;
+            /** Format: uuid */
             product_id: string;
             product_name: string;
             quantity: string;
@@ -388,6 +391,7 @@ export interface components {
             approved_by?: string | null;
             /** Format: uuid */
             company_id: string;
+            company_name: string;
             /** Format: uuid */
             created_by: string;
             currency: string;
@@ -443,6 +447,9 @@ export interface components {
             user_id: string;
         };
         Movement: {
+            /** Format: uuid */
+            company_id: string;
+            company_name: string;
             /** Format: date-time */
             created_at: string;
             /** Format: uuid */
@@ -640,6 +647,7 @@ export interface components {
             reason: string;
         };
         Summary: {
+            company_name: string;
             currency: string;
             /** Format: uuid */
             id: string;

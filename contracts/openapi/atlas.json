@@ -1874,6 +1874,8 @@
       "Balance": {
         "type": "object",
         "required": [
+          "company_id",
+          "company_name",
           "product_id",
           "sku",
           "product_name",
@@ -1884,6 +1886,13 @@
           "updated_at"
         ],
         "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_name": {
+            "type": "string"
+          },
           "product_id": {
             "type": "string",
             "format": "uuid"
@@ -1986,6 +1995,7 @@
           "status",
           "currency",
           "company_id",
+          "company_name",
           "supplier_id",
           "supplier_name",
           "warehouse_id",
@@ -2004,6 +2014,9 @@
           "company_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "company_name": {
+            "type": "string"
           },
           "created_by": {
             "type": "string",
@@ -2156,6 +2169,8 @@
         "type": "object",
         "required": [
           "id",
+          "company_id",
+          "company_name",
           "product_id",
           "sku",
           "warehouse_id",
@@ -2168,6 +2183,13 @@
           "created_at"
         ],
         "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_name": {
+            "type": "string"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -2702,12 +2724,16 @@
           "number",
           "status",
           "currency",
+          "company_name",
           "supplier_name",
           "warehouse_code",
           "order_date",
           "total"
         ],
         "properties": {
+          "company_name": {
+            "type": "string"
+          },
           "currency": {
             "type": "string"
           },

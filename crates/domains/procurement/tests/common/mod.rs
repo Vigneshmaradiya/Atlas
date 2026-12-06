@@ -1,3 +1,4 @@
+#![allow(dead_code)] // each test binary uses a different subset of these helpers
 use atlas_audit::Actor;
 use atlas_database::begin_tenant;
 use atlas_procurement::*;
@@ -8,6 +9,7 @@ use uuid::Uuid;
 
 pub struct W {
     pub tenant: Uuid,
+    pub company: Uuid,
     pub user: Uuid,
     pub approver: Uuid,
     pub supplier: Uuid,
@@ -102,6 +104,7 @@ pub async fn world(pool: &PgPool, name: &str) -> W {
     tx.commit().await.unwrap();
     W {
         tenant,
+        company: co.id,
         user,
         approver,
         supplier: sup.id,
@@ -144,4 +147,33 @@ pub fn actor(w: &W) -> Actor<'static> {
         user_id: w.user,
         request_id: "t",
     }
+}
+
+/// A second company in the same tenant, with its own warehouse. Returns (company id, warehouse id).
+pub async fn second_company(pool: &PgPool, w: &W, name: &str) -> (Uuid, Uuid) {
+    let actor = Actor {
+        user_id: w.user,
+        request_id: "setup",
+    };
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    let co = atlas_organisation::create_company(
+        &mut tx,
+        &actor,
+        atlas_organisation::NewCompany { name: name.into() },
+    )
+    .await
+    .unwrap();
+    let wh = atlas_organisation::create_warehouse(
+        &mut tx,
+        &actor,
+        atlas_organisation::NewWarehouse {
+            company_id: co.id,
+            code: "MAIN2".into(),
+            name: "Main".into(),
+        },
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    (co.id, wh.id)
 }

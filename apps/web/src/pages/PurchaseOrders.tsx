@@ -58,6 +58,7 @@ export default function PurchaseOrders() {
             <TableHeader>
               <TableRow>
                 <TableHead>Number</TableHead>
+                <TableHead>Company</TableHead>
                 <TableHead>Supplier</TableHead>
                 <TableHead>Warehouse</TableHead>
                 <TableHead>Date</TableHead>
@@ -71,6 +72,7 @@ export default function PurchaseOrders() {
                   <TableCell className="font-mono">
                     <Link className="underline" to={`/purchase-orders/${o.id}`}>{o.number}</Link>
                   </TableCell>
+                  <TableCell>{o.company_name}</TableCell>
                   <TableCell>{o.supplier_name}</TableCell>
                   <TableCell>{o.warehouse_code}</TableCell>
                   <TableCell>{o.order_date}</TableCell>
@@ -79,7 +81,7 @@ export default function PurchaseOrders() {
                 </TableRow>
               ))}
               {orders.data.items.length === 0 && (
-                <TableRow><TableCell colSpan={6} className="text-center text-neutral-500">No purchase orders match.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={7} className="text-center text-neutral-500">No purchase orders match.</TableCell></TableRow>
               )}
             </TableBody>
           </Table>

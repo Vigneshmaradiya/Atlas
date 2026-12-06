@@ -1,6 +1,6 @@
 # 0007: Architecture review after Phase 2 (procurement to stock)
 
-Status: partly accepted; two decisions open (marked OPEN)
+Status: accepted; the two open decisions are resolved in ADR 0008
 
 One design review (the egm design critic, 8 findings), checked against the code before acting.
 

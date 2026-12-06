@@ -64,10 +64,12 @@ async fn numbers_are_unique_under_concurrency_and_per_tenant(pool: PgPool) {
     let (a, b) = (world(&pool, "A").await, world(&pool, "B").await);
     let mut tasks = vec![];
     for _ in 0..8 {
-        let (pool, tenant) = (pool.clone(), a.tenant);
+        let (pool, tenant, company) = (pool.clone(), a.tenant, a.company);
         tasks.push(tokio::spawn(async move {
             let mut tx = begin_tenant(&pool, tenant).await.unwrap();
-            let n = next_number(&mut tx, "purchase_order", "PO").await.unwrap();
+            let n = next_number(&mut tx, company, "purchase_order", "PO")
+                .await
+                .unwrap();
             tokio::time::sleep(std::time::Duration::from_millis(20)).await; // hold the lock
             tx.commit().await.unwrap();
             n
@@ -84,13 +86,17 @@ async fn numbers_are_unique_under_concurrency_and_per_tenant(pool: PgPool) {
     // Tenant B has its own counter, and a rolled-back allocation hands its number back.
     let mut tx = begin_tenant(&pool, b.tenant).await.unwrap();
     assert_eq!(
-        next_number(&mut tx, "purchase_order", "PO").await.unwrap(),
+        next_number(&mut tx, b.company, "purchase_order", "PO")
+            .await
+            .unwrap(),
         "PO-000001"
     );
     tx.rollback().await.unwrap();
     let mut tx = begin_tenant(&pool, b.tenant).await.unwrap();
     assert_eq!(
-        next_number(&mut tx, "purchase_order", "PO").await.unwrap(),
+        next_number(&mut tx, b.company, "purchase_order", "PO")
+            .await
+            .unwrap(),
         "PO-000001"
     );
 }
@@ -576,4 +582,87 @@ async fn list_searches_filters_and_pages(pool: PgPool) {
             Err(ApiError::Validation(_))
         ));
     }
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn each_company_in_a_tenant_has_its_own_numbers_ledger_and_stock(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let (co2, wh2) = second_company(&pool, &w, "Second Co").await;
+    let a = actor(&w);
+
+    // One order per company, both numbered PO-000001; the second company's order uses its own warehouse.
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let po1 = create(&mut tx, &a, input(&w, vec![line(w.p1, "10", "1")]))
+        .await
+        .unwrap();
+    let in2 = PurchaseOrderInput {
+        warehouse_id: wh2,
+        ..input(&w, vec![line(w.p1, "10", "1")])
+    };
+    let po2 = create(&mut tx, &a, in2).await.unwrap();
+    let po1b = create(&mut tx, &a, input(&w, vec![line(w.p2, "1", "1")]))
+        .await
+        .unwrap();
+    assert_eq!(
+        (po1.header.number.as_str(), po1.header.company_id),
+        ("PO-000001", w.company)
+    );
+    assert_eq!(
+        (po2.header.number.as_str(), po2.header.company_id),
+        ("PO-000001", co2)
+    );
+    assert_eq!(po1b.header.number, "PO-000002"); // company 1 carries on, independent of company 2
+    assert_eq!(po2.header.company_name, "Second Co");
+    for id in [po1.header.id, po2.header.id] {
+        approve(&mut tx, &approver(&w), id).await.unwrap();
+    }
+    tx.commit().await.unwrap();
+
+    // Receiving: receipt numbers are per company, and each company's stock is booked in its own books.
+    for (po, key) in [(&po1, "a"), (&po2, "b")] {
+        let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+        let r = ReceiptInput {
+            notes: None,
+            lines: vec![ReceiptLineInput {
+                purchase_order_line_id: po.lines[0].id,
+                quantity: d("4"),
+            }],
+        };
+        let Received::Created(g) = receive(&mut tx, &a, po.header.id, key, r).await.unwrap() else {
+            panic!()
+        };
+        assert_eq!(g.header.number, "GR-000001");
+        tx.commit().await.unwrap();
+    }
+    let rows: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
+        "SELECT company_id, warehouse_id, quantity::text FROM stock_movements ORDER BY company_id, quantity",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().any(|r| r.0 == w.company && r.1 == w.warehouse));
+    assert!(rows.iter().any(|r| r.0 == co2 && r.1 == wh2));
+    let balances: i64 = sqlx::query_scalar("SELECT count(*) FROM stock_balances b JOIN warehouses w ON w.id = b.warehouse_id AND w.company_id = b.company_id")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(balances, 2);
+
+    // The database refuses a ledger row whose company differs from its warehouse's company.
+    let mismatched = sqlx::query(
+        "INSERT INTO stock_movements (tenant_id, company_id, product_id, warehouse_id, quantity, movement_type, source_type, source_id, created_by)
+         VALUES ($1, $2, $3, $4, 1, 'adjustment', 'test', gen_random_uuid(), $5)",
+    )
+    .bind(w.tenant)
+    .bind(w.company)
+    .bind(w.p1)
+    .bind(wh2)
+    .bind(w.user)
+    .execute(&pool)
+    .await;
+    assert!(
+        mismatched.is_err(),
+        "company must match the warehouse's company"
+    );
 }

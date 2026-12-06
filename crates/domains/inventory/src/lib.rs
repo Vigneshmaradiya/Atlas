@@ -25,8 +25,9 @@ pub struct Posting<'a> {
 /// CHECK rejects it and this returns a conflict.
 pub async fn post(c: &mut PgConnection, p: &Posting<'_>) -> Result<Uuid, ApiError> {
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO stock_movements (tenant_id, product_id, warehouse_id, quantity, movement_type, source_type, source_id, created_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7) RETURNING id",
+        "INSERT INTO stock_movements (tenant_id, company_id, product_id, warehouse_id, quantity, movement_type, source_type, source_id, created_by)
+         SELECT w.tenant_id, w.company_id, $1, w.id, $3, $4, $5, $6, $7 FROM warehouses w WHERE w.id = $2
+         RETURNING id",
     )
     .bind(p.product_id)
     .bind(p.warehouse_id)
@@ -35,8 +36,9 @@ pub async fn post(c: &mut PgConnection, p: &Posting<'_>) -> Result<Uuid, ApiErro
     .bind(p.source_type)
     .bind(p.source_id)
     .bind(p.created_by)
-    .fetch_one(&mut *c)
-    .await?;
+    .fetch_optional(&mut *c)
+    .await?
+    .ok_or_else(|| ApiError::Validation("warehouse does not exist".into()))?;
     // Incoming stock may create the balance row. Outgoing stock must find one: an upsert cannot be used,
     // because its proposed (negative) row is checked against `quantity >= 0` before any conflict.
     let balance = if p.quantity.is_sign_negative() {
@@ -58,8 +60,8 @@ pub async fn post(c: &mut PgConnection, p: &Posting<'_>) -> Result<Uuid, ApiErro
         })
     } else {
         sqlx::query(
-            "INSERT INTO stock_balances (tenant_id, product_id, warehouse_id, quantity)
-             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3)
+            "INSERT INTO stock_balances (tenant_id, company_id, product_id, warehouse_id, quantity)
+             SELECT w.tenant_id, w.company_id, $1, w.id, $3 FROM warehouses w WHERE w.id = $2
              ON CONFLICT (tenant_id, product_id, warehouse_id)
              DO UPDATE SET quantity = stock_balances.quantity + EXCLUDED.quantity, updated_at = now()",
         )
@@ -83,6 +85,8 @@ pub async fn post(c: &mut PgConnection, p: &Posting<'_>) -> Result<Uuid, ApiErro
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
 pub struct Balance {
+    pub company_id: Uuid,
+    pub company_name: String,
     pub product_id: Uuid,
     pub sku: String,
     pub product_name: String,
@@ -98,13 +102,14 @@ pub struct Balance {
 /// Balances above zero or ever touched, ordered by SKU then warehouse.
 pub async fn list_balances(c: &mut PgConnection) -> Result<Vec<Balance>, ApiError> {
     Ok(sqlx::query_as(
-        "SELECT b.product_id, p.sku, p.name AS product_name, b.warehouse_id, w.code AS warehouse_code,
+        "SELECT b.company_id, co.name AS company_name, b.product_id, p.sku, p.name AS product_name, b.warehouse_id, w.code AS warehouse_code,
                 u.code AS unit_code, b.quantity, b.updated_at
          FROM stock_balances b
+         JOIN companies co ON co.tenant_id = b.tenant_id AND co.id = b.company_id
          JOIN products p ON p.tenant_id = b.tenant_id AND p.id = b.product_id
          JOIN warehouses w ON w.tenant_id = b.tenant_id AND w.id = b.warehouse_id
          JOIN units_of_measure u ON u.tenant_id = p.tenant_id AND u.id = p.uom_id
-         ORDER BY p.sku, w.code",
+         ORDER BY co.name, p.sku, w.code",
     )
     .fetch_all(c)
     .await?)
@@ -113,6 +118,8 @@ pub async fn list_balances(c: &mut PgConnection) -> Result<Vec<Balance>, ApiErro
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
 pub struct Movement {
     pub id: Uuid,
+    pub company_id: Uuid,
+    pub company_name: String,
     pub product_id: Uuid,
     pub sku: String,
     pub warehouse_id: Uuid,
@@ -170,9 +177,10 @@ pub async fn list_movements(
     .fetch_one(&mut *c)
     .await?;
     let items = sqlx::query_as(
-        "SELECT m.id, m.product_id, p.sku, m.warehouse_id, w.code AS warehouse_code, u.code AS unit_code,
+        "SELECT m.id, m.company_id, co.name AS company_name, m.product_id, p.sku, m.warehouse_id, w.code AS warehouse_code, u.code AS unit_code,
                 m.quantity, m.movement_type, m.source_type, m.source_id, m.created_at
          FROM stock_movements m
+         JOIN companies co ON co.tenant_id = m.tenant_id AND co.id = m.company_id
          JOIN products p ON p.tenant_id = m.tenant_id AND p.id = m.product_id
          JOIN warehouses w ON w.tenant_id = m.tenant_id AND w.id = m.warehouse_id
          JOIN units_of_measure u ON u.tenant_id = p.tenant_id AND u.id = p.uom_id

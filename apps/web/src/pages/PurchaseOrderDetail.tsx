@@ -67,6 +67,7 @@ export default function PurchaseOrderDetail() {
       {act.error && <p className="text-sm text-red-600">{act.error.message}</p>}
 
       <dl className="grid grid-cols-2 gap-x-8 gap-y-1 text-sm sm:grid-cols-4">
+        <div><dt className="text-neutral-500">Company</dt><dd>{o.company_name}</dd></div>
         <div><dt className="text-neutral-500">Supplier</dt><dd>{o.supplier_name}</dd></div>
         <div><dt className="text-neutral-500">Warehouse</dt><dd>{o.warehouse_code}</dd></div>
         <div><dt className="text-neutral-500">Order date</dt><dd>{o.order_date}</dd></div>
