@@ -1,0 +1,7 @@
+# Pinned action SHAs go stale silently; this opens a PR when an action releases a new version.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
