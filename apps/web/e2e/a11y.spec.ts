@@ -25,3 +25,11 @@ test('main screens have no serious accessibility violations in light and dark', 
   expect(failures, failures.join('\n')).toEqual([])
   await page.context().close()
 })
+
+test('the public front page has no serious accessibility violations', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Sign in' }).waitFor()
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id} ${v.nodes[0]?.target.join(' ')}`)
+  expect(bad, bad.join('\n')).toEqual([])
+})

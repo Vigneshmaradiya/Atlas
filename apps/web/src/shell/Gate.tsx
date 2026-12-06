@@ -1,7 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { userManager } from '@/auth'
 import { Brand } from '@/shell/Brand'
 
 /** Full-screen loading while the session is checked. */
@@ -10,26 +9,7 @@ export function Splash() {
 }
 
 /** The signed-out screen. */
-export function SignIn() {
-  return (
-    <div className="grid min-h-dvh md:grid-cols-[1.1fr_1fr]">
-      <div className="relative hidden flex-col justify-between bg-sidebar p-12 text-sidebar-foreground md:flex">
-        <Brand />
-        <div className="space-y-4">
-          <p className="font-display text-5xl leading-[1.05] tracking-tight text-balance">Every order, receipt and movement, on the record.</p>
-          <p className="max-w-md text-sm text-sidebar-foreground/75">Procurement and inventory with approvals, an append-only stock ledger and a complete audit trail, kept apart for every organisation.</p>
-        </div>
-        <p className="text-xs text-sidebar-foreground/70">Atlas ERP</p>
-      </div>
-      <div className="grid place-items-center p-8">
-        <div className="w-full max-w-sm space-y-6">
-          <div className="space-y-2"><h1 className="font-display text-4xl tracking-tight">Welcome back</h1><p className="text-sm text-muted-foreground">Sign in with your organisation account to continue.</p></div>
-          <Button size="lg" className="w-full" onClick={() => void userManager.signinRedirect()}>Sign in</Button>
-        </div>
-      </div>
-    </div>
-  )
-}
+export { default as SignIn } from '@/pages/Landing'
 
 export function NotFound() {
   return (

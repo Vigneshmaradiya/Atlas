@@ -1,0 +1,98 @@
+/* Hallmark · shape: Record-first · genre: modern-minimal · theme: Console (deal 1/3, seed atlas-erp-open-source-ai-native-0da6·b08e23d0·2026-12-06·r0; Atlas fonts and brass kept by request) · job: sign up · draw: manual
+ * hero: stage, product screenshot beneath · nav: wordmark and anchors · footer: mast · imagery: the product (captured) · signature: the real purchase order list, full width · console: graphite
+ * axes: dark/serif-display+grotesk/chromatic-brass · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E3 S4 R4 V4 · weakest: E, the page has no motion by design (Console keeps still) */
+/* waive 26b: no form controls here, the one button is the only control and has all its states */
+
+:root {
+  --lp-color-paper: oklch(17% 0.008 250); --lp-color-paper-2: oklch(21% 0.009 250); --lp-color-paper-3: oklch(13.5% 0.007 250);
+  --lp-color-ink: oklch(95% 0.005 250); --lp-color-ink-2: oklch(83% 0.008 250); --lp-color-muted: oklch(71% 0.01 250);
+  --lp-color-rule: oklch(31% 0.01 250); --lp-color-rule-2: oklch(42% 0.012 250);
+  --lp-color-accent: oklch(82% 0.15 80); --lp-color-accent-ink: oklch(18% 0.04 75); --lp-color-accent-soft: oklch(29% 0.05 80); --lp-color-focus: oklch(82% 0.15 80);
+  --lp-color-cool: oklch(77% 0.12 245); --lp-color-cool-soft: oklch(29% 0.05 245);
+  --lp-font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --lp-font-body: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --lp-radius-card: 10px; --lp-radius-pill: 6px;
+  --lp-container: 1200px; --lp-gutter: 32px; --lp-gap: 24px; --lp-section-gap: 128px;
+  --lp-text-display: clamp(2.75rem, 6.5vw, 5.5rem); --lp-text-section: clamp(2rem, 4vw, 3.25rem); --lp-text-title: 1.375rem; --lp-text-lead: 1.25rem;
+
+}
+.landing {
+  min-height: 100dvh; background: var(--lp-color-paper); color: var(--lp-color-ink);
+  font-family: var(--lp-font-body); font-size: 1rem; line-height: 1.55; -webkit-font-smoothing: antialiased;
+  color-scheme: dark; overflow-x: clip;
+}
+.landing *, .landing *::before, .landing *::after { box-sizing: border-box; }
+.landing :focus-visible { outline: 2px solid var(--lp-color-focus); outline-offset: 2px; }
+.landing a { color: inherit; text-decoration-color: var(--lp-color-rule-2); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.landing a:hover { color: var(--lp-color-accent); text-decoration-color: var(--lp-color-accent); }
+.landing h1, .landing h2, .landing h3, .landing p, .landing ul, .landing ol { margin: 0; padding: 0; }
+.landing h1, .landing h2, .landing h3 { font-family: var(--lp-font-display); font-weight: 400; letter-spacing: -0.02em; line-height: 1.04; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+.landing h1 { font-size: var(--lp-text-display); max-width: 18ch; }
+.landing h2 { font-size: var(--lp-text-section); max-width: 20ch; }
+.landing h3 { font-size: var(--lp-text-title); font-family: var(--lp-font-body); font-weight: 500; letter-spacing: 0; line-height: 1.25; }
+.landing li { list-style: none; }
+.landing p { text-wrap: pretty; color: var(--lp-color-muted); max-width: 60ch; }
+.landing .lead { font-size: var(--lp-text-lead); line-height: 1.45; color: var(--lp-color-ink-2); max-width: 44ch; }
+.landing .container { width: 100%; max-width: var(--lp-container); margin-inline: auto; padding-inline: var(--lp-gutter); }
+.landing section { padding-block: var(--lp-section-gap) 0; }
+
+/* nav */
+.landing .nav { display: flex; align-items: center; justify-content: space-between; padding-block: 24px; }
+.landing .nav ul { display: flex; gap: 32px; }
+.landing .nav a { font-size: 0.9375rem; color: var(--lp-color-muted); text-decoration: none; }
+.landing .nav a:hover { color: var(--lp-color-ink); }
+.landing .mark { display: flex; align-items: center; gap: 12px; font-family: var(--lp-font-display); font-size: 1.75rem; color: var(--lp-color-ink); text-decoration: none; }
+.landing .mark-glyph { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--lp-radius-pill); background: var(--lp-color-accent); color: var(--lp-color-accent-ink); font-size: 1.25rem; }
+
+/* hero */
+.landing section.hero { padding-block: 72px 0; }
+.landing .hero-text { display: grid; gap: 28px; justify-items: start; }
+.landing .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 24px; border-radius: var(--lp-radius-pill); border: 1px solid var(--lp-color-accent); background: var(--lp-color-accent); color: var(--lp-color-accent-ink); font: 500 1rem var(--lp-font-body); cursor: pointer; transition: background-color 120ms ease-out, border-color 120ms ease-out; }
+.landing .btn:hover { background: color-mix(in oklab, var(--lp-color-accent) 88%, var(--lp-color-ink)); }
+.landing .btn:active { background: color-mix(in oklab, var(--lp-color-accent) 78%, var(--lp-color-paper-3)); }
+.landing .shot { margin-top: 72px; border: 1px solid var(--lp-color-rule); border-radius: var(--lp-radius-card); overflow: hidden; background: var(--lp-color-paper-3); }
+.landing .shot img { width: 100%; height: auto; }
+
+/* two-column heads */
+.landing .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--lp-gap); align-items: start; }
+
+/* trail */
+.landing .trail { border-left: 1px solid var(--lp-color-rule-2); margin-left: 4px; }
+.landing .trail li { position: relative; padding: 0 0 36px 32px; }
+.landing .trail li:last-child { padding-bottom: 0; }
+.landing .trail li::before { content: ""; position: absolute; left: -5px; top: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--lp-color-paper); border: 1px solid var(--lp-color-accent); }
+.landing .trail h3 { color: var(--lp-color-ink); }
+.landing .trail p { margin-top: 4px; }
+
+/* panels cut from one surface */
+.landing .panels { color: var(--lp-color-ink); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--lp-color-rule); border: 1px solid var(--lp-color-rule); border-radius: var(--lp-radius-card); overflow: hidden; margin-top: 56px; }
+.landing .panels > li { color: var(--lp-color-ink); background: var(--lp-color-paper-2); padding: 36px; display: grid; gap: 8px; align-content: start; }
+.landing .panels > li:first-child { grid-column: 1 / -1; padding: 48px 36px; }
+.landing .panels > li:first-child h3 { font-family: var(--lp-font-display); font-size: var(--lp-text-section); font-weight: 400; letter-spacing: -0.02em; max-width: 24ch; }
+
+/* roadmap */
+.landing .state-list { border-top: 1px solid var(--lp-color-rule); }
+.landing .state-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: baseline; padding: 20px 0; border-bottom: 1px solid var(--lp-color-rule); }
+.landing .chip { border: 1px solid var(--lp-color-rule-2); border-radius: 4px; padding: 4px 12px; font-size: 0.875rem; color: var(--lp-color-muted); }
+.landing .chip.is-live { background: var(--lp-color-accent-soft); border-color: transparent; color: var(--lp-color-ink); }
+.landing .chip.is-next { background: var(--lp-color-cool-soft); border-color: transparent; color: var(--lp-color-ink); }
+
+/* footer */
+.landing footer { color: var(--lp-color-ink); margin-top: var(--lp-section-gap); border-top: 1px solid var(--lp-color-rule); padding-block: 40px 56px; background: var(--lp-color-paper-3); }
+.landing footer .container { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+.landing footer p { font-size: 0.9375rem; }
+
+@media (max-width: 60rem) {
+  .landing { --lp-gutter: 24px; --lp-section-gap: 96px; }
+  .landing .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+}
+@media (max-width: 40rem) {
+  .landing { --lp-gutter: 16px; --lp-section-gap: 72px; }
+  .landing .nav ul { display: none; }
+  .landing .panels { grid-template-columns: minmax(0, 1fr); }
+  .landing .panels > li, .landing .panels > li:first-child { padding: 28px 20px; }
+  .landing .btn { width: 100%; justify-content: center; }
+  .landing .state-list li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .landing *, .landing *::before, .landing *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
