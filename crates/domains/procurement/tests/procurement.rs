@@ -519,6 +519,7 @@ async fn list_searches_filters_and_pages(pool: PgPool) {
         status: status.map(Into::into),
         limit,
         offset,
+        ..Default::default()
     };
 
     let page = list(&mut tx, &p(None, None, Some(2), Some(0)))
@@ -570,6 +571,46 @@ async fn list_searches_filters_and_pages(pool: PgPool) {
             .total,
         0
     );
+
+    // Sorting: by the whitelisted column, ascending or descending, with paging applied after.
+    let by = |sort: &str, dir: Option<&str>| ListParams {
+        sort: Some(sort.into()),
+        dir: dir.map(Into::into),
+        limit: Some(2),
+        ..Default::default()
+    };
+    let asc = list(&mut tx, &by("number", None)).await.unwrap();
+    assert_eq!(asc.items[0].number, "PO-000001"); // asc once a sort is given
+    let desc = list(&mut tx, &by("number", Some("desc"))).await.unwrap();
+    assert_eq!(desc.items[0].number, "PO-000005");
+    assert_eq!(
+        list(&mut tx, &by("status", Some("asc")))
+            .await
+            .unwrap()
+            .items[0]
+            .status,
+        "approved"
+    );
+    for col in ["date", "company", "supplier", "total"] {
+        list(&mut tx, &by(col, Some("desc"))).await.unwrap();
+    }
+    // Anything off the list is refused, including attempts to smuggle SQL through the column or direction.
+    for (sort, dir) in [
+        ("po.number; DROP TABLE purchase_orders", None),
+        ("nope", None),
+        ("number", Some("sideways")),
+        ("number", Some("asc; --")),
+    ] {
+        let bad = ListParams {
+            sort: Some(sort.into()),
+            dir: dir.map(Into::into),
+            ..Default::default()
+        };
+        assert!(
+            matches!(list(&mut tx, &bad).await, Err(ApiError::Validation(_))),
+            "{sort} {dir:?}"
+        );
+    }
 
     for bad in [
         p(None, None, Some(0), None),

@@ -1,0 +1,174 @@
+import { columnVisibilityFeature, createColumnHelper, rowSortingFeature, tableFeatures, useTable, type SortingState, type ColumnVisibilityState } from '@tanstack/react-table'
+import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3 } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/page'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import type { GridColumn, PageState, SortState } from './types'
+
+const features = tableFeatures({ rowSortingFeature, columnVisibilityFeature })
+const PAGE_SIZES = [10, 25, 50, 100]
+const right = new Set(['number', 'money'])
+
+function cellText<T>(col: GridColumn<T>, row: T): string {
+  const v = col.value(row)
+  if (v === null || v === undefined || v === '') return '—'
+  switch (col.kind) {
+    case 'money': return formatMoney(String(v), col.currency?.(row))
+    case 'date': return formatDate(String(v))
+    case 'datetime': return formatDateTime(String(v))
+    default: return String(v)
+  }
+}
+
+/** Sorts rows in the browser, for lists the API returns whole. Compares numbers as numbers, text with locale rules. */
+export function sortRows<T>(rows: T[], col: GridColumn<T> | undefined, desc: boolean): T[] {
+  if (!col) return rows
+  const num = col.kind === 'number' || col.kind === 'money'
+  const key = (r: T) => { const v = col.value(r); return v === null || v === undefined ? '' : String(v) }
+  const out = [...rows].sort((a, b) => num ? Number(key(a)) - Number(key(b)) : key(a).localeCompare(key(b), undefined, { numeric: true, sensitivity: 'base' }))
+  return desc ? out.reverse() : out
+}
+
+type Props<T> = {
+  /** Names the table for screen readers. */
+  caption: string
+  columns: GridColumn<T>[]
+  rows: T[] | undefined
+  getRowId: (row: T) => string
+  loading?: boolean
+  error?: Error | null
+  onRetry?: () => void
+  /** Sorting. `onSortChange` makes it the caller's job (server-side); otherwise the grid sorts the rows it has. */
+  sort?: SortState
+  onSortChange?: (sort: SortState) => void
+  /** Paging, driven by the server's limit/offset/total. */
+  page?: PageState
+  onPageChange?: (offset: number) => void
+  onLimitChange?: (limit: number) => void
+  /** Filters and actions above the table. */
+  toolbar?: ReactNode
+  empty?: ReactNode
+}
+
+/**
+ * The one table for lists. Columns are data (`GridColumn`), so every list gets sorting, a column picker, paging, loading,
+ * empty and error states the same way. Built on TanStack Table; React owns the markup and accessibility.
+ */
+export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, toolbar, empty }: Props<T>) {
+  const [localSort, setLocalSort] = useState<SortState>(null)
+  const serverSide = !!onSortChange
+  const active = serverSide ? (sort ?? null) : localSort
+  const [visibility, setVisibility] = useState<ColumnVisibilityState>(() => Object.fromEntries(columns.filter((c) => c.defaultHidden).map((c) => [c.id, false])))
+
+  const data = useMemo(() => {
+    if (!rows) return []
+    return serverSide ? rows : sortRows(rows, columns.find((c) => c.id === active?.id), !!active?.desc)
+  }, [rows, serverSide, columns, active])
+
+  const defs = useMemo(() => {
+    const helper = createColumnHelper<typeof features, T>()
+    return columns.map((c) => helper.accessor((row) => c.value(row), { id: c.id, header: c.header, enableSorting: !!c.sortable, meta: c }))
+  }, [columns])
+
+  const sorting: SortingState = active ? [{ id: active.id, desc: active.desc }] : []
+  const table = useTable({
+    features,
+    columns: defs,
+    data,
+    getRowId,
+    manualSorting: true, // sorting is applied above (server or `sortRows`), the table only holds the state
+    state: { sorting, columnVisibility: visibility },
+    onColumnVisibilityChange: setVisibility,
+  })
+
+  const byId = new Map(columns.map((c) => [c.id, c]))
+  const toggleSort = (id: string) => {
+    const next: SortState = active?.id !== id ? { id, desc: false } : active.desc ? null : { id, desc: true }
+    if (serverSide) onSortChange?.(next); else setLocalSort(next)
+  }
+  const visible = columns.filter((c) => visibility[c.id] !== false)
+  const first = page && page.total > 0 ? page.offset + 1 : 0
+  const last = page ? Math.min(page.offset + page.limit, page.total) : 0
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">{toolbar}</div>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}><Columns3 className="size-4" aria-hidden />Columns</DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {columns.map((c) => (
+              <DropdownMenuCheckboxItem key={c.id} checked={visibility[c.id] !== false} onCheckedChange={(v) => setVisibility((s) => ({ ...s, [c.id]: v }))} closeOnClick={false}>{c.header}</DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      {error ? <ErrorState error={error} onRetry={onRetry} /> : loading && !rows ? <TableSkeleton cols={Math.max(visible.length, 3)} /> : rows && rows.length === 0 ? (
+        empty ?? <EmptyState title="Nothing to show" />
+      ) : (
+        <div className={cn('max-h-[70vh] overflow-auto rounded-xl border bg-card transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
+          <Table>
+            <caption className="sr-only">{caption}</caption>
+            <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
+              {table.getHeaderGroups().map((g) => (
+                <TableRow key={g.id} className="hover:bg-transparent">
+                  {g.headers.map((h) => {
+                    const col = byId.get(h.column.id)!
+                    const isSorted = active?.id === col.id
+                    return (
+                      <TableHead key={h.id} aria-sort={isSorted ? (active!.desc ? 'descending' : 'ascending') : col.sortable ? 'none' : undefined}
+                        className={cn('whitespace-nowrap text-xs font-medium uppercase tracking-wide text-muted-foreground', right.has(col.kind ?? '') && 'text-right')}>
+                        {col.sortable ? (
+                          <button type="button" onClick={() => toggleSort(col.id)} className={cn('inline-flex items-center gap-1 rounded-sm uppercase tracking-wide hover:text-foreground', isSorted && 'text-foreground')}>
+                            {col.header}
+                            {isSorted ? (active!.desc ? <ArrowDown className="size-3.5" aria-hidden /> : <ArrowUp className="size-3.5" aria-hidden />) : <ChevronsUpDown className="size-3.5 opacity-40" aria-hidden />}
+                          </button>
+                        ) : col.header}
+                      </TableHead>
+                    )
+                  })}
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {table.getRowModel().rows.map((row) => (
+                <TableRow key={row.id}>
+                  {row.getAllCells().filter((c) => visibility[c.column.id] !== false).map((cell) => {
+                    const col = byId.get(cell.column.id)!
+                    return (
+                      <TableCell key={cell.id} className={cn(right.has(col.kind ?? '') && 'text-right tabular-nums', col.kind === 'mono' && 'font-mono text-xs tabular-nums', col.kind === 'date' && 'whitespace-nowrap tabular-nums')}>
+                        {col.render ? col.render(row.original) : cellText(col, row.original)}
+                      </TableCell>
+                    )
+                  })}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      {page && page.total > 0 && !error && (
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+          <span aria-live="polite">{first}–{last} of {page.total}</span>
+          <div className="flex items-center gap-3">
+            {onLimitChange && (
+              <label className="flex items-center gap-2">Rows
+                <select value={page.limit} onChange={(e) => onLimitChange(Number(e.target.value))} className="h-8 rounded-lg border bg-transparent px-2 text-sm text-foreground">
+                  {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            )}
+            <Button variant="outline" size="sm" disabled={page.offset === 0} onClick={() => onPageChange?.(Math.max(0, page.offset - page.limit))}>Previous</Button>
+            <Button variant="outline" size="sm" disabled={page.offset + page.limit >= page.total} onClick={() => onPageChange?.(page.offset + page.limit)}>Next</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

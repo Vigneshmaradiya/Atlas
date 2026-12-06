@@ -421,6 +421,10 @@ pub struct ListParams {
     pub limit: Option<i64>,
     /// Default 0.
     pub offset: Option<i64>,
+    /// number, date, company, supplier, status or total. Default: newest first.
+    pub sort: Option<String>,
+    /// asc or desc (default desc for the default order, asc once `sort` is given).
+    pub dir: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -451,6 +455,22 @@ pub async fn list(c: &mut PgConnection, p: &ListParams) -> Result<SummaryPage, A
             return Err(bad("unknown status"));
         }
     }
+    // The ORDER BY comes from this closed list, never from the request text.
+    let direction = match p.dir.as_deref() {
+        None | Some("asc") => "ASC",
+        Some("desc") => "DESC",
+        Some(_) => return Err(bad("dir must be asc or desc")),
+    };
+    let order = match p.sort.as_deref() {
+        None => "po.created_at DESC".to_string(),
+        Some("number") => format!("po.number {direction}"),
+        Some("date") => format!("po.order_date {direction}"),
+        Some("company") => format!("company_name {direction}"),
+        Some("supplier") => format!("supplier_name {direction}"),
+        Some("status") => format!("po.status {direction}"),
+        Some("total") => format!("total {direction}"),
+        Some(_) => return Err(bad("unknown sort column")),
+    };
     // Escape LIKE wildcards so a search for "50%" finds "50%", not everything.
     let pattern =
         p.q.as_deref()
@@ -475,7 +495,7 @@ pub async fn list(c: &mut PgConnection, p: &ListParams) -> Result<SummaryPage, A
     .bind(&p.status)
     .fetch_one(&mut *c)
     .await?;
-    let items = sqlx::query_as(
+    let sql = format!(
         "SELECT po.id, po.number, po.status, po.currency, co.name AS company_name, s.name AS supplier_name, w.code AS warehouse_code, po.order_date,
                 COALESCE((SELECT sum(l.line_total + l.tax_amount) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id), 0) AS total
          FROM purchase_orders po
@@ -484,14 +504,15 @@ pub async fn list(c: &mut PgConnection, p: &ListParams) -> Result<SummaryPage, A
          JOIN warehouses w ON w.tenant_id = po.tenant_id AND w.id = po.warehouse_id
          WHERE ($1::text IS NULL OR po.number ILIKE $1 OR s.name ILIKE $1)
            AND ($2::text IS NULL OR po.status = $2)
-         ORDER BY po.created_at DESC, po.number DESC LIMIT $3 OFFSET $4",
-    )
-    .bind(&pattern)
-    .bind(&p.status)
-    .bind(limit)
-    .bind(offset)
-    .fetch_all(c)
-    .await?;
+         ORDER BY {order}, po.created_at DESC, po.number DESC LIMIT $3 OFFSET $4"
+    );
+    let items = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(&pattern)
+        .bind(&p.status)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(c)
+        .await?;
     Ok(SummaryPage {
         items,
         total,

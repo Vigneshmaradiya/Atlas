@@ -1181,6 +1181,10 @@ export interface operations {
                 limit?: number;
                 /** @description Default 0. */
                 offset?: number;
+                /** @description number, date, company, supplier, status or total. Default: newest first. */
+                sort?: string;
+                /** @description asc or desc (default desc for the default order, asc once `sort` is given). */
+                dir?: string;
             };
             header?: never;
             path?: never;
