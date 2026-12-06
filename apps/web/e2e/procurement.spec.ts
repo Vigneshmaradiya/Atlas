@@ -27,10 +27,10 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   await alice.getByLabel('Unit price 2').fill('0.5')
   await alice.getByRole('button', { name: 'Create draft' }).click()
 
-  await expect(alice.getByRole('heading', { name: /PO-\d+ draft/ })).toBeVisible()
+  await expect(alice.getByRole('heading', { name: /PO-\d+ draft/i })).toBeVisible()
   const number = (await alice.getByRole('heading', { level: 1 }).innerText()).match(/PO-\d+/)![0]
   // 4 x 10 = 40.00 + 18% = 7.20 ; 2 x 0.5 = 1.00 ; total 48.20
-  await expect(alice.getByRole('cell', { name: '48.20' })).toBeVisible()
+  await expect(alice.getByLabel('Order totals')).toContainText('48.20')
 
   // Segregation of duties: the creator cannot approve.
   await expect(alice.getByRole('button', { name: 'Approve' })).toBeDisabled()
@@ -40,26 +40,26 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   await carol.getByLabel('Search purchase orders').fill(number)
   await carol.getByRole('link', { name: number }).click()
   await carol.getByRole('button', { name: 'Approve' }).click()
-  await expect(carol.getByRole('heading', { name: new RegExp(`${number} approved`) })).toBeVisible()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} approved`, 'i') })).toBeVisible()
 
   // First delivery: only part of line 1.
   await carol.getByLabel('Receive quantity 1').fill('1.5')
   await carol.getByLabel('Receipt notes').fill('first truck')
   await carol.getByRole('button', { name: 'Receive' }).click()
-  await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`) })).toBeVisible()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`, 'i') })).toBeVisible()
   await expect(carol.getByRole('cell', { name: 'GR-' }).first()).toBeVisible()
 
   // Over-receipt is refused by the server and the page says why; the order is unchanged.
   await carol.getByLabel('Receive quantity 1').fill('9')
   await carol.getByRole('button', { name: 'Receive' }).click()
   await expect(carol.getByText(/only 2.5 left to receive/)).toBeVisible()
-  await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`) })).toBeVisible()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`, 'i') })).toBeVisible()
 
   // Second delivery completes the order.
   await carol.getByLabel('Receive quantity 1').fill('2.5')
   await carol.getByLabel('Receive quantity 2').fill('2')
   await carol.getByRole('button', { name: 'Receive' }).click()
-  await expect(carol.getByRole('heading', { name: new RegExp(`${number} received`) })).toBeVisible()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} received`, 'i') })).toBeVisible()
   await expect(carol.getByRole('button', { name: 'Receive' })).toHaveCount(0)
   await expect(carol.getByRole('cell', { name: /^GR-/ })).toHaveCount(2)
 
@@ -78,7 +78,7 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   await carol.getByRole('button', { name: 'Reverse' }).first().click() // newest receipt first
   await carol.getByLabel('Reversal reason').fill('wrong truck')
   await carol.getByRole('button', { name: 'Confirm reversal' }).click()
-  await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`) })).toBeVisible()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`, 'i') })).toBeVisible()
   await expect(carol.getByText('Reversed: wrong truck')).toBeVisible()
   await expect(carol.getByRole('button', { name: 'Reverse' })).toHaveCount(1) // only the first receipt is left
   await carol.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Stock' }).click()

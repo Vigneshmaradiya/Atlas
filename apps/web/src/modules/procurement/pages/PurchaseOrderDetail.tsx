@@ -1,121 +1,161 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Check } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
+import type { components } from '@/api/schema'
+import { DataGrid } from '@/components/data-grid/DataGrid'
+import type { GridColumn } from '@/components/data-grid/types'
+import { ErrorState, Section, StatusBadge } from '@/components/page'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
+import { formatDate, formatMoney } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import ReceiveGoods from './ReceiveGoods'
+
+type Order = components['schemas']['PurchaseOrder']
+type Line = Order['lines'][number]
+
+/** The life of an order. A cancelled order leaves this path, so it is shown as a state, not a step. */
+const STEPS = [
+  { status: 'draft', label: 'Draft' },
+  { status: 'approved', label: 'Approved' },
+  { status: 'partially_received', label: 'Receiving' },
+  { status: 'received', label: 'Received' },
+]
+
+function Stepper({ status }: { status: string }) {
+  if (status === 'cancelled') return <p className="rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-2.5 text-sm text-destructive">This order was cancelled. No further changes are possible.</p>
+  const current = Math.max(0, STEPS.findIndex((s) => s.status === status))
+  return (
+    <ol aria-label="Order progress" className="flex flex-wrap items-center gap-x-2 gap-y-2 text-sm">
+      {STEPS.map((s, i) => {
+        const done = i < current || status === 'received'
+        const active = i === current && status !== 'received'
+        return (
+          <li key={s.status} aria-current={active ? 'step' : undefined} className="flex items-center gap-2">
+            <span className={cn('grid size-6 place-items-center rounded-full border text-xs font-semibold',
+              done && 'border-success bg-success text-white', active && 'border-brass bg-brass text-brass-foreground', !done && !active && 'text-muted-foreground')}>
+              {done ? <Check className="size-3.5" aria-hidden /> : i + 1}
+              <span className="sr-only">{done ? ' (done)' : active ? ' (current)' : ''}</span>
+            </span>
+            <span className={cn(active ? 'font-semibold' : done ? 'text-foreground' : 'text-muted-foreground')}>{s.label}</span>
+            {i < STEPS.length - 1 && <span aria-hidden className={cn('mx-1 h-px w-8 sm:w-12', i < current ? 'bg-success' : 'bg-border')} />}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 truncate text-sm font-medium">{children}</dd></div>
+)
+
+const lineColumns = (currency: string): GridColumn<Line>[] => [
+  { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
+  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
+  { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => `${l.quantity} ${l.unit_code}`,
+    render: (l) => <span>{l.quantity} {l.unit_code}{l.unit_code !== l.base_unit_code && <span className="block text-xs text-muted-foreground">= {l.base_quantity} {l.base_unit_code}</span>}</span> },
+  { id: 'received', header: 'Received', kind: 'number', value: (l) => `${l.received_quantity} ${l.base_unit_code}` },
+  { id: 'price', header: 'Unit price', kind: 'money', value: (l) => l.unit_price, currency: () => currency },
+  { id: 'tax', header: 'Tax', kind: 'money', value: (l) => l.tax_amount, currency: () => currency, render: (l) => <span>{formatMoney(l.tax_amount, currency)} <span className="text-xs text-muted-foreground">({l.tax_rate}%)</span></span> },
+  { id: 'total', header: 'Line total', kind: 'money', value: (l) => l.line_total, currency: () => currency },
+]
 
 export default function PurchaseOrderDetail() {
   const { id = '' } = useParams()
   const qc = useQueryClient()
-  const order = useQuery({
-    queryKey: ['purchase-order', id],
-    queryFn: async () => {
-      return ok(api.GET('/purchase-orders/{id}', { params: { path: { id } } }))
-    },
-  })
-  const me = useQuery({
-    queryKey: ['me'],
-    queryFn: async () => (await api.GET('/me')).data,
-  })
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const order = useQuery({ queryKey: ['purchase-order', id], queryFn: () => ok(api.GET('/purchase-orders/{id}', { params: { path: { id } } })) })
+  const me = useQuery({ queryKey: ['me'], queryFn: async () => (await api.GET('/me')).data })
   const act = useMutation({
     mutationFn: async (action: 'approve' | 'cancel') => {
       const path = action === 'approve' ? '/purchase-orders/{id}/approve' : '/purchase-orders/{id}/cancel'
       await done(api.POST(path, { params: { path: { id } } }))
     },
     onSuccess: async () => {
+      setConfirmCancel(false)
       await qc.invalidateQueries({ queryKey: ['purchase-order', id] })
       await qc.invalidateQueries({ queryKey: ['purchase-orders'] })
     },
   })
 
-  if (order.isPending) return <p>Loading…</p>
-  if (order.error) return <p className="text-destructive">{order.error.message}</p>
+  if (order.isPending) return <div className="space-y-4" role="status" aria-label="Loading order"><Skeleton className="h-10 w-72" /><Skeleton className="h-24 w-full" /><Skeleton className="h-64 w-full" /></div>
+  if (order.error) return <ErrorState error={order.error} onRetry={() => order.refetch()} />
   const o = order.data
   const ownOrder = me.data?.user_id === o.created_by
+  const money = (v: string) => formatMoney(v, o.currency)
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">
-          {o.number} <span className="ml-2 text-sm font-normal text-muted-foreground">{o.status.replace('_', ' ')}</span>
-        </h1>
-        <div className="flex gap-2">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <h1 className="flex flex-wrap items-center gap-3 font-display text-3xl leading-tight tracking-tight sm:text-4xl">
+            {o.number} <StatusBadge status={o.status} />
+          </h1>
+          <p className="text-sm text-muted-foreground">Purchase order from {o.supplier_name} for {o.company_name}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {o.status === 'draft' && (
             <>
               <Button variant="outline" render={<Link to={`/purchase-orders/${id}/edit`} />}>Edit</Button>
-              <Button
-                onClick={() => act.mutate('approve')}
-                disabled={act.isPending || ownOrder}
-                title={ownOrder ? 'Someone other than the creator must approve this order' : undefined}
-              >
-                Approve
-              </Button>
+              <Button onClick={() => act.mutate('approve')} disabled={act.isPending || ownOrder}
+                title={ownOrder ? 'Someone other than the creator must approve this order' : undefined}>Approve</Button>
             </>
           )}
           {(o.status === 'draft' || o.status === 'approved') && (
-            <Button variant="outline" onClick={() => act.mutate('cancel')} disabled={act.isPending}>Cancel order</Button>
+            <Button variant="outline" onClick={() => setConfirmCancel(true)} disabled={act.isPending}>Cancel order</Button>
           )}
         </div>
-      </div>
-      {o.status === 'draft' && ownOrder && (
-        <p className="text-sm text-muted-foreground">You created this order, so someone else must approve it.</p>
-      )}
-      {act.error && <p className="text-sm text-destructive">{act.error.message}</p>}
+      </header>
 
-      <dl className="grid grid-cols-2 gap-x-8 gap-y-1 text-sm sm:grid-cols-4">
-        <div><dt className="text-muted-foreground">Company</dt><dd>{o.company_name}</dd></div>
-        <div><dt className="text-muted-foreground">Supplier</dt><dd>{o.supplier_name}</dd></div>
-        <div><dt className="text-muted-foreground">Warehouse</dt><dd>{o.warehouse_code}</dd></div>
-        <div><dt className="text-muted-foreground">Order date</dt><dd>{o.order_date}</dd></div>
-        <div><dt className="text-muted-foreground">Expected</dt><dd>{o.expected_date ?? 'Not set'}</dd></div>
-      </dl>
-      {o.notes && <p className="text-sm">{o.notes}</p>}
+      {o.status === 'draft' && ownOrder && <p className="text-sm text-muted-foreground">You created this order, so someone else must approve it.</p>}
+      {act.error && <p role="alert" className="text-sm text-destructive">{act.error.message}</p>}
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>#</TableHead>
-            <TableHead>Product</TableHead>
-            <TableHead className="text-right">Quantity</TableHead>
-            <TableHead className="text-right">Received</TableHead>
-            <TableHead className="text-right">Unit price</TableHead>
-            <TableHead className="text-right">Tax</TableHead>
-            <TableHead className="text-right">Total</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {o.lines.map((l) => (
-            <TableRow key={l.id}>
-              <TableCell>{l.line_no}</TableCell>
-              <TableCell>{l.product_name} ({l.sku})</TableCell>
-              <TableCell className="text-right">
-                {l.quantity} {l.unit_code}
-                {l.unit_code !== l.base_unit_code && (
-                  <span className="block text-xs text-muted-foreground">= {l.base_quantity} {l.base_unit_code}</span>
-                )}
-              </TableCell>
-              <TableCell className="text-right">{l.received_quantity} {l.base_unit_code}</TableCell>
-              <TableCell className="text-right">{l.unit_price}</TableCell>
-              <TableCell className="text-right">{l.tax_amount} <span className="text-xs text-muted-foreground">({l.tax_rate}%)</span></TableCell>
-              <TableCell className="text-right">{l.line_total}</TableCell>
-            </TableRow>
-          ))}
-          <TableRow>
-            <TableCell colSpan={6} className="text-right">Subtotal</TableCell>
-            <TableCell className="text-right">{o.subtotal}</TableCell>
-          </TableRow>
-          <TableRow>
-            <TableCell colSpan={6} className="text-right">Tax</TableCell>
-            <TableCell className="text-right">{o.tax_total}</TableCell>
-          </TableRow>
-          <TableRow>
-            <TableCell colSpan={6} className="text-right font-medium">Total ({o.currency})</TableCell>
-            <TableCell className="text-right font-medium">{o.total}</TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
+      <Stepper status={o.status} />
+
+      <section aria-label="Key facts" className="grid gap-6 rounded-xl border bg-card p-5 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+        <div>
+          <p className="text-xs text-muted-foreground">Order total, {o.currency}</p>
+          <p className="mt-1 font-display text-4xl leading-none tabular-nums">{money(o.total)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">including {money(o.tax_total)} tax</p>
+        </div>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+          <Fact label="Supplier">{o.supplier_name}</Fact>
+          <Fact label="Company">{o.company_name}</Fact>
+          <Fact label="Deliver to warehouse">{o.warehouse_code}</Fact>
+          <Fact label="Order date">{formatDate(o.order_date)}</Fact>
+          <Fact label="Expected by">{o.expected_date ? formatDate(o.expected_date) : 'Not set'}</Fact>
+        </dl>
+      </section>
+      {o.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{o.notes}</p>}
+
+      <Section title="Items" description={`${o.lines.length} ${o.lines.length === 1 ? 'line' : 'lines'}`}>
+        <DataGrid caption="Order items" columns={lineColumns(o.currency)} rows={o.lines} getRowId={(l) => l.id} />
+        <dl aria-label="Order totals" className="ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-8 gap-y-1 text-sm">
+          <dt className="text-muted-foreground">Subtotal</dt><dd className="text-right tabular-nums">{money(o.subtotal)}</dd>
+          <dt className="text-muted-foreground">Tax</dt><dd className="text-right tabular-nums">{money(o.tax_total)}</dd>
+          <dt className="border-t pt-1 font-semibold">Total</dt><dd className="border-t pt-1 text-right font-semibold tabular-nums">{money(o.total)}</dd>
+        </dl>
+      </Section>
+
       <ReceiveGoods order={o} />
+
+      <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel {o.number}?</AlertDialogTitle>
+            <AlertDialogDescription>The order is closed for good. Nothing can be received against it afterwards.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep order</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); act.mutate('cancel') }} disabled={act.isPending}>Cancel order</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

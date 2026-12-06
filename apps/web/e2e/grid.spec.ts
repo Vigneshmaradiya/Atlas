@@ -10,7 +10,7 @@ test('purchase order grid sorts on the server and hides columns', async ({ brows
     await page.getByLabel('Quantity 1').fill('1')
     await page.getByLabel('Unit price 1').fill('1')
     await page.getByRole('button', { name: 'Create draft' }).click()
-    await expect(page.getByRole('heading', { name: /PO-\d+ draft/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /PO-\d+ draft/i })).toBeVisible()
   }
   await page.goto('/purchase-orders')
   const numbers = () => page.locator('tbody tr td:first-child').allTextContents()
