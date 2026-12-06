@@ -43,7 +43,7 @@ export default function Suppliers() {
     { id: 'phone', header: 'Phone', value: (s) => s.phone },
     { id: 'status', header: 'Status', sortable: true, value: (s) => (s.active ? 'Active' : 'Inactive'), render: (s) => <ActiveBadge active={s.active} /> },
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (s: Supplier) => (
-      <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(s)}>{s.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Supplier>] : []),
+      <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(s)}>{s.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Supplier>] : []),
   ], [canWrite, toggle])
   const shown = suppliers.data?.filter((s) => `${s.code} ${s.name} ${s.email ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))
 

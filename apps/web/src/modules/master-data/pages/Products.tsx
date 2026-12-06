@@ -43,7 +43,7 @@ export default function Products() {
     { id: 'unit', header: 'Counted in', sortable: true, value: (p) => p.unit_code },
     { id: 'status', header: 'Status', sortable: true, value: (p) => (p.active ? 'Active' : 'Inactive'), render: (p) => <ActiveBadge active={p.active} /> },
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (p: Product) => (
-      <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(p)}>{p.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Product>] : []),
+      <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(p)}>{p.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Product>] : []),
   ], [canWrite, toggle])
   const shown = products.data?.filter((p) => `${p.sku} ${p.name}`.toLowerCase().includes(q.trim().toLowerCase()))
 

@@ -43,7 +43,7 @@ export default function Warehouses() {
     { id: 'company', header: 'Company', sortable: true, value: (w) => w.company_name },
     { id: 'status', header: 'Status', sortable: true, value: (w) => (w.active ? 'Active' : 'Inactive'), render: (w) => <ActiveBadge active={w.active} /> },
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (w: Warehouse) => (
-      <Button size="sm" variant="ghost" disabled={toggle.isPending} onClick={() => toggle.mutate(w)}>{w.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Warehouse>] : []),
+      <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(w)}>{w.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Warehouse>] : []),
   ], [canWrite, toggle])
   const shown = warehouses.data?.filter((w) => `${w.code} ${w.name} ${w.company_name}`.toLowerCase().includes(q.trim().toLowerCase()))
 

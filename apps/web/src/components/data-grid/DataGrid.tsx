@@ -14,9 +14,12 @@ const features = tableFeatures({ rowSortingFeature, columnVisibilityFeature })
 const PAGE_SIZES = [10, 25, 50, 100]
 const right = new Set(['number', 'money'])
 
-function cellText<T>(col: GridColumn<T>, row: T): string {
+/** A missing value is a quiet dash for the eye and the word "none" for a screen reader. */
+const Missing = () => <span className="text-muted-foreground"><span aria-hidden>–</span><span className="sr-only">none</span></span>
+
+function cellText<T>(col: GridColumn<T>, row: T): ReactNode {
   const v = col.value(row)
-  if (v === null || v === undefined || v === '') return 'none'
+  if (v === null || v === undefined || v === '') return <Missing />
   switch (col.kind) {
     case 'money': return formatMoney(String(v), col.currency?.(row))
     case 'date': return formatDate(String(v))
