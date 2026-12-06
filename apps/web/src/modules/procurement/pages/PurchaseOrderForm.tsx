@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Plus, Trash2 } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '@/api/client'
 import { ok } from '@/api/call'
 import type { components } from '@/api/schema'
+import { OptionSelect } from '@/components/controls'
+import { ErrorState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -12,7 +15,6 @@ import { message } from '@/lib/errors'
 type Input_ = components['schemas']['PurchaseOrderInput']
 type Row = { product_id: string; unit_id: string; quantity: string; unit_price: string; tax_rate: string }
 const blankRow: Row = { product_id: '', unit_id: '', quantity: '', unit_price: '', tax_rate: '' }
-const select = 'h-8 rounded-lg border bg-transparent px-2.5 text-sm'
 
 function useList<T>(key: string, load: () => Promise<{ data?: T[]; error?: { error: { message: string } }; response: Response }>) {
   return useQuery({
@@ -104,59 +106,71 @@ export default function PurchaseOrderForm() {
     save.mutate()
   }
 
+  const supplierOptions = (suppliers.data ?? []).filter((s) => s.active).map((s) => ({ value: s.id, label: `${s.name} (${s.code})` }))
+  const warehouseOptions = (warehouses.data ?? []).filter((w) => w.active).map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))
+  const productOptions = activeProducts.map((p) => ({ value: p.id, label: `${p.name} (${p.sku}, ${p.unit_code})` }))
+
   return (
-    <form onSubmit={submit} className="max-w-3xl space-y-6">
-      <h1 className="text-xl font-semibold">{id ? 'Edit draft purchase order' : 'New purchase order'}</h1>
-      {existing.error && <p className="text-destructive">{existing.error.message}</p>}
+    <form onSubmit={submit} className="max-w-5xl space-y-6 pb-24">
+      <PageHeader title={id ? 'Edit draft purchase order' : 'New purchase order'}
+        description="Orders start as drafts. Someone other than you approves them before goods can be received." />
+      {existing.error && <ErrorState error={existing.error} onRetry={() => existing.refetch()} />}
 
-      <div className="flex flex-wrap gap-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="po-supplier">Supplier</Label>
-          <select id="po-supplier" className={select} value={supplierId || suppliers.data?.find((s) => s.active)?.id || ''} onChange={(e) => setSupplierId(e.target.value)}>
-            {suppliers.data?.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}
-          </select>
+      <section aria-labelledby="po-details" className="space-y-4 rounded-xl border bg-card p-5">
+        <h2 id="po-details" className="text-base font-semibold">Order details</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label>Supplier</Label>
+            <OptionSelect label="Supplier" className="w-full" value={supplierId || supplierOptions[0]?.value || ''} onChange={setSupplierId} options={supplierOptions} />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label>Deliver to warehouse</Label>
+            <OptionSelect label="Warehouse" className="w-full" value={warehouseId || warehouseOptions[0]?.value || ''} onChange={setWarehouseId} options={warehouseOptions} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="po-cur">Currency</Label>
+            <Input id="po-cur" value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="po-exp">Expected by</Label>
+            <Input id="po-exp" type="date" value={expected} onChange={(e) => setExpected(e.target.value)} />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="po-notes">Notes</Label>
+            <Input id="po-notes" value={notes} maxLength={1000} placeholder="Anything the approver or receiver should know" onChange={(e) => setNotes(e.target.value)} />
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="po-wh">Warehouse</Label>
-          <select id="po-wh" className={select} value={warehouseId || warehouses.data?.find((w) => w.active)?.id || ''} onChange={(e) => setWarehouseId(e.target.value)}>
-            {warehouses.data?.filter((w) => w.active).map((w) => <option key={w.id} value={w.id}>{w.name} ({w.code})</option>)}
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="po-cur">Currency</Label>
-          <Input id="po-cur" className="w-20" value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="po-exp">Expected date</Label>
-          <Input id="po-exp" type="date" value={expected} onChange={(e) => setExpected(e.target.value)} />
-        </div>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="po-notes">Notes</Label>
-        <Input id="po-notes" value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} />
-      </div>
+      </section>
 
-      <div className="space-y-2">
-        <Label>Lines</Label>
+      <section aria-labelledby="po-items" className="space-y-3 rounded-xl border bg-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="po-items" className="text-base font-semibold">Items</h2>
+          <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, blankRow])}><Plus className="size-4" aria-hidden />Add line</Button>
+        </div>
+        <div className="hidden grid-cols-[2rem_minmax(0,1fr)_6rem_7rem_8rem_5.5rem_2.25rem] gap-3 px-1 text-xs text-muted-foreground lg:grid" aria-hidden>
+          <span>#</span><span>Product</span><span>Unit</span><span>Quantity</span><span>Unit price</span><span>Tax %</span><span />
+        </div>
         {rows.map((r, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <select aria-label={`Product ${i + 1}`} className={select} value={r.product_id || activeProducts[0]?.id || ''} onChange={(e) => setRow(i, { product_id: e.target.value, unit_id: '' })}>
-              {activeProducts.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku}, {p.unit_code})</option>)}
-            </select>
-            <select aria-label={`Unit ${i + 1}`} className={select} value={r.unit_id || unitChoices(r.product_id)[0]?.id || ''} onChange={(e) => setRow(i, { unit_id: e.target.value })}>
-              {unitChoices(r.product_id).map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}
-            </select>
-            <Input aria-label={`Quantity ${i + 1}`} className="w-28" placeholder="Quantity" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={r.quantity} onChange={(e) => setRow(i, { quantity: e.target.value })} />
-            <Input aria-label={`Unit price ${i + 1}`} className="w-28" placeholder="Unit price" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={r.unit_price} onChange={(e) => setRow(i, { unit_price: e.target.value })} />
-            <Input aria-label={`Tax % ${i + 1}`} className="w-20" placeholder="Tax %" inputMode="decimal" pattern="[0-9]{1,3}(\.[0-9]{1,2})?" value={r.tax_rate} onChange={(e) => setRow(i, { tax_rate: e.target.value })} />
-            <Button type="button" variant="outline" size="sm" disabled={rows.length === 1} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>Remove</Button>
+          <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-lg border bg-background p-3 transition-colors hover:border-ring/50 focus-within:border-ring lg:grid-cols-[2rem_minmax(0,1fr)_6rem_7rem_8rem_5.5rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0 lg:hover:border-0">
+            <span className="hidden text-sm tabular-nums text-muted-foreground lg:block">{i + 1}</span>
+            <div className="col-span-2 lg:col-span-1">
+              <OptionSelect label={`Product ${i + 1}`} className="w-full" value={r.product_id || productOptions[0]?.value || ''} onChange={(v) => setRow(i, { product_id: v, unit_id: '' })} options={productOptions} />
+            </div>
+            <OptionSelect label={`Unit ${i + 1}`} className="w-full min-w-0" value={r.unit_id || unitChoices(r.product_id)[0]?.id || ''} onChange={(v) => setRow(i, { unit_id: v })} options={unitChoices(r.product_id).map((u) => ({ value: u.id, label: u.code }))} />
+            <Input aria-label={`Quantity ${i + 1}`} placeholder="Quantity" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={r.quantity} onChange={(e) => setRow(i, { quantity: e.target.value })} />
+            <Input aria-label={`Unit price ${i + 1}`} placeholder="Unit price" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={r.unit_price} onChange={(e) => setRow(i, { unit_price: e.target.value })} />
+            <Input aria-label={`Tax % ${i + 1}`} placeholder="Tax %" inputMode="decimal" pattern="[0-9]{1,3}(\.[0-9]{1,2})?" value={r.tax_rate} onChange={(e) => setRow(i, { tax_rate: e.target.value })} />
+            <Button type="button" variant="ghost" size="icon" aria-label={`Remove line ${i + 1}`} disabled={rows.length === 1} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><Trash2 className="size-4" aria-hidden /></Button>
           </div>
         ))}
-        <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, blankRow])}>Add line</Button>
-      </div>
+        <p className="text-xs text-muted-foreground">Prices and tax are calculated exactly by the server when you save.</p>
+      </section>
 
-      {save.error && <p className="text-sm text-destructive">{save.error.message}</p>}
-      <Button type="submit" disabled={save.isPending}>{id ? 'Save draft' : 'Create draft'}</Button>
+      {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
+      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t bg-background/95 px-1 py-3 backdrop-blur">
+        <Button type="button" variant="outline" render={<Link to={id ? `/purchase-orders/${id}` : '/purchase-orders'} />}>Cancel</Button>
+        <Button type="submit" disabled={save.isPending}>{id ? 'Save draft' : 'Create draft'}</Button>
+      </div>
     </form>
   )
 }
