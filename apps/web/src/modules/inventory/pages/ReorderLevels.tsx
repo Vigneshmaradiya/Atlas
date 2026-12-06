@@ -1,100 +1,53 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
+import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
+import type { components } from '@/api/schema'
+import { OptionSelect } from '@/components/controls'
+import { DataGrid } from '@/components/data-grid/DataGrid'
+import type { GridColumn } from '@/components/data-grid/types'
+import { Field, FormDialog } from '@/components/form'
+import { EmptyState, Section } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useMe } from '@/shell/me'
 
-const select = 'h-8 rounded-lg border bg-transparent px-2.5 text-sm'
+type Low = components['schemas']['LowStock']
 
-/** Items at or below their reorder level, and a form to set a level. The list is computed live by the API. */
+const COLUMNS: GridColumn<Low>[] = [
+  { id: 'product', header: 'Product', sortable: true, value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
+  { id: 'warehouse', header: 'Warehouse', kind: 'mono', sortable: true, value: (l) => l.warehouse_code },
+  { id: 'qty', header: 'On hand', kind: 'number', value: (l) => l.quantity, render: (l) => <span className="font-medium text-destructive">{l.quantity} {l.unit_code}</span> },
+  { id: 'level', header: 'Reorder level', kind: 'number', value: (l) => l.level, render: (l) => `${l.level} ${l.unit_code}` },
+]
+
+/** Items at or below their reorder level, and a dialog to set a level. The list is computed live by the API. */
 export default function ReorderLevels() {
   const qc = useQueryClient()
-  const [product, setProduct] = useState('')
-  const [warehouse, setWarehouse] = useState('')
-  const [level, setLevel] = useState('')
-
-  const low = useQuery({
-    queryKey: ['stock', 'low'],
-    queryFn: async () => {
-      return ok(api.GET('/stock/low'))
-    },
-  })
-  const products = useQuery({
-    queryKey: ['products'],
-    queryFn: async () => {
-      return ok(api.GET('/products'))
-    },
-  })
-  const warehouses = useQuery({
-    queryKey: ['warehouses'],
-    queryFn: async () => {
-      return ok(api.GET('/warehouses'))
-    },
-  })
+  const { can } = useMe()
+  const canWrite = can('reorder_level.write')
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState({ product: '', warehouse: '', level: '' })
+  const low = useQuery({ queryKey: ['stock', 'low'], queryFn: () => ok(api.GET('/stock/low')) })
+  const products = useQuery({ queryKey: ['products'], queryFn: () => ok(api.GET('/products')), enabled: canWrite })
+  const warehouses = useQuery({ queryKey: ['warehouses'], queryFn: () => ok(api.GET('/warehouses')), enabled: canWrite })
+  const productOptions = (products.data ?? []).map((p) => ({ value: p.id, label: `${p.name} (${p.sku})` }))
+  const warehouseOptions = (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))
   const save = useMutation({
-    mutationFn: async () => {
-      await done(api.PUT('/reorder-levels', {
-        body: {
-          product_id: product || products.data?.[0]?.id || '',
-          warehouse_id: warehouse || warehouses.data?.[0]?.id || '',
-          level,
-        },
-      }))
-    },
-    onSuccess: () => {
-      setLevel('')
-      return qc.invalidateQueries({ queryKey: ['stock', 'low'] })
-    },
+    mutationFn: () => done(api.PUT('/reorder-levels', { body: { product_id: form.product || productOptions[0]?.value || '', warehouse_id: form.warehouse || warehouseOptions[0]?.value || '', level: form.level } })),
+    onSuccess: () => { toast.success('Reorder level saved'); setOpen(false); setForm({ product: '', warehouse: '', level: '' }); return qc.invalidateQueries({ queryKey: ['stock', 'low'] }) },
   })
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    save.mutate()
-  }
-
   return (
-    <section className="space-y-3">
-      <h2 className="font-semibold">Needs reordering</h2>
-      {low.error && <p className="text-destructive">{low.error.message}</p>}
-      <Table>
-        <TableHeader>
-          <TableRow><TableHead>Company</TableHead><TableHead>Product</TableHead><TableHead>Warehouse</TableHead><TableHead className="text-right">On hand</TableHead><TableHead className="text-right">Reorder level</TableHead></TableRow>
-        </TableHeader>
-        <TableBody>
-          {low.data?.map((l) => (
-            <TableRow key={`${l.product_id}-${l.warehouse_id}`}>
-              <TableCell>{l.company_name}</TableCell>
-              <TableCell>{l.product_name} ({l.sku})</TableCell>
-              <TableCell>{l.warehouse_code}</TableCell>
-              <TableCell className="text-right">{l.quantity} {l.unit_code}</TableCell>
-              <TableCell className="text-right">{l.level} {l.unit_code}</TableCell>
-            </TableRow>
-          ))}
-          {low.data?.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">Nothing is at or below its reorder level.</TableCell></TableRow>}
-        </TableBody>
-      </Table>
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="rl-product">Product</Label>
-          <select id="rl-product" className={select} value={product || products.data?.[0]?.id || ''} onChange={(e) => setProduct(e.target.value)}>
-            {products.data?.map((p) => <option key={p.id} value={p.id}>{p.sku}</option>)}
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="rl-warehouse">Warehouse</Label>
-          <select id="rl-warehouse" className={select} value={warehouse || warehouses.data?.[0]?.id || ''} onChange={(e) => setWarehouse(e.target.value)}>
-            {warehouses.data?.map((w) => <option key={w.id} value={w.id}>{w.code}</option>)}
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="rl-level">Reorder level</Label>
-          <Input id="rl-level" className="w-28" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={level} onChange={(e) => setLevel(e.target.value)} />
-        </div>
-        <Button type="submit" disabled={save.isPending}>Set level</Button>
-      </form>
-      {save.error && <p className="text-sm text-destructive">{save.error.message}</p>}
-    </section>
+    <Section title="Needs reordering" description="Items at or below the level you set for their warehouse."
+      actions={canWrite && <Button variant="outline" onClick={() => { save.reset(); setOpen(true) }}>Set reorder level</Button>}>
+      <DataGrid caption="Items needing reorder" columns={COLUMNS} rows={low.data} getRowId={(l) => `${l.product_id}-${l.warehouse_id}`} loading={low.isFetching} error={low.error} onRetry={() => low.refetch()}
+        columnPicker={false} empty={<EmptyState title="Nothing to reorder" hint="Everything is above its reorder level." />} />
+      <FormDialog title="Set reorder level" description="You are warned when stock in this warehouse falls to this level." open={open} onOpenChange={setOpen} onSubmit={() => save.mutate()} pending={save.isPending} error={save.error} submitLabel="Save level" disabled={!productOptions.length || !warehouseOptions.length}>
+        <Field label="Product"><OptionSelect label="Product" className="w-full" value={form.product || productOptions[0]?.value || ''} onChange={(v) => setForm({ ...form, product: v })} options={productOptions} /></Field>
+        <Field label="Warehouse"><OptionSelect label="Warehouse" className="w-full" value={form.warehouse || warehouseOptions[0]?.value || ''} onChange={(v) => setForm({ ...form, warehouse: v })} options={warehouseOptions} /></Field>
+        <Field label="Reorder level" htmlFor="rl-level" hint="In the product's own unit"><Input id="rl-level" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} /></Field>
+      </FormDialog>
+    </Section>
   )
 }
