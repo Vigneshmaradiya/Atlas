@@ -120,15 +120,34 @@
         ],
         "summary": "Draft orders the caller can decide now, oldest first. Needs `purchase_order.approve`.",
         "operationId": "approvals_inbox",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1-200, default 25.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/InboxItem"
-                  }
+                  "$ref": "#/components/schemas/InboxPage"
                 }
               }
             }
@@ -143,6 +162,15 @@
             }
           },
           "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3706,6 +3734,26 @@
           },
           "total": {
             "type": "string"
+          }
+        }
+      },
+      "InboxPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Orders the caller can decide now, ignoring paging."
           }
         }
       },

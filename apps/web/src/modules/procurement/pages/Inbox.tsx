@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '@/api/client'
 import { ok } from '@/api/call'
@@ -20,12 +21,16 @@ const COLUMNS: GridColumn<Item>[] = [
 
 /** Orders this person can decide right now. The server applies the approval policy, so nothing here guesses at it. */
 export default function Inbox() {
-  const inbox = useQuery({ queryKey: ['approvals-inbox'], queryFn: () => ok(api.GET('/approvals/inbox')) })
+  const [offset, setOffset] = useState(0)
+  const [limit, setLimit] = useState(25)
+  const inbox = useQuery({ queryKey: ['approvals-inbox', offset, limit], placeholderData: keepPreviousData,
+    queryFn: () => ok(api.GET('/approvals/inbox', { params: { query: { limit, offset } } })) })
   return (
     <div className="space-y-6">
       <PageHeader title="My inbox" description="Purchase orders waiting for your approval, oldest first." />
-      <DataGrid caption="Orders awaiting your approval" columns={COLUMNS} rows={inbox.data} getRowId={(o) => o.id} loading={inbox.isFetching} error={inbox.error}
+      <DataGrid caption="Orders awaiting your approval" columns={COLUMNS} rows={inbox.data?.items} getRowId={(o) => o.id} loading={inbox.isFetching} error={inbox.error}
         onRetry={() => inbox.refetch()} columnPicker={false}
+        page={inbox.data && { offset, limit, total: inbox.data.total }} onPageChange={setOffset} onLimitChange={(n) => { setLimit(n); setOffset(0) }}
         empty={<EmptyState title="Nothing is waiting for you" hint="Orders you can approve appear here. Orders you created are never listed." />} />
     </div>
   )

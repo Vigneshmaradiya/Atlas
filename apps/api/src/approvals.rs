@@ -1,24 +1,25 @@
 //! HTTP layer for the approval workflow (ADR 0017): the caller's inbox, an order's approval progress and the policy.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
-use crate::extract::{ApiJson, ApiPath};
+use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
-use atlas_procurement::approvals::{InboxItem, PolicyInput, PolicyView, Progress};
+use atlas_procurement::approvals::{InboxPage, InboxParams, PolicyInput, PolicyView, Progress};
 use axum::{extract::State, Extension, Json};
 use uuid::Uuid;
 
 /// Draft orders the caller can decide now, oldest first. Needs `purchase_order.approve`.
-#[utoipa::path(get, path = "/approvals/inbox", operation_id = "approvals_inbox", security(("bearer" = [])), responses(
-    (status = 200, body = Vec<InboxItem>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+#[utoipa::path(get, path = "/approvals/inbox", operation_id = "approvals_inbox", security(("bearer" = [])), params(InboxParams), responses(
+    (status = 200, body = InboxPage), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn inbox(
     State(s): State<AppState>,
     user: AuthUser,
-) -> Result<Json<Vec<InboxItem>>, ApiError> {
+    ApiQuery(params): ApiQuery<InboxParams>,
+) -> Result<Json<InboxPage>, ApiError> {
     user.require("purchase_order.approve", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(
-        atlas_procurement::approvals::inbox(&mut tx, user.user_id).await?,
+        atlas_procurement::approvals::inbox(&mut tx, user.user_id, &params).await?,
     ))
 }
 

@@ -786,6 +786,14 @@ export interface components {
             supplier_name: string;
             total: string;
         };
+        InboxPage: {
+            items: components["schemas"]["InboxItem"][];
+            /**
+             * Format: int64
+             * @description Orders the caller can decide now, ignoring paging.
+             */
+            total: number;
+        };
         Line: {
             /** @description `quantity x uom_factor`, in the product's unit. */
             base_quantity: string;
@@ -1375,7 +1383,12 @@ export interface operations {
     };
     approvals_inbox: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1387,7 +1400,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InboxItem"][];
+                    "application/json": components["schemas"]["InboxPage"];
                 };
             };
             401: {
@@ -1399,6 +1412,14 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

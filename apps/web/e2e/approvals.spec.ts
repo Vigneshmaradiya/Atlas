@@ -1,5 +1,20 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { loginAs } from './auth.js'
+
+/** Pages through My inbox (oldest first) and says whether the order is listed. A short inbox has no pager at all. */
+async function listed(page: Page, number: string) {
+  const next = page.getByRole('button', { name: 'Next' })
+  await expect(page.getByText('Nothing is waiting for you').or(next)).toBeVisible()
+  for (;;) {
+    if ((await page.getByRole('link', { name: number }).count()) > 0) return true
+    if ((await next.count()) === 0 || !(await next.isEnabled())) return false
+    const range = page.getByText(/\d+ to \d+ of \d+/)
+    const before = await range.innerText()
+    await next.click()
+    await expect(range).not.toHaveText(before)
+    await expect(page.locator('[aria-busy=true]')).toHaveCount(0) // the next page's rows have arrived
+  }
+}
 
 test('an approver finds an order in My inbox and approves it from there; the creator never sees it', async ({ browser }) => {
   const alice = await loginAs(browser, 'alice', 'alice-dev')
@@ -19,13 +34,15 @@ test('an approver finds an order in My inbox and approves it from there; the cre
 
   await carol.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My inbox' }).click()
   await expect(carol.getByRole('heading', { name: 'My inbox' })).toBeVisible()
+  expect(await listed(carol, number)).toBe(true) // oldest first, so on a busy dev database it is on a later page
   await carol.getByRole('link', { name: number }).click()
   await carol.getByRole('button', { name: 'Approve' }).click()
   await expect(carol.getByRole('heading', { name: new RegExp(`${number} approved`, 'i') })).toBeVisible()
   await expect(carol.getByRole('region', { name: 'Approvals' })).toContainText('Approved by')
 
   await carol.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My inbox' }).click()
-  await expect(carol.getByRole('link', { name: number })).toHaveCount(0)
+  await expect(carol.getByRole('heading', { name: 'My inbox' })).toBeVisible()
+  expect(await listed(carol, number)).toBe(false)
 })
 
 test('an administrator sets a two-step policy and restores the default', async ({ browser }) => {

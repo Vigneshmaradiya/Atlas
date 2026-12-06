@@ -105,11 +105,12 @@ async fn try_approve(pool: &PgPool, w: &W, who: Uuid, id: Uuid) -> Result<Purcha
 
 async fn in_inbox(pool: &PgPool, w: &W, who: Uuid, id: Uuid) -> bool {
     let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
-    inbox(&mut tx, who)
-        .await
-        .unwrap()
-        .iter()
-        .any(|i| i.id == id)
+    let page = InboxParams {
+        limit: Some(200),
+        offset: None,
+    };
+    let items = inbox(&mut tx, who, &page).await.unwrap().items;
+    items.iter().any(|i| i.id == id)
 }
 
 #[sqlx::test(migrations = "../../../database/migrations")]
@@ -325,4 +326,47 @@ async fn policies_are_validated_audited_and_private_to_the_tenant(pool: PgPool) 
     let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
     let view = put_policy(&mut tx, &actor(&w), put(vec![])).await.unwrap();
     assert!(view.is_default);
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn orders_the_caller_cannot_decide_never_crowd_out_ones_they_can(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let boss = user(&pool, &w, "boss").await;
+    let finance = role(&pool, &w, "finance", true, Some(boss)).await;
+    set_policy(&pool, &w, policy(finance)).await;
+    // Five older orders where the approver already decided step 1 and step 2 is gated to finance.
+    for _ in 0..5 {
+        let id = order(&pool, &w, "50", None).await;
+        try_approve(&pool, &w, w.approver, id).await.unwrap();
+    }
+    let newer = order(&pool, &w, "50", None).await;
+    let page = |limit| InboxParams {
+        limit: Some(limit),
+        offset: None,
+    };
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    // Page size 3 is smaller than the five ineligible orders; the one they can decide still shows, and total is exact.
+    let mine = inbox(&mut tx, w.approver, &page(3)).await.unwrap();
+    assert_eq!(
+        (mine.total, mine.items.len(), mine.items[0].id),
+        (1, 1, newer)
+    );
+    // The finance holder can decide the five at step 2 and the newer one at step 1: six, paged.
+    let theirs = inbox(&mut tx, boss, &page(3)).await.unwrap();
+    assert_eq!((theirs.total, theirs.items.len()), (6, 3));
+    let rest = inbox(
+        &mut tx,
+        boss,
+        &InboxParams {
+            limit: Some(3),
+            offset: Some(3),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(rest.items.len(), 3);
+    assert!(matches!(
+        inbox(&mut tx, boss, &page(0)).await,
+        Err(ApiError::Validation(_))
+    ));
 }

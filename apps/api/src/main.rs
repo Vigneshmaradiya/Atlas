@@ -83,7 +83,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         procurement::ReverseInput, atlas_procurement::GoodsReceipt, atlas_procurement::ReceiptInput, atlas_procurement::ReceiptLineInput,
         atlas_procurement::ReceiptHeader, atlas_procurement::ReceiptLine,
         atlas_procurement::approvals::PolicyStep, atlas_procurement::approvals::PolicyView, atlas_procurement::approvals::PolicyInput,
-        atlas_procurement::approvals::StepInput, atlas_procurement::approvals::StepProgress, atlas_procurement::approvals::Progress, atlas_procurement::approvals::InboxItem,
+        atlas_procurement::approvals::StepInput, atlas_procurement::approvals::StepProgress, atlas_procurement::approvals::Progress, atlas_procurement::approvals::InboxItem, atlas_procurement::approvals::InboxPage,
         atlas_inventory::Balance, atlas_inventory::Movement, atlas_inventory::MovementPage,
         atlas_inventory::LowStock, atlas_inventory::ReorderLevel, atlas_inventory::SetReorderLevel,
         atlas_procurement::Summary, atlas_procurement::SummaryPage,

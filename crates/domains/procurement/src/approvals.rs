@@ -118,7 +118,11 @@ async fn load_policy(c: &mut PgConnection) -> Result<(Option<String>, Vec<Policy
 }
 
 /// The steps an order needs now, the decisions recorded so far and the next undecided step.
-async fn evaluate(c: &mut PgConnection, id: Uuid) -> Result<Eval, ApiError> {
+async fn evaluate(
+    c: &mut PgConnection,
+    id: Uuid,
+    policy: &(Option<String>, Vec<PolicyStep>),
+) -> Result<Eval, ApiError> {
     let (creator, currency, total): (Uuid, String, Decimal) = sqlx::query_as(
         "SELECT po.created_by, po.currency,
                 COALESCE((SELECT SUM(l.line_total + l.tax_amount) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id), 0)
@@ -128,12 +132,13 @@ async fn evaluate(c: &mut PgConnection, id: Uuid) -> Result<Eval, ApiError> {
     .fetch_optional(&mut *c)
     .await?
     .ok_or(ApiError::NotFound("purchase order"))?;
-    let (policy_currency, steps) = load_policy(c).await?;
+    let (policy_currency, steps) = policy;
     // A different currency than the policy's fails closed: every step applies.
     let same = policy_currency.as_deref().is_none_or(|p| p == currency);
     let required: Vec<PolicyStep> = steps
-        .into_iter()
+        .iter()
         .filter(|s| !same || s.min_amount <= total || s.step_no == 1)
+        .cloned()
         .collect();
     let decided: Vec<(i32, Uuid)> = sqlx::query_as(
         "SELECT step_no, decided_by FROM purchase_order_approvals WHERE purchase_order_id = $1 ORDER BY step_no",
@@ -201,7 +206,8 @@ pub async fn decide(
             "an order in status {status} cannot be approved"
         )));
     }
-    let ev = evaluate(c, id).await?;
+    let policy = load_policy(c).await?;
+    let ev = evaluate(c, id, &policy).await?;
     ev.check(c, actor.user_id).await?;
     let lines: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM purchase_order_lines WHERE purchase_order_id = $1",
@@ -232,7 +238,7 @@ pub async fn decide(
             )
             .await?;
     }
-    if evaluate(c, id).await?.next.is_none() {
+    if evaluate(c, id, &policy).await?.next.is_none() {
         sqlx::query("UPDATE purchase_orders SET status = 'approved', approved_by = $2, approved_at = now(), updated_at = now() WHERE id = $1")
             .bind(id)
             .bind(actor.user_id)
@@ -288,7 +294,8 @@ pub async fn progress(
         .fetch_optional(&mut *c)
         .await?
         .ok_or(ApiError::NotFound("purchase order"))?;
-    let ev = evaluate(c, id).await?;
+    let policy = load_policy(c).await?;
+    let ev = evaluate(c, id, &policy).await?;
     let mut steps = Vec::new();
     for s in &ev.required {
         let d: Option<(Uuid, Option<String>, DateTime<Utc>)> = sqlx::query_as(
@@ -329,30 +336,66 @@ pub async fn progress(
     })
 }
 
-/// Draft orders `user` (who holds `purchase_order.approve`) can decide now, oldest first.
-pub async fn inbox(c: &mut PgConnection, user: Uuid) -> Result<Vec<InboxItem>, ApiError> {
-    // shortcut: evaluates up to 200 candidate drafts one by one, set-based SQL when inboxes grow past that.
+/// Paging for the inbox, same contract as the order list.
+#[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct InboxParams {
+    /// 1-200, default 25.
+    pub limit: Option<i64>,
+    /// Default 0.
+    pub offset: Option<i64>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct InboxPage {
+    pub items: Vec<InboxItem>,
+    /// Orders the caller can decide now, ignoring paging.
+    pub total: i64,
+}
+
+/// Draft orders `user` (who holds `purchase_order.approve`) can decide now, oldest first. Eligibility is filtered
+/// before paging, so `total` counts only orders the caller can act on.
+pub async fn inbox(
+    c: &mut PgConnection,
+    user: Uuid,
+    p: &InboxParams,
+) -> Result<InboxPage, ApiError> {
+    let limit = p.limit.unwrap_or(25);
+    let offset = p.offset.unwrap_or(0);
+    if !(1..=200).contains(&limit) || offset < 0 {
+        return Err(bad("limit must be 1-200 and offset 0 or more"));
+    }
+    // shortcut: evaluates every candidate draft one by one (the policy is loaded once); when this gets slow, move the
+    // rule into one SQL query shared with `decide`.
     let candidates: Vec<InboxItem> = sqlx::query_as(
         "SELECT po.id, po.number, s.name AS supplier_name, po.currency, po.order_date,
                 COALESCE((SELECT SUM(l.line_total + l.tax_amount) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id), 0) AS total
          FROM purchase_orders po JOIN suppliers s ON s.tenant_id = po.tenant_id AND s.id = po.supplier_id
          WHERE po.status = 'draft' AND po.created_by <> $1
            AND EXISTS (SELECT 1 FROM purchase_order_lines l WHERE l.purchase_order_id = po.id)
-         ORDER BY po.order_date, po.number LIMIT 200",
+           AND NOT EXISTS (SELECT 1 FROM purchase_order_approvals a WHERE a.purchase_order_id = po.id AND a.decided_by = $1)
+         ORDER BY po.order_date, po.number",
     )
     .bind(user)
     .fetch_all(&mut *c)
     .await?;
-    let mut out = Vec::new();
+    let policy = load_policy(c).await?;
+    let mut eligible = Vec::new();
     for mut item in candidates {
-        let ev = evaluate(c, item.id).await?;
+        let ev = evaluate(c, item.id, &policy).await?;
         if ev.check(c, user).await.is_ok() {
             item.step_no = ev.next.as_ref().map(|s| s.step_no);
             item.step_role = ev.next.and_then(|s| s.role_name);
-            out.push(item);
+            eligible.push(item);
         }
     }
-    Ok(out)
+    let total = eligible.len() as i64;
+    let items = eligible
+        .into_iter()
+        .skip(offset as usize)
+        .take(limit as usize)
+        .collect();
+    Ok(InboxPage { items, total })
 }
 
 pub async fn get_policy(c: &mut PgConnection) -> Result<PolicyView, ApiError> {
