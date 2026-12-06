@@ -76,7 +76,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         <div id="palette-list" role="listbox" className="max-h-80 overflow-y-auto p-2">
           {items.map((g) => (
             <div key={g.heading} role="group" aria-label={g.heading} className="pb-1">
-              <div className="px-2 py-1.5 text-[0.68rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">{g.heading}</div>
+              <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">{g.heading}</div>
               {g.items.map((i) => {
                 n += 1
                 const idx = n

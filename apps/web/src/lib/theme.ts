@@ -13,7 +13,7 @@ export const stored = (): Theme => {
 export const isDark = (t: Theme) => t === 'dark' || (t === 'system' && !!media?.matches)
 
 function apply() {
-  document.documentElement.classList.toggle('dark', isDark(stored()))
+  document.documentElement.dataset.theme = isDark(stored()) ? 'dark' : 'light'
   listeners.forEach((l) => l())
 }
 media?.addEventListener('change', apply) // "system" follows the OS live

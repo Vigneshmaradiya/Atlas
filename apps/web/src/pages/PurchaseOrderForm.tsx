@@ -113,13 +113,13 @@ export default function PurchaseOrderForm() {
         <div className="space-y-1.5">
           <Label htmlFor="po-supplier">Supplier</Label>
           <select id="po-supplier" className={select} value={supplierId || suppliers.data?.find((s) => s.active)?.id || ''} onChange={(e) => setSupplierId(e.target.value)}>
-            {suppliers.data?.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.code} — {s.name}</option>)}
+            {suppliers.data?.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}
           </select>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="po-wh">Warehouse</Label>
           <select id="po-wh" className={select} value={warehouseId || warehouses.data?.find((w) => w.active)?.id || ''} onChange={(e) => setWarehouseId(e.target.value)}>
-            {warehouses.data?.filter((w) => w.active).map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
+            {warehouses.data?.filter((w) => w.active).map((w) => <option key={w.id} value={w.id}>{w.name} ({w.code})</option>)}
           </select>
         </div>
         <div className="space-y-1.5">
@@ -141,7 +141,7 @@ export default function PurchaseOrderForm() {
         {rows.map((r, i) => (
           <div key={i} className="flex items-center gap-2">
             <select aria-label={`Product ${i + 1}`} className={select} value={r.product_id || activeProducts[0]?.id || ''} onChange={(e) => setRow(i, { product_id: e.target.value, unit_id: '' })}>
-              {activeProducts.map((p) => <option key={p.id} value={p.id}>{p.sku} — {p.name} ({p.unit_code})</option>)}
+              {activeProducts.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.sku}, {p.unit_code})</option>)}
             </select>
             <select aria-label={`Unit ${i + 1}`} className={select} value={r.unit_id || unitChoices(r.product_id)[0]?.id || ''} onChange={(e) => setRow(i, { unit_id: e.target.value })}>
               {unitChoices(r.product_id).map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}

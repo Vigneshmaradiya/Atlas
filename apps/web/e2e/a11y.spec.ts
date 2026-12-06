@@ -11,7 +11,7 @@ test('main screens have no serious accessibility violations in light and dark', 
   const page = await loginAs(browser, 'carol', 'carol-dev')
   const failures: string[] = []
   for (const theme of ['light', 'dark']) {
-    await page.evaluate((t) => { localStorage.setItem('atlas-theme', t); document.documentElement.classList.toggle('dark', t === 'dark') }, theme)
+    await page.evaluate((t) => { localStorage.setItem('atlas-theme', t); document.documentElement.dataset.theme = t }, theme)
     for (const path of PAGES) {
       await page.goto(path)
       await page.getByRole('navigation', { name: 'Main' }).waitFor()

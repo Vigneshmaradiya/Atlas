@@ -27,7 +27,7 @@ export const NAV: NavGroup[] = [
       { to: '/unit-conversions', label: 'Unit conversions', icon: Scale, permission: 'product.read', keywords: 'uom unit measure' },
     ],
   },
-  { label: 'Organisation', items: [{ to: '/companies', label: 'Companies', icon: Building2, permission: 'company.read', keywords: 'legal entity' }] },
+  { label: 'Administration', items: [{ to: '/companies', label: 'Companies', icon: Building2, permission: 'company.read', keywords: 'legal entity' }] },
 ]
 
 export const visibleNav = (can: (p: string) => boolean) =>

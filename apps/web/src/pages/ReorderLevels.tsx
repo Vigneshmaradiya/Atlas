@@ -66,7 +66,7 @@ export default function ReorderLevels() {
           {low.data?.map((l) => (
             <TableRow key={`${l.product_id}-${l.warehouse_id}`}>
               <TableCell>{l.company_name}</TableCell>
-              <TableCell>{l.sku} — {l.product_name}</TableCell>
+              <TableCell>{l.product_name} ({l.sku})</TableCell>
               <TableCell>{l.warehouse_code}</TableCell>
               <TableCell className="text-right">{l.quantity} {l.unit_code}</TableCell>
               <TableCell className="text-right">{l.level} {l.unit_code}</TableCell>

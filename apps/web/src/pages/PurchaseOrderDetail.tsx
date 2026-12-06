@@ -68,7 +68,7 @@ export default function PurchaseOrderDetail() {
         <div><dt className="text-muted-foreground">Supplier</dt><dd>{o.supplier_name}</dd></div>
         <div><dt className="text-muted-foreground">Warehouse</dt><dd>{o.warehouse_code}</dd></div>
         <div><dt className="text-muted-foreground">Order date</dt><dd>{o.order_date}</dd></div>
-        <div><dt className="text-muted-foreground">Expected</dt><dd>{o.expected_date ?? '—'}</dd></div>
+        <div><dt className="text-muted-foreground">Expected</dt><dd>{o.expected_date ?? 'Not set'}</dd></div>
       </dl>
       {o.notes && <p className="text-sm">{o.notes}</p>}
 
@@ -88,7 +88,7 @@ export default function PurchaseOrderDetail() {
           {o.lines.map((l) => (
             <TableRow key={l.id}>
               <TableCell>{l.line_no}</TableCell>
-              <TableCell>{l.sku} — {l.product_name}</TableCell>
+              <TableCell>{l.product_name} ({l.sku})</TableCell>
               <TableCell className="text-right">
                 {l.quantity} {l.unit_code}
                 {l.unit_code !== l.base_unit_code && (

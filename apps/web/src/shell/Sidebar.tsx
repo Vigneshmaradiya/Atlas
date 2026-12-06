@@ -12,7 +12,7 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
     <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
       {visibleNav(can).map((group) => (
         <div key={group.label} className="space-y-1">
-          <div className={cn('px-3 pb-1 text-[0.68rem] font-medium uppercase tracking-[0.16em] text-sidebar-foreground/70', collapsed && 'sr-only')}>{group.label}</div>
+          <div className={cn('px-3 pb-1 text-xs font-medium text-sidebar-foreground/70', collapsed && 'sr-only')}>{group.label}</div>
           {group.items.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -45,7 +45,7 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
 
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   return (
-    <aside className={cn('hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex', collapsed ? 'w-[4.5rem]' : 'w-64')}>
+    <aside className={cn('hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex', collapsed ? 'w-[4.5rem]' : 'w-64')}>
       <div className={cn('flex h-14 items-center border-b border-sidebar-border px-4', collapsed && 'justify-center px-0')}>
         <Brand collapsed={collapsed} />
       </div>

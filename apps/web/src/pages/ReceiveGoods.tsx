@@ -82,7 +82,7 @@ export default function ReceiveGoods({ order }: { order: Order }) {
             const left = Number(l.base_quantity) - Number(l.received_quantity) // display only; the server decides
             return (
               <div key={l.id} className="flex items-center gap-3 text-sm">
-                <span className="w-64">{l.sku} — {l.product_name}</span>
+                <span className="w-64">{l.product_name} ({l.sku})</span>
                 <span className="w-40 text-muted-foreground">{left > 0 ? `${left} ${l.base_unit_code} left` : 'fully received'}</span>
                 <Input
                   aria-label={`Receive quantity ${l.line_no}`}

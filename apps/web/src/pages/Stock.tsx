@@ -39,7 +39,7 @@ export default function Stock() {
             {balances.data?.map((b) => (
               <TableRow key={`${b.product_id}-${b.warehouse_id}`}>
                 <TableCell>{b.company_name}</TableCell>
-                <TableCell>{b.sku} — {b.product_name}</TableCell>
+                <TableCell>{b.product_name} ({b.sku})</TableCell>
                 <TableCell>{b.warehouse_code}</TableCell>
                 <TableCell className="text-right">{b.quantity} {b.unit_code}</TableCell>
               </TableRow>
@@ -70,7 +70,7 @@ export default function Stock() {
         </Table>
         <div className="flex items-center gap-3 text-sm">
           <Button variant="outline" size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>Previous</Button>
-          <span>{total === 0 ? 0 : offset + 1}–{Math.min(offset + PAGE, total)} of {total}</span>
+          <span>{total === 0 ? 0 : offset + 1} to {Math.min(offset + PAGE, total)} of {total}</span>
           <Button variant="outline" size="sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>Next</Button>
         </div>
       </section>

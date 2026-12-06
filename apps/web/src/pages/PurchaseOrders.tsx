@@ -43,7 +43,7 @@ export default function PurchaseOrders() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Procurement" title="Purchase orders" description="Orders to suppliers, from draft to received."
+      <PageHeader title="Purchase orders" description="Orders to suppliers, from draft to received."
         actions={<Button render={<Link to="/purchase-orders/new" />}>New purchase order</Button>} />
       <DataGrid
         caption="Purchase orders"

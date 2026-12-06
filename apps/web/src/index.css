@@ -1,3 +1,7 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console structure (hairline panels, restrained accent) with Atlas ink, brass, Instrument Serif and Geist kept by request · job: operate · draw: manual
+ * nav: grouped sidebar, shell bar, command palette · signature: the purchase order queue and its record · states: loading, empty, error, full · console: graphite
+ * axes: light+dark/serif-display+grotesk/chromatic-brass · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, tables still need field-level form errors */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -5,7 +9,7 @@
 @import "@fontsource/instrument-serif/400.css";
 @import "@fontsource/instrument-serif/400-italic.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -108,7 +112,7 @@
     --sidebar-ring: oklch(0.8 0.115 82);
 }
 
-.dark {
+[data-theme="dark"] {
     color-scheme: dark;
     --background: oklch(0.155 0.022 265);
     --foreground: oklch(0.95 0.006 85);
@@ -146,6 +150,7 @@
     @apply border-border outline-ring/50;
   }
   html {
+    scrollbar-color: var(--muted-foreground) var(--background);
     @apply font-sans antialiased;
     font-feature-settings: 'cv11', 'ss01';
   }

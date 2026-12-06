@@ -15,7 +15,7 @@ const right = new Set(['number', 'money'])
 
 function cellText<T>(col: GridColumn<T>, row: T): string {
   const v = col.value(row)
-  if (v === null || v === undefined || v === '') return '—'
+  if (v === null || v === undefined || v === '') return 'none'
   switch (col.kind) {
     case 'money': return formatMoney(String(v), col.currency?.(row))
     case 'date': return formatDate(String(v))
@@ -122,9 +122,9 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
                     const isSorted = active?.id === col.id
                     return (
                       <TableHead key={h.id} aria-sort={isSorted ? (active!.desc ? 'descending' : 'ascending') : col.sortable ? 'none' : undefined}
-                        className={cn('whitespace-nowrap text-xs font-medium uppercase tracking-wide text-muted-foreground', right.has(col.kind ?? '') && 'text-right')}>
+                        className={cn('whitespace-nowrap text-xs font-medium text-muted-foreground', right.has(col.kind ?? '') && 'text-right')}>
                         {col.sortable ? (
-                          <button type="button" onClick={() => toggleSort(col.id)} className={cn('inline-flex items-center gap-1 rounded-sm uppercase tracking-wide hover:text-foreground', isSorted && 'text-foreground')}>
+                          <button type="button" onClick={() => toggleSort(col.id)} className={cn('inline-flex items-center gap-1 rounded-sm hover:text-foreground', isSorted && 'text-foreground')}>
                             {col.header}
                             {isSorted ? (active!.desc ? <ArrowDown className="size-3.5" aria-hidden /> : <ArrowUp className="size-3.5" aria-hidden />) : <ChevronsUpDown className="size-3.5 opacity-40" aria-hidden />}
                           </button>
@@ -155,7 +155,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
 
       {page && page.total > 0 && !error && (
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span aria-live="polite">{first}–{last} of {page.total}</span>
+          <span aria-live="polite">{first} to {last} of {page.total}</span>
           <div className="flex items-center gap-3">
             {onLimitChange && (
               <label className="flex items-center gap-2">Rows

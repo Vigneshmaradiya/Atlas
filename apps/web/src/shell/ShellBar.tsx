@@ -9,7 +9,7 @@ const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator
 /** The top bar: menu (small screens), where you are, search, theme, account. */
 export function ShellBar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void }) {
   return (
-    <div className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-6">
+    <div className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background px-4 sm:px-6">
       <Button variant="ghost" size="icon" className="md:hidden" onClick={onMenu} aria-label="Open navigation"><Menu className="size-5" aria-hidden /></Button>
       <div className="min-w-0 flex-1"><Breadcrumbs /></div>
       <button

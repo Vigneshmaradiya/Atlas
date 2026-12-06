@@ -13,7 +13,7 @@ import { useMe } from '@/shell/me'
 
 function Tile({ to, icon, label, value, note, tone }: { to: string; icon: ReactNode; label: string; value?: number; note: string; tone?: 'attention' }) {
   return (
-    <Link to={to} className={cn('group flex flex-col justify-between gap-6 rounded-xl border bg-card p-5 transition-all hover:-translate-y-0.5 hover:shadow-md', tone === 'attention' && value ? 'border-brass/60' : '')}>
+    <Link to={to} className={cn('group flex flex-col justify-between gap-6 rounded-xl border bg-card p-5 transition-[color,background-color,border-color,box-shadow,opacity,transform] hover:-translate-y-0.5 hover:shadow-md', tone === 'attention' && value ? 'border-brass/60' : '')}>
       <div className="flex items-center justify-between text-muted-foreground">
         <span className="flex items-center gap-2 text-sm font-medium text-foreground">{icon}{label}</span>
         <ArrowUpRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
@@ -31,7 +31,7 @@ const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good 
 /** Home: what needs attention across purchasing and inventory, from the user's own permissions. */
 export default function Dashboard() {
   const { user } = useAuth()
-  const { me, can } = useMe()
+  const { can } = useMe()
   const orders = can('purchase_order.read')
   const stock = can('stock.read')
   const count = (status: string) => useQuery({ // eslint-disable-line react-hooks/rules-of-hooks -- fixed call order
@@ -55,7 +55,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow={me?.tenant_name} title={<>{greeting()}{first && <>, <span className="italic">{first}</span></>}</>} description="Here is what needs attention today." />
+      <PageHeader title={`${greeting()}${first ? `, ${first}` : ''}`} description="Here is what needs attention today." />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {orders && <Tile to="/purchase-orders?status=draft" icon={<ClipboardCheck className="size-4" aria-hidden />} label="Awaiting approval" value={drafts.data}
@@ -95,7 +95,7 @@ export default function Dashboard() {
                   {(moves.data?.items ?? []).map((m) => (
                     <li key={m.id} className="flex items-center gap-3 px-4 py-3 text-sm">
                       <span className="w-32 shrink-0 whitespace-nowrap text-muted-foreground">{formatDateTime(m.created_at)}</span>
-                      <span className="flex-1 truncate">{m.sku} · {m.warehouse_code}</span>
+                      <span className="flex-1 truncate">{m.sku} at {m.warehouse_code}</span>
                       <span className={cn('tabular-nums font-medium', Number(m.quantity) < 0 ? 'text-destructive' : 'text-success')}>{Number(m.quantity) > 0 ? '+' : ''}{m.quantity} {m.unit_code}</span>
                     </li>
                   ))}

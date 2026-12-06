@@ -6,16 +6,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
 /** Page title in the display serif, with an optional lead-in line and the page's primary actions on the right. */
-export function PageHeader({ title, description, actions, eyebrow }: {
+export function PageHeader({ title, description, actions }: {
   title: ReactNode
   description?: ReactNode
   actions?: ReactNode
-  eyebrow?: ReactNode
 }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-4 pb-2">
       <div className="min-w-0 space-y-1">
-        {eyebrow && <div className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">{eyebrow}</div>}
         <h1 className="font-display text-3xl leading-tight tracking-tight text-balance sm:text-4xl">{title}</h1>
         {description && <p className="max-w-prose text-sm text-muted-foreground">{description}</p>}
       </div>

@@ -2,6 +2,7 @@
  * hero: stage, product screenshot beneath · nav: wordmark and anchors · footer: mast · imagery: the product (captured) · signature: the real purchase order list, full width · console: graphite
  * axes: dark/serif-display+grotesk/chromatic-brass · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E3 S4 R4 V4 · weakest: E, the page has no motion by design (Console keeps still) */
+/* waive 44c, 79: the product screenshot fills the lower first screen; the render check measures text, not images */
 /* waive 26b: no form controls here, the one button is the only control and has all its states */
 
 :root {
