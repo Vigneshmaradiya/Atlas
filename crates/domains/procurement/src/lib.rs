@@ -10,6 +10,8 @@ use sqlx::PgConnection;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+pub mod approvals;
+
 const MAX_LINES: usize = 200;
 
 // Quantities and prices travel as JSON strings ("12.5000"), never floats.
@@ -563,6 +565,7 @@ pub async fn update_draft(
         .execute(&mut *c)
         .await?;
     insert_lines(c, id, &input.lines).await?;
+    approvals::clear_decisions(c, actor, id).await?;
     actor
         .record(
             c,
@@ -575,53 +578,8 @@ pub async fn update_draft(
     get(c, id).await
 }
 
-/// draft -> approved. Needs at least one line (always true for drafts made here, checked anyway).
-pub async fn approve(
-    c: &mut PgConnection,
-    actor: &Actor<'_>,
-    id: Uuid,
-) -> Result<PurchaseOrder, ApiError> {
-    let status = lock_status(c, id).await?;
-    if status != "draft" {
-        return Err(ApiError::Conflict(format!(
-            "an order in status {status} cannot be approved"
-        )));
-    }
-    let creator: Uuid = sqlx::query_scalar("SELECT created_by FROM purchase_orders WHERE id = $1")
-        .bind(id)
-        .fetch_one(&mut *c)
-        .await?;
-    if creator == actor.user_id {
-        return Err(ApiError::Conflict(
-            "segregation of duties: an order must be approved by someone other than its creator"
-                .into(),
-        ));
-    }
-    let lines: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM purchase_order_lines WHERE purchase_order_id = $1",
-    )
-    .bind(id)
-    .fetch_one(&mut *c)
-    .await?;
-    if lines == 0 {
-        return Err(bad("an order without lines cannot be approved"));
-    }
-    sqlx::query("UPDATE purchase_orders SET status = 'approved', approved_by = $2, approved_at = now(), updated_at = now() WHERE id = $1")
-        .bind(id)
-        .bind(actor.user_id)
-        .execute(&mut *c)
-        .await?;
-    actor
-        .record(
-            c,
-            "purchase_order.approved",
-            "purchase_order",
-            id,
-            serde_json::json!({}),
-        )
-        .await?;
-    get(c, id).await
-}
+/// draft -> approved through the tenant's approval policy (ADR 0017): records one decision, approves after the last step.
+pub use approvals::decide as approve;
 
 /// draft or approved (nothing received yet) -> cancelled.
 pub async fn cancel(

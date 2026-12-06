@@ -217,6 +217,17 @@ async fn editable(c: &mut PgConnection, actor: &Actor<'_>, id: Uuid) -> Result<R
     Ok(role)
 }
 
+async fn used_by_policy(c: &mut PgConnection, role: Uuid) -> Result<bool, ApiError> {
+    Ok(
+        sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM approval_policy_steps WHERE role_id = $1)",
+        )
+        .bind(role)
+        .fetch_one(&mut *c)
+        .await?,
+    )
+}
+
 pub async fn update_role(
     c: &mut PgConnection,
     actor: &Actor<'_>,
@@ -229,6 +240,11 @@ pub async fn update_role(
     let held = grants_of(&mut *c, actor.user_id).await?;
     within(&held, &perms)?;
     within(&held, &old.permissions)?; // cannot edit a role that holds more than you do
+    if !perms.iter().any(|p| p == "purchase_order.approve") && used_by_policy(&mut *c, id).await? {
+        return Err(ApiError::Conflict(
+            "an approval step uses this role, so it must keep purchase_order.approve".into(),
+        ));
+    }
     sqlx::query("UPDATE roles SET name = $2 WHERE id = $1")
         .bind(id)
         .bind(&name)
@@ -275,6 +291,11 @@ pub async fn delete_role(
     lock_tenant(&mut *c).await?;
     let old = editable(&mut *c, actor, id).await?;
     within(&grants_of(&mut *c, actor.user_id).await?, &old.permissions)?;
+    if used_by_policy(&mut *c, id).await? {
+        return Err(ApiError::Conflict(
+            "an approval step uses this role; change the approval policy first".into(),
+        ));
+    }
     let people: i64 = sqlx::query_scalar("SELECT count(*) FROM user_roles WHERE role_id = $1")
         .bind(id)
         .fetch_one(&mut *c)

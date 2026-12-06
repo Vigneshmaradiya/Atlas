@@ -39,7 +39,12 @@ pub const MODULES: &[Module] = &[
         label: "Procurement",
         core: false,
         requires: &["inventory"],
-        prefixes: &["purchase_order", "supplier", "goods_receipt"],
+        prefixes: &[
+            "purchase_order",
+            "supplier",
+            "goods_receipt",
+            "approval_policy",
+        ],
     },
 ];
 

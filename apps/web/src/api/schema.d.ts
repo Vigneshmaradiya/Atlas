@@ -4,6 +4,41 @@
  */
 
 export interface paths {
+    "/approval-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tenant's approval policy for purchase orders (the default when none is set). Needs `purchase_order.read`. */
+        get: operations["get_approval_policy"];
+        /** Replaces the approval policy; an empty list of steps restores the default. Needs `approval_policy.write`. */
+        put: operations["put_approval_policy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Draft orders the caller can decide now, oldest first. Needs `purchase_order.approve`. */
+        get: operations["approvals_inbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies": {
         parameters: {
             query?: never;
@@ -240,6 +275,23 @@ export interface paths {
         get: operations["get"];
         /** Replaces a draft's content and lines. Other statuses are refused (409). Needs `purchase_order.write`. */
         put: operations["update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchase-orders/{id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The steps an order needs, who decided each, and whether the caller can decide the next one. Needs `purchase_order.read`. */
+        get: operations["purchase_order_approval"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -718,6 +770,22 @@ export interface components {
             /** Format: uuid */
             warehouse_id: string;
         };
+        InboxItem: {
+            currency: string;
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: date */
+            order_date: string;
+            /**
+             * Format: int32
+             * @description The step the caller would decide; None when only the final sign-off is left.
+             */
+            step_no?: number | null;
+            step_role?: string | null;
+            supplier_name: string;
+            total: string;
+        };
         Line: {
             /** @description `quantity x uom_factor`, in the product's unit. */
             base_quantity: string;
@@ -932,6 +1000,30 @@ export interface components {
             /** @description Shown once. The person must change it at next sign-in. */
             temporary_password: string;
         };
+        PolicyInput: {
+            /** @description Thresholds are in this currency; an order in another currency needs every step. */
+            currency: string;
+            /** @description In order; step numbers are assigned 1..n. Empty restores the default policy. */
+            steps: components["schemas"]["StepInput"][];
+        };
+        PolicyStep: {
+            /** @description The step applies to orders whose total (with tax) is at or above this. */
+            min_amount: string;
+            /**
+             * Format: uuid
+             * @description None: any holder of `purchase_order.approve`.
+             */
+            role_id?: string | null;
+            role_name?: string | null;
+            /** Format: int32 */
+            step_no: number;
+        };
+        PolicyView: {
+            /** @description None while the tenant uses the default policy (one step, no threshold). */
+            currency?: string | null;
+            is_default: boolean;
+            steps: components["schemas"]["PolicyStep"][];
+        };
         Product: {
             active: boolean;
             /** @description Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`. */
@@ -953,6 +1045,14 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             name?: string | null;
+        };
+        Progress: {
+            /** @description True when the caller may decide the next step now (the Approve button). */
+            can_act: boolean;
+            /** @description Why not, when the order is still a draft and the caller cannot act. */
+            reason?: string | null;
+            /** @description The steps this order needs under the current policy and total. */
+            steps: components["schemas"]["StepProgress"][];
         };
         PurchaseOrder: components["schemas"]["Header"] & {
             lines: components["schemas"]["Line"][];
@@ -1072,6 +1172,21 @@ export interface components {
             /** Format: uuid */
             warehouse_id: string;
         };
+        StepInput: {
+            min_amount: string;
+            /** Format: uuid */
+            role_id?: string | null;
+        };
+        StepProgress: {
+            /** Format: date-time */
+            decided_at?: string | null;
+            /** Format: uuid */
+            decided_by?: string | null;
+            decided_by_name?: string | null;
+            role_name?: string | null;
+            /** Format: int32 */
+            step_no: number;
+        };
         Summary: {
             company_name: string;
             currency: string;
@@ -1176,6 +1291,123 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_approval_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyView"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_approval_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyView"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    approvals_inbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxItem"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_companies: {
         parameters: {
             query?: never;
@@ -2037,6 +2269,52 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    purchase_order_approval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Purchase order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Progress"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

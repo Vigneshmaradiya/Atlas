@@ -10,6 +10,155 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/approval-policy": {
+      "get": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "The tenant's approval policy for purchase orders (the default when none is set). Needs `purchase_order.read`.",
+        "operationId": "get_approval_policy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "Replaces the approval policy; an empty list of steps restores the default. Needs `approval_policy.write`.",
+        "operationId": "put_approval_policy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/approvals/inbox": {
+      "get": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "Draft orders the caller can decide now, oldest first. Needs `purchase_order.approve`.",
+        "operationId": "approvals_inbox",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InboxItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/companies": {
       "get": {
         "tags": [
@@ -1188,6 +1337,70 @@
             }
           },
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/purchase-orders/{id}/approval": {
+      "get": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "The steps an order needs, who decided each, and whether the caller can decide the next one. Needs `purchase_order.read`.",
+        "operationId": "purchase_order_approval",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Purchase order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Progress"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -3449,6 +3662,53 @@
           }
         }
       },
+      "InboxItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "supplier_name",
+          "currency",
+          "total",
+          "order_date"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "order_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "step_no": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The step the caller would decide; None when only the final sign-off is left."
+          },
+          "step_role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "supplier_name": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          }
+        }
+      },
       "Line": {
         "type": "object",
         "required": [
@@ -4053,6 +4313,82 @@
           }
         }
       },
+      "PolicyInput": {
+        "type": "object",
+        "required": [
+          "currency",
+          "steps"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "Thresholds are in this currency; an order in another currency needs every step."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepInput"
+            },
+            "description": "In order; step numbers are assigned 1..n. Empty restores the default policy."
+          }
+        }
+      },
+      "PolicyStep": {
+        "type": "object",
+        "required": [
+          "step_no",
+          "min_amount"
+        ],
+        "properties": {
+          "min_amount": {
+            "type": "string",
+            "description": "The step applies to orders whose total (with tax) is at or above this."
+          },
+          "role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "None: any holder of `purchase_order.approve`."
+          },
+          "role_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step_no": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PolicyView": {
+        "type": "object",
+        "required": [
+          "steps",
+          "is_default"
+        ],
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "None while the tenant uses the default policy (one step, no threshold)."
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PolicyStep"
+            }
+          }
+        }
+      },
       "Product": {
         "type": "object",
         "required": [
@@ -4120,6 +4456,33 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "Progress": {
+        "type": "object",
+        "required": [
+          "steps",
+          "can_act"
+        ],
+        "properties": {
+          "can_act": {
+            "type": "boolean",
+            "description": "True when the caller may decide the next step now (the Approve button)."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why not, when the order is still a draft and the caller cannot act."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepProgress"
+            },
+            "description": "The steps this order needs under the current policy and total."
           }
         }
       },
@@ -4482,6 +4845,62 @@
           "warehouse_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "StepInput": {
+        "type": "object",
+        "required": [
+          "min_amount"
+        ],
+        "properties": {
+          "min_amount": {
+            "type": "string"
+          },
+          "role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "StepProgress": {
+        "type": "object",
+        "required": [
+          "step_no"
+        ],
+        "properties": {
+          "decided_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "decided_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step_no": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

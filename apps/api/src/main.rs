@@ -1,3 +1,4 @@
+mod approvals;
 mod auth;
 mod custom_fields;
 mod extract;
@@ -59,6 +60,7 @@ async fn request_id(req: Request, next: Next) -> Response {
     info(title = "Atlas ERP API", version = "0.1.0"),
     paths(
         procurement::list, procurement::get, procurement::create, procurement::update,
+        approvals::inbox, approvals::progress, approvals::get_policy, approvals::put_policy,
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
@@ -80,6 +82,8 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_procurement::PurchaseOrder, atlas_procurement::PurchaseOrderInput, atlas_procurement::NewLine,
         procurement::ReverseInput, atlas_procurement::GoodsReceipt, atlas_procurement::ReceiptInput, atlas_procurement::ReceiptLineInput,
         atlas_procurement::ReceiptHeader, atlas_procurement::ReceiptLine,
+        atlas_procurement::approvals::PolicyStep, atlas_procurement::approvals::PolicyView, atlas_procurement::approvals::PolicyInput,
+        atlas_procurement::approvals::StepInput, atlas_procurement::approvals::StepProgress, atlas_procurement::approvals::Progress, atlas_procurement::approvals::InboxItem,
         atlas_inventory::Balance, atlas_inventory::Movement, atlas_inventory::MovementPage,
         atlas_inventory::LowStock, atlas_inventory::ReorderLevel, atlas_inventory::SetReorderLevel,
         atlas_procurement::Summary, atlas_procurement::SummaryPage,
@@ -159,6 +163,12 @@ fn app(state: AppState) -> Router {
             )
             .route("/purchase-orders/{id}/approve", post(procurement::approve))
             .route("/purchase-orders/{id}/cancel", post(procurement::cancel))
+            .route("/purchase-orders/{id}/approval", get(approvals::progress))
+            .route("/approvals/inbox", get(approvals::inbox))
+            .route(
+                "/approval-policy",
+                get(approvals::get_policy).put(approvals::put_policy),
+            )
             .route(
                 "/purchase-orders/{id}/receipts",
                 get(procurement::list_receipts).post(procurement::receive),

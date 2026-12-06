@@ -674,3 +674,62 @@ async fn unknown_permissions_other_tenants_and_reseeding_are_handled(pool: PgPoo
     assert_eq!(auditor.permissions, ["stock.read"]);
     assert!(roles.iter().filter(|r| r.standard).count() == 5);
 }
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_role_an_approval_step_uses_cannot_be_deleted_or_lose_the_approve_permission(
+    pool: PgPool,
+) {
+    let w = world(&pool, "A").await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let r = create_role(
+        &mut tx,
+        &actor(w.admin),
+        input("Buyer", &["purchase_order.approve"]),
+    )
+    .await
+    .unwrap();
+    let policy: Uuid = sqlx::query_scalar(
+        "INSERT INTO approval_policies (tenant_id, entity, currency) VALUES ($1, 'purchase_order', 'INR') RETURNING id",
+    )
+    .bind(w.tenant)
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO approval_policy_steps (tenant_id, policy_id, step_no, min_amount, role_id) VALUES ($1, $2, 1, 0, $3)",
+    )
+    .bind(w.tenant)
+    .bind(policy)
+    .bind(r.id)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+
+    // Both refusals are explicit 409s, never a generic "referenced record" error.
+    let del = delete_role(&mut tx, &actor(w.admin), r.id).await;
+    assert!(
+        matches!(&del, Err(ApiError::Conflict(m)) if m.contains("approval")),
+        "{del:?}"
+    );
+    let strip = update_role(
+        &mut tx,
+        &actor(w.admin),
+        r.id,
+        input("Buyer", &["stock.read"]),
+    )
+    .await;
+    assert!(
+        matches!(&strip, Err(ApiError::Conflict(m)) if m.contains("purchase_order.approve")),
+        "{strip:?}"
+    );
+    // Other edits that keep the permission are fine.
+    let ok = update_role(
+        &mut tx,
+        &actor(w.admin),
+        r.id,
+        input("Buyer", &["purchase_order.approve", "stock.read"]),
+    )
+    .await
+    .unwrap();
+    assert_eq!(ok.permissions.len(), 2);
+}
