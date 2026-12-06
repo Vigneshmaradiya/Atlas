@@ -170,6 +170,7 @@ dependencies = [
  "atlas-errors",
  "serde_json",
  "sqlx",
+ "tokio",
  "uuid",
 ]
 

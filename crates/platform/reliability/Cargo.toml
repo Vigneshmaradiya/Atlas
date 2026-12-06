@@ -10,3 +10,7 @@ atlas-errors = { path = "../errors" }
 serde_json = "1.0.154"
 sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "uuid", "json", "runtime-tokio"] }
 uuid = "1.29.3"
+
+[dev-dependencies]
+sqlx = { version = "0.9.1", default-features = false, features = ["migrate", "macros", "postgres", "uuid", "json", "runtime-tokio"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time"] }
