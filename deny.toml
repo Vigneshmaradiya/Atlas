@@ -9,3 +9,10 @@ multiple-versions = "allow"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+
+[advisories]
+ignore = [
+  # chrono is flagged "unmaintained" (not a vulnerability) and has no safe upgrade. It is used directly for dates and
+  # pulled in by sqlx/utoipa. Reviewed 2026-12-06; revisit when sqlx moves off chrono or a successor is advised.
+  { id = "RUSTSEC-2026-0543", reason = "informational: chrono unmaintained, no vulnerability, no replacement yet" },
+]
