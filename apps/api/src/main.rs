@@ -1,0 +1,239 @@
+mod auth;
+mod extract;
+mod inventory;
+mod master_data;
+mod organisation;
+mod procurement;
+mod system;
+
+use atlas_identity::Verifier;
+use auth::{AppState, RequestId};
+use axum::{
+    extract::Request,
+    http::HeaderValue,
+    middleware::{self, Next},
+    response::Response,
+    routing::{get, patch, post},
+    Json, Router,
+};
+use std::{sync::Arc, time::Instant};
+use tracing::Instrument;
+use utoipa::OpenApi;
+
+const REQUEST_ID: &str = "x-request-id";
+
+/// Tags each request with a correlation id (a sane incoming `x-request-id`, else a new
+/// UUID), logs one line per request inside that id's span, and echoes the id back.
+async fn request_id(req: Request, next: Next) -> Response {
+    let id = req
+        .headers()
+        .get(REQUEST_ID)
+        .and_then(|v| v.to_str().ok())
+        .filter(|v| {
+            v.len() <= 64
+                && v.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        })
+        .map(str::to_owned)
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let mut req = req;
+    req.extensions_mut().insert(RequestId(id.clone()));
+    let (method, path) = (req.method().clone(), req.uri().path().to_owned());
+    let span = tracing::info_span!("request", request_id = %id);
+    let start = Instant::now();
+    let mut res = next.run(req).instrument(span.clone()).await;
+    let _enter = span.enter();
+    tracing::info!(%method, %path, status = res.status().as_u16(), ms = start.elapsed().as_millis() as u64, "request");
+    res.headers_mut().insert(
+        REQUEST_ID,
+        HeaderValue::from_str(&id).expect("validated id"),
+    );
+    res
+}
+
+#[derive(OpenApi)]
+#[openapi(
+    info(title = "Atlas ERP API", version = "0.1.0"),
+    paths(
+        procurement::list, procurement::get, procurement::create, procurement::update,
+        procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive,
+        inventory::balances, inventory::movements,
+        system::health, system::me,
+        organisation::list_companies, organisation::create_company,
+        organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
+        master_data::list_suppliers, master_data::create_supplier, master_data::update_supplier,
+        master_data::list_units, master_data::create_unit,
+        master_data::list_unit_conversions, master_data::create_unit_conversion,
+        master_data::list_products, master_data::create_product, master_data::update_product
+    ),
+    components(schemas(
+        system::Me, system::ErrorBody, system::ErrorDetail,
+        atlas_organisation::Company, atlas_organisation::NewCompany, atlas_organisation::Warehouse,
+        atlas_organisation::NewWarehouse, atlas_organisation::WarehousePatch,
+        atlas_procurement::PurchaseOrder, atlas_procurement::PurchaseOrderInput, atlas_procurement::NewLine,
+        atlas_procurement::GoodsReceipt, atlas_procurement::ReceiptInput, atlas_procurement::ReceiptLineInput,
+        atlas_procurement::ReceiptHeader, atlas_procurement::ReceiptLine,
+        atlas_inventory::Balance, atlas_inventory::Movement, atlas_inventory::MovementPage,
+        atlas_procurement::Summary, atlas_procurement::SummaryPage,
+        atlas_master_data::UnitConversion, atlas_master_data::NewUnitConversion, atlas_procurement::Header, atlas_procurement::Line,
+        atlas_master_data::Supplier, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
+        atlas_master_data::Unit, atlas_master_data::NewUnit, atlas_master_data::Product,
+        atlas_master_data::NewProduct, atlas_master_data::ProductPatch
+    )),
+    modifiers(&BearerAuth)
+)]
+struct ApiDoc;
+
+struct BearerAuth;
+impl utoipa::Modify for BearerAuth {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
+        openapi
+            .components
+            .get_or_insert_with(Default::default)
+            .add_security_scheme(
+                "bearer",
+                SecurityScheme::Http(
+                    HttpBuilder::new()
+                        .scheme(HttpAuthScheme::Bearer)
+                        .bearer_format("JWT")
+                        .build(),
+                ),
+            );
+    }
+}
+
+fn app(state: AppState) -> Router {
+    with_request_id(
+        Router::new()
+            .route("/openapi.json", get(|| async { Json(ApiDoc::openapi()) }))
+            .route("/health", get(system::health))
+            .route("/me", get(system::me))
+            .route(
+                "/companies",
+                get(organisation::list_companies).post(organisation::create_company),
+            )
+            .route(
+                "/warehouses",
+                get(organisation::list_warehouses).post(organisation::create_warehouse),
+            )
+            .route("/warehouses/{id}", patch(organisation::update_warehouse))
+            .route(
+                "/suppliers",
+                get(master_data::list_suppliers).post(master_data::create_supplier),
+            )
+            .route("/suppliers/{id}", patch(master_data::update_supplier))
+            .route(
+                "/purchase-orders",
+                get(procurement::list).post(procurement::create),
+            )
+            .route(
+                "/purchase-orders/{id}",
+                get(procurement::get).put(procurement::update),
+            )
+            .route("/purchase-orders/{id}/approve", post(procurement::approve))
+            .route("/purchase-orders/{id}/cancel", post(procurement::cancel))
+            .route(
+                "/purchase-orders/{id}/receipts",
+                get(procurement::list_receipts).post(procurement::receive),
+            )
+            .route("/stock/balances", get(inventory::balances))
+            .route("/stock/movements", get(inventory::movements))
+            .route(
+                "/units",
+                get(master_data::list_units).post(master_data::create_unit),
+            )
+            .route(
+                "/unit-conversions",
+                get(master_data::list_unit_conversions).post(master_data::create_unit_conversion),
+            )
+            .route(
+                "/products",
+                get(master_data::list_products).post(master_data::create_product),
+            )
+            .route("/products/{id}", patch(master_data::update_product))
+            .with_state(state)
+            .fallback(system::not_found),
+    )
+}
+
+fn with_request_id(router: Router) -> Router {
+    router.layer(middleware::from_fn(request_id))
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    tracing_subscriber::fmt().init();
+    let url = std::env::var("DATABASE_URL")?;
+    let pool = atlas_database::connect(&url).await?;
+    // Required: no default, so there is no way to start the API without authentication configured.
+    let (issuer, audience, jwks_url) = (
+        std::env::var("OIDC_ISSUER")?,
+        std::env::var("OIDC_AUDIENCE")?,
+        std::env::var("OIDC_JWKS_URL")?,
+    );
+    let verifier = Arc::new(Verifier::from_url(issuer, audience, jwks_url));
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await?;
+    tracing::info!("listening on :3000");
+    axum::serve(listener, app(AppState { pool, verifier })).await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::StatusCode;
+    use axum::{
+        body::{to_bytes, Body},
+        http::Request,
+    };
+    use tower::ServiceExt;
+
+    async fn get_with(id: Option<&str>) -> Response {
+        let mut req = Request::builder().uri("/missing");
+        if let Some(id) = id {
+            req = req.header(REQUEST_ID, id);
+        }
+        with_request_id(Router::new().fallback(system::not_found))
+            .oneshot(req.body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+    }
+
+    /// The committed spec is what the TypeScript client is generated from. Regenerate with
+    /// `UPDATE_OPENAPI=1 cargo test -p atlas-api openapi`.
+    #[test]
+    fn openapi_spec_matches_committed_contract() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../contracts/openapi/atlas.json"
+        );
+        let current = ApiDoc::openapi().to_pretty_json().unwrap() + "\n";
+        if std::env::var("UPDATE_OPENAPI").is_ok() {
+            std::fs::create_dir_all(std::path::Path::new(path).parent().unwrap()).unwrap();
+            std::fs::write(path, &current).unwrap();
+        }
+        assert_eq!(
+            std::fs::read_to_string(path).unwrap_or_default(),
+            current,
+            "spec drifted: regenerate"
+        );
+    }
+
+    #[tokio::test]
+    async fn error_is_json_and_request_id_is_kept_or_generated() {
+        let res = get_with(Some("abc-123")).await;
+        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+        assert_eq!(res.headers()[REQUEST_ID], "abc-123");
+        let body = to_bytes(res.into_body(), 1024).await.unwrap();
+        assert_eq!(
+            &body[..],
+            br#"{"error":{"code":"not_found","message":"route not found"}}"#
+        );
+
+        // Unsafe input is replaced by a fresh UUID.
+        let res = get_with(Some("bad id; drop")).await;
+        assert_eq!(res.headers()[REQUEST_ID].len(), 36);
+        assert_eq!(get_with(None).await.headers()[REQUEST_ID].len(), 36);
+    }
+}
