@@ -26,7 +26,7 @@ function Authenticated() {
   return (
     <MeProvider>
       <Routes>
-        <Route element={<AppShell />}>
+        <Route element={<CrashGuard><AppShell /></CrashGuard>}>
           <Route index element={<CrashGuard><Dashboard /></CrashGuard>} />
           <Route path="companies" element={<Companies />} />
           <Route path="warehouses" element={<Warehouses />} />
