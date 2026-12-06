@@ -15,7 +15,7 @@ export function Field({ label, htmlFor, hint, children }: { label: string; htmlF
 }
 
 /** The create/edit form every list page uses: a dialog with a title, fields, a visible server error and one primary action. */
-export function FormDialog({ title, description, open, onOpenChange, onSubmit, pending, error, submitLabel, disabled, children }: {
+export function FormDialog({ title, description, open, onOpenChange, onSubmit, pending, error, submitLabel, disabled, wide, children }: {
   title: string
   description?: string
   open: boolean
@@ -25,12 +25,14 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
   error?: Error | null
   submitLabel: string
   disabled?: boolean
+  /** For forms with a long body, such as a permission list. */
+  wide?: boolean
   children: ReactNode
 }) {
   const submit = (e: FormEvent) => { e.preventDefault(); onSubmit() }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className={wide ? "sm:max-w-3xl" : "sm:max-w-xl"}>
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>

@@ -1,0 +1,121 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
+import { api } from '@/api/client'
+import { ok, done } from '@/api/call'
+import type { components } from '@/api/schema'
+import { DataGrid } from '@/components/data-grid/DataGrid'
+import type { GridColumn } from '@/components/data-grid/types'
+import { Field, FormDialog } from '@/components/form'
+import { EmptyState, PageHeader } from '@/components/page'
+import { RowActions } from '@/components/row-actions'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useMe } from '@/shell/me'
+
+type Role = components['schemas']['RoleRow']
+type Draft = { id?: string; name: string; permissions: string[] }
+
+const pretty = (s: string) => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
+
+/** Permission codes grouped by what they act on (the part before the dot), each group's actions after it. */
+function PermissionPicker({ catalogue, held, value, onChange }: { catalogue: string[]; held: Set<string>; value: string[]; onChange: (p: string[]) => void }) {
+  const groups = useMemo(() => {
+    const m = new Map<string, string[]>()
+    for (const code of catalogue) m.set(code.split('.')[0], [...(m.get(code.split('.')[0]) ?? []), code])
+    return [...m.entries()]
+  }, [catalogue])
+  const toggle = (code: string, on: boolean) => onChange(on ? [...value, code] : value.filter((c) => c !== code))
+  return (
+    <fieldset className="space-y-3">
+      <legend className="mb-1 text-sm font-medium">Permissions</legend>
+      <div className="grid max-h-80 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+        {groups.map(([group, codes]) => (
+          <div key={group} className="rounded-md border p-3">
+            <div className="mb-2 text-sm font-medium">{pretty(group)}</div>
+            <div className="space-y-1.5">
+              {codes.map((code) => (
+                <div key={code} className="flex items-center gap-2">
+                  <Checkbox id={`perm-${code}`} aria-label={code} disabled={!held.has(code)} checked={value.includes(code)} onCheckedChange={(c) => toggle(code, !!c)} />
+                  <Label htmlFor={`perm-${code}`} className="font-normal">{pretty(code.split('.')[1])}</Label>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">You can only include permissions you hold yourself.</p>
+    </fieldset>
+  )
+}
+
+export default function Roles() {
+  const qc = useQueryClient()
+  const { can, me } = useMe()
+  const canWrite = can('role.write')
+  const [draft, setDraft] = useState<Draft>()
+  const [deleting, setDeleting] = useState<Role>()
+  const roles = useQuery({ queryKey: ['roles'], queryFn: () => ok(api.GET('/roles')) })
+  const catalogue = useQuery({ queryKey: ['permissions'], queryFn: () => ok(api.GET('/permissions')), enabled: canWrite })
+  const held = useMemo(() => new Set(me?.permissions ?? []), [me])
+  const refresh = () => qc.invalidateQueries({ queryKey: ['roles'] })
+
+  const save = useMutation({
+    mutationFn: (d: Draft) => d.id
+      ? done(api.PUT('/roles/{id}', { params: { path: { id: d.id } }, body: { name: d.name, permissions: d.permissions } }))
+      : done(api.POST('/roles', { body: { name: d.name, permissions: d.permissions } })),
+    onSuccess: (_, d) => { toast.success(`${d.name} saved`); setDraft(undefined); return refresh() },
+  })
+  const remove = useMutation({
+    mutationFn: (r: Role) => done(api.DELETE('/roles/{id}', { params: { path: { id: r.id } } })),
+    onSuccess: (_, r) => { toast.success(`${r.name} deleted`); setDeleting(undefined); return refresh() },
+    onError: (e) => { toast.error(e.message); setDeleting(undefined) },
+  })
+
+  const columns = useMemo<GridColumn<Role>[]>(() => [
+    { id: 'name', header: 'Role', sortable: true, value: (r) => r.name, render: (r) => (
+      <span className="flex items-center gap-2 font-medium">{r.name}{r.standard && <Badge variant="neutral">Built in</Badge>}</span>) },
+    { id: 'count', header: 'Permissions', kind: 'number', sortable: true, value: (r) => r.permissions.length },
+    { id: 'summary', header: 'Covers', value: (r) => [...new Set(r.permissions.map((p) => pretty(p.split('.')[0])))].join(', ') },
+    ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (r: Role) => (
+      <RowActions label={`Actions for ${r.name}`} actions={[
+        { label: 'Duplicate', onSelect: () => { save.reset(); setDraft({ name: `${r.name} copy`, permissions: r.permissions.filter((p) => held.has(p)) }) } },
+        ...(r.standard ? [] : [
+          { label: 'Edit', onSelect: () => { save.reset(); setDraft({ id: r.id, name: r.name, permissions: r.permissions }) } },
+          { label: 'Delete', onSelect: () => setDeleting(r) },
+        ]),
+      ]} />) } satisfies GridColumn<Role>] : []),
+  ], [canWrite, held, save])
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Roles" description="What each role may do. Built-in roles cannot be changed; duplicate one to start a custom role."
+        actions={canWrite && <Button onClick={() => { save.reset(); setDraft({ name: '', permissions: [] }) }}>New role</Button>} />
+      <DataGrid caption="Roles" columns={columns} rows={roles.data} getRowId={(r) => r.id} loading={roles.isFetching} error={roles.error} onRetry={() => roles.refetch()}
+        columnPicker={false} empty={<EmptyState title="No roles" />} />
+      <FormDialog title={draft?.id ? 'Edit role' : 'New role'} description="A role is a set of permissions you can give to people on the Users page." open={!!draft} onOpenChange={(o) => !o && setDraft(undefined)}
+        onSubmit={() => draft && save.mutate(draft)} pending={save.isPending} error={save.error} submitLabel="Save role" disabled={!draft?.name.trim() || draft?.permissions.length === 0} wide>
+        {draft && (<>
+          <Field label="Name" htmlFor="role-name"><Input id="role-name" value={draft.name} maxLength={60} required onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
+          <PermissionPicker catalogue={catalogue.data ?? []} held={held} value={draft.permissions} onChange={(permissions) => setDraft({ ...draft, permissions })} />
+        </>)}
+      </FormDialog>
+      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(undefined)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>This cannot be undone. A role that people still hold cannot be deleted.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); if (deleting) remove.mutate(deleting) }} disabled={remove.isPending}>Delete role</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}
