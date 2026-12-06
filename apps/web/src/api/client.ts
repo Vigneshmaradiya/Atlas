@@ -11,4 +11,13 @@ api.use({
     if (user && !user.expired) request.headers.set('Authorization', `Bearer ${user.access_token}`)
     return request
   },
+  // The server no longer accepts this session (identity provider restarted, keys rotated, user removed): forget it
+  // and return to the signed-out front page instead of leaving a stale token in the browser.
+  async onResponse({ response }) {
+    if (response.status === 401 && (await userManager.getUser())) {
+      await userManager.removeUser()
+      window.location.assign('/')
+    }
+    return response
+  },
 })
