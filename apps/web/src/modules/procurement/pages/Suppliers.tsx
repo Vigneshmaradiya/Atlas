@@ -5,6 +5,7 @@ import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
 import type { components } from '@/api/schema'
 import { SearchField } from '@/components/controls'
+import { CustomFieldInputs, customColumns, extensionsBody, useCustomFields, type CustomValues } from '@/components/custom-fields'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { Field, FormDialog } from '@/components/form'
@@ -22,13 +23,15 @@ export default function Suppliers() {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ code: '', name: '', email: '', phone: '' })
+  const [ext, setExt] = useState<CustomValues>({})
+  const defs = useCustomFields('supplier')
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
 
   const suppliers = useQuery({ queryKey: ['suppliers'], queryFn: () => ok(api.GET('/suppliers')) })
   const refresh = () => qc.invalidateQueries({ queryKey: ['suppliers'] })
   const create = useMutation({
-    mutationFn: () => done(api.POST('/suppliers', { body: { code: form.code, name: form.name, email: form.email || null, phone: form.phone || null } })),
-    onSuccess: () => { toast.success(`${form.name} added`); setOpen(false); setForm({ code: '', name: '', email: '', phone: '' }); return refresh() },
+    mutationFn: () => done(api.POST('/suppliers', { body: { code: form.code, name: form.name, email: form.email || null, phone: form.phone || null, extensions: extensionsBody(defs.data, ext) } })),
+    onSuccess: () => { toast.success(`${form.name} added`); setOpen(false); setForm({ code: '', name: '', email: '', phone: '' }); setExt({}); return refresh() },
   })
   const toggle = useMutation({
     mutationFn: (s: Supplier) => done(api.PATCH('/suppliers/{id}', { params: { path: { id: s.id } }, body: { active: !s.active } })),
@@ -41,10 +44,11 @@ export default function Suppliers() {
     { id: 'name', header: 'Name', sortable: true, value: (s) => s.name, render: (s) => <span className="font-medium">{s.name}</span> },
     { id: 'email', header: 'Email', value: (s) => s.email },
     { id: 'phone', header: 'Phone', value: (s) => s.phone },
+    ...customColumns<Supplier>(defs.data),
     { id: 'status', header: 'Status', sortable: true, value: (s) => (s.active ? 'Active' : 'Inactive'), render: (s) => <ActiveBadge active={s.active} /> },
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (s: Supplier) => (
       <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(s)}>{s.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Supplier>] : []),
-  ], [canWrite, toggle])
+  ], [canWrite, toggle, defs.data])
   const shown = suppliers.data?.filter((s) => `${s.code} ${s.name} ${s.email ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))
 
   return (
@@ -60,6 +64,7 @@ export default function Suppliers() {
           <Field label="Name" htmlFor="s-name"><Input id="s-name" value={form.name} onChange={set('name')} maxLength={200} required /></Field>
           <Field label="Email" htmlFor="s-email"><Input id="s-email" type="email" value={form.email} onChange={set('email')} /></Field>
           <Field label="Phone" htmlFor="s-phone"><Input id="s-phone" value={form.phone} onChange={set('phone')} maxLength={30} /></Field>
+          <CustomFieldInputs defs={defs.data} values={ext} onChange={setExt} />
         </div>
       </FormDialog>
     </div>

@@ -872,7 +872,9 @@ export interface components {
         };
         NewProduct: {
             /** @description Custom field values by key. Required fields apply here. */
-            extensions?: Record<string, never> | null;
+            extensions?: {
+                [key: string]: unknown;
+            } | null;
             name: string;
             /** @description Letters, digits, `.`, `_`, `-`; up to 40 characters; stored upper-case; unique per tenant. */
             sku: string;
@@ -887,7 +889,9 @@ export interface components {
             code: string;
             email?: string | null;
             /** @description Custom field values by key. Required fields apply here. */
-            extensions?: Record<string, never> | null;
+            extensions?: {
+                [key: string]: unknown;
+            } | null;
             name: string;
             phone?: string | null;
         };
@@ -931,7 +935,9 @@ export interface components {
         Product: {
             active: boolean;
             /** @description Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`. */
-            extensions: Record<string, never>;
+            extensions: {
+                [key: string]: unknown;
+            };
             /** Format: uuid */
             id: string;
             name: string;
@@ -943,7 +949,9 @@ export interface components {
         ProductPatch: {
             active?: boolean | null;
             /** @description Custom field values to change, by key; others stay. `null` removes a value. */
-            extensions?: Record<string, never> | null;
+            extensions?: {
+                [key: string]: unknown;
+            } | null;
             name?: string | null;
         };
         PurchaseOrder: components["schemas"]["Header"] & {
@@ -1095,7 +1103,9 @@ export interface components {
             code: string;
             email?: string | null;
             /** @description Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`. */
-            extensions: Record<string, never>;
+            extensions: {
+                [key: string]: unknown;
+            };
             /** Format: uuid */
             id: string;
             name: string;
@@ -1106,7 +1116,9 @@ export interface components {
             /** @description Absent: unchanged. Empty string: cleared. */
             email?: string | null;
             /** @description Custom field values to change, by key; others stay. `null` removes a value. */
-            extensions?: Record<string, never> | null;
+            extensions?: {
+                [key: string]: unknown;
+            } | null;
             name?: string | null;
             /** @description Absent: unchanged. Empty string: cleared. */
             phone?: string | null;

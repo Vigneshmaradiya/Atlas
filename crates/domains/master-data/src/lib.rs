@@ -32,7 +32,7 @@ pub struct Product {
     pub unit_code: String,
     pub active: bool,
     /// Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`.
-    #[schema(value_type = Object)]
+    #[schema(value_type = std::collections::HashMap<String, serde_json::Value>)]
     pub extensions: serde_json::Value,
 }
 
@@ -45,7 +45,7 @@ pub struct NewProduct {
     pub unit_id: Uuid,
     /// Custom field values by key. Required fields apply here.
     #[serde(default)]
-    #[schema(value_type = Option<Object>)]
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
@@ -55,7 +55,7 @@ pub struct ProductPatch {
     pub active: Option<bool>,
     /// Custom field values to change, by key; others stay. `null` removes a value.
     #[serde(default)]
-    #[schema(value_type = Option<Object>)]
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
@@ -258,7 +258,7 @@ pub struct Supplier {
     pub phone: Option<String>,
     pub active: bool,
     /// Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`.
-    #[schema(value_type = Object)]
+    #[schema(value_type = std::collections::HashMap<String, serde_json::Value>)]
     pub extensions: serde_json::Value,
 }
 
@@ -271,7 +271,7 @@ pub struct NewSupplier {
     pub phone: Option<String>,
     /// Custom field values by key. Required fields apply here.
     #[serde(default)]
-    #[schema(value_type = Option<Object>)]
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
@@ -285,7 +285,7 @@ pub struct SupplierPatch {
     pub active: Option<bool>,
     /// Custom field values to change, by key; others stay. `null` removes a value.
     #[serde(default)]
-    #[schema(value_type = Option<Object>)]
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
 }
 

@@ -5,7 +5,7 @@ import type { components } from '@/api/schema'
 
 const NAMES: Record<string, string> = {
   'purchase-orders': 'Purchase orders', suppliers: 'Suppliers', stock: 'Stock', warehouses: 'Warehouses',
-  products: 'Products', 'unit-conversions': 'Unit conversions', companies: 'Companies', users: 'Users', roles: 'Roles', modules: 'Modules', new: 'New', edit: 'Edit',
+  products: 'Products', 'unit-conversions': 'Unit conversions', companies: 'Companies', users: 'Users', roles: 'Roles', 'custom-fields': 'Custom fields', modules: 'Modules', new: 'New', edit: 'Edit',
 }
 const isId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(s)
 

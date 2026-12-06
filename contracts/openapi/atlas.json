@@ -3896,7 +3896,11 @@
               "object",
               "null"
             ],
-            "description": "Custom field values by key. Required fields apply here."
+            "description": "Custom field values by key. Required fields apply here.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "name": {
             "type": "string"
@@ -3934,7 +3938,11 @@
               "object",
               "null"
             ],
-            "description": "Custom field values by key. Required fields apply here."
+            "description": "Custom field values by key. Required fields apply here.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "name": {
             "type": "string"
@@ -4062,7 +4070,11 @@
           },
           "extensions": {
             "type": "object",
-            "description": "Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`."
+            "description": "Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "id": {
             "type": "string",
@@ -4097,7 +4109,11 @@
               "object",
               "null"
             ],
-            "description": "Custom field values to change, by key; others stay. `null` removes a value."
+            "description": "Custom field values to change, by key; others stay. `null` removes a value.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "name": {
             "type": [
@@ -4569,7 +4585,11 @@
           },
           "extensions": {
             "type": "object",
-            "description": "Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`."
+            "description": "Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "id": {
             "type": "string",
@@ -4607,7 +4627,11 @@
               "object",
               "null"
             ],
-            "description": "Custom field values to change, by key; others stay. `null` removes a value."
+            "description": "Custom field values to change, by key; others stay. `null` removes a value.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "name": {
             "type": [
