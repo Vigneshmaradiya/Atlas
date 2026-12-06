@@ -20,7 +20,7 @@ function Tile({ to, icon, label, value, note, tone }: { to: string; icon: ReactN
         <ArrowUpRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
       </div>
       <div>
-        {value === undefined ? <Skeleton className="h-10 w-16" /> : <div className="font-display text-5xl leading-none tabular-nums">{value}</div>}
+        {value === undefined ? <Skeleton className="h-10 w-16" /> : <div className="font-display text-4xl leading-none tabular-nums">{value}</div>}
         <div className="mt-2 text-sm text-muted-foreground">{note}</div>
       </div>
     </Link>

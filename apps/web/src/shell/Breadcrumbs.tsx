@@ -1,5 +1,7 @@
 import { ChevronRight } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router'
+import type { components } from '@/api/schema'
 
 const NAMES: Record<string, string> = {
   'purchase-orders': 'Purchase orders', suppliers: 'Suppliers', stock: 'Stock', warehouses: 'Warehouses',
@@ -10,8 +12,11 @@ const isId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(s)
 /** Where you are, from the URL. Every ancestor is a link. */
 export function Breadcrumbs() {
   const parts = useLocation().pathname.split('/').filter(Boolean)
+  // An order's crumb shows its number once the page has loaded it; this only watches the cache, it never fetches.
+  const orderId = parts[0] === 'purchase-orders' && isId(parts[1] ?? '') ? parts[1] : ''
+  const order = useQuery<components['schemas']['PurchaseOrder']>({ queryKey: ['purchase-order', orderId], enabled: false })
   if (parts.length === 0) return null
-  const crumbs = parts.map((p, i) => ({ to: '/' + parts.slice(0, i + 1).join('/'), label: isId(p) ? 'Record' : (NAMES[p] ?? p) }))
+  const crumbs = parts.map((p, i) => ({ to: '/' + parts.slice(0, i + 1).join('/'), label: isId(p) ? (order.data?.number ?? 'Record') : (NAMES[p] ?? p) }))
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
       <ol className="flex items-center gap-1 text-sm text-muted-foreground">

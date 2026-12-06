@@ -93,7 +93,7 @@ export default function PurchaseOrderDetail() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <h1 className="flex flex-wrap items-center gap-3 font-display text-3xl leading-tight tracking-tight sm:text-4xl">
+          <h1 className="flex flex-wrap items-center gap-3 text-2xl leading-tight font-semibold tracking-tight">
             {o.number} <StatusBadge status={o.status} />
           </h1>
           <p className="text-sm text-muted-foreground">Purchase order from {o.supplier_name} for {o.company_name}</p>
@@ -120,7 +120,7 @@ export default function PurchaseOrderDetail() {
       <section aria-label="Key facts" className="grid gap-6 rounded-xl border bg-card p-5 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
         <div>
           <p className="text-xs text-muted-foreground">Order total, {o.currency}</p>
-          <p className="mt-1 font-display text-4xl leading-none tabular-nums">{money(o.total)}</p>
+          <p className="mt-1 font-display text-3xl leading-none tabular-nums">{money(o.total)}</p>
           <p className="mt-1 text-xs text-muted-foreground">including {money(o.tax_total)} tax</p>
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
