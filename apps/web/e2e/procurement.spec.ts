@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs } from './auth'
+import { loginAs } from './auth.js'
 
 test('an unauthenticated visitor only sees the sign-in screen', async ({ page }) => {
   await page.goto('/purchase-orders')
