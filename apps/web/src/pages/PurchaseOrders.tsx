@@ -1,5 +1,4 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '@/api/client'
@@ -8,11 +7,11 @@ import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn, SortState } from '@/components/data-grid/types'
 import { EmptyState, PageHeader, StatusBadge } from '@/components/page'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { OptionSelect, SearchField } from '@/components/controls'
 import type { components } from '@/api/schema'
 
 type Order = components['schemas']['Summary']
-const STATUSES = ['draft', 'approved', 'partially_received', 'received', 'cancelled']
+const STATUS_OPTIONS = [{ value: '', label: 'All statuses' }, ...['draft', 'approved', 'partially_received', 'received', 'cancelled'].map((s) => ({ value: s, label: s.charAt(0).toUpperCase() + s.slice(1).replace('_', ' ') }))]
 
 // Columns are data: a tenant's custom fields (ADR 0014) will be appended here without touching the grid.
 const COLUMNS: GridColumn<Order>[] = [
@@ -60,14 +59,8 @@ export default function PurchaseOrders() {
         onLimitChange={reset(setLimit)}
         empty={<EmptyState title="No purchase orders match" hint="Try a different search or status." />}
         toolbar={<>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input aria-label="Search purchase orders" className="w-72 pl-8" placeholder="Search number or supplier" value={q} onChange={(e) => reset(setQ)(e.target.value)} />
-          </div>
-          <select aria-label="Filter by status" className="h-8 rounded-lg border bg-transparent px-2.5 text-sm" value={status} onChange={(e) => reset(setStatus)(e.target.value)}>
-            <option value="">All statuses</option>
-            {STATUSES.map((s) => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
-          </select>
+          <SearchField label="Search purchase orders" placeholder="Search number or supplier" value={q} onSearch={reset(setQ)} />
+          <OptionSelect label="Filter by status" value={status} onChange={reset(setStatus)} options={STATUS_OPTIONS} />
         </>}
       />
     </div>

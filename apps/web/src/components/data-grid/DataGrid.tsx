@@ -2,6 +2,7 @@ import { columnVisibilityFeature, createColumnHelper, rowSortingFeature, tableFe
 import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/page'
+import { OptionSelect } from '@/components/controls'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -158,11 +159,9 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
           <span aria-live="polite">{first} to {last} of {page.total}</span>
           <div className="flex items-center gap-3">
             {onLimitChange && (
-              <label className="flex items-center gap-2">Rows
-                <select value={page.limit} onChange={(e) => onLimitChange(Number(e.target.value))} className="h-8 rounded-lg border bg-transparent px-2 text-sm text-foreground">
-                  {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-              </label>
+              <div className="flex items-center gap-2"><span>Rows</span>
+                <OptionSelect label="Rows per page" value={String(page.limit)} onChange={(v) => onLimitChange(Number(v))} options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))} className="min-w-20" />
+              </div>
             )}
             <Button variant="outline" size="sm" disabled={page.offset === 0} onClick={() => onPageChange?.(Math.max(0, page.offset - page.limit))}>Previous</Button>
             <Button variant="outline" size="sm" disabled={page.offset + page.limit >= page.total} onClick={() => onPageChange?.(page.offset + page.limit)}>Next</Button>

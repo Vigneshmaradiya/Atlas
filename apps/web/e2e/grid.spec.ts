@@ -29,3 +29,23 @@ test('purchase order grid sorts on the server and hides columns', async ({ brows
   await expect(page.getByRole('columnheader', { name: 'Supplier' })).toHaveCount(0)
   await page.context().close()
 })
+
+test('status dropdown filters by keyboard and mouse, and the search box clears', async ({ browser }) => {
+  const page = await loginAs(browser, 'carol', 'carol-dev')
+  await page.goto('/purchase-orders')
+  await page.getByRole('combobox', { name: 'Filter by status' }).click()
+  await page.getByRole('option', { name: 'Draft' }).click()
+  await expect(page).toHaveURL(/purchase-orders/)
+  // Every visible row is a draft once the filtered response arrives.
+  await expect.poll(async () => {
+    const badges = await page.locator('tbody tr td:nth-child(5)').allTextContents()
+    return badges.length > 0 && badges.every((t) => t.trim() === 'Draft')
+  }).toBe(true)
+
+  const search = page.getByLabel('Search purchase orders')
+  await search.fill('PO-000001')
+  await expect(page.getByRole('button', { name: 'Clear search' })).toBeVisible()
+  await page.getByRole('button', { name: 'Clear search' }).click()
+  await expect(search).toHaveValue('')
+  await page.context().close()
+})

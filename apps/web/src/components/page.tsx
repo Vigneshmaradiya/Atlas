@@ -87,7 +87,7 @@ export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: nu
 const STATUS = {
   draft: { label: 'Draft', variant: 'neutral' },
   approved: { label: 'Approved', variant: 'info' },
-  partially_received: { label: 'Partly received', variant: 'warning' },
+  partially_received: { label: 'Partially received', variant: 'warning' },
   received: { label: 'Received', variant: 'success' },
   cancelled: { label: 'Cancelled', variant: 'destructive' },
 } as const
