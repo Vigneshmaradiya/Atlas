@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider, useAuth } from '@/auth'
 import Callback from '@/pages/Callback'
 import Companies from '@/pages/Companies'
+import Users from '@/pages/Users'
 import Dashboard from '@/pages/Dashboard'
 import Products from '@/pages/Products'
 import PurchaseOrderDetail from '@/pages/PurchaseOrderDetail'
@@ -29,6 +30,7 @@ function Authenticated() {
         <Route element={<CrashGuard><AppShell /></CrashGuard>}>
           <Route index element={<CrashGuard><Dashboard /></CrashGuard>} />
           <Route path="companies" element={<Companies />} />
+          <Route path="users" element={<Users />} />
           <Route path="warehouses" element={<Warehouses />} />
           <Route path="suppliers" element={<Suppliers />} />
           <Route path="products" element={<Products />} />

@@ -1893,7 +1893,7 @@
           "users"
         ],
         "summary": "People in the caller's organisation, with their roles and whether they are active. Needs `user.read`.",
-        "operationId": "list",
+        "operationId": "list_users",
         "responses": {
           "200": {
             "content": {
@@ -1937,7 +1937,7 @@
           "users"
         ],
         "summary": "Creates the account in the identity provider and adds the person to the organisation with the chosen roles.\nThe temporary password is returned once. Needs `user.write`; 503 when account creation is not configured; 409\nwhen the email is already used. Retrying after a failure is safe: the email must be unique.",
-        "operationId": "create",
+        "operationId": "create_user",
         "requestBody": {
           "content": {
             "application/json": {

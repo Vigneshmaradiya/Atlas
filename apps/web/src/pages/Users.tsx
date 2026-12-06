@@ -1,0 +1,200 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Check, Copy } from 'lucide-react'
+import { useMemo, useState, type FormEvent } from 'react'
+import { toast } from 'sonner'
+import { api } from '@/api/client'
+import { ok } from '@/api/call'
+import type { components } from '@/api/schema'
+import { SearchField } from '@/components/controls'
+import { DataGrid } from '@/components/data-grid/DataGrid'
+import type { GridColumn } from '@/components/data-grid/types'
+import { EmptyState, PageHeader } from '@/components/page'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useMe } from '@/shell/me'
+
+type User = components['schemas']['UserRow']
+type Role = components['schemas']['RoleRow']
+
+/** Picks roles. Each role says what it allows, so an administrator knows what they are granting. */
+function RolePicker({ roles, value, onChange }: { roles: Role[]; value: string[]; onChange: (ids: string[]) => void }) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">Roles</legend>
+      {roles.map((r) => (
+        <div key={r.id} className="flex items-start gap-3 rounded-md border p-3">
+          <Checkbox id={`role-${r.id}`} aria-label={r.name} checked={value.includes(r.id)} onCheckedChange={(c) => onChange(c ? [...value, r.id] : value.filter((v) => v !== r.id))} />
+          <Label htmlFor={`role-${r.id}`} className="grid cursor-pointer gap-0.5 font-normal">
+            <span className="font-medium capitalize">{r.name}</span>
+            <span className="text-xs text-muted-foreground">{r.permissions.length} permissions</span>
+          </Label>
+        </div>
+      ))}
+    </fieldset>
+  )
+}
+
+/** Shows a one-time password. It is not kept anywhere, so closing this is the last chance to copy it. */
+function PasswordDialog({ who, password, onClose }: { who: string; password: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Temporary password for {who}</DialogTitle>
+          <DialogDescription>Give this to them now. It is shown once and is not stored. They must choose their own password when they first sign in.</DialogDescription>
+        </DialogHeader>
+        <div className="flex items-center gap-2">
+          <code aria-label="Temporary password" className="flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-sm select-all">{password}</code>
+          <Button variant="outline" onClick={() => void navigator.clipboard.writeText(password).then(() => setCopied(true))}>
+            {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}{copied ? 'Copied' : 'Copy'}
+          </Button>
+        </div>
+        <DialogFooter><Button onClick={onClose}>Done</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export default function Users() {
+  const { me, can } = useMe()
+  const qc = useQueryClient()
+  const canWrite = can('user.write')
+  const [q, setQ] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<User>()
+  const [toggling, setToggling] = useState<User>()
+  const [password, setPassword] = useState<{ who: string; value: string }>()
+
+  const users = useQuery({ queryKey: ['users'], queryFn: () => ok(api.GET('/users')) })
+  const roles = useQuery({ queryKey: ['roles'], queryFn: () => ok(api.GET('/roles')), enabled: canWrite })
+  const refresh = () => qc.invalidateQueries({ queryKey: ['users'] })
+
+  const reset = useMutation({
+    mutationFn: (u: User) => ok(api.POST('/users/{id}/reset-password', { params: { path: { id: u.id } } })),
+    onSuccess: (r, u) => setPassword({ who: u.display_name ?? u.email ?? 'user', value: r.temporary_password }),
+    onError: (e) => toast.error(e.message),
+  })
+
+  const columns = useMemo<GridColumn<User>[]>(() => [
+    { id: 'name', header: 'Name', sortable: true, value: (u) => u.display_name ?? u.email, render: (u) => <span className="font-medium">{u.display_name ?? u.email}{u.id === me?.user_id && <span className="ml-2 text-xs font-normal text-muted-foreground">you</span>}</span> },
+    { id: 'email', header: 'Email', sortable: true, value: (u) => u.email },
+    { id: 'roles', header: 'Roles', value: (u) => u.roles.join(', '), render: (u) => <span className="flex flex-wrap gap-1">{u.roles.length ? u.roles.map((r) => <Badge key={r} variant="neutral" className="capitalize">{r}</Badge>) : <span className="text-muted-foreground">None</span>}</span> },
+    { id: 'status', header: 'Status', sortable: true, value: (u) => (u.active ? 'Active' : 'Deactivated'), render: (u) => <Badge variant={u.active ? 'success' : 'neutral'}>{u.active ? 'Active' : 'Deactivated'}</Badge> },
+    { id: 'created', header: 'Added', kind: 'date', sortable: true, value: (u) => u.created_at },
+    ...(canWrite ? [{
+      id: 'actions', header: 'Actions', value: () => '', render: (u: User) => u.id === me?.user_id ? null : (
+        <span className="flex gap-1">
+          <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>Roles</Button>
+          <Button size="sm" variant="ghost" disabled={reset.isPending} onClick={() => reset.mutate(u)}>Reset password</Button>
+          <Button size="sm" variant="ghost" onClick={() => setToggling(u)}>{u.active ? 'Deactivate' : 'Reactivate'}</Button>
+        </span>
+      ),
+    } satisfies GridColumn<User>] : []),
+  ], [me?.user_id, canWrite, reset])
+
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    return users.data?.filter((u) => !t || `${u.display_name ?? ''} ${u.email ?? ''}`.toLowerCase().includes(t))
+  }, [users.data, q])
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Users" description="People in your organisation and what each may do. Changes take effect immediately."
+        actions={canWrite && <Button onClick={() => setCreating(true)}>Add user</Button>} />
+      <DataGrid caption="Users" columns={columns} rows={shown} getRowId={(u) => u.id} loading={users.isFetching} error={users.error} onRetry={() => users.refetch()}
+        empty={<EmptyState title="No users match" hint="Try a different search." />}
+        toolbar={<SearchField label="Search users" placeholder="Search name or email" value={q} onSearch={setQ} />} />
+
+      {creating && roles.data && <CreateUser roles={roles.data} onClose={() => setCreating(false)}
+        onCreated={(u, pw) => { setCreating(false); setPassword({ who: u.display_name ?? u.email ?? 'user', value: pw }); void refresh() }} />}
+      {editing && roles.data && <EditRoles user={editing} roles={roles.data} onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); toast.success('Roles updated'); void refresh() }} />}
+      {toggling && <Toggle user={toggling} onClose={() => setToggling(undefined)} onDone={() => { setToggling(undefined); void refresh() }} />}
+      {password && <PasswordDialog who={password.who} password={password.value} onClose={() => setPassword(undefined)} />}
+    </div>
+  )
+}
+
+function CreateUser({ roles, onClose, onCreated }: { roles: Role[]; onClose: () => void; onCreated: (u: User, password: string) => void }) {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [ids, setIds] = useState<string[]>([])
+  const create = useMutation({
+    mutationFn: () => ok(api.POST('/users', { body: { display_name: name, email, role_ids: ids } })),
+    onSuccess: (r) => onCreated(r.user, r.temporary_password),
+  })
+  const submit = (e: FormEvent) => { e.preventDefault(); create.mutate() }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <form onSubmit={submit} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle>Add user</DialogTitle>
+            <DialogDescription>They get a temporary password and choose their own at first sign-in.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5"><Label htmlFor="u-name">Full name</Label><Input id="u-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required /></div>
+          <div className="space-y-1.5"><Label htmlFor="u-email">Email</Label><Input id="u-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required /></div>
+          <RolePicker roles={roles} value={ids} onChange={setIds} />
+          {create.error && <p role="alert" className="text-sm text-destructive">{create.error.message}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={create.isPending || ids.length === 0}>Create user</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function EditRoles({ user, roles, onClose, onSaved }: { user: User; roles: Role[]; onClose: () => void; onSaved: () => void }) {
+  const [ids, setIds] = useState(() => roles.filter((r) => user.roles.includes(r.name)).map((r) => r.id))
+  const save = useMutation({
+    mutationFn: () => ok(api.PUT('/users/{id}/roles', { params: { path: { id: user.id } }, body: { role_ids: ids } })),
+    onSuccess: onSaved,
+  })
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Roles for {user.display_name ?? user.email}</DialogTitle>
+          <DialogDescription>You can only grant roles whose permissions you hold yourself.</DialogDescription>
+        </DialogHeader>
+        <RolePicker roles={roles} value={ids} onChange={setIds} />
+        {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button disabled={save.isPending || ids.length === 0} onClick={() => save.mutate()}>Save roles</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function Toggle({ user, onClose, onDone }: { user: User; onClose: () => void; onDone: () => void }) {
+  const next = !user.active
+  const who = user.display_name ?? user.email
+  const run = useMutation({
+    mutationFn: () => ok(api.POST('/users/{id}/active', { params: { path: { id: user.id } }, body: { active: next } })),
+    onSuccess: () => { toast.success(next ? `${who} can sign in again` : `${who} is deactivated`); onDone() },
+    onError: (e) => { toast.error(e.message); onClose() },
+  })
+  return (
+    <AlertDialog open onOpenChange={(o) => !o && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{next ? 'Reactivate' : 'Deactivate'} {who}?</AlertDialogTitle>
+          <AlertDialogDescription>{next ? 'They will be able to sign in again with their roles.' : 'They lose access at once and are signed out. Their history stays in the audit trail. You can reactivate them later.'}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={(e) => { e.preventDefault(); run.mutate() }} disabled={run.isPending}>{next ? 'Reactivate' : 'Deactivate'}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}

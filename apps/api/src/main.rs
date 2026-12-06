@@ -252,6 +252,22 @@ mod tests {
         );
     }
 
+    /// Duplicate operation ids make the generated TypeScript client mix endpoints up (two `list` handlers did).
+    #[test]
+    fn openapi_operation_ids_are_unique() {
+        let doc = serde_json::to_value(ApiDoc::openapi()).unwrap();
+        let mut seen = std::collections::HashSet::new();
+        for (path, item) in doc["paths"].as_object().unwrap() {
+            for (method, op) in item.as_object().unwrap() {
+                let id = op["operationId"].as_str().unwrap_or_default();
+                assert!(
+                    seen.insert(id.to_string()),
+                    "duplicate operationId {id} at {method} {path}"
+                );
+            }
+        }
+    }
+
     #[tokio::test]
     async fn error_is_json_and_request_id_is_kept_or_generated() {
         let res = get_with(Some("abc-123")).await;

@@ -377,14 +377,14 @@ export interface paths {
             cookie?: never;
         };
         /** People in the caller's organisation, with their roles and whether they are active. Needs `user.read`. */
-        get: operations["list"];
+        get: operations["list_users"];
         put?: never;
         /**
          * Creates the account in the identity provider and adds the person to the organisation with the chosen roles.
          *     The temporary password is returned once. Needs `user.write`; 503 when account creation is not configured; 409
          *     when the email is already used. Retrying after a failure is safe: the email must be unique.
          */
-        post: operations["create"];
+        post: operations["create_user"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2330,7 +2330,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_users: {
         parameters: {
             query?: never;
             header?: never;
@@ -2365,7 +2365,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_user: {
         parameters: {
             query?: never;
             header?: never;

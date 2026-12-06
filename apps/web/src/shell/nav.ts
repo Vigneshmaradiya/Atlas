@@ -1,4 +1,4 @@
-import { Boxes, Building2, ClipboardList, LayoutGrid, Package, Scale, Truck, Warehouse, type LucideIcon } from 'lucide-react'
+import { Boxes, Building2, ClipboardList, LayoutGrid, Package, Scale, Users as UsersIcon, Truck, Warehouse, type LucideIcon } from 'lucide-react'
 
 export type NavItem = { to: string; label: string; icon: LucideIcon; permission?: string; keywords?: string }
 export type NavGroup = { label: string; items: NavItem[] }
@@ -27,7 +27,13 @@ export const NAV: NavGroup[] = [
       { to: '/unit-conversions', label: 'Unit conversions', icon: Scale, permission: 'product.read', keywords: 'uom unit measure' },
     ],
   },
-  { label: 'Administration', items: [{ to: '/companies', label: 'Companies', icon: Building2, permission: 'company.read', keywords: 'legal entity' }] },
+  {
+    label: 'Administration',
+    items: [
+      { to: '/companies', label: 'Companies', icon: Building2, permission: 'company.read', keywords: 'legal entity' },
+      { to: '/users', label: 'Users', icon: UsersIcon, permission: 'user.read', keywords: 'people accounts roles access admin invite' },
+    ],
+  },
 ]
 
 export const visibleNav = (can: (p: string) => boolean) =>

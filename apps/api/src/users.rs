@@ -31,7 +31,7 @@ fn provider_error(e: ProvisionError) -> ApiError {
 }
 
 /// People in the caller's organisation, with their roles and whether they are active. Needs `user.read`.
-#[utoipa::path(get, path = "/users", security(("bearer" = [])), responses(
+#[utoipa::path(get, path = "/users", operation_id = "list_users", security(("bearer" = [])), responses(
     (status = 200, body = Vec<UserRow>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
 pub async fn list(
     State(s): State<AppState>,
@@ -65,7 +65,7 @@ pub struct CreatedUser {
 /// Creates the account in the identity provider and adds the person to the organisation with the chosen roles.
 /// The temporary password is returned once. Needs `user.write`; 503 when account creation is not configured; 409
 /// when the email is already used. Retrying after a failure is safe: the email must be unique.
-#[utoipa::path(post, path = "/users", security(("bearer" = [])), request_body = NewUser, responses(
+#[utoipa::path(post, path = "/users", operation_id = "create_user", security(("bearer" = [])), request_body = NewUser, responses(
     (status = 201, body = CreatedUser), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
     (status = 409, body = ErrorBody), (status = 422, body = ErrorBody), (status = 503, body = ErrorBody)))]
 pub async fn create(

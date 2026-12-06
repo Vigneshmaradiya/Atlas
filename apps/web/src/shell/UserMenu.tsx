@@ -7,10 +7,9 @@ const initials = (s: string) => s.split(/[^a-zA-Z]+/).filter(Boolean).slice(0, 2
 
 export function UserMenu() {
   const { user } = useAuth()
-  const { me, can } = useMe()
+  const { me } = useMe()
   const name = user?.profile.name ?? user?.profile.preferred_username ?? 'Account'
   const email = user?.profile.email ?? ''
-  const roleHint = can('purchase_order.approve') ? 'Approver' : can('purchase_order.write') ? 'Buyer' : 'Viewer'
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -28,7 +27,7 @@ export function UserMenu() {
         </DropdownMenuGroup>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-1.5 pb-2 text-xs">
           <dt className="text-muted-foreground">Organisation</dt><dd className="truncate text-right font-medium">{me?.tenant_name ?? '…'}</dd>
-          <dt className="text-muted-foreground">Access</dt><dd className="text-right font-medium">{roleHint}</dd>
+          <dt className="text-muted-foreground">Roles</dt><dd className="truncate text-right font-medium capitalize">{me ? me.roles.join(', ') || 'None' : '…'}</dd>
         </dl>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => void userManager.signoutRedirect()}><LogOut className="size-4" aria-hidden />Sign out</DropdownMenuItem>

@@ -86,3 +86,12 @@ ON CONFLICT DO NOTHING;
 INSERT INTO role_permissions (tenant_id, role_id, permission_code)
 SELECT r.tenant_id, r.id, 'reorder_level.write' FROM roles r WHERE r.name = 'admin'
 ON CONFLICT DO NOTHING;
+
+-- Display names (migration 0017) for the dev users; real users get theirs when an administrator adds them.
+UPDATE users SET display_name = CASE email
+  WHEN 'alice@acme.test' THEN 'Alice Acme' WHEN 'carol@acme.test' THEN 'Carol Acme' WHEN 'bob@globex.test' THEN 'Bob Globex' END
+WHERE email IN ('alice@acme.test', 'carol@acme.test', 'bob@globex.test') AND display_name IS NULL;
+
+-- Standard roles and their permissions (migration 0017), including the user administration permissions for the
+-- hand-written admin and viewer roles above. Idempotent.
+SELECT atlas_seed_standard_roles(id) FROM tenants;

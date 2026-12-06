@@ -5,7 +5,7 @@ import { loginAs } from './auth.js'
 
 // Automated WCAG 2.2 AA checks on every main screen, in both themes. Catches contrast, missing names, bad landmarks.
 // Not a substitute for keyboard and screen-reader testing, but it stops regressions.
-const PAGES = ['/', '/purchase-orders', '/purchase-orders/new', '/stock', '/products', '/suppliers', '/warehouses', '/companies', '/unit-conversions']
+const PAGES = ['/', '/purchase-orders', '/purchase-orders/new', '/stock', '/products', '/suppliers', '/warehouses', '/companies', '/users', '/unit-conversions']
 
 test('main screens have no serious accessibility violations in light and dark', async ({ browser }) => {
   const page = await loginAs(browser, 'carol', 'carol-dev')
