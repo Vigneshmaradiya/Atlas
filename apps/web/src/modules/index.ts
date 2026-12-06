@@ -1,0 +1,8 @@
+import { administration } from './administration/manifest'
+import { inventory } from './inventory/manifest'
+import { masterData } from './master-data/manifest'
+import { procurement } from './procurement/manifest'
+import type { ModuleManifest } from './types'
+
+/** Every module the app ships, in navigation order. A tenant's enabled subset comes from the server (ADR 0016, step 3). */
+export const MODULES: ModuleManifest[] = [procurement, inventory, masterData, administration]

@@ -4,7 +4,7 @@ import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import ReceiveGoods from '@/pages/ReceiveGoods'
+import ReceiveGoods from './ReceiveGoods'
 
 export default function PurchaseOrderDetail() {
   const { id = '' } = useParams()

@@ -4,7 +4,7 @@ import { api } from '@/api/client'
 import { ok } from '@/api/call'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import ReorderLevels from '@/pages/ReorderLevels'
+import ReorderLevels from './ReorderLevels'
 
 const PAGE = 25
 
