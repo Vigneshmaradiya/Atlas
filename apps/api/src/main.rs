@@ -69,7 +69,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
         organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
-        master_data::list_suppliers, master_data::create_supplier, master_data::update_supplier,
+        master_data::list_suppliers, master_data::get_supplier, master_data::create_supplier, master_data::update_supplier,
         master_data::list_units, master_data::create_unit,
         master_data::list_unit_conversions, master_data::create_unit_conversion,
         master_data::list_products, master_data::create_product, master_data::update_product
@@ -89,7 +89,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_procurement::Summary, atlas_procurement::SummaryPage, atlas_procurement::StatusCount,
         atlas_master_data::UnitConversion, atlas_master_data::NewUnitConversion, atlas_procurement::Header, atlas_procurement::Line,
         atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
-        atlas_master_data::Supplier, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
+        atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
         atlas_master_data::Unit, atlas_master_data::NewUnit, atlas_master_data::Product,
         atlas_master_data::NewProduct, atlas_master_data::ProductPatch
     )),
@@ -152,7 +152,10 @@ fn app(state: AppState) -> Router {
                 "/suppliers",
                 get(master_data::list_suppliers).post(master_data::create_supplier),
             )
-            .route("/suppliers/{id}", patch(master_data::update_supplier))
+            .route(
+                "/suppliers/{id}",
+                get(master_data::get_supplier).patch(master_data::update_supplier),
+            )
             .route(
                 "/purchase-orders",
                 get(procurement::list).post(procurement::create),

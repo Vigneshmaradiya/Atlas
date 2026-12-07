@@ -491,7 +491,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Suppliers of the caller's tenant. Needs `supplier.read`. */
+        /** Suppliers of the caller's tenant: search (`q`), `active` filter, sorting and paging. Needs `supplier.read`. */
         get: operations["list_suppliers"];
         put?: never;
         /** Creates a supplier. Needs `supplier.write`. */
@@ -509,7 +509,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** One supplier. Needs `supplier.read`. */
+        get: operations["get_supplier"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1256,6 +1257,25 @@ export interface components {
             id: string;
             name: string;
             phone?: string | null;
+        };
+        SupplierPage: {
+            /**
+             * Format: int64
+             * @description Active and inactive suppliers matching `q` only, for the tabs above the list.
+             */
+            active_count: number;
+            /** Format: int64 */
+            inactive_count: number;
+            items: components["schemas"]["Supplier"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /**
+             * Format: int64
+             * @description Suppliers matching all filters, ignoring paging.
+             */
+            total: number;
         };
         SupplierPatch: {
             active?: boolean | null;
@@ -3051,7 +3071,19 @@ export interface operations {
     };
     list_suppliers: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                /** @description true for active suppliers only, false for inactive only; leave out for both. */
+                active?: boolean;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+                /** @description code, name or status. Default: code. */
+                sort?: string;
+                /** @description asc (default) or desc. */
+                dir?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3063,7 +3095,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Supplier"][];
+                    "application/json": components["schemas"]["SupplierPage"];
                 };
             };
             401: {
@@ -3075,6 +3107,14 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3130,6 +3170,52 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_supplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Supplier id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

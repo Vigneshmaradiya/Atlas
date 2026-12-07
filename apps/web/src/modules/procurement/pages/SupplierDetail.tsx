@@ -18,16 +18,16 @@ export default function SupplierDetail() {
   const qc = useQueryClient()
   const { can } = useMe()
   const canWrite = can('supplier.write')
-  const suppliers = useQuery({ queryKey: ['suppliers'], queryFn: () => ok(api.GET('/suppliers')) })
+  const suppliers = useQuery({ queryKey: ['supplier', id], queryFn: () => ok(api.GET('/suppliers/{id}', { params: { path: { id: id! } } })) })
   const defs = useCustomFields('supplier')
-  const s = suppliers.data?.find((x) => x.id === id)
+  const s = suppliers.data
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', phone: '' })
   const [ext, setExt] = useState<CustomValues>({})
 
   const save = useMutation({
     mutationFn: () => done(api.PATCH('/suppliers/{id}', { params: { path: { id: id! } }, body: { name: form.name, email: form.email, phone: form.phone, extensions: extensionsBody(defs.data, ext, s?.extensions) } })),
-    onSuccess: () => { toast.success(`${form.name} saved`); setEditing(false); return qc.invalidateQueries({ queryKey: ['suppliers'] }) },
+    onSuccess: () => { toast.success(`${form.name} saved`); setEditing(false); return Promise.all([qc.invalidateQueries({ queryKey: ['suppliers'] }), qc.invalidateQueries({ queryKey: ['supplier', id] })]) },
   })
   const open = () => {
     if (!s) return

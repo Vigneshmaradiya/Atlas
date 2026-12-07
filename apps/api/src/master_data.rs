@@ -1,13 +1,13 @@
 //! HTTP layer for master data: authenticate, check permission, open the tenant transaction, call
 //! the domain crate, commit. The rules themselves live in `atlas_master_data`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
-use crate::extract::{ApiJson, ApiPath};
+use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use atlas_master_data::{
     NewProduct, NewSupplier, NewUnit, NewUnitConversion, Product, ProductPatch, Supplier,
-    SupplierPatch, Unit, UnitConversion,
+    SupplierListParams, SupplierPage, SupplierPatch, Unit, UnitConversion,
 };
 use axum::{extract::State, http::StatusCode, Extension, Json};
 use uuid::Uuid;
@@ -117,16 +117,33 @@ pub async fn update_product(
     Ok(Json(p))
 }
 
-/// Suppliers of the caller's tenant. Needs `supplier.read`.
-#[utoipa::path(get, path = "/suppliers", security(("bearer" = [])), responses(
-    (status = 200, body = Vec<Supplier>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+/// Suppliers of the caller's tenant: search (`q`), `active` filter, sorting and paging. Needs `supplier.read`.
+#[utoipa::path(get, path = "/suppliers", security(("bearer" = [])), params(SupplierListParams), responses(
+    (status = 200, body = SupplierPage), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn list_suppliers(
     State(s): State<AppState>,
     user: AuthUser,
-) -> Result<Json<Vec<Supplier>>, ApiError> {
+    ApiQuery(params): ApiQuery<SupplierListParams>,
+) -> Result<Json<SupplierPage>, ApiError> {
     user.require("supplier.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
-    Ok(Json(atlas_master_data::list_suppliers(&mut tx).await?))
+    Ok(Json(
+        atlas_master_data::list_suppliers(&mut tx, &params).await?,
+    ))
+}
+
+/// One supplier. Needs `supplier.read`.
+#[utoipa::path(get, path = "/suppliers/{id}", operation_id = "get_supplier", security(("bearer" = [])),
+    params(("id" = Uuid, Path, description = "Supplier id")),
+    responses((status = 200, body = Supplier), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody)))]
+pub async fn get_supplier(
+    State(s): State<AppState>,
+    user: AuthUser,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<Supplier>, ApiError> {
+    user.require("supplier.read", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(atlas_master_data::get_supplier(&mut tx, id).await?))
 }
 
 /// Creates a supplier. Needs `supplier.write`.

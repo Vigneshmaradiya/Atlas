@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -8,7 +8,8 @@ import type { components } from '@/api/schema'
 import { SearchField } from '@/components/controls'
 import { CustomFieldInputs, customColumns, extensionsBody, useCustomFields, type CustomValues } from '@/components/custom-fields'
 import { DataGrid } from '@/components/data-grid/DataGrid'
-import type { GridColumn } from '@/components/data-grid/types'
+import type { GridColumn, SortState } from '@/components/data-grid/types'
+import { StatusTabs } from '@/components/status-tabs'
 import { Field, FormDialog } from '@/components/form'
 import { ActiveBadge, EmptyState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
@@ -28,7 +29,21 @@ export default function Suppliers() {
   const defs = useCustomFields('supplier')
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
 
-  const suppliers = useQuery({ queryKey: ['suppliers'], queryFn: () => ok(api.GET('/suppliers')) })
+  const [tab, setTab] = useState('') // '', 'active' or 'inactive'
+  const [offset, setOffset] = useState(0)
+  const [limit, setLimit] = useState(25)
+  const [sort, setSort] = useState<SortState>(null)
+  const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setOffset(0) }
+  const suppliers = useQuery({
+    queryKey: ['suppliers', q, tab, offset, limit, sort],
+    placeholderData: keepPreviousData,
+    queryFn: () => ok(api.GET('/suppliers', {
+      params: { query: { q: q || undefined, active: tab === '' ? undefined : tab === 'active', limit, offset, sort: sort?.id, dir: sort ? (sort.desc ? 'desc' : 'asc') : undefined } },
+    })),
+  })
+  const counts = suppliers.data
+  const tabs = [{ value: '', label: 'All', count: (counts?.active_count ?? 0) + (counts?.inactive_count ?? 0) },
+    { value: 'active', label: 'Active', count: counts?.active_count ?? 0 }, { value: 'inactive', label: 'Inactive', count: counts?.inactive_count ?? 0 }]
   const refresh = () => qc.invalidateQueries({ queryKey: ['suppliers'] })
   const create = useMutation({
     mutationFn: () => done(api.POST('/suppliers', { body: { code: form.code, name: form.name, email: form.email || null, phone: form.phone || null, extensions: extensionsBody(defs.data, ext) } })),
@@ -50,15 +65,16 @@ export default function Suppliers() {
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (s: Supplier) => (
       <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(s)}>{s.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Supplier>] : []),
   ], [canWrite, toggle, defs.data])
-  const shown = suppliers.data?.filter((s) => `${s.code} ${s.name} ${s.email ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()))
 
   return (
     <div className="space-y-6">
       <PageHeader title="Suppliers" description="Who you buy from. Deactivate a supplier to stop new orders without losing history."
         actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add supplier</Button>} />
-      <DataGrid caption="Suppliers" columns={columns} rows={shown} getRowId={(s) => s.id} loading={suppliers.isFetching} error={suppliers.error} onRetry={() => suppliers.refetch()}
-        empty={<EmptyState title="No suppliers yet" hint={canWrite ? 'Add the first one to start raising purchase orders.' : undefined} />}
-        toolbar={<SearchField label="Search suppliers" placeholder="Search code, name or email" value={q} onSearch={setQ} />} />
+      <DataGrid caption="Suppliers" columns={columns} rows={suppliers.data?.items} getRowId={(s) => s.id} loading={suppliers.isFetching} error={suppliers.error} onRetry={() => suppliers.refetch()}
+        sort={sort} onSortChange={reset(setSort)} page={suppliers.data && { offset, limit, total: suppliers.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
+        tabs={suppliers.data && <StatusTabs label="Supplier status" tabs={tabs} value={tab} onChange={reset(setTab)} />}
+        empty={<EmptyState title={q || tab ? 'No suppliers match' : 'No suppliers yet'} hint={q || tab ? 'Try a different search or tab.' : canWrite ? 'Add the first one to start raising purchase orders.' : undefined} />}
+        toolbar={<SearchField label="Search suppliers" placeholder="Search code, name or email" value={q} onSearch={reset(setQ)} />} />
       <FormDialog title="Add supplier" open={open} onOpenChange={setOpen} onSubmit={() => create.mutate()} pending={create.isPending} error={create.error} submitLabel="Add supplier">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Code" htmlFor="s-code" hint="Short and unique, such as STEELCO"><Input id="s-code" value={form.code} onChange={set('code')} maxLength={20} required /></Field>

@@ -15,10 +15,10 @@ export function Breadcrumbs() {
   // A record's crumb shows its number or name once its page has loaded it; this only watches the cache, it never fetches.
   const id = isId(parts[1] ?? '') ? parts[1] : ''
   const order = useQuery<components['schemas']['PurchaseOrder']>({ queryKey: ['purchase-order', parts[0] === 'purchase-orders' ? id : ''], queryFn: skipToken })
-  const suppliers = useQuery<components['schemas']['Supplier'][]>({ queryKey: ['suppliers'], queryFn: skipToken })
+  const supplier = useQuery<components['schemas']['Supplier']>({ queryKey: ['supplier', parts[0] === 'suppliers' ? id : ''], queryFn: skipToken })
   const products = useQuery<components['schemas']['Product'][]>({ queryKey: ['products'], queryFn: skipToken })
   if (parts.length === 0) return null
-  const recordName = parts[0] === 'purchase-orders' ? order.data?.number : parts[0] === 'suppliers' ? suppliers.data?.find((s) => s.id === id)?.name : parts[0] === 'products' ? products.data?.find((p) => p.id === id)?.name : undefined
+  const recordName = parts[0] === 'purchase-orders' ? order.data?.number : parts[0] === 'suppliers' ? supplier.data?.name : parts[0] === 'products' ? products.data?.find((p) => p.id === id)?.name : undefined
   const crumbs = parts.map((p, i) => ({ to: '/' + parts.slice(0, i + 1).join('/'), label: isId(p) ? (recordName ?? 'Record') : (NAMES[p] ?? p) }))
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">

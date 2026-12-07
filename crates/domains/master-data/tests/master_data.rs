@@ -288,6 +288,49 @@ async fn suppliers_validate_normalise_clear_and_isolate(pool: PgPool) {
     );
     tx.commit().await.unwrap();
 
+    // The list searches, filters by active, counts per state for the tabs, pages and rejects bad input.
+    let mut tx = begin_tenant(&pool, a.tenant).await.unwrap();
+    let ps = |q: Option<&str>, active: Option<bool>, limit: Option<i64>| SupplierListParams {
+        q: q.map(Into::into),
+        active,
+        limit,
+        ..Default::default()
+    };
+    let all = list_suppliers(&mut tx, &ps(None, None, None))
+        .await
+        .unwrap();
+    assert_eq!((all.items.len(), all.total), (1, 1));
+    assert_eq!((all.active_count, all.inactive_count), (0, 1)); // SUP-1 was deactivated above
+    let active = list_suppliers(&mut tx, &ps(None, Some(true), None))
+        .await
+        .unwrap();
+    assert_eq!(
+        (active.items.len(), active.total, active.inactive_count),
+        (0, 0, 1)
+    );
+    let found = list_suppliers(&mut tx, &ps(Some("steel"), Some(false), None))
+        .await
+        .unwrap();
+    assert_eq!(found.items[0].code, "SUP-1");
+    let none = list_suppliers(&mut tx, &ps(Some("%"), None, None))
+        .await
+        .unwrap();
+    assert_eq!(none.total, 0); // `%` is searched literally
+    assert!(matches!(
+        list_suppliers(&mut tx, &ps(None, None, Some(0))).await,
+        Err(ApiError::Validation(_))
+    ));
+    let bad = SupplierListParams {
+        sort: Some("code; DROP TABLE suppliers".into()),
+        ..Default::default()
+    };
+    assert!(matches!(
+        list_suppliers(&mut tx, &bad).await,
+        Err(ApiError::Validation(_))
+    ));
+    assert_eq!(get_supplier(&mut tx, s.id).await.unwrap().code, "SUP-1");
+    drop(tx);
+
     // A duplicate code aborts its transaction (as in the API, where the request is rolled back).
     let mut tx = begin_tenant(&pool, a.tenant).await.unwrap();
     assert!(matches!(
@@ -298,7 +341,17 @@ async fn suppliers_validate_normalise_clear_and_isolate(pool: PgPool) {
 
     // Tenant B sees nothing and cannot update A's supplier.
     let mut tx = begin_tenant(&pool, b.tenant).await.unwrap();
-    assert!(list_suppliers(&mut tx).await.unwrap().is_empty());
+    assert_eq!(
+        list_suppliers(&mut tx, &SupplierListParams::default())
+            .await
+            .unwrap()
+            .total,
+        0
+    );
+    assert!(matches!(
+        get_supplier(&mut tx, s.id).await,
+        Err(ApiError::NotFound(_))
+    ));
     let r = update_supplier(
         &mut tx,
         &Actor {

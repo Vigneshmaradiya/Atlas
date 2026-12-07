@@ -32,7 +32,20 @@ export default function PurchaseOrderForm() {
   const { id } = useParams()
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const suppliers = useList('suppliers', () => api.GET('/suppliers'))
+  // Every active supplier for the dropdown, 200 a page (the server's maximum), up to 1,000.
+  // shortcut: a plain dropdown; switch to a type-ahead search when a tenant has more suppliers than that.
+  const suppliers = useQuery({
+    queryKey: ['suppliers', 'options'],
+    queryFn: async () => {
+      const items: components['schemas']['Supplier'][] = []
+      for (let offset = 0; offset < 1000; offset += 200) {
+        const page = await ok(api.GET('/suppliers', { params: { query: { active: true, limit: 200, offset, sort: 'name' } } }))
+        items.push(...page.items)
+        if (items.length >= page.total) break
+      }
+      return items
+    },
+  })
   const warehouses = useList('warehouses', () => api.GET('/warehouses'))
   const products = useList('products', () => api.GET('/products'))
   const conversions = useList('unit-conversions', () => api.GET('/unit-conversions'))
