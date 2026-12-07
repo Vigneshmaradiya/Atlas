@@ -138,7 +138,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
                     const isSorted = active?.id === col.id
                     return (
                       <TableHead key={h.id} aria-sort={isSorted ? (active!.desc ? 'descending' : 'ascending') : col.sortable ? 'none' : undefined}
-                        className={cn('whitespace-nowrap text-xs font-medium text-muted-foreground', right.has(col.kind ?? '') && 'text-right')}>
+                        className={cn('h-10 whitespace-nowrap text-xs font-medium text-muted-foreground', right.has(col.kind ?? '') && 'text-right')}>
                         {col.sortable ? (
                           <button type="button" onClick={() => toggleSort(col.id)} className={cn('inline-flex items-center gap-1 rounded-sm hover:text-foreground', isSorted && 'text-foreground')}>
                             {col.header}
@@ -153,7 +153,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
             </TableHeader>
             <TableBody>
               {table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
+                <TableRow key={row.id} className="h-11">
                   {row.getAllCells().filter((c) => visibility[c.column.id] !== false).map((cell) => {
                     const col = byId.get(cell.column.id)!
                     return (

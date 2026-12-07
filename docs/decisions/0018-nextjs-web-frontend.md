@@ -39,3 +39,13 @@ the allow-list itself is unchanged. If the web app ever needs image optimisation
 - Next dev adds a route announcer (`role=alert`, empty) to every page; two Playwright locators were made specific.
 - The dev badge is switched off (`devIndicators: false`) so it never sits over the app.
 - Production runs a Node process (`next start`) next to the API; the deployment docs must say so when they exist.
+
+## Visual system (added with the Horizon tokens)
+
+The look follows SAP Fiori Horizon, read from its open-source sources: `SAP/theming-base-content` (`sap_horizon` and
+`sap_horizon_dark`, Apache-2.0) and `SAP/ui5-webcomponents` (Apache-2.0). Values taken: neutrals, text and label greys,
+field and list borders, status fills, control and bar sizes, radii, focus ring, page padding, dark palette. Not taken: SAP's
+brand blue (`#0070f2`), logos or any component code. The accent is Atlas blue (`#0b63ce`, dark `#4db1ff`); brass is retired.
+Layout and behaviour were also studied in Frappe (MIT) and Odoo (LGPL-3.0): sticky table header, skeleton and empty states,
+status strip on a record. No code from either was copied. All colour lives in the token block of `src/index.css`, so the
+palette can change in one file. `/design` lists each rule with its source token.

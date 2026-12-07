@@ -33,6 +33,20 @@ function Block({ title, rule, children }: { title: string; rule: string; childre
 }
 
 const SCALE = [4, 8, 12, 16, 24, 32]
+const SPECS: [string, string, string][] = [
+  ['Control height', '36px', '--sapElement_Height 2.25rem'],
+  ['Text', '14px, 72 typeface', '--sapFontSize .875rem'],
+  ['Shell bar', '52px, white', '--_ui5_shellbar_root_height 3.25rem'],
+  ['Side navigation', '256px, 64px collapsed', '--_ui5_side_navigation_width 16rem'],
+  ['Table row, header', '44px, 40px', 'row 2.75rem (Bar and list line height)'],
+  ['Page background, panel', '#f5f6f7, white', '--sapBackgroundColor, --sapBaseColor'],
+  ['Text, label', '#131e29, #556b82', '--sapTextColor, --sapContent_LabelColor'],
+  ['Field border', '#556b81, 4px radius', '--sapField_BorderColor'],
+  ['Button radius', '8px', '--sapButton_BorderCornerRadius .5rem'],
+  ['Focus ring', '2px solid #0032a5', '--sapContent_FocusColor'],
+  ['Page padding', '16, 32, 48px at 600, 1024, 1440', 'DynamicPage title and header padding S, M, XL'],
+  ['Message strip fills', 'info, success, warning, error', '--sapInformationBackground and the others'],
+]
 
 /** The rules every screen is built from, shown with the real components. Change a rule once, every screen follows. */
 export default function DesignSystem() {
@@ -40,8 +54,13 @@ export default function DesignSystem() {
     <div className="space-y-8">
       <PageHeader title="Design system" description="One set of rules for every Atlas screen. Everything below is the real component, not a picture of it." actions={<Button><Plus className="size-4" aria-hidden />Primary action</Button>} />
 
-      <Block title="Foundations" rule="Controls are 36px high with 14px text. Spacing moves in steps of 4px: 4, 8, 12, 16, 24, 32. Panels pad 16px. Corners are 6px. One accent marks the primary action and the current place.">
-        <div className="flex flex-wrap items-end gap-6">
+      <Block title="Foundations" rule="Taken from SAP Horizon (theming-base-content and ui5-webcomponents, Apache-2.0). The accent is Atlas blue; SAP's brand colour and logos are not used.">
+        <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+          {SPECS.map(([k, v, src]) => (
+            <div key={k} className="flex items-baseline justify-between gap-4 border-b py-1.5"><dt className="text-muted-foreground">{k}</dt><dd className="text-right"><span className="font-medium tabular-nums">{v}</span> <span className="block text-xs text-muted-foreground">{src}</span></dd></div>
+          ))}
+        </dl>
+        <div className="mt-4 flex flex-wrap items-end gap-6">
           {SCALE.map((n) => <div key={n} className="space-y-1 text-xs text-muted-foreground"><div className="bg-primary/80" style={{ width: n, height: n }} />{n}px</div>)}
         </div>
       </Block>

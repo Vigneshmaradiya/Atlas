@@ -39,7 +39,7 @@ export function AppShell() {
           <SheetContent side="left" className="w-72 gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground sm:max-w-72">
             <SheetTitle className="sr-only">Navigation</SheetTitle>
             <SheetDescription className="sr-only">Pages you can open</SheetDescription>
-            <div className="flex h-12 items-center border-b border-sidebar-border px-4"><Brand /></div>
+            <div className="flex h-[3.25rem] items-center border-b border-sidebar-border px-4"><Brand /></div>
             <OrgBlock />
             <NavList onNavigate={() => setMobile(false)} />
           </SheetContent>

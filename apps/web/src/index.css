@@ -1,7 +1,9 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console structure (hairline panels, restrained accent) with Atlas ink, brass and SAP's 72 typeface · job: operate · draw: manual
- * nav: grouped sidebar, shell bar, command palette · signature: the purchase order queue and its record · states: loading, empty, error, full · console: graphite
- * axes: light+dark/72-light-display+72-text/chromatic-brass · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, tables still need field-level form errors */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console structure (hairline panels, one accent) on SAP Horizon neutrals, sizes and the 72 typeface · job: operate · draw: manual
+ * nav: shell bar, grouped side navigation, command palette · signature: the purchase order queue and its record · states: loading, empty, error, full · console: light
+ * axes: light+dark/72-light-display+72-text/chromatic-blue · posture: restrained · contrast: pass · v2.1.0
+ * Values from SAP theming-base-content sap_horizon (Apache-2.0) and ui5-webcomponents: page #f5f6f7, text #131e29, label #556b82, field border #556b81, list border #e5e5e5,
+ * shell bar 3.25rem, side navigation 16rem/4rem, control 2.25rem, button radius .5rem, focus 2px #0032a5. Accent is Atlas blue, not SAP's brand colour. */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, object pages still need tabs and a footer bar */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -69,81 +71,87 @@
    info, destructive) are separate from the accent so state never reads as decoration.
    Text pairs are chosen for WCAG AA (4.5:1) or better on their backgrounds. */
 :root {
-    --background: oklch(0.982 0.004 85);
-    --foreground: oklch(0.21 0.025 265);
-    --card: oklch(0.998 0.003 85);
-    --card-foreground: oklch(0.21 0.025 265);
-    --popover: oklch(0.998 0.003 85);
-    --popover-foreground: oklch(0.21 0.025 265);
-    --primary: oklch(0.24 0.03 265);
-    --primary-foreground: oklch(0.985 0.004 85);
-    --secondary: oklch(0.955 0.006 85);
-    --secondary-foreground: oklch(0.24 0.03 265);
-    --muted: oklch(0.962 0.005 85);
-    --muted-foreground: oklch(0.47 0.02 265);
-    --accent: oklch(0.953 0.009 85);
-    --accent-foreground: oklch(0.24 0.03 265);
-    --border: oklch(0.915 0.007 85);
-    --input: oklch(0.885 0.008 85);
-    --ring: oklch(0.62 0.115 80);
-    --brass: oklch(0.74 0.115 82);
-    --brass-foreground: oklch(0.24 0.04 80);
-    --success: oklch(0.46 0.12 155);
-    --success-soft: oklch(0.955 0.04 155);
-    --warning: oklch(0.5 0.12 65);
-    --warning-soft: oklch(0.96 0.055 88);
-    --info: oklch(0.46 0.13 255);
-    --info-soft: oklch(0.955 0.03 255);
-    --destructive: oklch(0.5 0.2 27);
-    --destructive-soft: oklch(0.955 0.03 27);
-    --chart-1: oklch(0.74 0.115 82);
-    --chart-2: oklch(0.46 0.12 155);
-    --chart-3: oklch(0.46 0.13 255);
-    --chart-4: oklch(0.5 0.2 27);
-    --chart-5: oklch(0.47 0.02 265);
-    --radius: 0.375rem;
-    /* The sidebar stays deep ink in both themes. */
-    --sidebar: oklch(0.19 0.028 265);
-    --sidebar-foreground: oklch(0.9 0.008 85);
-    --sidebar-primary: oklch(0.8 0.115 82);
-    --sidebar-primary-foreground: oklch(0.2 0.03 265);
-    --sidebar-accent: oklch(0.255 0.03 265);
-    --sidebar-accent-foreground: oklch(0.97 0.006 85);
-    --sidebar-border: oklch(1 0 0 / 8%);
-    --sidebar-ring: oklch(0.8 0.115 82);
+    --background: #f5f6f7;
+    --foreground: #131e29;
+    --card: #ffffff;
+    --card-foreground: #131e29;
+    --popover: #ffffff;
+    --popover-foreground: #131e29;
+    --primary: #0b63ce;
+    --primary-foreground: #ffffff;
+    --secondary: #eff1f2;
+    --secondary-foreground: #131e29;
+    --muted: #eff1f2;
+    --muted-foreground: #556b82;
+    --accent: #eaecee;
+    --accent-foreground: #131e29;
+    --border: #e1e4e7;
+    --input: #556b81;
+    --ring: #0032a5;
+    --brass: #0b63ce;
+    --brass-foreground: #ffffff;
+    --success: #256f3a;
+    --success-soft: #f5fae5;
+    --warning: #9a4500;
+    --warning-soft: #fff8d6;
+    --info: #0b53b0;
+    --info-soft: #e1f4ff;
+    --destructive: #aa0808;
+    --destructive-soft: #ffeaf4;
+    --chart-1: #0b63ce;
+    --chart-2: #256f3a;
+    --chart-3: #9a4500;
+    --chart-4: #aa0808;
+    --chart-5: #556b82;
+    --radius: 0.5rem;
+    /* Side navigation: a light surface, the selected item on a pale blue with an accent bar (Fiori side navigation). */
+    --sidebar: #ffffff;
+    --sidebar-foreground: #131e29;
+    --sidebar-primary: #0b63ce;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #ebf8ff;
+    --sidebar-accent-foreground: #0a4fa8;
+    --sidebar-border: #e1e4e7;
+    --sidebar-ring: #0032a5;
 }
 
 [data-theme="dark"] {
     color-scheme: dark;
-    --background: oklch(0.155 0.022 265);
-    --foreground: oklch(0.95 0.006 85);
-    --card: oklch(0.195 0.025 265);
-    --card-foreground: oklch(0.95 0.006 85);
-    --popover: oklch(0.215 0.026 265);
-    --popover-foreground: oklch(0.95 0.006 85);
-    --primary: oklch(0.93 0.01 85);
-    --primary-foreground: oklch(0.2 0.03 265);
-    --secondary: oklch(0.255 0.027 265);
-    --secondary-foreground: oklch(0.95 0.006 85);
-    --muted: oklch(0.235 0.026 265);
-    --muted-foreground: oklch(0.72 0.015 265);
-    --accent: oklch(0.275 0.03 265);
-    --accent-foreground: oklch(0.95 0.006 85);
-    --border: oklch(1 0 0 / 9%);
-    --input: oklch(1 0 0 / 13%);
-    --ring: oklch(0.76 0.115 82);
-    --brass: oklch(0.78 0.115 82);
-    --brass-foreground: oklch(0.22 0.04 80);
-    --success: oklch(0.78 0.14 155);
-    --success-soft: oklch(0.27 0.05 155);
-    --warning: oklch(0.82 0.13 85);
-    --warning-soft: oklch(0.29 0.05 85);
-    --info: oklch(0.78 0.11 250);
-    --info-soft: oklch(0.27 0.05 255);
-    --destructive: oklch(0.72 0.17 25);
-    --destructive-soft: oklch(0.28 0.06 25);
-    --sidebar: oklch(0.125 0.02 265);
-    --sidebar-border: oklch(1 0 0 / 7%);
+    --background: #12171c;
+    --foreground: #f5f6f7;
+    --card: #1d232a;
+    --card-foreground: #f5f6f7;
+    --popover: #232b33;
+    --popover-foreground: #f5f6f7;
+    --primary: #4db1ff;
+    --primary-foreground: #0a1a2f;
+    --secondary: #232b33;
+    --secondary-foreground: #f5f6f7;
+    --muted: #222b35;
+    --muted-foreground: #9fb0c0;
+    --accent: #27313c;
+    --accent-foreground: #f5f6f7;
+    --border: #2e3742;
+    --input: #8396a8;
+    --ring: #9ad3ff;
+    --brass: #4db1ff;
+    --brass-foreground: #0a1a2f;
+    --success: #97dd40;
+    --success-soft: #11331a;
+    --warning: #ffdf72;
+    --warning-soft: #382700;
+    --info: #4db1ff;
+    --info-soft: #00144a;
+    --destructive: #fa6161;
+    --destructive-soft: #350000;
+    --sidebar: #1d232a;
+    --sidebar-foreground: #f5f6f7;
+    --sidebar-primary: #4db1ff;
+    --sidebar-primary-foreground: #0a1a2f;
+    --sidebar-accent: #1d2d3e;
+    --sidebar-accent-foreground: #9ad3ff;
+    --sidebar-border: #2e3742;
+    --sidebar-ring: #9ad3ff;
 }
 
 @layer base {
