@@ -49,3 +49,19 @@ test('status tabs filter the list and the search box clears', async ({ browser }
   await expect(search).toHaveValue('')
   await page.context().close()
 })
+
+test('row density toggles, is remembered after a reload, and toggles back', async ({ browser }) => {
+  const page = await loginAs(browser, 'carol', 'carol-dev')
+  await page.goto('/purchase-orders')
+  const row = page.locator('tbody tr').first()
+  await expect(row).toBeVisible()
+  const comfortable = (await row.boundingBox())!.height
+  await page.getByRole('button', { name: 'Compact rows' }).click()
+  await expect(page.getByRole('button', { name: 'Compact rows' })).toHaveAttribute('aria-pressed', 'true')
+  expect((await row.boundingBox())!.height).toBeLessThan(comfortable)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Compact rows' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Compact rows' }).click()
+  await expect(page.getByRole('button', { name: 'Compact rows' })).toHaveAttribute('aria-pressed', 'false')
+  await page.context().close()
+})

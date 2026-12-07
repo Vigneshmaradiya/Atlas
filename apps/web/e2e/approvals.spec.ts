@@ -6,6 +6,8 @@ async function listed(page: Page, number: string) {
   const next = page.getByRole('button', { name: 'Next', exact: true })
   await expect(page.getByText('Nothing is waiting for you').or(next)).toBeVisible()
   for (;;) {
+    // After a mutation the cached list shows first while the fresh one loads: wait for the fresh rows.
+    await expect(page.locator('[aria-busy=true]')).toHaveCount(0)
     if ((await page.getByRole('link', { name: number }).count()) > 0) return true
     if ((await next.count()) === 0 || !(await next.isEnabled())) return false
     const range = page.getByText(/\d+ to \d+ of \d+/)

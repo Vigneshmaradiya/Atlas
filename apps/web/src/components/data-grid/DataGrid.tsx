@@ -1,5 +1,5 @@
 import { columnVisibilityFeature, createColumnHelper, rowSortingFeature, tableFeatures, useTable, type SortingState, type ColumnVisibilityState } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3, Rows2, Rows3 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/page'
 import { OptionSelect } from '@/components/controls'
@@ -71,6 +71,9 @@ type Props<T> = {
  * empty and error states the same way. Built on TanStack Table; React owns the markup and accessibility.
  */
 export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, tabs, toolbar, title, actions, empty, columnPicker = true }: Props<T>) {
+  // Row density is a per-person habit, shared by every list and remembered between visits.
+  const [dense, setDense] = useState(() => { try { return localStorage.getItem('atlas-density') === 'compact' } catch { return false } })
+  const toggleDense = () => setDense((d) => { try { localStorage.setItem('atlas-density', d ? 'comfortable' : 'compact') } catch { /* private mode: keep it for this visit */ } return !d })
   const [localSort, setLocalSort] = useState<SortState>(null)
   const serverSide = !!onSortChange
   const active = serverSide ? (sort ?? null) : localSort
@@ -116,6 +119,9 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
         <p className="text-sm font-semibold">{title ?? caption}{count !== undefined && <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">({count})</span>}</p>
         <div className="flex items-center gap-2">
           {actions}
+           <Button variant="ghost" size="icon-sm" aria-pressed={dense} aria-label="Compact rows" title={dense ? 'Switch to comfortable rows' : 'Switch to compact rows'} onClick={toggleDense}>
+             {dense ? <Rows3 className="size-4" aria-hidden /> : <Rows2 className="size-4" aria-hidden />}
+           </Button>
           {columnPicker && <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}><Columns3 className="size-4" aria-hidden />Columns</DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -141,7 +147,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
                     const isSorted = active?.id === col.id
                     return (
                       <TableHead key={h.id} aria-sort={isSorted ? (active!.desc ? 'descending' : 'ascending') : col.sortable ? 'none' : undefined}
-                        className={cn('h-10 whitespace-nowrap text-sm font-semibold text-foreground', right.has(col.kind ?? '') && 'text-right')}>
+                        className={cn('h-10 whitespace-nowrap text-sm font-semibold text-foreground first:sticky first:left-0 first:z-20 first:bg-card', right.has(col.kind ?? '') && 'text-right')}>
                         {col.sortable ? (
                           <button type="button" onClick={() => toggleSort(col.id)} className="group/sort inline-flex items-center gap-1 rounded-sm hover:text-primary">
                             {col.header}
@@ -156,11 +162,11 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
             </TableHeader>
             <TableBody>
               {table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} className="h-11">
+                <TableRow key={row.id} className={cn('group/row hover:bg-muted', dense ? 'h-8' : 'h-11')}>
                   {row.getAllCells().filter((c) => visibility[c.column.id] !== false).map((cell) => {
                     const col = byId.get(cell.column.id)!
                     return (
-                      <TableCell key={cell.id} className={cn(right.has(col.kind ?? '') && 'text-right tabular-nums', col.kind === 'mono' && 'tabular-nums', col.kind === 'date' && 'whitespace-nowrap tabular-nums')}>
+                      <TableCell key={cell.id} className={cn('first:sticky first:left-0 first:z-[1] first:bg-card group-hover/row:first:bg-muted', dense && 'py-0', right.has(col.kind ?? '') && 'text-right tabular-nums', col.kind === 'mono' && 'tabular-nums', col.kind === 'date' && 'whitespace-nowrap tabular-nums')}>
                         {col.render ? col.render(row.original) : cellText(col, row.original)}
                       </TableCell>
                     )

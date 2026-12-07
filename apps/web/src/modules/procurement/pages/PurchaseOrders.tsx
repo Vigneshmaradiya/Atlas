@@ -42,7 +42,7 @@ export default function PurchaseOrders() {
   })
   // Counts follow the search text but not the chosen status, so the tabs always show the whole picture.
   const counts = useQuery({
-    queryKey: ['purchase-order-counts', q],
+    queryKey: ['purchase-orders', 'counts', q],
     placeholderData: keepPreviousData,
     queryFn: () => ok(api.GET('/purchase-orders/counts', { params: { query: { q: q || undefined } } })),
   })

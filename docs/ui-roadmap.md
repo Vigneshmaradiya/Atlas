@@ -27,7 +27,7 @@ Visual values come from SAP Horizon (see ADR 0018 and `/design`).
 Each phase is one or two pull requests, checked in light and dark at 1440 and 1280 on the volume data.
 
 1. **Foundations (done)**: Horizon tokens, shell bar, side navigation, list-report panel, message strip, `/design` page, Next.js app.
-2. **List reports at scale**: `FilterBar` with chips, `StatusTabs` with counts (API: counts by status), density toggle, sticky header and first column, skeleton rows, saved views in the URL. Applied to purchase orders, suppliers, products, stock, users.
+2. **List reports at scale** (status tabs with counts, density toggle, sticky first column and skeleton rows are done on Purchase orders; filter chips and the other lists remain): `FilterBar` with chips, `StatusTabs` with counts (API: counts by status), density toggle, sticky header and first column, skeleton rows, saved views in the URL. Applied to purchase orders, suppliers, products, stock, users.
 3. **Object pages**: `ObjectPage` frame (header facts, anchor tabs, sticky Save and Cancel footer). Purchase order first, then supplier and product. Receipts and History tabs.
 4. **Forms and dialogs**: one form grid, inline validation (message under the field plus a summary strip), dialog footer bar, unsaved-changes guard.
 5. **Home as a workbench**: actionable tiles, my to-do list from the inbox, recent items, quick create; no cards that repeat the menu.
