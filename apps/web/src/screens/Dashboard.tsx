@@ -5,10 +5,11 @@ import { Link } from 'react-router'
 import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { useAuth } from '@/auth'
-import { EmptyState, ErrorState, PageHeader, StatusBadge } from '@/components/page'
+import { EmptyState, ErrorState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatMoney } from '@/lib/format'
+import { readRecent } from '@/lib/recent'
 import { cn } from '@/lib/utils'
 import { useMe } from '@/shell/me'
 
@@ -60,10 +61,14 @@ export default function Dashboard() {
   const approved = count('approved')
   const partial = count('partially_received')
   const low = useQuery({ queryKey: ['stock', 'low'], enabled: stock, queryFn: () => ok(api.GET('/stock/low')) })
+  // The to-do list: an approver's own inbox (what they can decide now, with the step), everyone else's all drafts.
   const waiting = useQuery({
-    queryKey: ['home', 'waiting'], enabled: orders,
-    queryFn: () => ok(api.GET('/purchase-orders', { params: { query: { status: 'draft', limit: 6 } } })),
+    queryKey: ['home', 'waiting', approver], enabled: orders,
+    queryFn: async () => approver
+      ? (await ok(api.GET('/approvals/inbox', { params: { query: { limit: 6 } } }))).items.map((o) => ({ ...o, note: o.step_no ? `Step ${o.step_no}${o.step_role ? `, ${o.step_role}` : ''}` : 'Final sign-off' }))
+      : (await ok(api.GET('/purchase-orders', { params: { query: { status: 'draft', limit: 6 } } }))).items.map((o) => ({ ...o, note: 'Draft' })),
   })
+  const recent = readRecent(user?.profile.sub ?? '')
   const moves = useQuery({
     queryKey: ['home', 'moves'], enabled: stock,
     queryFn: () => ok(api.GET('/stock/movements', { params: { query: { limit: 6 } } })),
@@ -89,17 +94,17 @@ export default function Dashboard() {
       <div className="grid gap-6 lg:grid-cols-5">
         {orders && (
           <div className="lg:col-span-3">
-            <Panel title="Waiting for approval" to="/purchase-orders?status=draft" link="View all">
+            <Panel title={approver ? 'Waiting for your decision' : 'Draft orders'} to={approver ? '/approvals' : '/purchase-orders?status=draft'} link="View all">
               {waiting.error ? <ErrorState error={waiting.error} onRetry={() => void waiting.refetch()} className="m-3" /> :
-                waiting.data?.items.length === 0 ? <EmptyState title="Nothing is waiting" hint="Drafts appear here until someone other than their creator approves them." className="m-3 border-0" /> : (
+                waiting.data?.length === 0 ? <EmptyState title="Nothing is waiting" hint="Drafts appear here until someone other than their creator approves them." className="m-3 border-0" /> : (
                   <ul className="divide-y">
-                    {(waiting.data?.items ?? []).map((o) => (
+                    {(waiting.data ?? []).map((o) => (
                       <li key={o.id}>
                         <Link to={`/purchase-orders/${o.id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent/50">
                           <span className="w-24 shrink-0 font-medium tabular-nums">{o.number}</span>
                           <span className="min-w-0 flex-1 truncate text-muted-foreground">{o.supplier_name}</span>
                           <span className="tabular-nums">{formatMoney(o.total, o.currency)}</span>
-                          <StatusBadge status={o.status} />
+                          <span className="hidden w-32 shrink-0 text-right text-xs text-muted-foreground sm:block">{o.note}</span>
                         </Link>
                       </li>
                     ))}
@@ -128,6 +133,21 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+
+      {recent.length > 0 && (
+        <Panel title="Recently opened" to="/purchase-orders" link="All orders">
+          <ul className="divide-y">
+            {recent.map((r) => (
+              <li key={r.to}>
+                <Link to={r.to} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent/50">
+                  <span className="w-20 shrink-0 text-xs text-muted-foreground">{r.kind}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{r.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
     </div>
   )
 }
