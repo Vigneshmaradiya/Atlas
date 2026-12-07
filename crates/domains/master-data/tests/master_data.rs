@@ -137,11 +137,73 @@ async fn tenants_are_isolated_and_cannot_cross_reference(pool: PgPool) {
     )
     .await
     .unwrap();
+    // The list searches, filters by active, counts for the tabs, rejects bad input, and gets one by id.
+    let pp = |q: Option<&str>, active: Option<bool>, limit: Option<i64>| ProductListParams {
+        q: q.map(Into::into),
+        active,
+        limit,
+        ..Default::default()
+    };
+    let all = list_products(&mut tx, &pp(None, None, None)).await.unwrap();
+    assert_eq!(
+        (
+            all.items.len(),
+            all.total,
+            all.active_count,
+            all.inactive_count
+        ),
+        (1, 1, 1, 0)
+    );
+    assert_eq!(
+        list_products(&mut tx, &pp(Some("ONE"), None, None))
+            .await
+            .unwrap()
+            .total,
+        1
+    ); // by name
+    assert_eq!(
+        list_products(&mut tx, &pp(Some("p1"), Some(false), None))
+            .await
+            .unwrap()
+            .total,
+        0
+    );
+    assert_eq!(
+        list_products(&mut tx, &pp(Some("%"), None, None))
+            .await
+            .unwrap()
+            .total,
+        0
+    ); // literal
+    assert!(matches!(
+        list_products(&mut tx, &pp(None, None, Some(201))).await,
+        Err(ApiError::Validation(_))
+    ));
+    let bad = ProductListParams {
+        sort: Some("sku; DROP TABLE products".into()),
+        ..Default::default()
+    };
+    assert!(matches!(
+        list_products(&mut tx, &bad).await,
+        Err(ApiError::Validation(_))
+    ));
+    let pid = all.items[0].id;
+    assert_eq!(get_product(&mut tx, pid).await.unwrap().sku, "P1");
     tx.commit().await.unwrap();
 
     let mut tx = begin_tenant(&pool, b.tenant).await.unwrap();
     assert!(list_units(&mut tx).await.unwrap().is_empty());
-    assert!(list_products(&mut tx).await.unwrap().is_empty());
+    assert_eq!(
+        list_products(&mut tx, &ProductListParams::default())
+            .await
+            .unwrap()
+            .total,
+        0
+    );
+    assert!(matches!(
+        get_product(&mut tx, pid).await,
+        Err(ApiError::NotFound(_))
+    ));
     // B cannot build a product on A's unit: RLS hides it and the composite FK would refuse it anyway.
     let r = create_product(
         &mut tx,

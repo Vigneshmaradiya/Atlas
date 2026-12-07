@@ -150,15 +150,95 @@ macro_rules! product_select {
     };
 }
 
-pub async fn list_products(c: &mut PgConnection) -> Result<Vec<Product>, ApiError> {
-    Ok(
-        sqlx::query_as(concat!(product_select!(), " ORDER BY p.sku"))
-            .fetch_all(c)
-            .await?,
-    )
+/// Filters, sorting and paging for `list_products`. `q` matches sku or name (case-insensitive).
+#[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct ProductListParams {
+    pub q: Option<String>,
+    /// true for active products only, false for inactive only; leave out for both.
+    pub active: Option<bool>,
+    /// 1-200, default 25.
+    pub limit: Option<i64>,
+    /// Default 0.
+    pub offset: Option<i64>,
+    /// sku, name, unit or status. Default: sku.
+    pub sort: Option<String>,
+    /// asc (default) or desc.
+    pub dir: Option<String>,
 }
 
-async fn get_product(c: &mut PgConnection, id: Uuid) -> Result<Product, ApiError> {
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ProductPage {
+    pub items: Vec<Product>,
+    /// Products matching all filters, ignoring paging.
+    pub total: i64,
+    pub limit: i64,
+    pub offset: i64,
+    /// Active and inactive products matching `q` only, for the tabs above the list.
+    pub active_count: i64,
+    pub inactive_count: i64,
+}
+
+pub async fn list_products(
+    c: &mut PgConnection,
+    p: &ProductListParams,
+) -> Result<ProductPage, ApiError> {
+    let limit = p.limit.unwrap_or(25);
+    let offset = p.offset.unwrap_or(0);
+    if !(1..=200).contains(&limit) || offset < 0 {
+        return Err(bad("limit must be 1-200 and offset 0 or more"));
+    }
+    // The ORDER BY comes from this closed list, never from the request text.
+    let direction = match p.dir.as_deref() {
+        None | Some("asc") => "ASC",
+        Some("desc") => "DESC",
+        Some(_) => return Err(bad("dir must be asc or desc")),
+    };
+    let order = match p.sort.as_deref() {
+        None | Some("sku") => format!("p.sku {direction}"),
+        Some("name") => format!("p.name {direction}, p.sku"),
+        Some("unit") => format!("u.code {direction}, p.sku"),
+        Some("status") => format!("p.active {direction}, p.sku"),
+        Some(_) => return Err(bad("unknown sort column")),
+    };
+    let pattern = like_pattern(p.q.as_deref());
+    let (active_count, inactive_count): (i64, i64) = sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE active), count(*) FILTER (WHERE NOT active) FROM products
+         WHERE ($1::text IS NULL OR sku ILIKE $1 OR name ILIKE $1)",
+    )
+    .bind(&pattern)
+    .fetch_one(&mut *c)
+    .await?;
+    let total = match p.active {
+        None => active_count + inactive_count,
+        Some(true) => active_count,
+        Some(false) => inactive_count,
+    };
+    // `order` is built only from the closed list above, so the formatted SQL carries no request text.
+    let sql = format!(
+        "{} WHERE ($1::text IS NULL OR p.sku ILIKE $1 OR p.name ILIKE $1)
+           AND ($2::bool IS NULL OR p.active = $2)
+         ORDER BY {order} LIMIT $3 OFFSET $4",
+        product_select!()
+    );
+    let items = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(&pattern)
+        .bind(p.active)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(&mut *c)
+        .await?;
+    Ok(ProductPage {
+        items,
+        total,
+        limit,
+        offset,
+        active_count,
+        inactive_count,
+    })
+}
+
+pub async fn get_product(c: &mut PgConnection, id: Uuid) -> Result<Product, ApiError> {
     sqlx::query_as(concat!(product_select!(), " WHERE p.id = $1"))
         .bind(id)
         .fetch_optional(c)
@@ -295,6 +375,18 @@ macro_rules! supplier_select {
     };
 }
 
+/// `%q%` for an ILIKE search, with LIKE wildcards escaped so a search for "50%" finds "50%", not everything.
+fn like_pattern(q: Option<&str>) -> Option<String> {
+    q.map(str::trim).filter(|q| !q.is_empty()).map(|q| {
+        format!(
+            "%{}%",
+            q.replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_")
+        )
+    })
+}
+
 /// Filters, sorting and paging for `list_suppliers`. `q` matches code, name or email (case-insensitive).
 #[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -345,19 +437,7 @@ pub async fn list_suppliers(
         Some("status") => format!("active {direction}, code"),
         Some(_) => return Err(bad("unknown sort column")),
     };
-    // Escape LIKE wildcards so a search for "50%" finds "50%", not everything.
-    let pattern =
-        p.q.as_deref()
-            .map(str::trim)
-            .filter(|q| !q.is_empty())
-            .map(|q| {
-                format!(
-                    "%{}%",
-                    q.replace('\\', "\\\\")
-                        .replace('%', "\\%")
-                        .replace('_', "\\_")
-                )
-            });
+    let pattern = like_pattern(p.q.as_deref());
     let (active_count, inactive_count): (i64, i64) = sqlx::query_as(
         "SELECT count(*) FILTER (WHERE active), count(*) FILTER (WHERE NOT active) FROM suppliers
          WHERE ($1::text IS NULL OR code ILIKE $1 OR name ILIKE $1 OR email ILIKE $1)",

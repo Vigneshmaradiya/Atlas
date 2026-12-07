@@ -6,8 +6,8 @@ use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use atlas_master_data::{
-    NewProduct, NewSupplier, NewUnit, NewUnitConversion, Product, ProductPatch, Supplier,
-    SupplierListParams, SupplierPage, SupplierPatch, Unit, UnitConversion,
+    NewProduct, NewSupplier, NewUnit, NewUnitConversion, Product, ProductListParams, ProductPage,
+    ProductPatch, Supplier, SupplierListParams, SupplierPage, SupplierPatch, Unit, UnitConversion,
 };
 use axum::{extract::State, http::StatusCode, Extension, Json};
 use uuid::Uuid;
@@ -50,16 +50,33 @@ pub async fn create_unit(
     Ok((StatusCode::CREATED, Json(unit)))
 }
 
-/// Products of the caller's tenant. Needs `product.read`.
-#[utoipa::path(get, path = "/products", security(("bearer" = [])), responses(
-    (status = 200, body = Vec<Product>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+/// Products of the caller's tenant: search (`q`), `active` filter, sorting and paging. Needs `product.read`.
+#[utoipa::path(get, path = "/products", security(("bearer" = [])), params(ProductListParams), responses(
+    (status = 200, body = ProductPage), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn list_products(
     State(s): State<AppState>,
     user: AuthUser,
-) -> Result<Json<Vec<Product>>, ApiError> {
+    ApiQuery(params): ApiQuery<ProductListParams>,
+) -> Result<Json<ProductPage>, ApiError> {
     user.require("product.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
-    Ok(Json(atlas_master_data::list_products(&mut tx).await?))
+    Ok(Json(
+        atlas_master_data::list_products(&mut tx, &params).await?,
+    ))
+}
+
+/// One product. Needs `product.read`.
+#[utoipa::path(get, path = "/products/{id}", operation_id = "get_product", security(("bearer" = [])),
+    params(("id" = Uuid, Path, description = "Product id")),
+    responses((status = 200, body = Product), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody)))]
+pub async fn get_product(
+    State(s): State<AppState>,
+    user: AuthUser,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<Product>, ApiError> {
+    user.require("product.read", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(atlas_master_data::get_product(&mut tx, id).await?))
 }
 
 /// Creates a product. Needs `product.write`.

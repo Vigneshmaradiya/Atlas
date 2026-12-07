@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '@/api/client'
+import { allPages } from '@/api/all-pages'
 import { ok } from '@/api/call'
 import type { components } from '@/api/schema'
 import { OptionSelect } from '@/components/controls'
@@ -32,22 +33,16 @@ export default function PurchaseOrderForm() {
   const { id } = useParams()
   const navigate = useNavigate()
   const qc = useQueryClient()
-  // Every active supplier for the dropdown, 200 a page (the server's maximum), up to 1,000.
-  // shortcut: a plain dropdown; switch to a type-ahead search when a tenant has more suppliers than that.
   const suppliers = useQuery({
     queryKey: ['suppliers', 'options'],
-    queryFn: async () => {
-      const items: components['schemas']['Supplier'][] = []
-      for (let offset = 0; offset < 1000; offset += 200) {
-        const page = await ok(api.GET('/suppliers', { params: { query: { active: true, limit: 200, offset, sort: 'name' } } }))
-        items.push(...page.items)
-        if (items.length >= page.total) break
-      }
-      return items
-    },
+    queryFn: () => allPages((offset) => ok(api.GET('/suppliers', { params: { query: { active: true, limit: 200, offset, sort: 'name' } } }))),
   })
   const warehouses = useList('warehouses', () => api.GET('/warehouses'))
-  const products = useList('products', () => api.GET('/products'))
+  // Inactive products too: a draft may still use one that was deactivated after it was written.
+  const products = useQuery({
+    queryKey: ['products', 'options'],
+    queryFn: () => allPages((offset) => ok(api.GET('/products', { params: { query: { limit: 200, offset, sort: 'name' } } }))),
+  })
   const conversions = useList('unit-conversions', () => api.GET('/unit-conversions'))
 
   const [supplierId, setSupplierId] = useState('')

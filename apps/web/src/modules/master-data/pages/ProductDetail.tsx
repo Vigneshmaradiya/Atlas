@@ -18,16 +18,16 @@ export default function ProductDetail() {
   const qc = useQueryClient()
   const { can } = useMe()
   const canWrite = can('product.write')
-  const products = useQuery({ queryKey: ['products'], queryFn: () => ok(api.GET('/products')) })
+  const products = useQuery({ queryKey: ['product', id], queryFn: () => ok(api.GET('/products/{id}', { params: { path: { id: id! } } })) })
   const defs = useCustomFields('product')
-  const p = products.data?.find((x) => x.id === id)
+  const p = products.data
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
   const [ext, setExt] = useState<CustomValues>({})
 
   const save = useMutation({
     mutationFn: () => done(api.PATCH('/products/{id}', { params: { path: { id: id! } }, body: { name, extensions: extensionsBody(defs.data, ext, p?.extensions) } })),
-    onSuccess: () => { toast.success(`${name} saved`); setEditing(false); return qc.invalidateQueries({ queryKey: ['products'] }) },
+    onSuccess: () => { toast.success(`${name} saved`); setEditing(false); return Promise.all([qc.invalidateQueries({ queryKey: ['products'] }), qc.invalidateQueries({ queryKey: ['product', id] })]) },
   })
   const open = () => { if (!p) return; save.reset(); setName(p.name); setExt(valuesFrom(defs.data, p.extensions)); setEditing(true) }
 

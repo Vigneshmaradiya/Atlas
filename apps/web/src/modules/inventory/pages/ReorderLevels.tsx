@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
+import { allPages } from '@/api/all-pages'
 import { ok, done } from '@/api/call'
 import type { components } from '@/api/schema'
 import { OptionSelect } from '@/components/controls'
@@ -30,7 +31,7 @@ export default function ReorderLevels() {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ product: '', warehouse: '', level: '' })
   const low = useQuery({ queryKey: ['stock', 'low'], queryFn: () => ok(api.GET('/stock/low')) })
-  const products = useQuery({ queryKey: ['products'], queryFn: () => ok(api.GET('/products')), enabled: canWrite })
+  const products = useQuery({ queryKey: ['products', 'options'], queryFn: () => allPages((offset) => ok(api.GET('/products', { params: { query: { active: true, limit: 200, offset, sort: 'name' } } }))), enabled: canWrite })
   const warehouses = useQuery({ queryKey: ['warehouses'], queryFn: () => ok(api.GET('/warehouses')), enabled: canWrite })
   const productOptions = (products.data ?? []).map((p) => ({ value: p.id, label: `${p.name} (${p.sku})` }))
   const warehouseOptions = (warehouses.data ?? []).map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))

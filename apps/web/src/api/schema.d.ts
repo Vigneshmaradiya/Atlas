@@ -215,7 +215,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Products of the caller's tenant. Needs `product.read`. */
+        /** Products of the caller's tenant: search (`q`), `active` filter, sorting and paging. Needs `product.read`. */
         get: operations["list_products"];
         put?: never;
         /** Creates a product. Needs `product.write`. */
@@ -233,7 +233,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** One product. Needs `product.read`. */
+        get: operations["get_product"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1063,6 +1064,25 @@ export interface components {
             unit_code: string;
             /** Format: uuid */
             unit_id: string;
+        };
+        ProductPage: {
+            /**
+             * Format: int64
+             * @description Active and inactive products matching `q` only, for the tabs above the list.
+             */
+            active_count: number;
+            /** Format: int64 */
+            inactive_count: number;
+            items: components["schemas"]["Product"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /**
+             * Format: int64
+             * @description Products matching all filters, ignoring paging.
+             */
+            total: number;
         };
         ProductPatch: {
             active?: boolean | null;
@@ -1982,7 +2002,19 @@ export interface operations {
     };
     list_products: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                /** @description true for active products only, false for inactive only; leave out for both. */
+                active?: boolean;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+                /** @description sku, name, unit or status. Default: sku. */
+                sort?: string;
+                /** @description asc (default) or desc. */
+                dir?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1994,7 +2026,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Product"][];
+                    "application/json": components["schemas"]["ProductPage"];
                 };
             };
             401: {
@@ -2006,6 +2038,14 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2061,6 +2101,52 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_product: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

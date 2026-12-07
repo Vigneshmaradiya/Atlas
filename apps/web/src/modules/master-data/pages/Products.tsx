@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -8,7 +8,8 @@ import type { components } from '@/api/schema'
 import { OptionSelect, SearchField } from '@/components/controls'
 import { CustomFieldInputs, customColumns, extensionsBody, useCustomFields, type CustomValues } from '@/components/custom-fields'
 import { DataGrid } from '@/components/data-grid/DataGrid'
-import type { GridColumn } from '@/components/data-grid/types'
+import type { GridColumn, SortState } from '@/components/data-grid/types'
+import { StatusTabs } from '@/components/status-tabs'
 import { Field, FormDialog } from '@/components/form'
 import { ActiveBadge, EmptyState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
@@ -28,7 +29,21 @@ export default function Products() {
   const defs = useCustomFields('product')
 
   const units = useQuery({ queryKey: ['units'], queryFn: () => ok(api.GET('/units')) })
-  const products = useQuery({ queryKey: ['products'], queryFn: () => ok(api.GET('/products')) })
+  const [tab, setTab] = useState('') // '', 'active' or 'inactive'
+  const [offset, setOffset] = useState(0)
+  const [limit, setLimit] = useState(25)
+  const [sort, setSort] = useState<SortState>(null)
+  const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setOffset(0) }
+  const products = useQuery({
+    queryKey: ['products', q, tab, offset, limit, sort],
+    placeholderData: keepPreviousData,
+    queryFn: () => ok(api.GET('/products', {
+      params: { query: { q: q || undefined, active: tab === '' ? undefined : tab === 'active', limit, offset, sort: sort?.id, dir: sort ? (sort.desc ? 'desc' : 'asc') : undefined } },
+    })),
+  })
+  const counts = products.data
+  const tabs = [{ value: '', label: 'All', count: (counts?.active_count ?? 0) + (counts?.inactive_count ?? 0) },
+    { value: 'active', label: 'Active', count: counts?.active_count ?? 0 }, { value: 'inactive', label: 'Inactive', count: counts?.inactive_count ?? 0 }]
   const refresh = () => qc.invalidateQueries({ queryKey: ['products'] })
   const unitOptions = (units.data ?? []).map((u) => ({ value: u.id, label: u.code }))
   const create = useMutation({
@@ -50,15 +65,16 @@ export default function Products() {
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (p: Product) => (
       <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(p)}>{p.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Product>] : []),
   ], [canWrite, toggle, defs.data])
-  const shown = products.data?.filter((p) => `${p.sku} ${p.name}`.toLowerCase().includes(q.trim().toLowerCase()))
 
   return (
     <div className="space-y-6">
       <PageHeader title="Products" description="Items you buy and stock. Each product is counted in one unit; orders can use other units that convert to it."
         actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add product</Button>} />
-      <DataGrid caption="Products" columns={columns} rows={shown} getRowId={(p) => p.id} loading={products.isFetching} error={products.error} onRetry={() => products.refetch()}
-        empty={<EmptyState title="No products yet" hint={canWrite ? 'Add a product to order and stock it.' : undefined} />}
-        toolbar={<SearchField label="Search products" placeholder="Search SKU or name" value={q} onSearch={setQ} />} />
+      <DataGrid caption="Products" columns={columns} rows={products.data?.items} getRowId={(p) => p.id} loading={products.isFetching} error={products.error} onRetry={() => products.refetch()}
+        sort={sort} onSortChange={reset(setSort)} page={products.data && { offset, limit, total: products.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
+        tabs={products.data && <StatusTabs label="Product status" tabs={tabs} value={tab} onChange={reset(setTab)} />}
+        empty={<EmptyState title={q || tab ? 'No products match' : 'No products yet'} hint={q || tab ? 'Try a different search or tab.' : canWrite ? 'Add a product to order and stock it.' : undefined} />}
+        toolbar={<SearchField label="Search products" placeholder="Search SKU or name" value={q} onSearch={reset(setQ)} />} />
       <FormDialog title="Add product" open={open} onOpenChange={setOpen} onSubmit={() => create.mutate()} pending={create.isPending} error={create.error} submitLabel="Add product" disabled={!unitOptions.length}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="SKU" htmlFor="p-sku" hint="Your own item code"><Input id="p-sku" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} maxLength={40} required /></Field>

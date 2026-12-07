@@ -72,7 +72,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         master_data::list_suppliers, master_data::get_supplier, master_data::create_supplier, master_data::update_supplier,
         master_data::list_units, master_data::create_unit,
         master_data::list_unit_conversions, master_data::create_unit_conversion,
-        master_data::list_products, master_data::create_product, master_data::update_product
+        master_data::list_products, master_data::get_product, master_data::create_product, master_data::update_product
     ),
     components(schemas(
         system::Me, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::RoleRow, atlas_administration::NewUser,
@@ -90,7 +90,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_master_data::UnitConversion, atlas_master_data::NewUnitConversion, atlas_procurement::Header, atlas_procurement::Line,
         atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
-        atlas_master_data::Unit, atlas_master_data::NewUnit, atlas_master_data::Product,
+        atlas_master_data::Unit, atlas_master_data::NewUnit, atlas_master_data::Product, atlas_master_data::ProductPage,
         atlas_master_data::NewProduct, atlas_master_data::ProductPatch
     )),
     modifiers(&BearerAuth)
@@ -200,7 +200,10 @@ fn app(state: AppState) -> Router {
                 "/products",
                 get(master_data::list_products).post(master_data::create_product),
             )
-            .route("/products/{id}", patch(master_data::update_product))
+            .route(
+                "/products/{id}",
+                get(master_data::get_product).patch(master_data::update_product),
+            )
             .with_state(state)
             .fallback(system::not_found),
     )
