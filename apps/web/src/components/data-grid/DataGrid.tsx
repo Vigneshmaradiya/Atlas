@@ -1,6 +1,6 @@
 import { columnVisibilityFeature, createColumnHelper, rowSortingFeature, tableFeatures, useTable, type SortingState, type ColumnVisibilityState } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3, Rows2, Rows3 } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/page'
 import { OptionSelect } from '@/components/controls'
 import { Button } from '@/components/ui/button'
@@ -101,6 +101,32 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
   })
 
   const byId = new Map(columns.map((c) => [c.id, c]))
+
+  // Keyboard for list pages (not for small tables inside a record): `/` jumps to the search box, `j` and `k` move a row
+  // highlight, Enter opens the highlighted row's link. Ignored while typing, in a dialog or in a menu.
+  const keyboard = columnPicker !== false
+  const rowCount = table.getRowModel().rows.length
+  const [cursor, setCursor] = useState(-1)
+  const [seenData, setSeenData] = useState(data)
+  if (data !== seenData) { setSeenData(data); setCursor(-1) } // a new page, sort or search starts without a highlight
+  useEffect(() => {
+    if (!keyboard) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable], [role=dialog], [role=alertdialog], [role=menu], [role=combobox]')) return
+      if (e.key === '/') {
+        const search = document.querySelector<HTMLInputElement>('main input[aria-label^="Search"]')
+        if (search) { e.preventDefault(); search.focus() }
+      } else if (e.key === 'j' || e.key === 'k') {
+        e.preventDefault()
+        setCursor((c) => Math.max(0, Math.min(rowCount - 1, c + (e.key === 'j' ? 1 : -1))))
+      } else if (e.key === 'Enter' && (e.target as HTMLElement).closest('button, a') === null) { // a focused link or button handles Enter itself
+        document.querySelector<HTMLAnchorElement>('tr[data-cursor="true"] a')?.click()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [keyboard, rowCount])
+  useEffect(() => { document.querySelector('tr[data-cursor="true"]')?.scrollIntoView({ block: 'nearest' }) }, [cursor])
   const toggleSort = (id: string) => {
     const next: SortState = active?.id !== id ? { id, desc: false } : active.desc ? null : { id, desc: true }
     if (serverSide) onSortChange?.(next); else setLocalSort(next)
@@ -161,12 +187,12 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
               ))}
             </TableHeader>
             <TableBody>
-              {table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} className={cn('group/row hover:bg-muted', dense ? 'h-8' : 'h-11')}>
+              {table.getRowModel().rows.map((row, i) => (
+                <TableRow key={row.id} data-cursor={keyboard && i === cursor} className={cn('group/row hover:bg-muted data-[cursor=true]:bg-muted data-[cursor=true]:shadow-[inset_3px_0_0_var(--primary)]', dense ? 'h-8' : 'h-11')}>
                   {row.getAllCells().filter((c) => visibility[c.column.id] !== false).map((cell) => {
                     const col = byId.get(cell.column.id)!
                     return (
-                      <TableCell key={cell.id} className={cn('first:sticky first:left-0 first:z-[1] first:bg-card group-hover/row:first:bg-muted', dense && 'py-0', right.has(col.kind ?? '') && 'text-right tabular-nums', col.kind === 'mono' && 'tabular-nums', col.kind === 'date' && 'whitespace-nowrap tabular-nums')}>
+                      <TableCell key={cell.id} className={cn('first:sticky first:left-0 first:z-[1] first:bg-card group-hover/row:first:bg-muted group-data-[cursor=true]/row:first:bg-muted', dense && 'py-0', right.has(col.kind ?? '') && 'text-right tabular-nums', col.kind === 'mono' && 'tabular-nums', col.kind === 'date' && 'whitespace-nowrap tabular-nums')}>
                         {col.render ? col.render(row.original) : cellText(col, row.original)}
                       </TableCell>
                     )

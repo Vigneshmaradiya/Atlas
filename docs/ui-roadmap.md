@@ -28,11 +28,11 @@ Each phase is one or two pull requests, checked in light and dark at 1440 and 12
 
 1. **Foundations (done)**: Horizon tokens, shell bar, side navigation, list-report panel, message strip, `/design` page, Next.js app.
 2. **List reports at scale** (status tabs with counts, density toggle, sticky first column and skeleton rows are done on Purchase orders; filter chips and the other lists remain): `FilterBar` with chips, `StatusTabs` with counts (API: counts by status), density toggle, sticky header and first column, skeleton rows, saved views in the URL. Applied to purchase orders, suppliers, products, stock, users.
-3. **Object pages**: `ObjectPage` frame (header facts, anchor tabs, sticky Save and Cancel footer). Purchase order first, then supplier and product. Receipts and History tabs.
-4. **Forms and dialogs**: one form grid, inline validation (message under the field plus a summary strip), dialog footer bar, unsaved-changes guard.
-5. **Home as a workbench**: actionable tiles, my to-do list from the inbox, recent items, quick create; no cards that repeat the menu.
-6. **Power features**: bulk select and actions, group by, keyboard row navigation, export of the current view.
-7. **Resume the product backlog**: send back with a reason (branch `feat/approvals-send-back`), then custom fields on purchase orders, then signed webhooks. Sales and Finance only after a domain-review ADR.
+3. **Object pages (done for purchase orders)**: the order page has the header facts, a sticky anchor bar (Overview, Items, Approvals, Receiving) that collapses to the order number and status, and a sticky Save and Cancel bar on the form. Supplier and product pages are short and keep their plain layout. A History tab waits for an audit-trail endpoint per record.
+4. **Forms and dialogs** (unsaved-changes guard done): form dialogs ask before discarding typed changes and the order form warns before the tab closes. Still to do: one summary strip listing every field error, and guarding in-app navigation, which needs a data router.
+5. **Home as a workbench** (first step done): an approver's own decisions with the step each is on, recently opened records (kept in the browser per user), actionable figures. Still to do: a sent-back list for creators (needs a filter on the order list), pinned saved views.
+6. **Power features** (keyboard done for lists): `/` focuses search, `j` and `k` move a row highlight, Enter opens the row. Still to do: bulk select and actions, group by, export of the current view.
+7. **Resume the product backlog**: send back with a reason is done (ADR 0017 amendment, migration 0022). Next: custom fields on purchase orders, then signed webhooks. Sales and Finance only after a domain-review ADR.
 
 ## Open questions
 
