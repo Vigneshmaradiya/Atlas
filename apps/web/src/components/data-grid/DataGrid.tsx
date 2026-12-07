@@ -119,7 +119,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
         <p className="text-sm font-semibold">{title ?? caption}{count !== undefined && <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">({count})</span>}</p>
         <div className="flex items-center gap-2">
           {actions}
-           <Button variant="ghost" size="icon-sm" aria-pressed={dense} aria-label="Compact rows" title={dense ? 'Switch to comfortable rows' : 'Switch to compact rows'} onClick={toggleDense}>
+           <Button variant="ghost" size="icon-sm" className="size-8" aria-pressed={dense} aria-label="Compact rows" title={dense ? 'Switch to comfortable rows' : 'Switch to compact rows'} onClick={toggleDense}>
              {dense ? <Rows3 className="size-4" aria-hidden /> : <Rows2 className="size-4" aria-hidden />}
            </Button>
           {columnPicker && <DropdownMenu>

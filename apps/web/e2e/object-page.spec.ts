@@ -18,5 +18,9 @@ test('an order page has an anchor bar that jumps to a section and shows where yo
   await bar.getByRole('link', { name: 'Items' }).click()
   await expect(bar.getByRole('link', { name: 'Items' })).toHaveAttribute('aria-current', 'location')
   await expect(page.getByRole('heading', { name: 'Items', level: 2 })).toBeInViewport()
+
+  // Once the header has scrolled away, the bar carries the order number so you still know where you are.
+  const number = (await page.getByRole('heading', { level: 1 }).innerText()).match(/PO-\d+/)![0]
+  await expect(bar).toContainText(number)
   await page.context().close()
 })

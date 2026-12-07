@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { type FieldDef } from '@/components/custom-fields'
 import { cn } from '@/lib/utils'
 
@@ -43,14 +43,24 @@ export function RecordHeader({ title, meta, actions, facts }: {
  * you are in. Sections stay on the page, so nothing is hidden and printing or searching still finds everything. Each target
  * needs the matching `id` and `scroll-mt-14` so the sticky bar does not cover its heading.
  */
-export function AnchorBar({ items }: { items: { id: string; label: string }[] }) {
+export function AnchorBar({ items, title }: { items: { id: string; label: string }[]; /** Shown at the left once the page header has scrolled away, so you still know which record this is. */ title?: ReactNode }) {
   const [active, setActive] = useState(items[0]?.id)
+  const [collapsed, setCollapsed] = useState(false)
+  const clicked = useRef(0) // until when the scroll watcher stays quiet, so a click on a section of a short page keeps its highlight
+  useEffect(() => {
+    const h1 = document.querySelector('main h1')
+    if (!h1) return
+    const io = new IntersectionObserver(([e]) => setCollapsed(!e.isIntersecting && e.boundingClientRect.top < 0), { root: document.getElementById('main') })
+    io.observe(h1)
+    return () => io.disconnect()
+  }, [])
   const key = items.map((i) => i.id).join(',') // the links, not the array: it is rebuilt on every render of the page
   useEffect(() => {
     const root = document.getElementById('main')
     const seen = new Map<string, boolean>()
     const io = new IntersectionObserver((entries) => {
       entries.forEach((e) => seen.set(e.target.id, e.isIntersecting))
+      if (Date.now() < clicked.current) return
       const first = items.find((i) => seen.get(i.id))
       if (first) setActive(first.id)
     }, { root, rootMargin: '-56px 0px -55% 0px' }) // the band just under the sticky bar
@@ -59,9 +69,12 @@ export function AnchorBar({ items }: { items: { id: string; label: string }[] })
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <nav aria-label="Sections" className="sticky top-0 z-10 -mx-4 flex gap-5 overflow-x-auto border-b bg-background px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      {title && (
+        <span aria-hidden className={cn('flex h-11 shrink-0 items-center gap-2 border-r pr-5 text-sm font-semibold transition-opacity', collapsed ? 'opacity-100' : 'hidden')}>{title}</span>
+      )}
       {items.map((i) => (
         <a key={i.id} href={`#${i.id}`} aria-current={active === i.id ? 'location' : undefined}
-          onClick={(e) => { e.preventDefault(); setActive(i.id); document.getElementById(i.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+          onClick={(e) => { e.preventDefault(); clicked.current = Date.now() + 1000; setActive(i.id); document.getElementById(i.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
           className={cn('-mb-px flex h-11 shrink-0 items-center border-b-2 border-transparent text-sm whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring',
             active === i.id && 'border-primary font-semibold text-foreground')}>
           {i.label}

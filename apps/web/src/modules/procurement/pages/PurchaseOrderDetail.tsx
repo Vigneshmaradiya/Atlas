@@ -144,7 +144,7 @@ export default function PurchaseOrderDetail() {
       {o.status === 'draft' && why && !sentBack && <p className="text-sm text-muted-foreground">{why}</p>}
       {act.error && <p role="alert" className="text-sm text-destructive">{act.error.message}</p>}
 
-      <AnchorBar items={sections} />
+      <AnchorBar items={sections} title={<>{o.number} <StatusBadge status={o.status} /></>} />
 
       <div id="overview" className="scroll-mt-14 space-y-6">
       <Stepper status={o.status} />
