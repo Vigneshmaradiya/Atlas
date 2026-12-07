@@ -8,6 +8,12 @@ export function readRecent(sub: string): RecentItem[] {
   try { return JSON.parse(localStorage.getItem(key(sub)) ?? '[]') as RecentItem[] } catch { return [] }
 }
 
+/** Forgets an item, once its record turns out not to exist any more. */
+export function dropRecent(sub: string, to: string) {
+  const left = readRecent(sub).filter((r) => r.to !== to)
+  try { localStorage.setItem(key(sub), JSON.stringify(left)) } catch { /* blocked: the stale item stays */ }
+}
+
 /** Puts the item first, drops an older copy of it, keeps the newest six. */
 export function pushRecent(sub: string, item: RecentItem) {
   const next = [item, ...readRecent(sub).filter((r) => r.to !== item.to)].slice(0, MAX)

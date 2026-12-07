@@ -9,6 +9,7 @@ mod organisation;
 mod procurement;
 mod system;
 mod users;
+mod webhooks;
 
 use atlas_identity::{Provisioner, Verifier};
 use auth::{AppState, RequestId};
@@ -66,6 +67,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         system::health, system::me,
         modules::list, modules::set,
         custom_fields::list, custom_fields::create, custom_fields::update,
+        webhooks::events, webhooks::list, webhooks::create, webhooks::update, webhooks::deliveries, webhooks::retry,
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
         organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
@@ -88,6 +90,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_inventory::LowStock, atlas_inventory::ReorderLevel, atlas_inventory::SetReorderLevel,
         atlas_procurement::Summary, atlas_procurement::SummaryPage, atlas_procurement::StatusCount,
         atlas_master_data::UnitConversion, atlas_master_data::NewUnitConversion, atlas_procurement::Header, atlas_procurement::Line,
+        atlas_webhooks::Endpoint, atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
         atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
         atlas_master_data::Unit, atlas_master_data::NewUnit, atlas_master_data::Product, atlas_master_data::ProductPage,
@@ -134,6 +137,17 @@ fn app(state: AppState) -> Router {
                 get(custom_fields::list).post(custom_fields::create),
             )
             .route("/custom-fields/{id}", patch(custom_fields::update))
+            .route("/webhook-events", get(webhooks::events))
+            .route(
+                "/webhook-endpoints",
+                get(webhooks::list).post(webhooks::create),
+            )
+            .route("/webhook-endpoints/{id}", patch(webhooks::update))
+            .route(
+                "/webhook-endpoints/{id}/deliveries",
+                get(webhooks::deliveries),
+            )
+            .route("/webhook-deliveries/{id}/retry", post(webhooks::retry))
             .route("/modules", get(modules::list))
             .route("/modules/{id}", put(modules::set))
             .route("/users/{id}/roles", put(users::set_roles))

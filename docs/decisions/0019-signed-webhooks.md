@@ -1,6 +1,6 @@
 # 0019: Signed webhooks
 
-Status: accepted. First outward-facing integration surface, so it is decided before it is built. Backend built (migration 0024, `atlas-webhooks`, worker send loop); API and screen follow.
+Status: accepted. First outward-facing integration surface, so it is decided before it is built. Built: migration 0024, `atlas-webhooks`, worker send loop, API (`/webhook-endpoints`, `/webhook-events`, deliveries and retry) and the Administration > Webhooks screen.
 
 ## Context
 
