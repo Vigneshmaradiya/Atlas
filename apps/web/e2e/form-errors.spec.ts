@@ -16,3 +16,23 @@ test('an empty required field is explained under the field, and typing clears it
   await expect(page.locator('#s-code-error')).toHaveCount(0)
   await page.context().close()
 })
+
+test('closing a form dialog with typed changes asks first; an untouched one closes at once', async ({ browser }) => {
+  const page = await loginAs(browser, 'alice', 'alice-dev')
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Suppliers' }).click()
+  await page.getByRole('button', { name: 'Add supplier' }).click()
+  await page.getByRole('button', { name: 'Cancel' }).click() // nothing typed
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Add supplier' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Half written')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('alertdialog')).toContainText('Discard your changes?')
+  await page.getByRole('button', { name: 'Keep editing' }).click()
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Half written') // still there
+
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Discard' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.context().close()
+})

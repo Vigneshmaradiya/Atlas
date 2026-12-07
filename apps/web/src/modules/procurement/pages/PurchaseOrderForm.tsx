@@ -51,6 +51,14 @@ export default function PurchaseOrderForm() {
   const [expected, setExpected] = useState('')
   const [notes, setNotes] = useState('')
   const [rows, setRows] = useState<Row[]>([blankRow])
+  // Set by anything the person changes (not by loading an existing draft); while set, closing or reloading the tab warns first.
+  const [touched, setTouched] = useState(false)
+  useEffect(() => {
+    if (!touched) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [touched])
 
   const existing = useQuery({
     queryKey: ['purchase-order', id],
@@ -97,6 +105,7 @@ export default function PurchaseOrderForm() {
       return res.data
     },
     onSuccess: async (po) => {
+      setTouched(false)
       await qc.invalidateQueries({ queryKey: ['purchase-orders'] })
       await qc.invalidateQueries({ queryKey: ['purchase-order', po.id] })
       navigate(`/purchase-orders/${po.id}`)
@@ -111,7 +120,7 @@ export default function PurchaseOrderForm() {
     const others = (conversions.data ?? []).filter((c) => c.to_unit_id === p.unit_id).map((c) => ({ id: c.from_unit_id, code: c.from_code }))
     return [...own, ...others]
   }
-  const setRow = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  const setRow = (i: number, patch: Partial<Row>) => { setTouched(true); setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r))) }
   const submit = (e: FormEvent) => {
     e.preventDefault()
     save.mutate()
@@ -122,7 +131,7 @@ export default function PurchaseOrderForm() {
   const productOptions = activeProducts.map((p) => ({ value: p.id, label: `${p.name} (${p.sku}, ${p.unit_code})` }))
 
   return (
-    <form onSubmit={submit} className="space-y-6 pb-24">
+    <form onSubmit={submit} onInput={() => setTouched(true)} className="space-y-6 pb-24">
       <PageHeader title={id ? 'Edit draft purchase order' : 'New purchase order'}
         description="Orders start as drafts. Someone other than you approves them before goods can be received." />
       {existing.error && <ErrorState error={existing.error} onRetry={() => existing.refetch()} />}
@@ -156,7 +165,7 @@ export default function PurchaseOrderForm() {
       <section aria-labelledby="po-items" className="space-y-3 rounded-xl border bg-card p-4">
         <div className="flex items-center justify-between gap-3">
           <h2 id="po-items" className="text-base font-semibold">Items</h2>
-          <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, blankRow])}><Plus className="size-4" aria-hidden />Add line</Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => { setTouched(true); setRows((rs) => [...rs, blankRow]) }}><Plus className="size-4" aria-hidden />Add line</Button>
         </div>
         <div className="hidden grid-cols-[2rem_minmax(0,1fr)_6rem_7rem_8rem_5.5rem_2.25rem] gap-3 px-1 text-xs text-muted-foreground lg:grid" aria-hidden>
           <span>#</span><span>Product</span><span>Unit</span><span>Quantity</span><span>Unit price</span><span>Tax %</span><span />
@@ -171,7 +180,7 @@ export default function PurchaseOrderForm() {
             <Input aria-label={`Quantity ${i + 1}`} placeholder="Quantity" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={r.quantity} onChange={(e) => setRow(i, { quantity: e.target.value })} />
             <Input aria-label={`Unit price ${i + 1}`} placeholder="Unit price" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={r.unit_price} onChange={(e) => setRow(i, { unit_price: e.target.value })} />
             <Input aria-label={`Tax % ${i + 1}`} placeholder="Tax %" inputMode="decimal" pattern="[0-9]{1,3}(\.[0-9]{1,2})?" value={r.tax_rate} onChange={(e) => setRow(i, { tax_rate: e.target.value })} />
-            <Button type="button" variant="ghost" size="icon" aria-label={`Remove line ${i + 1}`} disabled={rows.length === 1} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><Trash2 className="size-4" aria-hidden /></Button>
+            <Button type="button" variant="ghost" size="icon" aria-label={`Remove line ${i + 1}`} disabled={rows.length === 1} onClick={() => { setTouched(true); setRows((rs) => rs.filter((_, j) => j !== i)) }}><Trash2 className="size-4" aria-hidden /></Button>
           </div>
         ))}
         <p className="text-xs text-muted-foreground">Prices and tax are calculated exactly by the server when you save.</p>

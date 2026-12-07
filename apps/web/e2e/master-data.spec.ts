@@ -21,6 +21,7 @@ test('an administrator adds a supplier in the dialog, finds it by search and dea
   await page.getByRole('dialog').getByRole('button', { name: 'Add supplier' }).click()
   await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Discard' }).click() // typed text: the dialog asks before throwing it away
   await expect(page.getByRole('dialog')).toBeHidden()
 
   await row.getByRole('button', { name: 'Deactivate' }).click()
