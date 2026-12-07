@@ -102,10 +102,13 @@ jobs:
       - name: Install web dependencies
         working-directory: apps/web
         run: npm ci
-      - name: Start the web app
+      # A production build, not `next dev`: the dev server compiles every page on first visit, which made the
+      # browser tests slow and occasionally flaky, and it is not what users run.
+      - name: Build and start the web app
         working-directory: apps/web
         run: |
-          nohup npm run dev > ../../web.log 2>&1 &
+          npm run build
+          nohup npm run start > ../../web.log 2>&1 &
           for i in $(seq 1 30); do
             curl -sf http://localhost:5173/ >/dev/null && exit 0
             sleep 2
