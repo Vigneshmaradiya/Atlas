@@ -1,0 +1,21 @@
+import type { Metadata } from 'next'
+import type { ReactNode } from 'react'
+import '@/index.css'
+
+export const metadata: Metadata = {
+  title: 'Atlas ERP',
+  icons: { icon: '/favicon.svg', apple: '/apple-touch-icon.png' },
+  other: { 'color-scheme': 'light dark' },
+}
+
+// Applies the saved or system theme before the first paint, so the page never flashes the wrong one. Keep in step with src/lib/theme.ts.
+const THEME = `try{var t=localStorage.getItem('atlas-theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}catch(e){}`
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
+      <body><div id="root">{children}</div></body>
+    </html>
+  )
+}

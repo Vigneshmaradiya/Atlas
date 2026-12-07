@@ -9,7 +9,7 @@ export function Splash() {
 }
 
 /** The signed-out screen. */
-export { default as SignIn } from '@/pages/Landing'
+export { default as SignIn } from '@/screens/Landing'
 
 export function NotFound() {
   return (

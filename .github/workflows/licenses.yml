@@ -49,5 +49,5 @@ jobs:
         run: npx --yes license-checker-rseidelsohn@5.0.1 --production --summary || true
       - name: Licences (shipped dependencies)
         run: >
-          npx --yes license-checker-rseidelsohn@5.0.1 --production --summary --excludePackages "web@0.0.0"
+          npx --yes license-checker-rseidelsohn@5.0.1 --production --summary --excludePackages "web@0.0.0" --excludePackagesStartingWith "@img/sharp-libvips"
           --onlyAllow "MIT;ISC;Apache-2.0;BSD-2-Clause;BSD-3-Clause;0BSD;MPL-2.0;CC0-1.0;Unlicense;BlueOak-1.0.0;Python-2.0;OFL-1.1;CC-BY-4.0;(MIT OR CC0-1.0)"

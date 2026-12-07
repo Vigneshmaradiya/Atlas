@@ -3,7 +3,7 @@ import { loginAs } from './auth.js'
 
 /** Pages through My inbox (oldest first) and says whether the order is listed. A short inbox has no pager at all. */
 async function listed(page: Page, number: string) {
-  const next = page.getByRole('button', { name: 'Next' })
+  const next = page.getByRole('button', { name: 'Next', exact: true })
   await expect(page.getByText('Nothing is waiting for you').or(next)).toBeVisible()
   for (;;) {
     if ((await page.getByRole('link', { name: number }).count()) > 0) return true
@@ -66,7 +66,7 @@ test('an administrator sets a two-step policy and restores the default', async (
     await page.getByRole('button', { name: 'Add step' }).click()
     await page.getByLabel('Order total from (step 3)').fill('5')
     await page.getByRole('button', { name: 'Save policy' }).click()
-    await expect(page.getByRole('alert')).toContainText(/decrease/i)
+    await expect(page.locator('#main').getByRole('alert')).toContainText(/decrease/i)
   } finally {
     await page.reload()
     await expect(page.getByText(/No policy is set|Orders are approved in the steps/)).toBeVisible()

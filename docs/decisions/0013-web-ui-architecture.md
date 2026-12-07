@@ -4,7 +4,7 @@ Status: accepted (design reviewed with the advisor)
 
 ## Decisions
 
-- **Stack stays React 19 + Vite SPA + TypeScript** (ADR 0005). Rust owns the backend and authentication; the UI is a static
+- **Stack: React 19 + Next.js + TypeScript** (ADR 0005, moved from Vite by ADR 0018). Rust owns the backend and authentication; the UI is a static
   bundle, easy to self-host. A separate server-rendered app is only worth adding for a public site or customer portal.
 - **Components:** shadcn/ui `base-nova` on Base UI primitives (accessible behaviour: focus, keyboard, ARIA), owned in
   `src/components/ui`. Product-level pieces (`PageHeader`, `Section`, `EmptyState`, `ErrorState`, `StatusBadge`, shell)

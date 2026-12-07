@@ -10,7 +10,7 @@ set -a; . ./.env; set +a
 cargo run -p atlas-api                  # applies migrations, listens on :3000
 cargo run -p atlas-worker               # separate terminal: delivers outbox events (low-stock alerts); stops on Ctrl-C/SIGTERM
 ./scripts/seed-dev.sh                   # two tenants + users (run once, after the API has migrated)
-cd apps/web && npm install && npm run dev   # http://localhost:5173, proxies /api to :3000
+cd apps/web && npm install && npm run dev   # Next.js on http://localhost:5173, rewrites /api to :3000
 ```
 
 Dev logins (Keycloak): `alice` / `alice-dev` (tenant Acme, role admin), `bob` / `bob-dev` (tenant Globex, role viewer), `carol` / `carol-dev` (tenant Acme, role admin; exists so someone other than alice can approve alice's purchase orders). An already-running Keycloak only reads the realm file on first start, so add carol through its admin API or run `./scripts/reset-dev-db.sh` and recreate the Keycloak volume.

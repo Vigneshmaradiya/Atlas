@@ -1,0 +1,41 @@
+# 0018: Move the web app from Vite to Next.js (App Router)
+
+Status: accepted. Supersedes the "Vite SPA" part of ADR 0005 and ADR 0013. The product owner chose Next.js.
+
+## Decision
+
+`apps/web` is a Next.js 16 app using the App Router. This first step changes the framework, not the screens:
+
+- One optional catch-all route, `src/app/[[...slug]]`, renders the existing react-router app in the browser only
+  (`dynamic(..., { ssr: false })`). Sign-in (oidc-client-ts), `window` and `localStorage` never run on the server.
+  This is the first step of Next's own "Migrating from Vite" guide.
+- Screens move to App Router files one at a time in later PRs, each with its own review. Until then every component,
+  manifest and test is unchanged.
+- **Node server, not static export.** The catch-all is rendered on demand, so a deep link to a record with an id the
+  build has never seen (`/purchase-orders/<new uuid>`) works. `output: 'export'` cannot do that, and it cannot proxy `/api`.
+  Nothing in `infrastructure/` deploys the web app as static files today.
+- **Port 5173 is kept** (`next dev -p 5173`, `next start -p 5173`): Keycloak redirect URIs, CI and Playwright assume it.
+- `/api/*` is rewritten to the Rust API in `next.config.ts` (what the Vite dev proxy did), so the API needs no CORS setup.
+- `VITE_OIDC_*` became `NEXT_PUBLIC_OIDC_*`; no environment is set anywhere in the repo, so the defaults still apply.
+- `src/pages` was renamed `src/screens`: Next treats a `src/pages` folder as its legacy Pages Router.
+- Tailwind v4 runs through `@tailwindcss/postcss`; the Hallmark stamp is still the first line of `src/index.css`.
+- `strict` stays off in `tsconfig.json`, as it was; turning it on is a separate change.
+
+## Dependencies
+
+Added `next`, `@tailwindcss/postcss`, `postcss`. Removed `vite`, `@vitejs/plugin-react`, `@tailwindcss/vite`.
+Reason: the product owner's decision, and the App Router is the route to server rendering, route files and
+streaming for the later redesign.
+
+## Licences
+
+Next installs `sharp` as an optional dependency for `next/image`, and sharp's prebuilt `@img/sharp-libvips-*` packages are
+LGPL-3.0-or-later, which the licence allow-list in `.github/workflows/licenses.yml` rejects. Atlas does not use `next/image`
+(`images.unoptimized: true`), so sharp is never loaded. The check now skips only packages starting with `@img/sharp-libvips`;
+the allow-list itself is unchanged. If the web app ever needs image optimisation, revisit this with the licence owner first.
+
+## Consequences
+
+- Next dev adds a route announcer (`role=alert`, empty) to every page; two Playwright locators were made specific.
+- The dev badge is switched off (`devIndicators: false`) so it never sits over the app.
+- Production runs a Node process (`next start`) next to the API; the deployment docs must say so when they exist.
