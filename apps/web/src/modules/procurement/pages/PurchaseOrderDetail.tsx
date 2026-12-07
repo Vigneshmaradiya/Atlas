@@ -92,7 +92,7 @@ export default function PurchaseOrderDetail() {
 
   return (
     <div className="space-y-6">
-      <RecordHeader backTo="/purchase-orders" backLabel="Purchase orders"
+      <RecordHeader
         title={<>{o.number} <StatusBadge status={o.status} /></>}
         actions={<>
           {o.status === 'draft' && (

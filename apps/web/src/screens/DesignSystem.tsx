@@ -1,0 +1,83 @@
+import { Plus, Trash2 } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { OptionSelect, SearchField } from '@/components/controls'
+import { DataGrid } from '@/components/data-grid/DataGrid'
+import type { GridColumn } from '@/components/data-grid/types'
+import { Field, FormGrid } from '@/components/form'
+import { MessageStrip, PageHeader, StatusBadge } from '@/components/page'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+
+type Row = { no: string; supplier: string; date: string; status: string; total: string }
+const ROWS: Row[] = [
+  { no: 'PO-000104', supplier: 'Northwind Fasteners', date: '2026-12-01', status: 'draft', total: '1250.00' },
+  { no: 'PO-000103', supplier: 'Harbor Steel', date: '2026-11-28', status: 'approved', total: '48200.00' },
+  { no: 'PO-000102', supplier: 'Harbor Steel', date: '2026-11-21', status: 'partially_received', total: '9300.50' },
+]
+const COLUMNS: GridColumn<Row>[] = [
+  { id: 'no', header: 'Number', value: (r) => r.no, kind: 'mono', sortable: true },
+  { id: 'supplier', header: 'Supplier', value: (r) => r.supplier, sortable: true },
+  { id: 'date', header: 'Date', value: (r) => r.date, kind: 'date', sortable: true },
+  { id: 'status', header: 'Status', value: (r) => r.status, render: (r) => <StatusBadge status={r.status} /> },
+  { id: 'total', header: 'Total', value: (r) => r.total, kind: 'money', currency: () => 'INR', sortable: true },
+]
+
+function Block({ title, rule, children }: { title: string; rule: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <div><h2 className="text-base font-semibold">{title}</h2><p className="text-sm text-muted-foreground">{rule}</p></div>
+      <div className="rounded-xl border bg-card p-4">{children}</div>
+    </section>
+  )
+}
+
+const SCALE = [4, 8, 12, 16, 24, 32]
+
+/** The rules every screen is built from, shown with the real components. Change a rule once, every screen follows. */
+export default function DesignSystem() {
+  return (
+    <div className="space-y-8">
+      <PageHeader title="Design system" description="One set of rules for every Atlas screen. Everything below is the real component, not a picture of it." actions={<Button><Plus className="size-4" aria-hidden />Primary action</Button>} />
+
+      <Block title="Foundations" rule="Controls are 36px high with 14px text. Spacing moves in steps of 4px: 4, 8, 12, 16, 24, 32. Panels pad 16px. Corners are 6px. One accent marks the primary action and the current place.">
+        <div className="flex flex-wrap items-end gap-6">
+          {SCALE.map((n) => <div key={n} className="space-y-1 text-xs text-muted-foreground"><div className="bg-primary/80" style={{ width: n, height: n }} />{n}px</div>)}
+        </div>
+      </Block>
+
+      <Block title="Buttons" rule="One primary per screen, at the top right of its page or the bottom right of its form. Secondary for the rest, ghost for quiet ones. Icon buttons carry a name.">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button>Primary</Button><Button variant="outline">Secondary</Button><Button variant="ghost">Quiet</Button>
+          <Button variant="destructive">Delete</Button><Button disabled>Disabled</Button>
+          <Button variant="outline" size="icon" aria-label="Remove"><Trash2 className="size-4" aria-hidden /></Button>
+          <Button variant="outline" size="sm">Small, inside tables</Button>
+        </div>
+      </Block>
+
+      <Block title="Form" rule="Label above the control, hint or error below it, never inside a row. Two columns from 640px, labels on one line, fields top-aligned so a hint never moves its neighbour.">
+        <FormGrid>
+          <Field label="Supplier" htmlFor="d-s"><OptionSelect label="Supplier" value="a" onChange={() => {}} className="w-full" options={[{ value: 'a', label: 'Northwind Fasteners' }, { value: 'b', label: 'Harbor Steel' }]} /></Field>
+          <Field label="Order date" htmlFor="d-d" hint="Defaults to today"><Input id="d-d" defaultValue="2026-12-07" /></Field>
+          <Field label="Reference" htmlFor="d-r"><Input id="d-r" placeholder="Your own number" /></Field>
+          <Field label="Currency" htmlFor="d-c" hint="Three letters, for example INR"><Input id="d-c" defaultValue="INR" /></Field>
+          <div className="sm:col-span-2"><Field label="Notes" htmlFor="d-n"><Textarea id="d-n" rows={2} /></Field></div>
+        </FormGrid>
+        <div className="mt-4 flex justify-end gap-2 border-t pt-4"><Button variant="ghost">Cancel</Button><Button>Save</Button></div>
+      </Block>
+
+      <Block title="List" rule="Filters on a grey band, then the title with its count, then the table. Numbers right-aligned, one row height, the pager under the table.">
+        <DataGrid caption="Example orders" columns={COLUMNS} rows={ROWS} getRowId={(r) => r.no} title="Purchase orders" toolbar={<><SearchField label="Search example orders" value="" onSearch={() => {}} placeholder="Search number or supplier" /></>} />
+      </Block>
+
+      <Block title="Messages" rule="A strip sits above the content it concerns and says what to do. Toasts only confirm an action that already happened.">
+        <div className="space-y-2">
+          <MessageStrip tone="info">Information: what is true right now.</MessageStrip>
+          <MessageStrip tone="success">Success: the policy was saved.</MessageStrip>
+          <MessageStrip tone="warning" title="Needs attention">Warning: three orders are over their approval limit.</MessageStrip>
+          <MessageStrip tone="error">Error: the order could not be saved. Check the quantity on line 2.</MessageStrip>
+        </div>
+      </Block>
+    </div>
+  )
+}

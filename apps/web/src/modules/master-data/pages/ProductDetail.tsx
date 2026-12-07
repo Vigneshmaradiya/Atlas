@@ -34,7 +34,7 @@ export default function ProductDetail() {
   if (!p) return products.isPending ? <Skeleton className="h-40 w-full" /> : <EmptyState title="Product not found" hint="It may belong to another organisation or no longer exist." />
   return (
     <div className="space-y-6">
-      <RecordHeader backTo="/products" backLabel="Products" title={p.name} meta={<><span className="font-mono text-sm text-muted-foreground">{p.sku}</span><ActiveBadge active={p.active} /></>}
+      <RecordHeader title={p.name} meta={<><span className="font-mono text-sm text-muted-foreground">{p.sku}</span><ActiveBadge active={p.active} /></>}
         actions={canWrite && <Button onClick={open}>Edit product</Button>} />
       <RecordSection title="Details"><Details items={[{ label: 'SKU', value: p.sku }, { label: 'Name', value: p.name }, { label: 'Counted in', value: p.unit_code }]} /></RecordSection>
       <RecordSection title="Custom fields"><CustomFieldDetails defs={defs.data} extensions={p.extensions} /></RecordSection>

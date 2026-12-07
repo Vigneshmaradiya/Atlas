@@ -1,6 +1,4 @@
-import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
 import { type FieldDef } from '@/components/custom-fields'
 import { cn } from '@/lib/utils'
 
@@ -10,9 +8,7 @@ export type Fact = { label: string; value: ReactNode }
  * The top of a record page: a way back, the record's name with its status, the actions that change it, and the few facts
  * people look for first. Every record page (supplier, product, and later orders) opens the same way.
  */
-export function RecordHeader({ backTo, backLabel, title, meta, actions, facts }: {
-  backTo: string
-  backLabel: string
+export function RecordHeader({ title, meta, actions, facts }: {
   title: ReactNode
   /** Beside the title: a code, a status badge. */
   meta?: ReactNode
@@ -20,10 +16,7 @@ export function RecordHeader({ backTo, backLabel, title, meta, actions, facts }:
   facts?: Fact[]
 }) {
   return (
-    <header className="space-y-4 border-b pb-5">
-      <Link to={backTo} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="size-4" aria-hidden />{backLabel}
-      </Link>
+    <header className="space-y-4 border-b pb-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">{title}</h1>
@@ -49,11 +42,11 @@ export function RecordHeader({ backTo, backLabel, title, meta, actions, facts }:
 export function RecordSection({ title, actions, children, className }: { title: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section aria-label={title} className={cn('rounded-lg border bg-card', className)}>
-      <div className="flex items-center justify-between gap-2 border-b px-5 py-3">
+      <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
         <h2 className="text-sm font-semibold">{title}</h2>
         {actions}
       </div>
-      <div className="p-5">{children}</div>
+      <div className="p-4">{children}</div>
     </section>
   )
 }

@@ -6,11 +6,11 @@ import { api } from '@/api/client'
 import { done, ok } from '@/api/call'
 import type { components } from '@/api/schema'
 import { OptionSelect } from '@/components/controls'
-import { Field } from '@/components/form'
-import { ErrorState, PageHeader } from '@/components/page'
+import { ErrorState, MessageStrip, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
 
 type Row = { min: string; role: string }
 type Policy = components['schemas']['PolicyView']
@@ -41,37 +41,47 @@ function PolicyForm({ policy, roles }: { policy: Policy; roles: components['sche
   const set = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   const body = rows.map((r) => ({ min_amount: r.min.trim() || '0', role_id: r.role === ANYONE ? null : r.role }))
 
+  const columns = 'grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1.4fr)_2.5rem]'
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader title="Approval policy" description="Who must approve a purchase order, by its size. Steps run in order and each person decides at most one step of an order." />
-      <p className="rounded-lg bg-muted px-4 py-3 text-sm">
+      <MessageStrip tone={policy.is_default ? 'info' : 'success'}>
         {policy.is_default ? 'No policy is set, so one approval by anyone who can approve, other than the order’s creator, is enough.'
           : 'Orders are approved in the steps below. An order in another currency than the policy’s needs every step.'}
-      </p>
-      <form className="max-w-3xl space-y-5" noValidate onSubmit={(e) => { e.preventDefault(); save.mutate(body) }}>
-        <div className="max-w-60"><Field label="Currency" htmlFor="ap-currency" hint="Thresholds are in this currency">
-          <Input id="ap-currency" value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} /></Field></div>
-        <ol aria-label="Approval steps" className="space-y-3">
+      </MessageStrip>
+      <form noValidate onSubmit={(e) => { e.preventDefault(); save.mutate(body) }} className="overflow-hidden rounded-xl border bg-card">
+        <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b px-4 py-2">
+          <div>
+            <h2 className="text-sm font-semibold">Approval steps ({rows.length})</h2>
+            <p className="text-xs text-muted-foreground">The first step applies to every order. Thresholds are in the currency on the right.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <label htmlFor="ap-currency" className="text-sm">Currency</label>
+            <Input id="ap-currency" value={currency} maxLength={3} className="w-20 uppercase" onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+          </div>
+        </div>
+        <div aria-hidden className={cn('grid gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground', columns)}>
+          <span>Step</span><span>Order total from</span><span>Approver</span><span />
+        </div>
+        <ol aria-label="Approval steps" className="divide-y">
           {rows.map((r, i) => (
-            <li key={i} className="grid items-end gap-3 rounded-lg border bg-card p-4 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.4fr)_auto]">
-              <p className="pb-2 text-sm font-semibold">Step {i + 1}</p>
-              <Field label={`Order total from (step ${i + 1})`} htmlFor={`ap-min-${i}`} hint={i === 0 ? 'The first step applies to every order' : undefined}>
-                <Input id={`ap-min-${i}`} inputMode="decimal" value={r.min} readOnly={i === 0} onChange={(e) => set(i, { min: e.target.value })} />
-              </Field>
-              <Field label={`Approver for step ${i + 1}`}>
-                <OptionSelect label={`Approver for step ${i + 1}`} className="w-full" value={r.role} onChange={(role) => set(i, { role })} options={roleOptions} />
-              </Field>
-              <Button type="button" variant="outline" size="icon" aria-label={`Remove step ${i + 1}`} disabled={i === 0 || i !== rows.length - 1} onClick={() => setRows(rows.slice(0, -1))}>
+            <li key={i} className={cn('grid items-center gap-3 px-4 py-2.5', columns)}>
+              <span className="text-sm font-semibold tabular-nums">{i + 1}</span>
+              <Input aria-label={`Order total from (step ${i + 1})`} id={`ap-min-${i}`} inputMode="decimal" value={r.min} readOnly={i === 0} className={cn('tabular-nums', i === 0 && 'bg-muted/50')} onChange={(e) => set(i, { min: e.target.value })} />
+              <OptionSelect label={`Approver for step ${i + 1}`} className="w-full" value={r.role} onChange={(role) => set(i, { role })} options={roleOptions} />
+              <Button type="button" variant="ghost" size="icon" aria-label={`Remove step ${i + 1}`} disabled={i === 0 || i !== rows.length - 1} onClick={() => setRows(rows.slice(0, -1))}>
                 <Trash2 className="size-4" aria-hidden />
               </Button>
             </li>
           ))}
         </ol>
-        {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
-        <div className="flex flex-wrap gap-2">
+        {save.error && <MessageStrip tone="error" className="m-3">{save.error.message}</MessageStrip>}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-3">
           <Button type="button" variant="outline" disabled={rows.length >= 10} onClick={() => setRows([...rows, { min: '', role: ANYONE }])}><Plus className="size-4" aria-hidden />Add step</Button>
-          <Button type="submit" disabled={save.isPending}>Save policy</Button>
-          {!policy.is_default && <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate([])}>Restore default</Button>}
+          <div className="flex gap-2">
+            {!policy.is_default && <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate([])}>Restore default</Button>}
+            <Button type="submit" disabled={save.isPending}>Save policy</Button>
+          </div>
         </div>
       </form>
     </div>

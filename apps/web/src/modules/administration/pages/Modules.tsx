@@ -37,7 +37,7 @@ export default function Modules() {
   const change = (m: Module) => (m.enabled ? setConfirm(m) : set.mutate(m))
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <PageHeader title="Modules" description="Choose which parts of Atlas your organisation uses. Turning a module off hides it for everyone and keeps its data." />
       {modules.error && <ErrorState error={modules.error} onRetry={() => modules.refetch()} />}
       {modules.isPending && <TableSkeleton rows={4} cols={2} />}

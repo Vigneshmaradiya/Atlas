@@ -37,7 +37,7 @@ export default function SupplierDetail() {
   if (!s) return suppliers.isPending ? <Skeleton className="h-40 w-full" /> : <EmptyState title="Supplier not found" hint="It may belong to another organisation or no longer exist." />
   return (
     <div className="space-y-6">
-      <RecordHeader backTo="/suppliers" backLabel="Suppliers" title={s.name} meta={<><span className="font-mono text-sm text-muted-foreground">{s.code}</span><ActiveBadge active={s.active} /></>}
+      <RecordHeader title={s.name} meta={<><span className="font-mono text-sm text-muted-foreground">{s.code}</span><ActiveBadge active={s.active} /></>}
         actions={canWrite && <Button onClick={open}>Edit supplier</Button>} />
       <RecordSection title="Details"><Details items={[{ label: 'Code', value: s.code }, { label: 'Name', value: s.name }, { label: 'Email', value: s.email }, { label: 'Phone', value: s.phone }]} /></RecordSection>
       <RecordSection title="Custom fields"><CustomFieldDetails defs={defs.data} extensions={s.extensions} /></RecordSection>

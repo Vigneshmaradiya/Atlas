@@ -1,6 +1,6 @@
 import { retryRead } from '@/api/call'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Suspense } from 'react'
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AuthProvider, useAuth } from '@/auth'
 import Callback from '@/screens/Callback'
@@ -10,6 +10,8 @@ import { AppShell } from '@/shell/AppShell'
 import { CrashGuard, NotFound, SignIn, Splash } from '@/shell/Gate'
 import { MeProvider } from '@/shell/MeProvider'
 import { useMe } from '@/shell/me'
+
+const DesignSystem = lazy(() => import('@/screens/DesignSystem'))
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: retryRead } } })
 
@@ -24,6 +26,7 @@ function AppRoutes() {
         {MODULES.filter((m) => hasModule(m.id)).flatMap((m) => m.routes).map(({ path, page: Page }) => (
           <Route key={path} path={path} element={<Suspense fallback={<Splash />}><Page /></Suspense>} />
         ))}
+        <Route path="design" element={<Suspense fallback={<Splash />}><DesignSystem /></Suspense>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

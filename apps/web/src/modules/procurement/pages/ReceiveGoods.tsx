@@ -93,7 +93,7 @@ export default function ReceiveGoods({ order }: { order: Order }) {
     <div className="space-y-8">
       {canReceive && (
         <Section title="Receive goods" description="Quantities are in the product's own unit. Leave a line empty if nothing arrived for it.">
-          <form onSubmit={submit} className="space-y-4 rounded-xl border bg-card p-5">
+          <form onSubmit={submit} className="space-y-4 rounded-xl border bg-card p-4">
             <div className="space-y-2">
               {order.lines.map((l) => {
                 const left = Number(l.base_quantity) - Number(l.received_quantity) // display only; the server decides

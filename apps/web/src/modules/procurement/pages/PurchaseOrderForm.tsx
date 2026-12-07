@@ -111,12 +111,12 @@ export default function PurchaseOrderForm() {
   const productOptions = activeProducts.map((p) => ({ value: p.id, label: `${p.name} (${p.sku}, ${p.unit_code})` }))
 
   return (
-    <form onSubmit={submit} className="max-w-5xl space-y-6 pb-24">
+    <form onSubmit={submit} className="space-y-6 pb-24">
       <PageHeader title={id ? 'Edit draft purchase order' : 'New purchase order'}
         description="Orders start as drafts. Someone other than you approves them before goods can be received." />
       {existing.error && <ErrorState error={existing.error} onRetry={() => existing.refetch()} />}
 
-      <section aria-labelledby="po-details" className="space-y-4 rounded-xl border bg-card p-5">
+      <section aria-labelledby="po-details" className="space-y-4 rounded-xl border bg-card p-4">
         <h2 id="po-details" className="text-base font-semibold">Order details</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5 sm:col-span-2">
@@ -142,7 +142,7 @@ export default function PurchaseOrderForm() {
         </div>
       </section>
 
-      <section aria-labelledby="po-items" className="space-y-3 rounded-xl border bg-card p-5">
+      <section aria-labelledby="po-items" className="space-y-3 rounded-xl border bg-card p-4">
         <div className="flex items-center justify-between gap-3">
           <h2 id="po-items" className="text-base font-semibold">Items</h2>
           <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, blankRow])}><Plus className="size-4" aria-hidden />Add line</Button>
