@@ -188,7 +188,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
             </TableHeader>
             <TableBody>
               {table.getRowModel().rows.map((row, i) => (
-                <TableRow key={row.id} data-cursor={keyboard && i === cursor} className={cn('group/row hover:bg-muted data-[cursor=true]:bg-muted data-[cursor=true]:shadow-[inset_3px_0_0_var(--primary)]', dense ? 'h-8' : 'h-11')}>
+                <TableRow key={row.id} data-cursor={keyboard && i === cursor} className={cn('group/row hover:bg-muted data-[cursor=true]:bg-muted data-[cursor=true]:[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]', dense ? 'h-8' : 'h-11')}>
                   {row.getAllCells().filter((c) => visibility[c.column.id] !== false).map((cell) => {
                     const col = byId.get(cell.column.id)!
                     return (

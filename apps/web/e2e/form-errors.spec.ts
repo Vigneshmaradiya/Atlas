@@ -12,8 +12,14 @@ test('an empty required field is explained under the field, and typing clears it
   await expect(code).toBeFocused()
   await expect(page.locator('#s-code-error')).toBeVisible()
   await expect(page.locator('#s-email-error')).toBeVisible()
+  // Several errors are listed in one strip, and each name jumps to its field.
+  const summary = page.getByRole('alert').filter({ hasText: 'fields need attention' })
+  await expect(summary).toContainText('3 fields need attention')
+  await summary.getByRole('button', { name: 'Email' }).click()
+  await expect(page.getByLabel('Email')).toBeFocused()
   await code.fill('X1')
   await expect(page.locator('#s-code-error')).toHaveCount(0)
+  await expect(summary).toContainText('2 fields need attention') // the strip follows the fields
   await page.context().close()
 })
 

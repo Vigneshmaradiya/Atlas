@@ -1,5 +1,6 @@
 import { Children, cloneElement, createContext, isValidElement, useContext, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { MessageStrip } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -38,6 +39,7 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
   children: ReactNode
 }) {
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [labels, setLabels] = useState<Record<string, string>>({}) // field id -> its label, for the summary of several errors
   // Typing something and then closing the dialog (Cancel, Esc, a click outside) asks first, so work is not lost by accident.
   const [dirty, setDirty] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -50,6 +52,7 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
     e.preventDefault()
     const bad = Array.from(e.currentTarget.elements).filter((el): el is HTMLInputElement => 'validity' in el && 'id' in el && !(el as HTMLInputElement).validity.valid && !!(el as HTMLInputElement).id)
     setErrors(Object.fromEntries(bad.map((el) => [el.id, el.validationMessage])))
+    setLabels(Object.fromEntries(bad.map((el) => [el.id, e.currentTarget.querySelector(`label[for="${el.id}"]`)?.textContent ?? el.id])))
     if (bad.length) bad[0].focus()
     else onSubmit()
   }
@@ -63,6 +66,15 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
           <FieldErrors.Provider value={errors}><div className="space-y-4">{children}</div></FieldErrors.Provider>
+          {Object.keys(errors).length > 1 && (
+            <MessageStrip tone="error" title={`${Object.keys(errors).length} fields need attention`}>
+              <ul className="mt-1 space-y-0.5">
+                {Object.entries(errors).map(([id, msg]) => (
+                  <li key={id}><button type="button" className="text-left underline underline-offset-2 hover:no-underline" onClick={() => document.getElementById(id)?.focus()}>{labels[id] ?? id}</button>: {msg}</li>
+                ))}
+              </ul>
+            </MessageStrip>
+          )}
           {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => close(false)}>Cancel</Button>
