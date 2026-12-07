@@ -4,7 +4,10 @@ use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
-use atlas_procurement::approvals::{InboxPage, InboxParams, PolicyInput, PolicyView, Progress};
+use atlas_procurement::approvals::{
+    InboxPage, InboxParams, PolicyInput, PolicyView, Progress, SendBackInput,
+};
+use atlas_procurement::PurchaseOrder;
 use axum::{extract::State, Extension, Json};
 use uuid::Uuid;
 
@@ -38,6 +41,37 @@ pub async fn progress(
     Ok(Json(
         atlas_procurement::approvals::progress(&mut tx, id, user.user_id, holds).await?,
     ))
+}
+
+/// An approver who may decide the next step returns a draft to its creator with a reason; decisions are cleared and the
+/// order waits for the creator's edit. Needs `purchase_order.approve`.
+#[utoipa::path(post, path = "/purchase-orders/{id}/send-back", operation_id = "purchase_order_send_back", security(("bearer" = [])),
+    params(("id" = Uuid, Path, description = "Purchase order id")), request_body = SendBackInput,
+    responses((status = 200, body = PurchaseOrder), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
+    (status = 404, body = ErrorBody), (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn send_back(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiPath(id): ApiPath<Uuid>,
+    ApiJson(body): ApiJson<SendBackInput>,
+) -> Result<Json<PurchaseOrder>, ApiError> {
+    user.authorize(
+        &s,
+        &rid.0,
+        "purchase_order.approve",
+        Scope::Tenant,
+        "purchase_order.send_back",
+    )
+    .await?;
+    let mut tx = s.tenant_tx(&user).await?;
+    let actor = Actor {
+        user_id: user.user_id,
+        request_id: &rid.0,
+    };
+    let po = atlas_procurement::approvals::send_back(&mut tx, &actor, id, &body.reason).await?;
+    tx.commit().await?;
+    Ok(Json(po))
 }
 
 /// The tenant's approval policy for purchase orders (the default when none is set). Needs `purchase_order.read`.

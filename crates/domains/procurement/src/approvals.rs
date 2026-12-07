@@ -68,6 +68,24 @@ pub struct Progress {
     pub can_act: bool,
     /// Why not, when the order is still a draft and the caller cannot act.
     pub reason: Option<String>,
+    /// Set while the draft waits for its creator's changes after an approver sent it back.
+    pub sent_back: Option<SentBack>,
+}
+
+/// Body of `POST /purchase-orders/{id}/send-back`.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct SendBackInput {
+    /// Why the order goes back, 1 to 500 characters.
+    pub reason: String,
+}
+
+/// An approver's return of a draft with the reason; the newest one counts until the draft is edited again.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SentBack {
+    pub by: Uuid,
+    pub by_name: Option<String>,
+    pub reason: String,
+    pub at: DateTime<Utc>,
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
@@ -86,6 +104,29 @@ pub struct InboxItem {
     #[sqlx(skip)]
     pub step_role: Option<String>,
 }
+
+/// The latest return that is newer than the last edit: the order waits for its creator and is in nobody's inbox.
+async fn current_return(c: &mut PgConnection, id: Uuid) -> Result<Option<SentBack>, ApiError> {
+    let row: Option<(Uuid, Option<String>, String, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT r.returned_by, COALESCE(u.display_name, u.email), r.reason, r.returned_at
+         FROM purchase_order_returns r
+         JOIN purchase_orders po ON po.tenant_id = r.tenant_id AND po.id = r.purchase_order_id
+         JOIN users u ON u.tenant_id = r.tenant_id AND u.id = r.returned_by
+         WHERE r.purchase_order_id = $1 AND r.returned_at > po.updated_at
+         ORDER BY r.returned_at DESC LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(&mut *c)
+    .await?;
+    Ok(row.map(|(by, by_name, reason, at)| SentBack {
+        by,
+        by_name,
+        reason,
+        at,
+    }))
+}
+
+const SENT_BACK_MSG: &str = "this order was sent back and needs changes before it can be approved";
 
 struct Eval {
     creator: Uuid,
@@ -206,6 +247,9 @@ pub async fn decide(
             "an order in status {status} cannot be approved"
         )));
     }
+    if current_return(c, id).await?.is_some() {
+        return Err(ApiError::Conflict(SENT_BACK_MSG.into()));
+    }
     let policy = load_policy(c).await?;
     let ev = evaluate(c, id, &policy).await?;
     ev.check(c, actor.user_id).await?;
@@ -254,6 +298,54 @@ pub async fn decide(
             )
             .await?;
     }
+    get(c, id).await
+}
+
+/// An approver sends a draft back to its creator with a reason (ADR 0017 amendment). Same eligibility as approving; every
+/// recorded decision is cleared and the return is appended to the history. The order stays a draft until it is edited.
+pub async fn send_back(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    id: Uuid,
+    reason: &str,
+) -> Result<PurchaseOrder, ApiError> {
+    let reason = reason.trim();
+    if reason.is_empty() || reason.chars().count() > 500 {
+        return Err(bad("a reason of 1 to 500 characters is required"));
+    }
+    let status = lock_status(c, id).await?;
+    if status != "draft" {
+        return Err(ApiError::Conflict(format!(
+            "an order in status {status} cannot be sent back"
+        )));
+    }
+    if current_return(c, id).await?.is_some() {
+        return Err(ApiError::Conflict(
+            "this order was already sent back and is waiting for changes".into(),
+        ));
+    }
+    let policy = load_policy(c).await?;
+    let ev = evaluate(c, id, &policy).await?;
+    ev.check(c, actor.user_id).await?;
+    clear_decisions(c, actor, id).await?;
+    sqlx::query(
+        "INSERT INTO purchase_order_returns (tenant_id, purchase_order_id, returned_by, reason)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3)",
+    )
+    .bind(id)
+    .bind(actor.user_id)
+    .bind(reason)
+    .execute(&mut *c)
+    .await?;
+    actor
+        .record(
+            c,
+            "purchase_order.sent_back",
+            "purchase_order",
+            id,
+            serde_json::json!({ "reason": reason }),
+        )
+        .await?;
     get(c, id).await
 }
 
@@ -315,8 +407,15 @@ pub async fn progress(
             decided_at: d.map(|d| d.2),
         });
     }
+    let sent_back = if status == "draft" {
+        current_return(c, id).await?
+    } else {
+        None
+    };
     let (can_act, reason) = if status != "draft" {
         (false, None)
+    } else if sent_back.is_some() {
+        (false, Some(SENT_BACK_MSG.to_string()))
     } else if !holds_approve {
         (
             false,
@@ -333,6 +432,7 @@ pub async fn progress(
         steps,
         can_act,
         reason,
+        sent_back,
     })
 }
 
@@ -374,6 +474,7 @@ pub async fn inbox(
          WHERE po.status = 'draft' AND po.created_by <> $1
            AND EXISTS (SELECT 1 FROM purchase_order_lines l WHERE l.purchase_order_id = po.id)
            AND NOT EXISTS (SELECT 1 FROM purchase_order_approvals a WHERE a.purchase_order_id = po.id AND a.decided_by = $1)
+           AND NOT EXISTS (SELECT 1 FROM purchase_order_returns r WHERE r.purchase_order_id = po.id AND r.returned_at > po.updated_at)
          ORDER BY po.order_date, po.number",
     )
     .bind(user)

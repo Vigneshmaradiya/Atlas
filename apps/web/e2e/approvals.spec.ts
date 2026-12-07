@@ -77,3 +77,40 @@ test('an administrator sets a two-step policy and restores the default', async (
     await expect(page.getByText(/No policy is set/)).toBeVisible()
   }
 })
+
+test('an approver sends an order back with a reason; the creator sees it, edits, and it can be approved again', async ({ browser }) => {
+  const alice = await loginAs(browser, 'alice', 'alice-dev')
+  const carol = await loginAs(browser, 'carol', 'carol-dev')
+  await alice.goto('/purchase-orders/new')
+  await alice.getByLabel('Notes').fill(`send back ${Date.now()}`)
+  await alice.getByLabel('Quantity 1').fill('1')
+  await alice.getByLabel('Unit price 1').fill('10')
+  await alice.getByRole('button', { name: 'Create draft' }).click()
+  await expect(alice.getByRole('heading', { name: /PO-\d+ draft/i })).toBeVisible()
+  const url = alice.url()
+
+  await carol.goto(url)
+  await expect(carol.getByRole('button', { name: 'Send back' })).toBeVisible()
+  await expect(alice.getByRole('button', { name: 'Send back' })).toHaveCount(0) // the creator cannot decide their own order
+  await carol.getByRole('button', { name: 'Send back' }).click()
+  const dialog = carol.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Send back' }).click() // empty reason is explained under the field
+  await expect(carol.locator('#send-back-reason-error')).toBeVisible()
+  await dialog.getByLabel('Reason').fill('Unit price looks too low')
+  await dialog.getByRole('button', { name: 'Send back' }).click()
+  await expect(carol.getByText(/Sent back by .*Unit price looks too low/)).toBeVisible()
+  await expect(carol.getByRole('button', { name: 'Approve' })).toBeDisabled()
+
+  await alice.reload()
+  await expect(alice.getByText(/Sent back by .*Unit price looks too low/)).toBeVisible()
+  await alice.getByRole('link', { name: 'Edit' }).click()
+  await alice.getByLabel('Unit price 1').fill('12')
+  await alice.getByRole('button', { name: 'Save draft' }).click()
+  await expect(alice.getByRole('heading', { name: /PO-\d+ draft/i })).toBeVisible()
+  await expect(alice.getByText(/Sent back by/)).toHaveCount(0)
+
+  await carol.reload()
+  await expect(carol.getByText(/Sent back by/)).toHaveCount(0)
+  await carol.getByRole('button', { name: 'Approve' }).click()
+  await expect(carol.getByRole('heading', { name: /PO-\d+ approved/i })).toBeVisible()
+})

@@ -36,7 +36,7 @@ configures; the rules are evaluated in Rust.
    be removed from it, otherwise a policy could be left with nobody able to approve.
 9. **A policy change can leave no step pending** (the decisions already recorded cover what is now required). The order stays a
    draft until the next eligible approver, who is not the creator, signs it off; no new decision row is written.
-10. **Rejecting an order** is not in this slice. A reviewer who does not agree edits or cancels the draft.
+10. **Rejecting an order** is still not built. Sending back (amendment below) covers the real need.
 
 ## Surface
 
@@ -49,5 +49,23 @@ configures; the rules are evaluated in Rust.
 
 ## Not built
 
-Rejection and send-back, delegation and substitutes, parallel approvers per step, approval for other documents (the
+Rejection (as a final state), delegation and substitutes, parallel approvers per step, approval for other documents (the
 `entity` column allows it later), notifications.
+
+## Amendment: send back with a reason
+
+The standard `approver` role holds `purchase_order.approve` but not `purchase_order.write`, so an approver who disagrees with
+an order could neither cancel it nor tell anyone why. It stayed in their inbox and the creator heard nothing.
+
+1. **Who and when:** whoever may decide the next step (the same `Eval::check` as approving: not the creator, has not decided
+   another step, holds the step's role) may send a draft back. Needs `purchase_order.approve`. A non-draft order cannot be sent back.
+2. **A reason is required**, 1 to 500 characters after trimming.
+3. **Effects, in one transaction with the order row locked:** every recorded decision is cleared, one row is appended to
+   `purchase_order_returns` (order, who, reason, when; select and insert only, never updated or deleted), and
+   `purchase_order.sent_back` is audited. The order stays a draft; no new status.
+4. **Sent back means waiting for the creator:** while the latest return is newer than the order's `updated_at`, the order is in
+   nobody's inbox and `approve` is refused ("sent back, needs changes"). Any edit of the draft sets `updated_at` past the return,
+   which puts it back in the approvers' inboxes at step 1. The reason stays in `purchase_order_returns` as history.
+5. **Surface:** `POST /purchase-orders/{id}/send-back` with `{ reason }` returns the order; `GET /purchase-orders/{id}/approval`
+   gains `sent_back` (who, reason, when) while the order is waiting for changes, so the page shows it to everyone who opens the draft.
+6. **Not built:** a reply from the creator, notifications, and rejection as a final state.

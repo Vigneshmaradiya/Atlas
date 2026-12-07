@@ -1949,6 +1949,98 @@
         ]
       }
     },
+    "/purchase-orders/{id}/send-back": {
+      "post": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "An approver who may decide the next step returns a draft to its creator with a reason; decisions are cleared and the\norder waits for the creator's edit. Needs `purchase_order.approve`.",
+        "operationId": "purchase_order_send_back",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Purchase order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendBackInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrder"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/reorder-levels": {
       "get": {
         "tags": [
@@ -5019,6 +5111,17 @@
             ],
             "description": "Why not, when the order is still a draft and the caller cannot act."
           },
+          "sent_back": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SentBack",
+                "description": "Set while the draft waits for its creator's changes after an approver sent it back."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "steps": {
             "type": "array",
             "items": {
@@ -5366,6 +5469,47 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "SendBackInput": {
+        "type": "object",
+        "description": "Body of `POST /purchase-orders/{id}/send-back`.",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the order goes back, 1 to 500 characters."
+          }
+        }
+      },
+      "SentBack": {
+        "type": "object",
+        "description": "An approver's return of a draft with the reason; the newest one counts until the draft is edited again.",
+        "required": [
+          "by",
+          "reason",
+          "at"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },

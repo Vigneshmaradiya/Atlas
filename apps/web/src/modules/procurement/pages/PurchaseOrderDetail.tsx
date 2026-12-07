@@ -7,11 +7,13 @@ import { ok, done } from '@/api/call'
 import type { components } from '@/api/schema'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
-import { ErrorState, Section, StatusBadge } from '@/components/page'
+import { Field, FormDialog } from '@/components/form'
+import { ErrorState, MessageStrip, Section, StatusBadge } from '@/components/page'
 import { AnchorBar, RecordHeader, RecordSection } from '@/components/record'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import ReceiveGoods from './ReceiveGoods'
@@ -66,6 +68,8 @@ export default function PurchaseOrderDetail() {
   const { id = '' } = useParams()
   const qc = useQueryClient()
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [sendingBack, setSendingBack] = useState(false)
+  const [reason, setReason] = useState('')
   const order = useQuery({ queryKey: ['purchase-order', id], queryFn: () => ok(api.GET('/purchase-orders/{id}', { params: { path: { id } } })) })
   const approval = useQuery({ queryKey: ['purchase-order', id, 'approval'], queryFn: () => ok(api.GET('/purchase-orders/{id}/approval', { params: { path: { id } } })) })
   const act = useMutation({
@@ -81,12 +85,24 @@ export default function PurchaseOrderDetail() {
     },
   })
 
+  const sendBack = useMutation({
+    mutationFn: () => ok(api.POST('/purchase-orders/{id}/send-back', { params: { path: { id } }, body: { reason } })),
+    onSuccess: async () => {
+      setSendingBack(false)
+      setReason('')
+      await qc.invalidateQueries({ queryKey: ['purchase-order', id] })
+      await qc.invalidateQueries({ queryKey: ['approvals-inbox'] })
+      await qc.invalidateQueries({ queryKey: ['purchase-orders'] })
+    },
+  })
+
   if (order.isPending) return <div className="space-y-4" role="status" aria-label="Loading order"><Skeleton className="h-10 w-72" /><Skeleton className="h-24 w-full" /><Skeleton className="h-64 w-full" /></div>
   if (order.error) return <ErrorState error={order.error} onRetry={() => order.refetch()} />
   const o = order.data
   // The server applies the approval policy; the page only shows its answer.
   const canApprove = approval.data?.can_act ?? false
   const why = approval.data?.reason ?? undefined
+  const sentBack = approval.data?.sent_back ?? undefined
   const decided = approval.data?.steps.some((st) => st.decided_by) ?? false
   const money = (v: string) => formatMoney(v, o.currency)
   const showApprovals = !!approval.data && (o.status === 'draft' || decided) && o.status !== 'cancelled'
@@ -104,6 +120,7 @@ export default function PurchaseOrderDetail() {
               <Button variant="outline" render={<Link to={`/purchase-orders/${id}/edit`} />}>Edit</Button>
               <Button onClick={() => act.mutate('approve')} disabled={act.isPending || !canApprove}
                 title={why}>Approve</Button>
+              {canApprove && <Button variant="outline" onClick={() => { sendBack.reset(); setSendingBack(true) }}>Send back</Button>}
             </>
           )}
           {(o.status === 'draft' || o.status === 'approved') && (
@@ -119,7 +136,12 @@ export default function PurchaseOrderDetail() {
           { label: 'Expected by', value: o.expected_date ? formatDate(o.expected_date) : 'Not set' },
         ]} />
 
-      {o.status === 'draft' && why && <p className="text-sm text-muted-foreground">{why}</p>}
+      {o.status === 'draft' && sentBack && (
+        <MessageStrip tone="warning" title={`Sent back by ${sentBack.by_name ?? 'an approver'}, ${formatDateTime(sentBack.at)}`}>
+          {sentBack.reason}. Edit the order to put it back in the approvers' inboxes.
+        </MessageStrip>
+      )}
+      {o.status === 'draft' && why && !sentBack && <p className="text-sm text-muted-foreground">{why}</p>}
       {act.error && <p role="alert" className="text-sm text-destructive">{act.error.message}</p>}
 
       <AnchorBar items={sections} />
@@ -158,6 +180,13 @@ export default function PurchaseOrderDetail() {
       </div>
 
       <div id="receiving" className="scroll-mt-14"><ReceiveGoods order={o} /></div>
+
+      <FormDialog title={`Send back ${o.number}`} description="The creator sees your reason on the order. Decisions recorded so far are cleared, and the order returns to the approvers once it is edited."
+        open={sendingBack} onOpenChange={setSendingBack} onSubmit={() => sendBack.mutate()} pending={sendBack.isPending} error={sendBack.error} submitLabel="Send back">
+        <Field label="Reason" htmlFor="send-back-reason" hint="1 to 500 characters.">
+          <Textarea id="send-back-reason" value={reason} maxLength={500} required onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      </FormDialog>
 
       <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
         <AlertDialogContent>

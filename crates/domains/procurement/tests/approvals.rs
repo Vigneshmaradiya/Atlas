@@ -370,3 +370,119 @@ async fn orders_the_caller_cannot_decide_never_crowd_out_ones_they_can(pool: PgP
         Err(ApiError::Validation(_))
     ));
 }
+
+/// Runs `send_back` as `who` in its own transaction; commits only on success, like the API.
+async fn try_send_back(
+    pool: &PgPool,
+    w: &W,
+    who: Uuid,
+    id: Uuid,
+    reason: &str,
+) -> Result<PurchaseOrder, ApiError> {
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    let r = send_back(&mut tx, &act(who), id, reason).await;
+    if r.is_ok() {
+        tx.commit().await.unwrap();
+    }
+    r
+}
+
+async fn sent_back_state(pool: &PgPool, w: &W, who: Uuid, id: Uuid) -> Option<SentBack> {
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    progress(&mut tx, id, who, true).await.unwrap().sent_back
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn sending_back_clears_decisions_blocks_approval_until_the_creator_edits(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let boss = user(&pool, &w, "boss").await;
+    let finance = role(&pool, &w, "finance", true, Some(boss)).await;
+    set_policy(&pool, &w, policy(finance)).await;
+    let id = order(&pool, &w, "50", None).await;
+    try_approve(&pool, &w, w.approver, id).await.unwrap();
+
+    // A reason is required, the creator cannot send their own order back, and a step needs its role.
+    for blank in ["", "   "] {
+        let e = try_send_back(&pool, &w, boss, id, blank).await.unwrap_err();
+        assert!(matches!(e, ApiError::Validation(_)), "{e:?}");
+    }
+    let too_long = "x".repeat(501);
+    assert!(matches!(
+        try_send_back(&pool, &w, boss, id, &too_long).await,
+        Err(ApiError::Validation(_))
+    ));
+    assert!(matches!(
+        try_send_back(&pool, &w, w.user, id, "no").await,
+        Err(ApiError::Conflict(m)) if m.contains("segregation")
+    ));
+    assert!(
+        matches!(
+            try_send_back(&pool, &w, w.approver, id, "no").await,
+            Err(ApiError::Conflict(_))
+        ),
+        "the first approver already decided a step"
+    );
+
+    // The finance approver sends it back: still a draft, decisions cleared, reason recorded, audited.
+    let po = try_send_back(&pool, &w, boss, id, "  Price too high  ")
+        .await
+        .unwrap();
+    assert_eq!(po.header.status, "draft");
+    let sb = sent_back_state(&pool, &w, w.user, id).await.unwrap();
+    assert_eq!((sb.by, sb.reason.as_str()), (boss, "Price too high"));
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let decisions: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM purchase_order_approvals WHERE purchase_order_id = $1",
+    )
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    let audited: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_logs WHERE action = 'purchase_order.sent_back'",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!((decisions, audited), (0, 1));
+    drop(tx);
+
+    // Waiting for the creator: in nobody's inbox, approve and a second send back are refused.
+    assert!(!in_inbox(&pool, &w, w.approver, id).await);
+    assert!(!in_inbox(&pool, &w, boss, id).await);
+    assert!(matches!(
+        try_approve(&pool, &w, w.approver, id).await,
+        Err(ApiError::Conflict(m)) if m.contains("sent back")
+    ));
+    assert!(matches!(
+        try_send_back(&pool, &w, w.approver, id, "again").await,
+        Err(ApiError::Conflict(m)) if m.contains("already sent back")
+    ));
+
+    // Any edit puts it back at step 1; the old return stays as history but no longer blocks.
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    update_draft(
+        &mut tx,
+        &actor(&w),
+        id,
+        input(&w, vec![line(w.p1, "40", "100")]),
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    assert!(sent_back_state(&pool, &w, w.user, id).await.is_none());
+    assert!(in_inbox(&pool, &w, w.approver, id).await);
+    let history: i64 = sqlx::query_scalar("SELECT count(*) FROM purchase_order_returns")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(history, 1);
+
+    // Once approved, an order can no longer be sent back.
+    try_approve(&pool, &w, w.approver, id).await.unwrap();
+    try_approve(&pool, &w, boss, id).await.unwrap();
+    assert!(matches!(
+        try_send_back(&pool, &w, boss, id, "late").await,
+        Err(ApiError::Conflict(m)) if m.contains("cannot be sent back")
+    ));
+}

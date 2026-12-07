@@ -374,6 +374,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/purchase-orders/{id}/send-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An approver who may decide the next step returns a draft to its creator with a reason; decisions are cleared and the
+         *     order waits for the creator's edit. Needs `purchase_order.approve`.
+         */
+        post: operations["purchase_order_send_back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reorder-levels": {
         parameters: {
             query?: never;
@@ -1112,6 +1132,7 @@ export interface components {
             can_act: boolean;
             /** @description Why not, when the order is still a draft and the caller cannot act. */
             reason?: string | null;
+            sent_back?: components["schemas"]["SentBack"] | null;
             /** @description The steps this order needs under the current policy and total. */
             steps: components["schemas"]["StepProgress"][];
         };
@@ -1225,6 +1246,20 @@ export interface components {
         /** @description The roles to give a user (replaces the current ones). */
         RolesInput: {
             role_ids: string[];
+        };
+        /** @description Body of `POST /purchase-orders/{id}/send-back`. */
+        SendBackInput: {
+            /** @description Why the order goes back, 1 to 500 characters. */
+            reason: string;
+        };
+        /** @description An approver's return of a draft with the reason; the newest one counts until the draft is edited again. */
+        SentBack: {
+            /** Format: date-time */
+            at: string;
+            /** Format: uuid */
+            by: string;
+            by_name?: string | null;
+            reason: string;
         };
         SetReorderLevel: {
             level: string;
@@ -2734,6 +2769,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoodsReceipt"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    purchase_order_send_back: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Purchase order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendBackInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
                 };
             };
             401: {
