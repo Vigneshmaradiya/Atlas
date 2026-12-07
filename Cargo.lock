@@ -196,6 +196,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "atlas-webhooks"
+version = "0.1.0"
+dependencies = [
+ "atlas-audit",
+ "atlas-database",
+ "atlas-errors",
+ "atlas-reliability",
+ "chrono",
+ "hmac",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
 name = "atlas-worker"
 version = "0.1.0"
 dependencies = [
@@ -205,6 +226,7 @@ dependencies = [
  "atlas-master-data",
  "atlas-organisation",
  "atlas-reliability",
+ "atlas-webhooks",
  "rust_decimal",
  "serde_json",
  "sqlx",

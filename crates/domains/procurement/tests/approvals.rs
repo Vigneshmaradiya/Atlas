@@ -486,3 +486,25 @@ async fn sending_back_clears_decisions_blocks_approval_until_the_creator_edits(p
         Err(ApiError::Conflict(m)) if m.contains("cannot be sent back")
     ));
 }
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn final_approval_tells_other_systems_through_the_outbox(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let id = order(&pool, &w, "1", None).await;
+    let count = || async {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM outbox_events WHERE event_type = 'purchase_order.approved' AND aggregate_id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(count().await, 0);
+    let po = try_approve(&pool, &w, w.approver, id).await.unwrap();
+    assert_eq!(count().await, 1);
+    let payload: serde_json::Value = sqlx::query_scalar("SELECT payload FROM outbox_events WHERE aggregate_id = $1 AND event_type = 'purchase_order.approved'")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(payload["number"], po.header.number);
+}

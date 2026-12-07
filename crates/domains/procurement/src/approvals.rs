@@ -297,6 +297,19 @@ pub async fn decide(
                 serde_json::json!({}),
             )
             .await?;
+        // Tells other systems too (webhooks, ADR 0019), in the same transaction as the status change.
+        let number: String = sqlx::query_scalar("SELECT number FROM purchase_orders WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *c)
+            .await?;
+        atlas_reliability::enqueue(
+            c,
+            "purchase_order.approved",
+            "purchase_order",
+            id,
+            serde_json::json!({ "number": number }),
+        )
+        .await?;
     }
     get(c, id).await
 }

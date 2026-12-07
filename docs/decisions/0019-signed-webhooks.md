@@ -1,6 +1,6 @@
 # 0019: Signed webhooks
 
-Status: proposed. First outward-facing integration surface, so it is decided before it is built.
+Status: accepted. First outward-facing integration surface, so it is decided before it is built. Backend built (migration 0024, `atlas-webhooks`, worker send loop); API and screen follow.
 
 ## Context
 
@@ -14,7 +14,7 @@ channel, their own system) without polling the API.
   and a composite `(tenant_id, id)` key. Managing endpoints needs a new permission, `webhook.manage`; every create, change,
   secret rotation and switch-off is audited in the same transaction.
 - **Only a published catalogue of events leaves Atlas.** Internal events (`stock.moved`, `stock.recheck`) never do. The first
-  catalogue is the purchase order and goods receipt events that already exist; each is delivered as an envelope
+  catalogue is `purchase_order.approved` (a new outbox event written at final approval), `goods_receipt.posted` and `goods_receipt.reversed`; each is delivered as an envelope
   `{ id, type, created_at, data }` where `data` is built for outsiders, never the raw outbox payload. A new public event is a
   deliberate code change.
 - **Fan-out is separate from sending.** The existing outbox handler only writes one `webhook_deliveries` row per matching

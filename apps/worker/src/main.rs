@@ -26,6 +26,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let _ = stop_tx.send(true);
     });
 
+    let local = atlas_webhooks::Local::from_env();
     tracing::info!("worker started");
     while !*stop.borrow() {
         let wait = match atlas_reliability::drain(&pool, BATCH, MAX_ATTEMPTS, |e| {
@@ -47,6 +48,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ERROR_BACKOFF
             }
         };
+        // Webhook deliveries have their own retry schedule; this just sends whatever is due.
+        if let Err(e) = atlas_webhooks::send_due(&pool, local).await {
+            tracing::error!(error = ?e, "webhook send failed");
+        }
         tokio::select! { _ = tokio::time::sleep(wait) => {}, _ = stop.changed() => {} }
     }
     tracing::info!("worker stopped");

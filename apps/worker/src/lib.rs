@@ -21,6 +21,16 @@ pub async fn dispatch(pool: &PgPool, event: Event) -> Result<(), String> {
                 .map_err(|e| format!("{e:?}"))?;
             tx.commit().await.map_err(|e| e.to_string())
         }
+        // Public events become one pending webhook delivery per matching endpoint; sending happens in its own loop.
+        t if atlas_webhooks::EVENTS.contains(&t) => {
+            let mut tx = begin_tenant(pool, event.tenant_id)
+                .await
+                .map_err(|e| e.to_string())?;
+            atlas_webhooks::fan_out(&mut tx, &event)
+                .await
+                .map_err(|e| format!("{e:?}"))?;
+            tx.commit().await.map_err(|e| e.to_string())
+        }
         _ => Ok(()),
     }
 }

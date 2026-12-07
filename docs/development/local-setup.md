@@ -46,3 +46,7 @@ Playwright). The first run after editing the web app can show sign-in timeouts w
 They drive the installed Google Chrome through the real Keycloak login (alice creates an order, carol approves and
 receives it in two deliveries, stock history is checked). Each run creates new orders, so no reset is needed between
 runs. Failures leave a screenshot and trace in `apps/web/test-results/`.
+
+## Webhooks (ADR 0019)
+
+The worker sends signed webhooks to https endpoints and refuses addresses that resolve to private, loopback or link-local networks. To try one against a receiver on your own machine, start the worker with `ATLAS_WEBHOOKS_ALLOW_HTTP=1`, which allows plain http and loopback addresses. Never set it in production.

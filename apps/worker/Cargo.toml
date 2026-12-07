@@ -9,6 +9,7 @@ license.workspace = true
 atlas-database = { path = "../../crates/infrastructure/database" }
 atlas-inventory = { path = "../../crates/domains/inventory" }
 atlas-reliability = { path = "../../crates/platform/reliability" }
+atlas-webhooks = { path = "../../crates/platform/webhooks" }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "uuid"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "signal", "sync", "time"] }
 tracing = "0.1.44"

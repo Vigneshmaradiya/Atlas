@@ -164,8 +164,14 @@ async fn over_receipt_and_bad_input_leave_no_partial_state(pool: PgPool) {
         "outbox_events",
         "idempotency_keys",
     ] {
+        // Approving the order wrote its own event; only receipt events must be absent.
+        let only = if t == "outbox_events" {
+            " WHERE event_type <> 'purchase_order.approved'"
+        } else {
+            ""
+        };
         assert_eq!(
-            count(&pool, &format!("SELECT count(*) FROM {t}")).await,
+            count(&pool, &format!("SELECT count(*) FROM {t}{only}")).await,
             0,
             "{t}"
         );
