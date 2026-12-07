@@ -1,5 +1,6 @@
 import { LogOut } from 'lucide-react'
-import { useAuth, userManager } from '@/auth'
+import { useAuth } from '@/auth-context'
+import { userManager } from '@/auth-client'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useMe } from '@/shell/me'
 

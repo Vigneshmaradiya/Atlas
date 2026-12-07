@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useAuth } from '@/auth'
+import { useAuth } from '@/auth-context'
 import { pushRecent } from '@/lib/recent'
 import type { components } from '@/api/schema'
 

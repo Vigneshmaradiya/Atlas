@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { type FieldDef } from '@/components/custom-fields'
+import { type FieldDef } from '@/components/custom-fields-lib'
 import { cn } from '@/lib/utils'
 
 export type Fact = { label: string; value: ReactNode }

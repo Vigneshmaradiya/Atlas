@@ -1,4 +1,4 @@
-import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
+import { Children, cloneElement, createContext, isValidElement, useContext, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -41,7 +41,9 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
   // Typing something and then closing the dialog (Cancel, Esc, a click outside) asks first, so work is not lost by accident.
   const [dirty, setDirty] = useState(false)
   const [asking, setAsking] = useState(false)
-  useEffect(() => { if (open) { setDirty(false); setErrors({}) } }, [open])
+  // A dialog that opens again starts clean. Done while rendering (React's way to reset state when an input changes).
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) { setWasOpen(open); if (open) { setDirty(false); setErrors({}) } }
   const close = (next: boolean) => { if (!next && dirty && !pending) setAsking(true); else onOpenChange(next) }
   // Checks the browser's own rules (required, email, length) ourselves, so the message sits under the field in our style.
   const submit = (e: FormEvent<HTMLFormElement>) => {

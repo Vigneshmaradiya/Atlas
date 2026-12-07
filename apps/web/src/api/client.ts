@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch'
-import { userManager } from '@/auth'
+import { userManager } from '@/auth-client'
 import type { paths } from './schema'
 
 // Types come from contracts/openapi/atlas.json (generated from the Rust handlers).

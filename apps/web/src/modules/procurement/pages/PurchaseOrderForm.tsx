@@ -67,16 +67,19 @@ export default function PurchaseOrderForm() {
       return ok(api.GET('/purchase-orders/{id}', { params: { path: { id: id! } } }))
     },
   })
-  useEffect(() => {
+  // Fill the form from the saved draft when it arrives (or is refetched). Done while rendering, React's way to copy fetched
+  // data into state, rather than in an effect that renders twice.
+  const [filledFrom, setFilledFrom] = useState<typeof existing.data>()
+  if (existing.data && existing.data !== filledFrom) {
     const o = existing.data
-    if (!o) return
+    setFilledFrom(o)
     setSupplierId(o.supplier_id)
     setWarehouseId(o.warehouse_id)
     setCurrency(o.currency)
     setExpected(o.expected_date ?? '')
     setNotes(o.notes ?? '')
     setRows(o.lines.map((l) => ({ product_id: l.product_id, unit_id: l.unit_id, quantity: l.quantity, unit_price: l.unit_price, tax_rate: l.tax_rate === '0' || l.tax_rate === '0.00' ? '' : l.tax_rate })))
-  }, [existing.data])
+  }
 
   const activeProducts = products.data?.filter((p) => p.active) ?? []
   // The defaults (first supplier, warehouse, product) come from these lists, so saving waits for them.

@@ -24,7 +24,9 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     const t = setTimeout(() => setTerm(text.trim()), 200)
     return () => clearTimeout(t)
   }, [text])
-  useEffect(() => { if (!open) { setText(''); setTerm('') } }, [open])
+  // Closing clears the search. Done while rendering (React's way to reset state when an input changes), not in an effect.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) { setWasOpen(open); if (!open) { setText(''); setTerm('') } }
 
   const orders = useQuery({
     queryKey: ['palette-orders', term],
@@ -44,7 +46,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   }, [text, can, orders.data])
 
   const flat = items.flatMap((g) => g.items)
-  useEffect(() => setActive(0), [text, flat.length])
+  // A new search or a different number of results puts the highlight back on the first row.
+  const resetKey = `${text}|${flat.length}`
+  const [seenKey, setSeenKey] = useState(resetKey)
+  if (resetKey !== seenKey) { setSeenKey(resetKey); setActive(0) }
   const go = (i?: Item) => { if (i) { onOpenChange(false); navigate(i.to) } }
 
   let n = -1

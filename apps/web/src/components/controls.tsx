@@ -38,7 +38,9 @@ export function SearchField({ value, onSearch, label, placeholder, className, de
   delay?: number
 }) {
   const [text, setText] = useState(value)
-  useEffect(() => setText(value), [value])
+  // A value changed from outside (a cleared filter, a saved view) replaces what is typed.
+  const [seen, setSeen] = useState(value)
+  if (value !== seen) { setSeen(value); setText(value) }
   useEffect(() => {
     if (text === value) return
     const t = setTimeout(() => onSearch(text), delay)

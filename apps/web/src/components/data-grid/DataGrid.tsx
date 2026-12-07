@@ -29,7 +29,7 @@ function cellText<T>(col: GridColumn<T>, row: T): ReactNode {
 }
 
 /** Sorts rows in the browser, for lists the API returns whole. Compares numbers as numbers, text with locale rules. */
-export function sortRows<T>(rows: T[], col: GridColumn<T> | undefined, desc: boolean): T[] {
+function sortRows<T>(rows: T[], col: GridColumn<T> | undefined, desc: boolean): T[] {
   if (!col) return rows
   const num = col.kind === 'number' || col.kind === 'money'
   const key = (r: T) => { const v = col.value(r); return v === null || v === undefined ? '' : String(v) }

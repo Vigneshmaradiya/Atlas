@@ -1,4 +1,4 @@
-import { userManager } from '@/auth'
+import { userManager } from '@/auth-client'
 import '@/landing.css'
 import { LogoMark } from '@/shell/Logo'
 

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import '@/index.css'
 
+// eslint-disable-next-line react-refresh/only-export-components -- Next.js requires this export from the layout file
 export const metadata: Metadata = {
   title: 'Atlas ERP',
   icons: { icon: '/favicon.svg', apple: '/apple-touch-icon.png' },

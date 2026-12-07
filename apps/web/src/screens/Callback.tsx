@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { userManager } from '@/auth'
+import { userManager } from '@/auth-client'
 import { Splash } from '@/shell/Gate'
 
 export default function Callback() {

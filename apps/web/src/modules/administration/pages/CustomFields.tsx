@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { done } from '@/api/call'
 import { OptionSelect } from '@/components/controls'
-import { type CustomEntity, type FieldDef, useCustomFields } from '@/components/custom-fields'
+import { type CustomEntity, type FieldDef, useCustomFields } from '@/components/custom-fields-lib'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { Field, FormDialog } from '@/components/form'
@@ -57,7 +57,7 @@ export default function CustomFields() {
     onSuccess: (_, f) => { toast.success(`${f.label} ${f.active ? 'switched off' : 'switched on'}`); return refresh() },
     onError: (e) => toast.error(e.message),
   })
-  const open = (d: Draft) => { save.reset(); setKeyTouched(!!d.id); setDraft(d) }
+  const open = useCallback((d: Draft) => { save.reset(); setKeyTouched(!!d.id); setDraft(d) }, [save])
 
   const columns = useMemo<GridColumn<FieldDef>[]>(() => [
     { id: 'label', header: 'Field', sortable: true, value: (f) => f.label, render: (f) => <span className="font-medium">{f.label}</span> },
@@ -70,7 +70,7 @@ export default function CustomFields() {
         { label: 'Edit', onSelect: () => open({ id: f.id, label: f.label, key: f.key, kind: f.kind, required: f.required, options: f.options.join('\n'), maxLength: f.max_length?.toString() ?? '', scale: f.scale?.toString() ?? '', position: String(f.position) }) },
         { label: f.active ? 'Switch off' : 'Switch on', onSelect: () => toggle.mutate(f), disabled: toggle.isPending },
       ]} />) },
-  ], [toggle])
+  ], [toggle, open])
 
   const editing = !!draft?.id
   return (
