@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '@/api/client'
 import { ok } from '@/api/call'
+import { allPages } from '@/api/all-pages'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn, SortState } from '@/components/data-grid/types'
 import { EmptyState, PageHeader, StatusBadge } from '@/components/page'
@@ -40,6 +41,11 @@ export default function PurchaseOrders() {
       params: { query: { q: q || undefined, status: status || undefined, limit, offset, sort: sort?.id, dir: sort ? (sort.desc ? 'desc' : 'asc') : undefined } },
     })),
   })
+  const EXPORT_MAX = 5000
+  const exportAll = async () => {
+    const rows = await allPages<Order>((o) => ok(api.GET('/purchase-orders', { params: { query: { q: q || undefined, status: status || undefined, limit: 200, offset: o, sort: sort?.id, dir: sort ? (sort.desc ? 'desc' : 'asc') : undefined } } })), EXPORT_MAX)
+    return { rows, truncated: rows.length >= EXPORT_MAX && (orders.data?.total ?? 0) > EXPORT_MAX }
+  }
   // Counts follow the search text but not the chosen status, so the tabs always show the whole picture.
   const counts = useQuery({
     queryKey: ['purchase-orders', 'counts', q],
@@ -57,6 +63,7 @@ export default function PurchaseOrders() {
         actions={<Button render={<Link to="/purchase-orders/new" />}>New purchase order</Button>} />
       <DataGrid
         caption="Purchase orders"
+        exportAll={exportAll}
         columns={COLUMNS}
         rows={orders.data?.items}
         getRowId={(o) => o.id}

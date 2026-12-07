@@ -1,11 +1,14 @@
 import { columnVisibilityFeature, createColumnHelper, rowSortingFeature, tableFeatures, useTable, type SortingState, type ColumnVisibilityState } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3, Rows2, Rows3 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3, Download, Rows2, Rows3 } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/page'
 import { OptionSelect } from '@/components/controls'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { toast } from 'sonner'
+import { download, toCsv } from '@/lib/csv'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { GridColumn, PageState, SortState } from './types'
@@ -64,13 +67,17 @@ type Props<T> = {
   empty?: ReactNode
   /** The column chooser. On by default; turn off for small tables embedded in a record page. */
   columnPicker?: boolean
+  /** Adds an Export button. Returns every row matching the current search and filters (not just this page); the file holds the visible columns. */
+  exportAll?: () => Promise<{ rows: T[]; truncated?: boolean }>
+  /** Adds a checkbox to each row. The grid keeps the selection (cleared when the rows change) and shows what this returns above the table. */
+  bulk?: (selected: T[], clear: () => void) => ReactNode
 }
 
 /**
  * The one table for lists. Columns are data (`GridColumn`), so every list gets sorting, a column picker, paging, loading,
  * empty and error states the same way. Built on TanStack Table; React owns the markup and accessibility.
  */
-export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, tabs, toolbar, title, actions, empty, columnPicker = true }: Props<T>) {
+export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, tabs, toolbar, title, actions, empty, columnPicker = true, exportAll, bulk }: Props<T>) {
   // Row density is a per-person habit, shared by every list and remembered between visits.
   const [dense, setDense] = useState(() => { try { return localStorage.getItem('atlas-density') === 'compact' } catch { return false } })
   const toggleDense = () => setDense((d) => { try { localStorage.setItem('atlas-density', d ? 'comfortable' : 'compact') } catch { /* private mode: keep it for this visit */ } return !d })
@@ -107,8 +114,20 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
   const keyboard = columnPicker !== false
   const rowCount = table.getRowModel().rows.length
   const [cursor, setCursor] = useState(-1)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [seenData, setSeenData] = useState(data)
-  if (data !== seenData) { setSeenData(data); setCursor(-1) } // a new page, sort or search starts without a highlight
+  if (data !== seenData) { setSeenData(data); setCursor(-1); setPicked(new Set()) } // a new page, sort or search starts without a highlight or a selection
+  const [exporting, setExporting] = useState(false)
+  const exportCsv = async () => {
+    if (!exportAll) return
+    setExporting(true)
+    try {
+      const { rows: all, truncated } = await exportAll()
+      const cols = columns.filter((c) => visibility[c.id] !== false && c.id !== 'actions')
+      download(`${caption.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, toCsv(cols.map((c) => c.header), all.map((r) => cols.map((c) => c.value(r)))))
+      toast.success(`Exported ${all.length} rows${truncated ? ' (the first ones; narrow the filters for the rest)' : ''}`)
+    } catch (e) { toast.error((e as Error).message) } finally { setExporting(false) }
+  }
   useEffect(() => {
     if (!keyboard) return
     const onKey = (e: KeyboardEvent) => {
@@ -145,6 +164,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
         <p className="text-sm font-semibold">{title ?? caption}{count !== undefined && <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">({count})</span>}</p>
         <div className="flex items-center gap-2">
           {actions}
+          {exportAll && <Button variant="ghost" size="sm" disabled={exporting || !rows?.length} onClick={() => void exportCsv()}><Download className="size-4" aria-hidden />{exporting ? 'Exporting' : 'Export'}</Button>}
            <Button variant="ghost" size="icon-sm" className="size-8" aria-pressed={dense} aria-label="Compact rows" title={dense ? 'Switch to comfortable rows' : 'Switch to compact rows'} onClick={toggleDense}>
              {dense ? <Rows3 className="size-4" aria-hidden /> : <Rows2 className="size-4" aria-hidden />}
            </Button>
@@ -159,6 +179,13 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
         </div>
       </div>}
 
+      {bulk && picked.size > 0 && (
+        <div role="region" aria-label="Selected rows" className="flex flex-wrap items-center gap-3 border-b bg-primary/5 px-4 py-2 text-sm">
+          <span className="font-medium tabular-nums">{picked.size} selected</span>
+          {bulk(data.filter((r) => picked.has(getRowId(r))), () => setPicked(new Set()))}
+          <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())}>Clear</Button>
+        </div>
+      )}
       {error ? <ErrorState error={error} onRetry={onRetry} className={bare} /> : loading && !rows ? <div className="p-4"><TableSkeleton cols={Math.max(visible.length, 3)} /></div> : rows && rows.length === 0 ? (
         empty ?? <EmptyState title="Nothing to show" className={bare} />
       ) : (
@@ -168,6 +195,8 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
             <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
               {table.getHeaderGroups().map((g) => (
                 <TableRow key={g.id} className="hover:bg-transparent">
+                  {bulk && <TableHead className="w-10 px-3"><Checkbox aria-label="Select all rows on this page" checked={data.length > 0 && picked.size === data.length} indeterminate={picked.size > 0 && picked.size < data.length}
+                    onCheckedChange={(c) => setPicked(c ? new Set(data.map(getRowId)) : new Set())} /></TableHead>}
                   {g.headers.map((h) => {
                     const col = byId.get(h.column.id)!
                     const isSorted = active?.id === col.id
@@ -189,6 +218,8 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
             <TableBody>
               {table.getRowModel().rows.map((row, i) => (
                 <TableRow key={row.id} data-cursor={keyboard && i === cursor} className={cn('group/row hover:bg-muted data-[cursor=true]:bg-muted data-[cursor=true]:[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]', dense ? 'h-8' : 'h-11')}>
+                  {bulk && <TableCell className="w-10 px-3"><Checkbox aria-label={`Select ${columns[0]?.value(row.original) ?? `row ${i + 1}`}`} checked={picked.has(row.id)}
+                    onCheckedChange={(c) => setPicked((s) => { const n = new Set(s); if (c) n.add(row.id); else n.delete(row.id); return n })} /></TableCell>}
                   {row.getAllCells().filter((c) => visibility[c.column.id] !== false).map((cell) => {
                     const col = byId.get(cell.column.id)!
                     return (

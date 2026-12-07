@@ -4,6 +4,8 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
+import { allPages } from '@/api/all-pages'
+import { runBulk } from '@/lib/bulk'
 import type { components } from '@/api/schema'
 import { OptionSelect, SearchField } from '@/components/controls'
 import { CustomFieldInputs } from '@/components/custom-fields'
@@ -57,6 +59,21 @@ export default function Products() {
     onError: (e) => toast.error(e.message),
   })
 
+  const EXPORT_MAX = 5000
+  const exportAll = async () => {
+    const rows = await allPages<Product>((o) => ok(api.GET('/products', { params: { query: { q: q || undefined, active: tab === '' ? undefined : tab === 'active', limit: 200, offset: o, sort: sort?.id, dir: sort ? (sort.desc ? 'desc' : 'asc') : undefined } } })), EXPORT_MAX)
+    return { rows, truncated: rows.length >= EXPORT_MAX && (counts?.total ?? 0) > EXPORT_MAX }
+  }
+  const bulk = canWrite ? (picked: Product[], clear: () => void) => {
+    const run = async (active: boolean) => {
+      const todo = picked.filter((p) => p.active !== active)
+      if (todo.length === 0) { toast.info(`All selected products are already ${active ? 'active' : 'inactive'}`); return }
+      await runBulk(todo, active ? 'activated' : 'deactivated', (p) => done(api.PATCH('/products/{id}', { params: { path: { id: p.id } }, body: { active } })))
+      clear(); await refresh()
+    }
+    return <><Button size="sm" variant="outline" onClick={() => void run(true)}>Activate</Button><Button size="sm" variant="outline" onClick={() => void run(false)}>Deactivate</Button></>
+  } : undefined
+
   const columns = useMemo<GridColumn<Product>[]>(() => [
     { id: 'sku', header: 'SKU', kind: 'mono', sortable: true, value: (p) => p.sku },
     { id: 'name', header: 'Name', sortable: true, value: (p) => p.name, render: (p) => <Link to={`/products/${p.id}`} className="font-medium hover:underline">{p.name}</Link> },
@@ -71,7 +88,7 @@ export default function Products() {
     <div className="space-y-6">
       <PageHeader title="Products" description="Items you buy and stock. Each product is counted in one unit; orders can use other units that convert to it."
         actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add product</Button>} />
-      <DataGrid caption="Products" columns={columns} rows={products.data?.items} getRowId={(p) => p.id} loading={products.isFetching} error={products.error} onRetry={() => products.refetch()}
+      <DataGrid caption="Products" columns={columns} exportAll={exportAll} bulk={bulk} rows={products.data?.items} getRowId={(p) => p.id} loading={products.isFetching} error={products.error} onRetry={() => products.refetch()}
         sort={sort} onSortChange={reset(setSort)} page={products.data && { offset, limit, total: products.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
         tabs={products.data && <StatusTabs label="Product status" tabs={tabs} value={tab} onChange={reset(setTab)} />}
         empty={<EmptyState title={q || tab ? 'No products match' : 'No products yet'} hint={q || tab ? 'Try a different search or tab.' : canWrite ? 'Add a product to order and stock it.' : undefined} />}

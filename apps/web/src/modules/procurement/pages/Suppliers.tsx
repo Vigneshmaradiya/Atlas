@@ -4,6 +4,8 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
+import { allPages } from '@/api/all-pages'
+import { runBulk } from '@/lib/bulk'
 import type { components } from '@/api/schema'
 import { SearchField } from '@/components/controls'
 import { CustomFieldInputs } from '@/components/custom-fields'
@@ -56,6 +58,21 @@ export default function Suppliers() {
     onError: (e) => toast.error(e.message),
   })
 
+  const EXPORT_MAX = 5000
+  const exportAll = async () => {
+    const rows = await allPages<Supplier>((o) => ok(api.GET('/suppliers', { params: { query: { q: q || undefined, active: tab === '' ? undefined : tab === 'active', limit: 200, offset: o, sort: sort?.id, dir: sort ? (sort.desc ? 'desc' : 'asc') : undefined } } })), EXPORT_MAX)
+    return { rows, truncated: rows.length >= EXPORT_MAX && (counts?.total ?? 0) > EXPORT_MAX }
+  }
+  const bulk = canWrite ? (picked: Supplier[], clear: () => void) => {
+    const run = async (active: boolean) => {
+      const todo = picked.filter((s) => s.active !== active)
+      if (todo.length === 0) { toast.info(`All selected suppliers are already ${active ? 'active' : 'inactive'}`); return }
+      await runBulk(todo, active ? 'activated' : 'deactivated', (s) => done(api.PATCH('/suppliers/{id}', { params: { path: { id: s.id } }, body: { active } })))
+      clear(); await refresh()
+    }
+    return <><Button size="sm" variant="outline" onClick={() => void run(true)}>Activate</Button><Button size="sm" variant="outline" onClick={() => void run(false)}>Deactivate</Button></>
+  } : undefined
+
   const columns = useMemo<GridColumn<Supplier>[]>(() => [
     { id: 'code', header: 'Code', kind: 'mono', sortable: true, value: (s) => s.code },
     { id: 'name', header: 'Name', sortable: true, value: (s) => s.name, render: (s) => <Link to={`/suppliers/${s.id}`} className="font-medium hover:underline">{s.name}</Link> },
@@ -71,7 +88,7 @@ export default function Suppliers() {
     <div className="space-y-6">
       <PageHeader title="Suppliers" description="Who you buy from. Deactivate a supplier to stop new orders without losing history."
         actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add supplier</Button>} />
-      <DataGrid caption="Suppliers" columns={columns} rows={suppliers.data?.items} getRowId={(s) => s.id} loading={suppliers.isFetching} error={suppliers.error} onRetry={() => suppliers.refetch()}
+      <DataGrid caption="Suppliers" columns={columns} exportAll={exportAll} bulk={bulk} rows={suppliers.data?.items} getRowId={(s) => s.id} loading={suppliers.isFetching} error={suppliers.error} onRetry={() => suppliers.refetch()}
         sort={sort} onSortChange={reset(setSort)} page={suppliers.data && { offset, limit, total: suppliers.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
         tabs={suppliers.data && <StatusTabs label="Supplier status" tabs={tabs} value={tab} onChange={reset(setTab)} />}
         empty={<EmptyState title={q || tab ? 'No suppliers match' : 'No suppliers yet'} hint={q || tab ? 'Try a different search or tab.' : canWrite ? 'Add the first one to start raising purchase orders.' : undefined} />}
