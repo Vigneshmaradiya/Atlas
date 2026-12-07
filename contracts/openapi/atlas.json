@@ -298,13 +298,13 @@
         "tags": [
           "custom_fields"
         ],
-        "summary": "The custom fields of one kind of record, in display order. Needs that record's read permission (`supplier.read` or\n`product.read`), so the forms of people who cannot configure fields still show them.",
+        "summary": "The custom fields of one kind of record, in display order. Needs that record's read permission (`supplier.read`,\n`product.read` or `purchase_order.read`), so the forms of people who cannot configure fields still show them.",
         "operationId": "list_custom_fields",
         "parameters": [
           {
             "name": "entity",
             "in": "query",
-            "description": "`supplier` or `product`.",
+            "description": "`supplier`, `product` or `purchase_order`.",
             "required": true,
             "schema": {
               "type": "string"
@@ -4168,7 +4168,8 @@
           "warehouse_id",
           "warehouse_code",
           "order_date",
-          "created_by"
+          "created_by",
+          "extensions"
         ],
         "properties": {
           "approved_by": {
@@ -4198,6 +4199,14 @@
               "null"
             ],
             "format": "date"
+          },
+          "extensions": {
+            "type": "object",
+            "description": "Custom field values by key (ADR 0014); definitions come from `GET /custom-fields?entity=purchase_order`.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "id": {
             "type": "string",
@@ -5188,6 +5197,17 @@
               "null"
             ],
             "format": "date"
+          },
+          "extensions": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Custom field values by key (ADR 0014), validated against the tenant's `purchase_order` definitions. On an edit they\nmerge key by key and `null` removes a value; only a draft can change them.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "lines": {
             "type": "array",

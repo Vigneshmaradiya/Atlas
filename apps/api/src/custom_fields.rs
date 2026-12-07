@@ -12,12 +12,12 @@ use uuid::Uuid;
 #[derive(Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct EntityParam {
-    /// `supplier` or `product`.
+    /// `supplier`, `product` or `purchase_order`.
     entity: String,
 }
 
-/// The custom fields of one kind of record, in display order. Needs that record's read permission (`supplier.read` or
-/// `product.read`), so the forms of people who cannot configure fields still show them.
+/// The custom fields of one kind of record, in display order. Needs that record's read permission (`supplier.read`,
+/// `product.read` or `purchase_order.read`), so the forms of people who cannot configure fields still show them.
 #[utoipa::path(get, path = "/custom-fields", operation_id = "list_custom_fields", security(("bearer" = [])), params(EntityParam), responses(
     (status = 200, body = Vec<FieldDef>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn list(
@@ -27,7 +27,7 @@ pub async fn list(
 ) -> Result<Json<Vec<FieldDef>>, ApiError> {
     if !ENTITIES.contains(&p.entity.as_str()) {
         return Err(ApiError::Validation(
-            "entity must be supplier or product".into(),
+            "entity must be supplier, product or purchase_order".into(),
         ));
     }
     user.require(&format!("{}.read", p.entity), Scope::Tenant)?;

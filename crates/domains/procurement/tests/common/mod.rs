@@ -133,6 +133,7 @@ pub fn input(w: &W, lines: Vec<NewLine>) -> PurchaseOrderInput {
         currency: None,
         expected_date: None,
         notes: None,
+        extensions: None,
         lines,
     }
 }

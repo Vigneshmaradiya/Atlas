@@ -75,10 +75,10 @@ export default function CustomFields() {
   const editing = !!draft?.id
   return (
     <div className="space-y-6">
-      <PageHeader title="Custom fields" description="Extra information your organisation keeps on suppliers and products. New fields appear in the forms and, once turned on in Columns, in the lists."
+      <PageHeader title="Custom fields" description="Extra information your organisation keeps on suppliers, products and purchase orders. New fields appear in the forms and, once turned on in Columns, in the lists."
         actions={<Button onClick={() => open(blank)}>New field</Button>} />
       <Tabs value={entity} onValueChange={(v) => setEntity(v as CustomEntity)}>
-        <TabsList variant="line"><TabsTrigger value="supplier">Suppliers</TabsTrigger><TabsTrigger value="product">Products</TabsTrigger></TabsList>
+        <TabsList variant="line"><TabsTrigger value="supplier">Suppliers</TabsTrigger><TabsTrigger value="product">Products</TabsTrigger><TabsTrigger value="purchase_order">Purchase orders</TabsTrigger></TabsList>
       </Tabs>
       <DataGrid caption="Custom fields" columns={columns} rows={defs.data} getRowId={(f) => f.id} loading={defs.isFetching} error={defs.error} onRetry={() => defs.refetch()} columnPicker={false}
         empty={<EmptyState title="No custom fields yet" hint="Add one to keep something Atlas does not track out of the box." />} />

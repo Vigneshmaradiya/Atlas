@@ -7,6 +7,8 @@ import { allPages } from '@/api/all-pages'
 import { ok } from '@/api/call'
 import type { components } from '@/api/schema'
 import { OptionSelect } from '@/components/controls'
+import { CustomFieldInputs } from '@/components/custom-fields'
+import { extensionsBody, useCustomFields, valuesFrom, type CustomValues } from '@/components/custom-fields-lib'
 import { ErrorState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -51,6 +53,8 @@ export default function PurchaseOrderForm() {
   const [expected, setExpected] = useState('')
   const [notes, setNotes] = useState('')
   const [rows, setRows] = useState<Row[]>([blankRow])
+  const defs = useCustomFields('purchase_order')
+  const [ext, setExt] = useState<CustomValues>({})
   // Set by anything the person changes (not by loading an existing draft); while set, closing or reloading the tab warns first.
   const [touched, setTouched] = useState(false)
   useEffect(() => {
@@ -81,10 +85,14 @@ export default function PurchaseOrderForm() {
     setRows(o.lines.map((l) => ({ product_id: l.product_id, unit_id: l.unit_id, quantity: l.quantity, unit_price: l.unit_price, tax_rate: l.tax_rate === '0' || l.tax_rate === '0.00' ? '' : l.tax_rate })))
   }
 
+  // The custom field values wait for both the draft and the definitions (same render-time copy as above).
+  const [extFrom, setExtFrom] = useState<unknown>()
+  if (existing.data && defs.data && extFrom !== existing.data) { setExtFrom(existing.data); setExt(valuesFrom(defs.data, existing.data.extensions)) }
+
   const activeProducts = products.data?.filter((p) => p.active) ?? []
   // The defaults (first supplier, warehouse, product) come from these lists, so saving waits for them.
-  const optionsLoading = suppliers.isPending || warehouses.isPending || products.isPending
-  const optionsError = suppliers.error ?? warehouses.error ?? products.error
+  const optionsLoading = suppliers.isPending || warehouses.isPending || products.isPending || defs.isPending
+  const optionsError = suppliers.error ?? warehouses.error ?? products.error ?? defs.error
   const save = useMutation({
     mutationFn: async () => {
       const body: Input_ = {
@@ -93,6 +101,7 @@ export default function PurchaseOrderForm() {
         currency,
         expected_date: expected || null,
         notes: notes || null,
+        extensions: extensionsBody(defs.data, ext, existing.data?.extensions),
         lines: rows.map((r) => ({
           product_id: r.product_id || activeProducts[0]?.id || '',
           unit_id: r.unit_id || null,
@@ -163,6 +172,7 @@ export default function PurchaseOrderForm() {
             <Input id="po-notes" value={notes} maxLength={1000} placeholder="Anything the approver or receiver should know" onChange={(e) => setNotes(e.target.value)} />
           </div>
         </div>
+        <CustomFieldInputs defs={defs.data} values={ext} onChange={(v) => { setTouched(true); setExt(v) }} />
       </section>
 
       <section aria-labelledby="po-items" className="space-y-3 rounded-xl border bg-card p-4">

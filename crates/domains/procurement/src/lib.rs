@@ -45,6 +45,10 @@ pub struct PurchaseOrderInput {
     pub currency: Option<String>,
     pub expected_date: Option<NaiveDate>,
     pub notes: Option<String>,
+    /// Custom field values by key (ADR 0014), validated against the tenant's `purchase_order` definitions. On an edit they
+    /// merge key by key and `null` removes a value; only a draft can change them.
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
+    pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
     /// 1-200 lines, one per product.
     pub lines: Vec<NewLine>,
 }
@@ -123,6 +127,9 @@ pub struct Header {
     pub notes: Option<String>,
     pub created_by: Uuid,
     pub approved_by: Option<Uuid>,
+    /// Custom field values by key (ADR 0014); definitions come from `GET /custom-fields?entity=purchase_order`.
+    #[schema(value_type = std::collections::HashMap<String, serde_json::Value>)]
+    pub extensions: serde_json::Value,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -342,9 +349,13 @@ pub async fn create(
     let (currency, notes) = validate(&input)?;
     let company = check_references(c, &input).await?;
     let number = next_number(c, company, "purchase_order", "PO").await?;
+    let given = input.extensions.clone().unwrap_or_default();
+    let extensions =
+        atlas_master_data::custom_fields::merge_extensions(c, "purchase_order", &given, None)
+            .await?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO purchase_orders (tenant_id, number, company_id, supplier_id, warehouse_id, currency, expected_date, notes, created_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+        "INSERT INTO purchase_orders (tenant_id, number, company_id, supplier_id, warehouse_id, currency, expected_date, notes, created_by, extensions)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
     )
     .bind(&number)
     .bind(company)
@@ -354,6 +365,7 @@ pub async fn create(
     .bind(input.expected_date)
     .bind(&notes)
     .bind(actor.user_id)
+    .bind(&extensions)
     .fetch_one(&mut *c)
     .await?;
     insert_lines(c, id, &input.lines).await?;
@@ -363,7 +375,7 @@ pub async fn create(
             "purchase_order.created",
             "purchase_order",
             id,
-            serde_json::json!({ "number": number, "lines": input.lines.len() }),
+            serde_json::json!({ "number": number, "lines": input.lines.len(), "extensions": given }),
         )
         .await?;
     get(c, id).await
@@ -373,7 +385,7 @@ macro_rules! header_select {
     () => {
         "SELECT po.id, po.number, po.status, po.currency, po.company_id, co.name AS company_name, po.supplier_id, s.name AS supplier_name,
                 po.warehouse_id, w.code AS warehouse_code, po.order_date, po.expected_date, po.notes,
-                po.created_by, po.approved_by
+                po.created_by, po.approved_by, po.extensions
          FROM purchase_orders po
          JOIN companies co ON co.tenant_id = po.tenant_id AND co.id = po.company_id
          JOIN suppliers s ON s.tenant_id = po.tenant_id AND s.id = po.supplier_id
@@ -565,9 +577,23 @@ pub async fn update_draft(
         )));
     }
     let company = check_references(c, &input).await?;
+    let given = input.extensions.clone().unwrap_or_default();
+    let current: serde_json::Value =
+        sqlx::query_scalar("SELECT extensions FROM purchase_orders WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *c)
+            .await?;
+    let extensions = atlas_master_data::custom_fields::merge_extensions(
+        c,
+        "purchase_order",
+        &given,
+        Some(&current),
+    )
+    .await?;
+    atlas_master_data::custom_fields::check_required(c, "purchase_order", &extensions).await?;
     sqlx::query(
         "UPDATE purchase_orders SET company_id = $2, supplier_id = $3, warehouse_id = $4, currency = $5,
-                expected_date = $6, notes = $7, updated_at = now() WHERE id = $1",
+                expected_date = $6, notes = $7, extensions = $8, updated_at = now() WHERE id = $1",
     )
     .bind(id)
     .bind(company)
@@ -576,6 +602,7 @@ pub async fn update_draft(
     .bind(&currency)
     .bind(input.expected_date)
     .bind(&notes)
+    .bind(&extensions)
     .execute(&mut *c)
     .await?;
     sqlx::query("DELETE FROM purchase_order_lines WHERE purchase_order_id = $1")
@@ -590,7 +617,7 @@ pub async fn update_draft(
             "purchase_order.updated",
             "purchase_order",
             id,
-            serde_json::json!({ "lines": input.lines.len() }),
+            serde_json::json!({ "lines": input.lines.len(), "extensions": given }),
         )
         .await?;
     get(c, id).await

@@ -9,7 +9,8 @@ import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { Field, FormDialog } from '@/components/form'
 import { ErrorState, MessageStrip, Section, StatusBadge } from '@/components/page'
-import { AnchorBar, RecordHeader, RecordSection } from '@/components/record'
+import { CustomFieldDetails, AnchorBar, RecordHeader, RecordSection } from '@/components/record'
+import { useCustomFields } from '@/components/custom-fields-lib'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -69,6 +70,7 @@ export default function PurchaseOrderDetail() {
   const qc = useQueryClient()
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [sendingBack, setSendingBack] = useState(false)
+  const defs = useCustomFields('purchase_order')
   const [reason, setReason] = useState('')
   const order = useQuery({ queryKey: ['purchase-order', id], queryFn: () => ok(api.GET('/purchase-orders/{id}', { params: { path: { id } } })) })
   const approval = useQuery({ queryKey: ['purchase-order', id, 'approval'], queryFn: () => ok(api.GET('/purchase-orders/{id}/approval', { params: { path: { id } } })) })
@@ -162,6 +164,10 @@ export default function PurchaseOrderDetail() {
             ))}
           </ol>
         </RecordSection>
+      )}
+
+      {((defs.data ?? []).some((f) => f.active) || Object.keys(o.extensions).length > 0) && (
+        <RecordSection title="Custom fields"><CustomFieldDetails defs={defs.data} extensions={o.extensions} /></RecordSection>
       )}
 
       {o.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{o.notes}</p>}

@@ -10,7 +10,7 @@ use std::str::FromStr;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-pub const ENTITIES: [&str; 2] = ["supplier", "product"];
+pub const ENTITIES: [&str; 3] = ["supplier", "product", "purchase_order"];
 const KINDS: [&str; 5] = ["text", "decimal", "date", "boolean", "select"];
 const DEFAULT_TEXT_LENGTH: i32 = 200;
 const DEFAULT_SCALE: i32 = 2;
@@ -88,7 +88,7 @@ fn entity_ok(entity: &str) -> Result<(), ApiError> {
     if ENTITIES.contains(&entity) {
         Ok(())
     } else {
-        Err(bad("entity must be supplier or product"))
+        Err(bad("entity must be supplier, product or purchase_order"))
     }
 }
 
@@ -257,6 +257,9 @@ async fn option_in_use(
         "supplier" => sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM suppliers WHERE extensions ->> $1 = ANY($2))",
         ),
+        "purchase_order" => sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM purchase_orders WHERE extensions ->> $1 = ANY($2))",
+        ),
         _ => sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM products WHERE extensions ->> $1 = ANY($2))",
         ),
@@ -382,4 +385,21 @@ pub async fn merge_extensions(
         }
     }
     Ok(Value::Object(out))
+}
+
+/// For documents that stay editable while a draft: every active required field must hold a value. Unlike `merge_extensions`
+/// on create this also applies when a draft is edited (ADR 0014), so an old draft cannot be saved without a newly required value.
+pub async fn check_required(
+    c: &mut PgConnection,
+    entity: &str,
+    values: &Value,
+) -> Result<(), ApiError> {
+    let defs = list_field_defs(c, entity).await?;
+    if let Some(d) = defs
+        .iter()
+        .find(|d| d.active && d.required && values.get(&d.key).is_none())
+    {
+        return Err(bad(format!("{} is required", d.label)));
+    }
+    Ok(())
 }

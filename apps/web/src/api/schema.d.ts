@@ -65,8 +65,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The custom fields of one kind of record, in display order. Needs that record's read permission (`supplier.read` or
-         *     `product.read`), so the forms of people who cannot configure fields still show them.
+         * The custom fields of one kind of record, in display order. Needs that record's read permission (`supplier.read`,
+         *     `product.read` or `purchase_order.read`), so the forms of people who cannot configure fields still show them.
          */
         get: operations["list_custom_fields"];
         put?: never;
@@ -810,6 +810,10 @@ export interface components {
             currency: string;
             /** Format: date */
             expected_date?: string | null;
+            /** @description Custom field values by key (ADR 0014); definitions come from `GET /custom-fields?entity=purchase_order`. */
+            extensions: {
+                [key: string]: unknown;
+            };
             /** Format: uuid */
             id: string;
             notes?: string | null;
@@ -1150,6 +1154,13 @@ export interface components {
             currency?: string | null;
             /** Format: date */
             expected_date?: string | null;
+            /**
+             * @description Custom field values by key (ADR 0014), validated against the tenant's `purchase_order` definitions. On an edit they
+             *     merge key by key and `null` removes a value; only a draft can change them.
+             */
+            extensions?: {
+                [key: string]: unknown;
+            } | null;
             /** @description 1-200 lines, one per product. */
             lines: components["schemas"]["NewLine"][];
             notes?: string | null;
@@ -1646,7 +1657,7 @@ export interface operations {
     list_custom_fields: {
         parameters: {
             query: {
-                /** @description `supplier` or `product`. */
+                /** @description `supplier`, `product` or `purchase_order`. */
                 entity: string;
             };
             header?: never;

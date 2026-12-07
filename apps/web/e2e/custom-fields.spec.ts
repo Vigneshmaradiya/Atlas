@@ -42,3 +42,38 @@ test('an administrator adds a custom field that shows in the supplier form, is v
   await expect(page.getByRole('row', { name: new RegExp(label) })).toContainText('Inactive')
   await page.context().close()
 })
+
+test('a field added for purchase orders shows in the order form and on the order page', async ({ browser }) => {
+  const page = await loginAs(browser, 'carol', 'carol-dev')
+  const stamp = Date.now()
+  const label = `Cost centre ${stamp}`
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Custom fields' }).click()
+  await page.getByRole('tab', { name: 'Purchase orders' }).click()
+  await page.getByRole('button', { name: 'New field' }).click()
+  await page.getByLabel('Label').fill(label)
+  await page.getByRole('button', { name: 'Save field' }).click()
+  await expect(page.getByRole('row', { name: new RegExp(label) })).toBeVisible()
+
+  await page.goto('/purchase-orders/new')
+  await page.getByLabel('Quantity 1').fill('1')
+  await page.getByLabel('Unit price 1').fill('10')
+  await page.getByLabel(label).fill('CC-42')
+  await page.getByRole('button', { name: 'Create draft' }).click()
+  await expect(page.getByRole('heading', { name: /PO-\d+ draft/i })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Custom fields' })).toContainText('CC-42')
+
+  // An edit keeps the value and can change it.
+  await page.getByRole('link', { name: 'Edit' }).click()
+  await expect(page.getByLabel(label)).toHaveValue('CC-42')
+  await page.getByLabel(label).fill('CC-43')
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByRole('region', { name: 'Custom fields' })).toContainText('CC-43')
+
+  // Leave the shared organisation as it was (the value stays on the order; the field is only switched off).
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Custom fields' }).click()
+  await page.getByRole('tab', { name: 'Purchase orders' }).click()
+  await page.getByRole('row', { name: new RegExp(label) }).getByRole('button', { name: /^Actions for/ }).click()
+  await page.getByRole('menuitem', { name: 'Switch off' }).click()
+  await expect(page.getByRole('row', { name: new RegExp(label) })).toContainText('Inactive')
+  await page.context().close()
+})

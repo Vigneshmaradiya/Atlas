@@ -67,3 +67,17 @@ Everything above. This ADR is the plan; steps are separate PRs with their own te
 - Master data has no draft stage, so "required" applies when a record is created. Existing records are never made invalid and a
   required value cannot be cleared by an edit.
 - The UI schemas are not built with Zod: it is not a dependency, and native form constraints already give field-level messages.
+
+## Amendment: custom fields on purchase order headers
+
+- `purchase_order` is a third entity of `custom_field_definitions`; orders get an `extensions` column (migration 0023). Procurement
+  now depends on `atlas_master_data::custom_fields`, as the first amendment anticipated, and calls the same `merge_extensions`.
+- A draft is editable, so ADR 0014's rule applies in full: required fields are enforced when an order is created **and** when a
+  draft is saved (`check_required`), never retroactively on documents that are not being edited. Updates merge key by key, `null`
+  removes a value, and a required value cannot be cleared.
+- Values freeze with the draft: `update_draft` already refuses other statuses, and a trigger (`po_extensions_guard`) refuses a
+  change of `extensions` on any order that is not a draft, so no future code path can bypass it.
+- Reading the definitions needs `purchase_order.read`, like the order itself. Create and update of definitions stay under
+  `custom_field.write`.
+- **Not built:** custom fields on order **lines** (they bring the line-freeze trigger, `po_lines_guard`, and need their own tests),
+  a column in the order list, and fields on receipts (append-only: values would be set at insert only).
