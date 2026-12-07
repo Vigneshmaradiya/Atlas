@@ -38,6 +38,11 @@ With the dev stack up (`docker compose up -d`, the dev seed loaded, the API on :
 cd apps/web && npm run test:e2e
 ```
 
+Those runs write into your dev database (new orders, and a custom field per run, which pile up). To keep dev data clean, run
+`./scripts/e2e-isolated.sh` from the repo root instead: it builds a throwaway database `atlas_e2e` (migrated and seeded),
+points the API on :3000 at it for the run, runs Playwright, and puts the dev API back afterwards (extra arguments go to
+Playwright). The first run after editing the web app can show sign-in timeouts while Next compiles each page; run it again.
+
 They drive the installed Google Chrome through the real Keycloak login (alice creates an order, carol approves and
 receives it in two deliveries, stock history is checked). Each run creates new orders, so no reset is needed between
 runs. Failures leave a screenshot and trace in `apps/web/test-results/`.
