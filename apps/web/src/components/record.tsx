@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { type FieldDef } from '@/components/custom-fields'
 import { cn } from '@/lib/utils'
 
@@ -38,10 +38,43 @@ export function RecordHeader({ title, meta, actions, facts }: {
   )
 }
 
-/** A titled block of a record page: label and value pairs, or anything else, on a bordered surface. */
-export function RecordSection({ title, actions, children, className }: { title: string; actions?: ReactNode; children: ReactNode; className?: string }) {
+/**
+ * The anchor bar of an object page (Fiori): links under the header that jump to a section of the same page and show which one
+ * you are in. Sections stay on the page, so nothing is hidden and printing or searching still finds everything. Each target
+ * needs the matching `id` and `scroll-mt-14` so the sticky bar does not cover its heading.
+ */
+export function AnchorBar({ items }: { items: { id: string; label: string }[] }) {
+  const [active, setActive] = useState(items[0]?.id)
+  const key = items.map((i) => i.id).join(',') // the links, not the array: it is rebuilt on every render of the page
+  useEffect(() => {
+    const root = document.getElementById('main')
+    const seen = new Map<string, boolean>()
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => seen.set(e.target.id, e.isIntersecting))
+      const first = items.find((i) => seen.get(i.id))
+      if (first) setActive(first.id)
+    }, { root, rootMargin: '-56px 0px -55% 0px' }) // the band just under the sticky bar
+    items.forEach((i) => { const el = document.getElementById(i.id); if (el) io.observe(el) })
+    return () => io.disconnect()
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section aria-label={title} className={cn('rounded-lg border bg-card', className)}>
+    <nav aria-label="Sections" className="sticky top-0 z-10 -mx-4 flex gap-5 overflow-x-auto border-b bg-background px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+      {items.map((i) => (
+        <a key={i.id} href={`#${i.id}`} aria-current={active === i.id ? 'location' : undefined}
+          onClick={(e) => { e.preventDefault(); setActive(i.id); document.getElementById(i.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+          className={cn('-mb-px flex h-11 shrink-0 items-center border-b-2 border-transparent text-sm whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring',
+            active === i.id && 'border-primary font-semibold text-foreground')}>
+          {i.label}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
+/** A titled block of a record page: label and value pairs, or anything else, on a bordered surface. */
+export function RecordSection({ id, title, actions, children, className }: { id?: string; title: string; actions?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section id={id} aria-label={title} className={cn('scroll-mt-14 rounded-lg border bg-card', className)}>
       <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
         <h2 className="text-sm font-semibold">{title}</h2>
         {actions}

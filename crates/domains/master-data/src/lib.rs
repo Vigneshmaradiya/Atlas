@@ -201,7 +201,7 @@ pub async fn list_products(
         Some("status") => format!("p.active {direction}, p.sku"),
         Some(_) => return Err(bad("unknown sort column")),
     };
-    let pattern = like_pattern(p.q.as_deref());
+    let pattern = validate::like_pattern(p.q.as_deref());
     let (active_count, inactive_count): (i64, i64) = sqlx::query_as(
         "SELECT count(*) FILTER (WHERE active), count(*) FILTER (WHERE NOT active) FROM products
          WHERE ($1::text IS NULL OR sku ILIKE $1 OR name ILIKE $1)",
@@ -375,18 +375,6 @@ macro_rules! supplier_select {
     };
 }
 
-/// `%q%` for an ILIKE search, with LIKE wildcards escaped so a search for "50%" finds "50%", not everything.
-fn like_pattern(q: Option<&str>) -> Option<String> {
-    q.map(str::trim).filter(|q| !q.is_empty()).map(|q| {
-        format!(
-            "%{}%",
-            q.replace('\\', "\\\\")
-                .replace('%', "\\%")
-                .replace('_', "\\_")
-        )
-    })
-}
-
 /// Filters, sorting and paging for `list_suppliers`. `q` matches code, name or email (case-insensitive).
 #[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -437,7 +425,7 @@ pub async fn list_suppliers(
         Some("status") => format!("active {direction}, code"),
         Some(_) => return Err(bad("unknown sort column")),
     };
-    let pattern = like_pattern(p.q.as_deref());
+    let pattern = validate::like_pattern(p.q.as_deref());
     let (active_count, inactive_count): (i64, i64) = sqlx::query_as(
         "SELECT count(*) FILTER (WHERE active), count(*) FILTER (WHERE NOT active) FROM suppliers
          WHERE ($1::text IS NULL OR code ILIKE $1 OR name ILIKE $1 OR email ILIKE $1)",

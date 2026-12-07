@@ -8,7 +8,7 @@ import type { components } from '@/api/schema'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { ErrorState, Section, StatusBadge } from '@/components/page'
-import { RecordHeader, RecordSection } from '@/components/record'
+import { AnchorBar, RecordHeader, RecordSection } from '@/components/record'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -89,6 +89,10 @@ export default function PurchaseOrderDetail() {
   const why = approval.data?.reason ?? undefined
   const decided = approval.data?.steps.some((st) => st.decided_by) ?? false
   const money = (v: string) => formatMoney(v, o.currency)
+  const showApprovals = !!approval.data && (o.status === 'draft' || decided) && o.status !== 'cancelled'
+  const canSeeReceiving = o.status === 'approved' || o.status === 'partially_received' || o.status === 'received'
+  const sections = [{ id: 'overview', label: 'Overview' }, { id: 'items', label: 'Items' },
+    ...(showApprovals ? [{ id: 'approvals', label: 'Approvals' }] : []), ...(canSeeReceiving ? [{ id: 'receiving', label: 'Receiving' }] : [])]
 
   return (
     <div className="space-y-6">
@@ -118,10 +122,13 @@ export default function PurchaseOrderDetail() {
       {o.status === 'draft' && why && <p className="text-sm text-muted-foreground">{why}</p>}
       {act.error && <p role="alert" className="text-sm text-destructive">{act.error.message}</p>}
 
+      <AnchorBar items={sections} />
+
+      <div id="overview" className="scroll-mt-14 space-y-6">
       <Stepper status={o.status} />
 
-      {approval.data && (o.status === 'draft' || decided) && o.status !== 'cancelled' && (
-        <RecordSection title="Approvals">
+      {showApprovals && approval.data && (
+        <RecordSection id="approvals" title="Approvals">
           <ol className="divide-y text-sm">
             {approval.data.steps.map((st) => (
               <li key={st.step_no} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
@@ -137,6 +144,9 @@ export default function PurchaseOrderDetail() {
 
       {o.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{o.notes}</p>}
 
+      </div>
+
+      <div id="items" className="scroll-mt-14">
       <Section title="Items" description={`${o.lines.length} ${o.lines.length === 1 ? 'line' : 'lines'}`}>
         <DataGrid caption="Order items" columns={lineColumns(o.currency)} rows={o.lines} getRowId={(l) => l.id} columnPicker={false} />
         <dl aria-label="Order totals" className="ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-8 gap-y-1 text-sm">
@@ -145,8 +155,9 @@ export default function PurchaseOrderDetail() {
           <dt className="border-t pt-1 font-semibold">Total</dt><dd className="border-t pt-1 text-right font-semibold tabular-nums">{money(o.total)}</dd>
         </dl>
       </Section>
+      </div>
 
-      <ReceiveGoods order={o} />
+      <div id="receiving" className="scroll-mt-14"><ReceiveGoods order={o} /></div>
 
       <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
         <AlertDialogContent>
