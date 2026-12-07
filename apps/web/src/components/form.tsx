@@ -2,6 +2,7 @@ import { Children, cloneElement, createContext, isValidElement, useContext, useS
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
 
 /** Messages for the controls of the enclosing FormDialog that failed their native checks, keyed by control id. */
 const FieldErrors = createContext<Record<string, string>>({})
@@ -63,4 +64,9 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
       </DialogContent>
     </Dialog>
   )
+}
+
+/** Fields in fixed columns. Labels line up on one row; a hint or an error under one field never moves its neighbours. */
+export function FormGrid({ cols = 2, children, className }: { cols?: 1 | 2 | 3; children: ReactNode; className?: string }) {
+  return <div className={cn('grid items-start gap-x-4 gap-y-4', cols === 2 && 'sm:grid-cols-2', cols === 3 && 'sm:grid-cols-3', className)}>{children}</div>
 }

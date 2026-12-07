@@ -15,7 +15,7 @@ const PAGE_SIZES = [10, 25, 50, 100]
 const right = new Set(['number', 'money'])
 
 /** A missing value is a quiet dash for the eye and the word "none" for a screen reader. */
-const Missing = () => <span className="text-muted-foreground"><span aria-hidden>–</span><span className="sr-only">none</span></span>
+const Missing = () => <span className="text-muted-foreground"><span aria-hidden className="inline-block h-px w-3 bg-current align-middle opacity-60" /><span className="sr-only">none</span></span>
 
 function cellText<T>(col: GridColumn<T>, row: T): ReactNode {
   const v = col.value(row)
@@ -53,8 +53,12 @@ type Props<T> = {
   page?: PageState
   onPageChange?: (offset: number) => void
   onLimitChange?: (limit: number) => void
-  /** Filters and actions above the table. */
+  /** Filters above the table: the filter bar. */
   toolbar?: ReactNode
+  /** The visible table title; the row count follows it. */
+  title?: string
+  /** Buttons at the right of the table title, before Columns. */
+  actions?: ReactNode
   empty?: ReactNode
   /** The column chooser. On by default; turn off for small tables embedded in a record page. */
   columnPicker?: boolean
@@ -64,7 +68,7 @@ type Props<T> = {
  * The one table for lists. Columns are data (`GridColumn`), so every list gets sorting, a column picker, paging, loading,
  * empty and error states the same way. Built on TanStack Table; React owns the markup and accessibility.
  */
-export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, toolbar, empty, columnPicker = true }: Props<T>) {
+export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, toolbar, title, actions, empty, columnPicker = true }: Props<T>) {
   const [localSort, setLocalSort] = useState<SortState>(null)
   const serverSide = !!onSortChange
   const active = serverSide ? (sort ?? null) : localSort
@@ -100,24 +104,30 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
   const first = page && page.total > 0 ? page.offset + 1 : 0
   const last = page ? Math.min(page.offset + page.limit, page.total) : 0
 
+  const count = page?.total ?? rows?.length
+  const bare = 'rounded-none border-0'
   return (
-    <div className="space-y-3">
-      {(toolbar || columnPicker) && <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">{toolbar}</div>
-        {columnPicker && <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}><Columns3 className="size-4" aria-hidden />Columns</DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {columns.map((c) => (
-              <DropdownMenuCheckboxItem key={c.id} checked={visibility[c.id] !== false} onCheckedChange={(v) => setVisibility((s) => ({ ...s, [c.id]: v }))} closeOnClick={false}>{c.header}</DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>}
+    <div className="overflow-hidden rounded-xl border bg-card">
+      {toolbar && <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2.5">{toolbar}</div>}
+      {(title || actions || columnPicker) && <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b px-4 py-1.5">
+        <p className="text-sm font-semibold">{title ?? caption}{count !== undefined && <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">({count})</span>}</p>
+        <div className="flex items-center gap-2">
+          {actions}
+          {columnPicker && <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}><Columns3 className="size-4" aria-hidden />Columns</DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {columns.map((c) => (
+                <DropdownMenuCheckboxItem key={c.id} checked={visibility[c.id] !== false} onCheckedChange={(v) => setVisibility((s) => ({ ...s, [c.id]: v }))} closeOnClick={false}>{c.header}</DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>}
+        </div>
       </div>}
 
-      {error ? <ErrorState error={error} onRetry={onRetry} /> : loading && !rows ? <TableSkeleton cols={Math.max(visible.length, 3)} /> : rows && rows.length === 0 ? (
-        empty ?? <EmptyState title="Nothing to show" />
+      {error ? <ErrorState error={error} onRetry={onRetry} className={bare} /> : loading && !rows ? <div className="p-4"><TableSkeleton cols={Math.max(visible.length, 3)} /></div> : rows && rows.length === 0 ? (
+        empty ?? <EmptyState title="Nothing to show" className={bare} />
       ) : (
-        <div className={cn('max-h-[70vh] overflow-auto rounded-xl border bg-card transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
+        <div className={cn('max-h-[70vh] overflow-auto transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
           <Table>
             <caption className="sr-only">{caption}</caption>
             <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
@@ -160,7 +170,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
       )}
 
       {page && page.total > 0 && !error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2 text-sm text-muted-foreground">
           <span aria-live="polite">{first} to {last} of {page.total}</span>
           <div className="flex items-center gap-3">
             {onLimitChange && (

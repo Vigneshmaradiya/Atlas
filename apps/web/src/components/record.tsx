@@ -58,7 +58,7 @@ export function RecordSection({ title, actions, children, className }: { title: 
   )
 }
 
-const dash = <span className="text-muted-foreground">–</span>
+const dash = <span aria-hidden className="inline-block h-px w-3 bg-muted-foreground/60 align-middle" />
 
 /** Label and value pairs in two columns. A missing value is a quiet dash. */
 export function Details({ items }: { items: Fact[] }) {

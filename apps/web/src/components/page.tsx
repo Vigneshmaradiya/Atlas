@@ -1,24 +1,43 @@
-import { AlertTriangle, Inbox } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Inbox, Info, XCircle } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
-/** Page title in the display serif, with an optional lead-in line and the page's primary actions on the right. */
+/** The top of every page: the title with the page's primary actions on one line, the description below on one measure. */
 export function PageHeader({ title, description, actions }: {
   title: ReactNode
   description?: ReactNode
   actions?: ReactNode
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 pb-2">
-      <div className="min-w-0 space-y-1">
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">{title}</h1>
-        {description && <p className="max-w-prose text-sm text-muted-foreground">{description}</p>}
+    <header className="space-y-1.5 pb-1">
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="min-w-0 text-2xl leading-tight font-semibold tracking-tight text-balance">{title}</h1>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {description && <p className="max-w-3xl text-sm text-muted-foreground">{description}</p>}
     </header>
+  )
+}
+
+const STRIPS = {
+  info: { box: 'border-info/30 bg-info-soft', icon: Info, tone: 'text-info', role: 'status' },
+  success: { box: 'border-success/30 bg-success-soft', icon: CheckCircle2, tone: 'text-success', role: 'status' },
+  warning: { box: 'border-warning/30 bg-warning-soft', icon: AlertTriangle, tone: 'text-warning', role: 'status' },
+  error: { box: 'border-destructive/30 bg-destructive-soft', icon: XCircle, tone: 'text-destructive', role: 'alert' },
+} as const
+
+/** A short message above the content it concerns: information, success, a warning or an error. Never a toast for what should stay visible. */
+export function MessageStrip({ tone = 'info', title, children, className }: { tone?: keyof typeof STRIPS; title?: ReactNode; children: ReactNode; className?: string }) {
+  const t = STRIPS[tone]
+  const Icon = t.icon
+  return (
+    <div role={t.role} className={cn('flex items-start gap-3 rounded-lg border px-4 py-2.5 text-sm', t.box, className)}>
+      <Icon className={cn('mt-0.5 size-4 shrink-0', t.tone)} aria-hidden />
+      <div className="min-w-0 flex-1">{title && <p className="font-medium">{title}</p>}<div className={title ? 'text-foreground/80' : undefined}>{children}</div></div>
+    </div>
   )
 }
 
@@ -46,9 +65,9 @@ export function Section({ title, description, actions, children, className }: {
   )
 }
 
-export function EmptyState({ title, hint, action, icon }: { title: string; hint?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
+export function EmptyState({ title, hint, action, icon, className }: { title: string; hint?: ReactNode; action?: ReactNode; icon?: ReactNode; className?: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-12 text-center">
+    <div className={cn('flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-12 text-center', className)}>
       <div className="text-muted-foreground" aria-hidden>{icon ?? <Inbox className="size-8" strokeWidth={1.25} />}</div>
       <p className="font-medium">{title}</p>
       {hint && <p className="max-w-sm text-sm text-muted-foreground">{hint}</p>}
@@ -58,9 +77,9 @@ export function EmptyState({ title, hint, action, icon }: { title: string; hint?
 }
 
 /** A failed load, announced to screen readers, with a way to try again. */
-export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => void }) {
+export function ErrorState({ error, onRetry, className }: { error: Error; onRetry?: () => void; className?: string }) {
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm">
+    <div role="alert" className={cn('flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm', className)}>
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
       <div className="flex-1">
         <p className="font-medium text-destructive">Something went wrong</p>
