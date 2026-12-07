@@ -1,63 +1,51 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ArrowUpRight, ClipboardCheck, PackageCheck } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, ClipboardCheck, PackageCheck, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { useAuth } from '@/auth'
-import { EmptyState, ErrorState, PageHeader, Section, StatusBadge } from '@/components/page'
+import { EmptyState, ErrorState, PageHeader, StatusBadge } from '@/components/page'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { visibleNav } from '@/shell/nav'
 import { useMe } from '@/shell/me'
 
-function Tile({ to, icon, label, value, note, tone }: { to: string; icon: ReactNode; label: string; value?: number; note: string; tone?: 'attention' }) {
+/** One figure of the strip: a label, the number, and what it counts. The whole cell opens the list behind it. */
+function Kpi({ to, icon, label, value, note, attention }: { to: string; icon: ReactNode; label: string; value?: number; note: string; attention?: boolean }) {
   return (
-    <Link to={to} className={cn('group flex flex-col justify-between gap-6 rounded-xl border bg-card p-5 transition-[color,background-color,border-color,box-shadow,opacity,transform] hover:-translate-y-0.5 hover:shadow-md', tone === 'attention' && value ? 'border-brass/60' : '')}>
-      <div className="flex items-center justify-between text-muted-foreground">
-        <span className="flex items-center gap-2 text-sm font-medium text-foreground">{icon}{label}</span>
-        <ArrowUpRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-      </div>
-      <div>
-        {value === undefined ? <Skeleton className="h-10 w-16" /> : <div className="font-display text-4xl leading-none tabular-nums">{value}</div>}
-        <div className="mt-2 text-sm text-muted-foreground">{note}</div>
-      </div>
+    <Link to={to} className="group flex flex-col gap-3 p-5 transition-colors hover:bg-accent/50">
+      <span className="flex items-center justify-between text-sm font-medium">
+        <span className="flex items-center gap-2 text-muted-foreground">{icon}{label}</span>
+        <ArrowUpRight className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+      </span>
+      {value === undefined ? <Skeleton className="h-9 w-14" /> : <span className={cn('font-display text-4xl leading-none tabular-nums', attention && value > 0 && 'text-warning')}>{value}</span>}
+      <span className="text-sm text-muted-foreground">{note}</span>
     </Link>
   )
 }
 
-/** Every screen the user may open, grouped by module. Built from the same manifests as the sidebar, so a module that is switched off disappears here too. */
-function Launchpad() {
-  const { can } = useMe()
-  const groups = visibleNav(can).filter((g) => g.label !== 'Overview')
+/** A titled list on one surface: the header row carries the title and the link to the full list. */
+function Panel({ title, to, link, children }: { title: string; to: string; link: string; children: ReactNode }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {groups.map((g) => (
-        <section key={g.label} aria-label={g.label} className="rounded-xl border bg-card p-2">
-          <h2 className="px-3 pt-2 pb-1 text-sm font-semibold">{g.label}</h2>
-          <ul>
-            {g.items.map(({ to, label, icon: Icon }) => (
-              <li key={to}>
-                <Link to={to} className="group flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors hover:bg-accent active:bg-accent/70">
-                  <Icon className="size-[1.125rem] shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={1.6} aria-hidden />
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <section aria-label={title} className="overflow-hidden rounded-xl border bg-card">
+      <header className="flex min-h-12 items-center justify-between border-b px-4">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <Link to={to} className="text-sm text-muted-foreground hover:text-foreground">{link}</Link>
+      </header>
+      {children}
+    </section>
   )
 }
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }
+const today = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
 
 /** Home: what needs attention across purchasing and inventory, from the user's own permissions. */
 export default function Dashboard() {
   const { user } = useAuth()
-  const { can } = useMe()
+  const { me, can } = useMe()
   const orders = can('purchase_order.read')
   const stock = can('stock.read')
   const count = (status: string) => useQuery({ // eslint-disable-line react-hooks/rules-of-hooks -- fixed call order
@@ -74,7 +62,7 @@ export default function Dashboard() {
   const low = useQuery({ queryKey: ['stock', 'low'], enabled: stock, queryFn: () => ok(api.GET('/stock/low')) })
   const waiting = useQuery({
     queryKey: ['home', 'waiting'], enabled: orders,
-    queryFn: () => ok(api.GET('/purchase-orders', { params: { query: { status: 'draft', limit: 5 } } })),
+    queryFn: () => ok(api.GET('/purchase-orders', { params: { query: { status: 'draft', limit: 6 } } })),
   })
   const moves = useQuery({
     queryKey: ['home', 'moves'], enabled: stock,
@@ -82,59 +70,62 @@ export default function Dashboard() {
   })
   const first = user?.profile.given_name ?? user?.profile.preferred_username ?? ''
   const open = (approved.data ?? 0) + (partial.data ?? 0)
+  const kpis = [
+    orders && <Kpi key="a" to={approver ? '/approvals' : '/purchase-orders?status=draft'} icon={<ClipboardCheck className="size-4" aria-hidden />} label="Awaiting approval" value={approver ? inbox.data : drafts.data}
+      note={approver ? 'orders waiting for your decision' : 'draft orders not yet approved'} attention />,
+    orders && <Kpi key="b" to="/purchase-orders?status=approved" icon={<PackageCheck className="size-4" aria-hidden />} label="Ready to receive" value={approved.isPending || partial.isPending ? undefined : open}
+      note="approved or partly received" />,
+    stock && <Kpi key="c" to="/stock" icon={<AlertTriangle className="size-4" aria-hidden />} label="Below reorder level" value={low.data?.length}
+      note="items at or under their level" attention />,
+  ].filter(Boolean)
 
   return (
-    <div className="space-y-8">
-      <PageHeader title={`${greeting()}${first ? `, ${first}` : ''}`} description="Here is what needs attention today." />
+    <div className="space-y-6">
+      <PageHeader title={`${greeting()}${first ? `, ${first}` : ''}`} description={`${today}${me ? ` at ${me.tenant_name}` : ''}. Here is what needs attention.`}
+        actions={can('purchase_order.write') && <Button render={<Link to="/purchase-orders/new" />}><Plus className="size-4" aria-hidden />New purchase order</Button>} />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {orders && <Tile to={approver ? '/approvals' : '/purchase-orders?status=draft'} icon={<ClipboardCheck className="size-4" aria-hidden />} label="Awaiting approval" value={approver ? inbox.data : drafts.data}
-          note={approver ? 'orders waiting for your decision' : 'draft orders not yet approved'} tone="attention" />}
-        {orders && <Tile to="/purchase-orders?status=approved" icon={<PackageCheck className="size-4" aria-hidden />} label="Ready to receive" value={approved.isPending || partial.isPending ? undefined : open}
-          note="approved or partly received" />}
-        {stock && <Tile to="/stock" icon={<AlertTriangle className="size-4" aria-hidden />} label="Below reorder level" value={low.data?.length}
-          note="items at or under their level" tone="attention" />}
-      </div>
+      {kpis.length > 0 && <div className={cn('grid divide-y overflow-hidden rounded-xl border bg-card sm:divide-x sm:divide-y-0', kpis.length === 3 ? 'sm:grid-cols-3' : kpis.length === 2 ? 'sm:grid-cols-2' : '')}>{kpis}</div>}
 
-      <Launchpad />
-
-      <div className="grid gap-8 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-5">
         {orders && (
-          <Section title="Waiting for approval" actions={<Link to="/purchase-orders?status=draft" className="text-sm text-muted-foreground hover:text-foreground">View all</Link>}>
-            {waiting.error ? <ErrorState error={waiting.error} onRetry={() => void waiting.refetch()} /> :
-              waiting.data?.items.length === 0 ? <EmptyState title="Nothing is waiting" hint="Drafts appear here until someone other than their creator approves them." /> : (
-                <ul className="divide-y rounded-xl border bg-card">
-                  {(waiting.data?.items ?? []).map((o) => (
-                    <li key={o.id}>
-                      <Link to={`/purchase-orders/${o.id}`} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-accent/60">
-                        <span className="font-medium tabular-nums">{o.number}</span>
-                        <span className="flex-1 truncate text-muted-foreground">{o.supplier_name}</span>
-                        <span className="tabular-nums">{formatMoney(o.total, o.currency)}</span>
-                        <StatusBadge status={o.status} />
-                      </Link>
-                    </li>
-                  ))}
-                  {waiting.isPending && <li className="p-4"><Skeleton className="h-5 w-full" /></li>}
-                </ul>
-              )}
-          </Section>
+          <div className="lg:col-span-3">
+            <Panel title="Waiting for approval" to="/purchase-orders?status=draft" link="View all">
+              {waiting.error ? <ErrorState error={waiting.error} onRetry={() => void waiting.refetch()} className="m-3" /> :
+                waiting.data?.items.length === 0 ? <EmptyState title="Nothing is waiting" hint="Drafts appear here until someone other than their creator approves them." className="m-3 border-0" /> : (
+                  <ul className="divide-y">
+                    {(waiting.data?.items ?? []).map((o) => (
+                      <li key={o.id}>
+                        <Link to={`/purchase-orders/${o.id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent/50">
+                          <span className="w-24 shrink-0 font-medium tabular-nums">{o.number}</span>
+                          <span className="min-w-0 flex-1 truncate text-muted-foreground">{o.supplier_name}</span>
+                          <span className="tabular-nums">{formatMoney(o.total, o.currency)}</span>
+                          <StatusBadge status={o.status} />
+                        </Link>
+                      </li>
+                    ))}
+                    {waiting.isPending && <li className="p-4"><Skeleton className="h-5 w-full" /></li>}
+                  </ul>
+                )}
+            </Panel>
+          </div>
         )}
         {stock && (
-          <Section title="Latest stock movements" actions={<Link to="/stock" className="text-sm text-muted-foreground hover:text-foreground">Open ledger</Link>}>
-            {moves.error ? <ErrorState error={moves.error} onRetry={() => void moves.refetch()} /> :
-              moves.data?.items.length === 0 ? <EmptyState title="No movements yet" hint="Receiving goods against an approved order creates the first one." /> : (
-                <ul className="divide-y rounded-xl border bg-card">
-                  {(moves.data?.items ?? []).map((m) => (
-                    <li key={m.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-                      <span className="w-32 shrink-0 whitespace-nowrap text-muted-foreground">{formatDateTime(m.created_at)}</span>
-                      <span className="flex-1 truncate">{m.sku} at {m.warehouse_code}</span>
-                      <span className={cn('tabular-nums font-medium', Number(m.quantity) < 0 ? 'text-destructive' : 'text-success')}>{Number(m.quantity) > 0 ? '+' : ''}{m.quantity} {m.unit_code}</span>
-                    </li>
-                  ))}
-                  {moves.isPending && <li className="p-4"><Skeleton className="h-5 w-full" /></li>}
-                </ul>
-              )}
-          </Section>
+          <div className={orders ? 'lg:col-span-2' : 'lg:col-span-5'}>
+            <Panel title="Latest stock movements" to="/stock" link="Open ledger">
+              {moves.error ? <ErrorState error={moves.error} onRetry={() => void moves.refetch()} className="m-3" /> :
+                moves.data?.items.length === 0 ? <EmptyState title="No movements yet" hint="Receiving goods against an approved order creates the first one." className="m-3 border-0" /> : (
+                  <ul className="divide-y">
+                    {(moves.data?.items ?? []).map((m) => (
+                      <li key={m.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                        <span className="min-w-0 flex-1"><span className="block truncate">{m.sku} at {m.warehouse_code}</span><span className="block text-xs text-muted-foreground">{formatDateTime(m.created_at)}</span></span>
+                        <span className={cn('tabular-nums font-medium', Number(m.quantity) < 0 ? 'text-destructive' : 'text-success')}>{Number(m.quantity) > 0 ? '+' : ''}{m.quantity} {m.unit_code}</span>
+                      </li>
+                    ))}
+                    {moves.isPending && <li className="p-4"><Skeleton className="h-5 w-full" /></li>}
+                  </ul>
+                )}
+            </Panel>
+          </div>
         )}
       </div>
     </div>

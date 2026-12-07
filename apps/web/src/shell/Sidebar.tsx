@@ -1,7 +1,5 @@
-import { ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { cn } from '@/lib/utils'
-import { Brand, OrgBlock } from '@/shell/Brand'
 import { useMe } from '@/shell/me'
 import { visibleNav } from '@/shell/nav'
 
@@ -9,10 +7,10 @@ import { visibleNav } from '@/shell/nav'
 export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const { can } = useMe()
   return (
-    <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+    <nav aria-label="Main" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
       {visibleNav(can).map((group) => (
-        <div key={group.label} className="space-y-1">
-          <div className={cn('px-3 pb-1 text-xs font-medium text-sidebar-foreground/70', collapsed && 'sr-only')}>{group.label}</div>
+        <div key={group.label} className="space-y-0.5">
+          <div className={cn('px-3 pb-1 text-xs font-medium text-sidebar-foreground/60', collapsed && 'sr-only')}>{group.label}</div>
           {group.items.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -22,7 +20,7 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(
-                  'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-sidebar-foreground/75 outline-offset-0 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                  'group relative flex items-center gap-3 rounded-md px-3 py-1.5 text-sm text-sidebar-foreground/75 outline-offset-0 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
                   collapsed && 'justify-center px-0',
                   isActive && 'bg-sidebar-accent text-sidebar-accent-foreground',
                 )
@@ -43,22 +41,11 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
   )
 }
 
-export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+/** The side navigation under the shell bar. Its own list scrolls, so the footer of a long menu is never pushed off screen. */
+export function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
-    <aside className={cn('hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex', collapsed ? 'w-[4.5rem]' : 'w-64')}>
-      <div className={cn('flex h-14 items-center border-b border-sidebar-border px-4', collapsed && 'justify-center px-0')}>
-        <Brand collapsed={collapsed} />
-      </div>
-      <OrgBlock collapsed={collapsed} />
+    <aside className={cn('hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex', collapsed ? 'w-[3.75rem]' : 'w-60')}>
       <NavList collapsed={collapsed} />
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-        className="flex h-11 items-center justify-center gap-2 border-t border-sidebar-border text-xs text-sidebar-foreground/75 hover:text-sidebar-foreground"
-      >
-        {collapsed ? <ChevronsRight className="size-4" aria-hidden /> : <><ChevronsLeft className="size-4" aria-hidden />Collapse</>}
-      </button>
     </aside>
   )
 }

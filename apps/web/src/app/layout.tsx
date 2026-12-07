@@ -13,9 +13,9 @@ const THEME = `try{var t=localStorage.getItem('atlas-theme');if(t==='dark'||(t!=
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="overflow-x-clip" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
-      <body><div id="root">{children}</div></body>
+      <body className="overflow-x-clip"><div id="root">{children}</div></body>
     </html>
   )
 }

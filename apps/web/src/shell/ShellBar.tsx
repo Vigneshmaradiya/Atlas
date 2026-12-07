@@ -1,29 +1,61 @@
-import { Menu, Search } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Inbox, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
+import { Link } from 'react-router'
+import { ok } from '@/api/call'
+import { api } from '@/api/client'
 import { Button } from '@/components/ui/button'
-import { Breadcrumbs } from '@/shell/Breadcrumbs'
+import { Brand } from '@/shell/Brand'
+import { useMe } from '@/shell/me'
 import { ThemeToggle } from '@/shell/ThemeToggle'
 import { UserMenu } from '@/shell/UserMenu'
 
 const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
-/** The top bar: menu (small screens), where you are, search, theme, account. */
-export function ShellBar({ onMenu, onSearch }: { onMenu: () => void; onSearch: () => void }) {
+/** The bell: orders waiting for the signed-in approver's decision, one tap from anywhere. Only approvers get one. */
+function InboxLink() {
+  const { can } = useMe()
+  const approver = can('purchase_order.approve')
+  const inbox = useQuery({ queryKey: ['approvals-inbox', 'count'], enabled: approver, refetchInterval: 60_000,
+    queryFn: async () => (await ok(api.GET('/approvals/inbox', { params: { query: { limit: 1 } } }))).total })
+  if (!approver) return null
+  const n = inbox.data ?? 0
   return (
-    <div className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background px-4 sm:px-6">
+    <Button variant="ghost" size="icon" className="relative" render={<Link to="/approvals" />} aria-label={n > 0 ? `${n} waiting in your inbox` : 'Inbox'}>
+      <Inbox className="size-[1.125rem]" aria-hidden />
+      {n > 0 && <span aria-hidden className="absolute -top-0.5 -right-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[0.65rem] leading-4 font-semibold text-background tabular-nums">{n}</span>}
+    </Button>
+  )
+}
+
+/**
+ * The top bar, across the whole window as in SAP Fiori: the navigation toggle, the product and the organisation on the
+ * left, search in the middle, the inbox, theme and account on the right.
+ */
+export function ShellBar({ collapsed, onToggle, onMenu, onSearch }: { collapsed: boolean; onToggle: () => void; onMenu: () => void; onSearch: () => void }) {
+  const { me } = useMe()
+  return (
+    <header className="z-30 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-3 sm:px-4">
       <Button variant="ghost" size="icon" className="md:hidden" onClick={onMenu} aria-label="Open navigation"><Menu className="size-5" aria-hidden /></Button>
-      <div className="min-w-0 flex-1"><Breadcrumbs /></div>
+      <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={onToggle} aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}>
+        {collapsed ? <PanelLeftOpen className="size-[1.125rem]" aria-hidden /> : <PanelLeftClose className="size-[1.125rem]" aria-hidden />}
+      </Button>
+      <Link to="/" aria-label="Atlas home" className="rounded-md outline-offset-4"><Brand /></Link>
+      {me && <span className="ml-1 hidden h-5 items-center border-l pl-3 text-sm text-muted-foreground lg:flex"><span className="sr-only">Organisation </span>{me.tenant_name}</span>}
       <button
         type="button"
         onClick={onSearch}
-        className="hidden h-9 w-64 items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground transition-colors hover:border-ring/50 sm:flex"
+        className="mx-auto hidden h-8 w-full max-w-md items-center gap-2 rounded-full border bg-muted/60 px-3.5 text-sm text-muted-foreground transition-colors hover:border-ring/60 sm:flex"
       >
         <Search className="size-4" aria-hidden />
-        <span className="flex-1 text-left">Search…</span>
-        <kbd className="rounded border bg-muted px-1.5 py-0.5 font-sans text-[0.68rem]">{mac ? '⌘' : 'Ctrl'} K</kbd>
+        <span className="flex-1 text-left">Search pages, orders and suppliers</span>
+        <kbd className="rounded border bg-background px-1.5 py-0.5 font-sans text-[0.68rem]">{mac ? '⌘' : 'Ctrl'} K</kbd>
       </button>
-      <Button variant="ghost" size="icon" className="sm:hidden" onClick={onSearch} aria-label="Search"><Search className="size-4" aria-hidden /></Button>
-      <ThemeToggle />
-      <UserMenu />
-    </div>
+      <div className="ml-auto flex items-center gap-1 sm:ml-0">
+        <Button variant="ghost" size="icon" className="sm:hidden" onClick={onSearch} aria-label="Search"><Search className="size-4" aria-hidden /></Button>
+        <InboxLink />
+        <ThemeToggle />
+        <span className="ml-1"><UserMenu /></span>
+      </div>
+    </header>
   )
 }

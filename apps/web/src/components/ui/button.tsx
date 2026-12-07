@@ -48,6 +48,8 @@ function Button({
   return (
     <ButtonPrimitive
       data-slot="button"
+      nativeButton={!props.render} // a Button rendered as a link is not a native button, and a link is what it should announce as
+      role={props.render ? 'link' : undefined}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
