@@ -316,10 +316,48 @@ async fn another_tenant_cannot_see_or_touch_these_users(pool: PgPool) {
 
     let mut tx = begin_tenant(&pool, b.tenant).await.unwrap();
     assert_eq!(
-        list_users(&mut tx).await.unwrap().len(),
+        list_users(&mut tx, &Default::default())
+            .await
+            .unwrap()
+            .total,
         1,
         "B sees only its own administrator"
     );
+    // Search, active filter and counts for the tabs, and rejected input.
+    let up = |q: Option<&str>, active: Option<bool>, limit: Option<i64>| UserListParams {
+        q: q.map(Into::into),
+        active,
+        limit,
+        ..Default::default()
+    };
+    let page = list_users(&mut tx, &up(None, None, None)).await.unwrap();
+    assert_eq!((page.active_count, page.inactive_count), (1, 0));
+    assert_eq!(
+        list_users(&mut tx, &up(None, Some(false), None))
+            .await
+            .unwrap()
+            .total,
+        0
+    );
+    assert_eq!(
+        list_users(&mut tx, &up(Some("%"), None, None))
+            .await
+            .unwrap()
+            .total,
+        0
+    ); // literal, not a wildcard
+    assert!(matches!(
+        list_users(&mut tx, &up(None, None, Some(0))).await,
+        Err(ApiError::Validation(_))
+    ));
+    let bad = UserListParams {
+        sort: Some("name; DROP TABLE users".into()),
+        ..Default::default()
+    };
+    assert!(matches!(
+        list_users(&mut tx, &bad).await,
+        Err(ApiError::Validation(_))
+    ));
     assert!(matches!(
         get_user(&mut tx, u.id).await,
         Err(ApiError::NotFound(_))

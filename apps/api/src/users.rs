@@ -1,9 +1,9 @@
 //! HTTP layer for user administration (ADR 0015). The identity provider holds credentials; Atlas holds membership, roles and
 //! active status. A provider account is only ever touched through a `users` row of the caller's own tenant.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
-use crate::extract::{ApiJson, ApiPath};
+use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;
-use atlas_administration::{NewUser, RoleInput, RoleRow, UserRow};
+use atlas_administration::{NewUser, RoleInput, RoleRow, UserListParams, UserPage, UserRow};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use atlas_identity::{temporary_password, ProvisionError, Provisioner};
@@ -30,16 +30,20 @@ fn provider_error(e: ProvisionError) -> ApiError {
     }
 }
 
-/// People in the caller's organisation, with their roles and whether they are active. Needs `user.read`.
-#[utoipa::path(get, path = "/users", operation_id = "list_users", security(("bearer" = [])), responses(
-    (status = 200, body = Vec<UserRow>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+/// People in the caller's organisation, with their roles and whether they are active: search (`q`), `active`
+/// filter, sorting and paging. Needs `user.read`.
+#[utoipa::path(get, path = "/users", operation_id = "list_users", security(("bearer" = [])), params(UserListParams), responses(
+    (status = 200, body = UserPage), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn list(
     State(s): State<AppState>,
     user: AuthUser,
-) -> Result<Json<Vec<UserRow>>, ApiError> {
+    ApiQuery(params): ApiQuery<UserListParams>,
+) -> Result<Json<UserPage>, ApiError> {
     user.require("user.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
-    Ok(Json(atlas_administration::list_users(&mut tx).await?))
+    Ok(Json(
+        atlas_administration::list_users(&mut tx, &params).await?,
+    ))
 }
 
 /// Roles of the caller's organisation and the permissions each grants. Needs `role.read`.

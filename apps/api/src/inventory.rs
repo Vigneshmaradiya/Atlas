@@ -5,20 +5,24 @@ use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use atlas_inventory::{
-    Balance, LowStock, MovementPage, MovementParams, ReorderLevel, SetReorderLevel,
+    BalanceListParams, BalancePage, LowStock, MovementPage, MovementParams, ReorderLevel,
+    SetReorderLevel,
 };
 use axum::{extract::State, Extension, Json};
 
-/// Current stock per product and warehouse. Needs `stock.read`.
-#[utoipa::path(get, path = "/stock/balances", security(("bearer" = [])), responses(
-    (status = 200, body = Vec<Balance>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+/// Current stock per product and warehouse: search (`q`), sorting and paging. Needs `stock.read`.
+#[utoipa::path(get, path = "/stock/balances", security(("bearer" = [])), params(BalanceListParams), responses(
+    (status = 200, body = BalancePage), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn balances(
     State(s): State<AppState>,
     user: AuthUser,
-) -> Result<Json<Vec<Balance>>, ApiError> {
+    ApiQuery(params): ApiQuery<BalanceListParams>,
+) -> Result<Json<BalancePage>, ApiError> {
     user.require("stock.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
-    Ok(Json(atlas_inventory::list_balances(&mut tx).await?))
+    Ok(Json(
+        atlas_inventory::list_balances(&mut tx, &params).await?,
+    ))
 }
 
 /// Stock history (the ledger), newest first, optionally for one product or warehouse. Needs `stock.read`.

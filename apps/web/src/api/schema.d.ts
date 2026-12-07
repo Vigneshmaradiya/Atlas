@@ -441,7 +441,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current stock per product and warehouse. Needs `stock.read`. */
+        /** Current stock per product and warehouse: search (`q`), sorting and paging. Needs `stock.read`. */
         get: operations["balances"];
         put?: never;
         post?: never;
@@ -564,7 +564,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** People in the caller's organisation, with their roles and whether they are active. Needs `user.read`. */
+        /**
+         * People in the caller's organisation, with their roles and whether they are active: search (`q`), `active`
+         *     filter, sorting and paging. Needs `user.read`.
+         */
         get: operations["list_users"];
         put?: never;
         /**
@@ -698,6 +701,18 @@ export interface components {
             warehouse_code: string;
             /** Format: uuid */
             warehouse_id: string;
+        };
+        BalancePage: {
+            items: components["schemas"]["Balance"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /**
+             * Format: int64
+             * @description Balances matching the search, ignoring paging.
+             */
+            total: number;
         };
         Company: {
             /** Format: uuid */
@@ -1327,6 +1342,25 @@ export interface components {
             to_code: string;
             /** Format: uuid */
             to_unit_id: string;
+        };
+        UserPage: {
+            /**
+             * Format: int64
+             * @description Active and inactive people matching `q` only, for the tabs above the list.
+             */
+            active_count: number;
+            /** Format: int64 */
+            inactive_count: number;
+            items: components["schemas"]["UserRow"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /**
+             * Format: int64
+             * @description People matching all filters, ignoring paging.
+             */
+            total: number;
         };
         UserRow: {
             active: boolean;
@@ -3037,7 +3071,17 @@ export interface operations {
     };
     balances: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+                /** @description product, warehouse, company or quantity. Default: company, SKU, warehouse. */
+                sort?: string;
+                /** @description asc (default) or desc. */
+                dir?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3049,7 +3093,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Balance"][];
+                    "application/json": components["schemas"]["BalancePage"];
                 };
             };
             401: {
@@ -3061,6 +3105,14 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3551,7 +3603,19 @@ export interface operations {
     };
     list_users: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                /** @description true for active people only, false for inactive only; leave out for both. */
+                active?: boolean;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+                /** @description name, email, status or created. Default: name. */
+                sort?: string;
+                /** @description asc (default) or desc. */
+                dir?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3563,7 +3627,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserRow"][];
+                    "application/json": components["schemas"]["UserPage"];
                 };
             };
             401: {
@@ -3575,6 +3639,14 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

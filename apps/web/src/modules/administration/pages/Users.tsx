@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
@@ -8,7 +8,8 @@ import type { components } from '@/api/schema'
 import { SearchField } from '@/components/controls'
 import { RowActions } from '@/components/row-actions'
 import { DataGrid } from '@/components/data-grid/DataGrid'
-import type { GridColumn } from '@/components/data-grid/types'
+import type { GridColumn, SortState } from '@/components/data-grid/types'
+import { StatusTabs } from '@/components/status-tabs'
 import { EmptyState, PageHeader } from '@/components/page'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
@@ -72,7 +73,21 @@ export default function Users() {
   const [toggling, setToggling] = useState<User>()
   const [password, setPassword] = useState<{ who: string; value: string }>()
 
-  const users = useQuery({ queryKey: ['users'], queryFn: () => ok(api.GET('/users')) })
+  const [tab, setTab] = useState('') // '', 'active' or 'inactive'
+  const [offset, setOffset] = useState(0)
+  const [limit, setLimit] = useState(25)
+  const [sort, setSort] = useState<SortState>(null)
+  const resetPage = <T,>(set: (v: T) => void) => (v: T) => { set(v); setOffset(0) }
+  const users = useQuery({
+    queryKey: ['users', q, tab, offset, limit, sort],
+    placeholderData: keepPreviousData,
+    queryFn: () => ok(api.GET('/users', {
+      params: { query: { q: q || undefined, active: tab === '' ? undefined : tab === 'active', limit, offset, sort: sort?.id, dir: sort ? (sort.desc ? 'desc' : 'asc') : undefined } },
+    })),
+  })
+  const counts = users.data
+  const tabs = [{ value: '', label: 'All', count: (counts?.active_count ?? 0) + (counts?.inactive_count ?? 0) },
+    { value: 'active', label: 'Active', count: counts?.active_count ?? 0 }, { value: 'inactive', label: 'Deactivated', count: counts?.inactive_count ?? 0 }]
   const roles = useQuery({ queryKey: ['roles'], queryFn: () => ok(api.GET('/roles')), enabled: canWrite })
   const refresh = () => qc.invalidateQueries({ queryKey: ['users'] })
 
@@ -99,18 +114,15 @@ export default function Users() {
     } satisfies GridColumn<User>] : []),
   ], [me?.user_id, canWrite, reset])
 
-  const shown = useMemo(() => {
-    const t = q.trim().toLowerCase()
-    return users.data?.filter((u) => !t || `${u.display_name ?? ''} ${u.email ?? ''}`.toLowerCase().includes(t))
-  }, [users.data, q])
-
   return (
     <div className="space-y-6">
       <PageHeader title="Users" description="People in your organisation and what each may do. Changes take effect immediately."
         actions={canWrite && <Button onClick={() => setCreating(true)}>Add user</Button>} />
-      <DataGrid caption="Users" columns={columns} rows={shown} getRowId={(u) => u.id} loading={users.isFetching} error={users.error} onRetry={() => users.refetch()}
+      <DataGrid caption="Users" columns={columns} rows={users.data?.items} getRowId={(u) => u.id} loading={users.isFetching} error={users.error} onRetry={() => users.refetch()}
+        sort={sort} onSortChange={resetPage(setSort)} page={users.data && { offset, limit, total: users.data.total }} onPageChange={setOffset} onLimitChange={resetPage(setLimit)}
+        tabs={users.data && <StatusTabs label="User status" tabs={tabs} value={tab} onChange={resetPage(setTab)} />}
         empty={<EmptyState title="No users match" hint="Try a different search." />}
-        toolbar={<SearchField label="Search users" placeholder="Search name or email" value={q} onSearch={setQ} />} />
+        toolbar={<SearchField label="Search users" placeholder="Search name or email" value={q} onSearch={resetPage(setQ)} />} />
 
       {creating && roles.data && <CreateUser roles={roles.data} onClose={() => setCreating(false)}
         onCreated={(u, pw) => { setCreating(false); setPassword({ who: u.display_name ?? u.email ?? 'user', value: pw }); void refresh() }} />}

@@ -6,7 +6,7 @@ import { ok } from '@/api/call'
 import type { components } from '@/api/schema'
 import { SearchField } from '@/components/controls'
 import { DataGrid } from '@/components/data-grid/DataGrid'
-import type { GridColumn } from '@/components/data-grid/types'
+import type { GridColumn, SortState } from '@/components/data-grid/types'
 import { EmptyState, PageHeader } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -23,7 +23,7 @@ const BALANCE_COLUMNS: GridColumn<Balance>[] = [
   { id: 'product', header: 'Product', sortable: true, value: (b) => b.product_name, render: (b) => product(b.product_name, b.sku) },
   { id: 'warehouse', header: 'Warehouse', sortable: true, kind: 'mono', value: (b) => b.warehouse_code },
   { id: 'company', header: 'Company', sortable: true, value: (b) => b.company_name },
-  { id: 'qty', header: 'On hand', kind: 'number', sortable: true, value: (b) => b.quantity, render: (b) => <span className="font-medium">{b.quantity} {b.unit_code}</span> },
+  { id: 'quantity', header: 'On hand', kind: 'number', sortable: true, value: (b) => b.quantity, render: (b) => <span className="font-medium">{b.quantity} {b.unit_code}</span> },
 ]
 
 const MOVEMENT_COLUMNS: GridColumn<Movement>[] = [
@@ -41,13 +41,19 @@ const TABS = ['balances', 'movements', 'reorder'] as const
 
 function Balances() {
   const [q, setQ] = useState('')
-  const balances = useQuery({ queryKey: ['stock', 'balances'], queryFn: () => ok(api.GET('/stock/balances')) })
-  const t = q.trim().toLowerCase()
-  const shown = balances.data?.filter((b) => `${b.product_name} ${b.sku} ${b.warehouse_code}`.toLowerCase().includes(t))
+  const [offset, setOffset] = useState(0)
+  const [limit, setLimit] = useState(PAGE)
+  const [sort, setSort] = useState<SortState>(null)
+  const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setOffset(0) }
+  const balances = useQuery({
+    queryKey: ['stock', 'balances', q, offset, limit, sort], placeholderData: keepPreviousData,
+    queryFn: () => ok(api.GET('/stock/balances', { params: { query: { q: q || undefined, limit, offset, sort: sort?.id, dir: sort ? (sort.desc ? 'desc' : 'asc') : undefined } } })),
+  })
   return (
-    <DataGrid caption="Stock balances" columns={BALANCE_COLUMNS} rows={shown} getRowId={(b) => `${b.product_id}-${b.warehouse_id}`} loading={balances.isFetching} error={balances.error} onRetry={() => balances.refetch()}
+    <DataGrid caption="Stock balances" columns={BALANCE_COLUMNS} rows={balances.data?.items} getRowId={(b) => `${b.product_id}-${b.warehouse_id}`} loading={balances.isFetching} error={balances.error} onRetry={() => balances.refetch()}
+      sort={sort} onSortChange={reset(setSort)} page={balances.data && { offset, limit, total: balances.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
       empty={<EmptyState title="No stock yet" hint="Receive goods against an approved purchase order to see it here." />}
-      toolbar={<SearchField label="Search stock" placeholder="Search product or warehouse" value={q} onSearch={setQ} />} />
+      toolbar={<SearchField label="Search stock" placeholder="Search product or warehouse" value={q} onSearch={reset(setQ)} />} />
   )
 }
 

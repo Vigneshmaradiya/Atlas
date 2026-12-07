@@ -75,7 +75,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         master_data::list_products, master_data::get_product, master_data::create_product, master_data::update_product
     ),
     components(schemas(
-        system::Me, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::RoleRow, atlas_administration::NewUser,
+        system::Me, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::UserPage, atlas_administration::RoleRow, atlas_administration::NewUser,
         users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, system::ErrorBody, system::ErrorDetail,
         atlas_organisation::Company, atlas_organisation::NewCompany, atlas_organisation::Warehouse,
         atlas_organisation::NewWarehouse, atlas_organisation::WarehousePatch,
@@ -84,7 +84,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_procurement::ReceiptHeader, atlas_procurement::ReceiptLine,
         atlas_procurement::approvals::PolicyStep, atlas_procurement::approvals::PolicyView, atlas_procurement::approvals::PolicyInput,
         atlas_procurement::approvals::StepInput, atlas_procurement::approvals::StepProgress, atlas_procurement::approvals::Progress, atlas_procurement::approvals::InboxItem, atlas_procurement::approvals::InboxPage,
-        atlas_inventory::Balance, atlas_inventory::Movement, atlas_inventory::MovementPage,
+        atlas_inventory::Balance, atlas_inventory::BalancePage, atlas_inventory::Movement, atlas_inventory::MovementPage,
         atlas_inventory::LowStock, atlas_inventory::ReorderLevel, atlas_inventory::SetReorderLevel,
         atlas_procurement::Summary, atlas_procurement::SummaryPage, atlas_procurement::StatusCount,
         atlas_master_data::UnitConversion, atlas_master_data::NewUnitConversion, atlas_procurement::Header, atlas_procurement::Line,

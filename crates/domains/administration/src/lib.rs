@@ -7,7 +7,7 @@
 //! - the last active person able to manage users cannot be removed (changes are serialised per tenant).
 
 use atlas_audit::{record, Actor, Entry};
-use atlas_errors::ApiError;
+use atlas_errors::{validate, ApiError};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
@@ -62,13 +62,93 @@ macro_rules! user_select {
     };
 }
 
-pub async fn list_users(c: &mut PgConnection) -> Result<Vec<UserRow>, ApiError> {
-    Ok(sqlx::query_as(concat!(
-        user_select!(),
-        " GROUP BY u.id ORDER BY lower(COALESCE(u.display_name, u.email, '')), u.created_at"
-    ))
-    .fetch_all(c)
-    .await?)
+/// Filters, sorting and paging for `list_users`. `q` matches name or email (case-insensitive).
+#[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct UserListParams {
+    pub q: Option<String>,
+    /// true for active people only, false for inactive only; leave out for both.
+    pub active: Option<bool>,
+    /// 1-200, default 25.
+    pub limit: Option<i64>,
+    /// Default 0.
+    pub offset: Option<i64>,
+    /// name, email, status or created. Default: name.
+    pub sort: Option<String>,
+    /// asc (default) or desc.
+    pub dir: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct UserPage {
+    pub items: Vec<UserRow>,
+    /// People matching all filters, ignoring paging.
+    pub total: i64,
+    pub limit: i64,
+    pub offset: i64,
+    /// Active and inactive people matching `q` only, for the tabs above the list.
+    pub active_count: i64,
+    pub inactive_count: i64,
+}
+
+pub async fn list_users(c: &mut PgConnection, p: &UserListParams) -> Result<UserPage, ApiError> {
+    let limit = p.limit.unwrap_or(25);
+    let offset = p.offset.unwrap_or(0);
+    if !(1..=200).contains(&limit) || offset < 0 {
+        return Err(bad("limit must be 1-200 and offset 0 or more"));
+    }
+    // The ORDER BY comes from this closed list, never from the request text.
+    let direction = match p.dir.as_deref() {
+        None | Some("asc") => "ASC",
+        Some("desc") => "DESC",
+        Some(_) => return Err(bad("dir must be asc or desc")),
+    };
+    let order = match p.sort.as_deref() {
+        None | Some("name") => {
+            format!("lower(COALESCE(u.display_name, u.email, '')) {direction}, u.created_at")
+        }
+        Some("email") => format!("lower(COALESCE(u.email, '')) {direction}, u.created_at"),
+        Some("status") => {
+            format!("u.active {direction}, lower(COALESCE(u.display_name, u.email, ''))")
+        }
+        Some("created") => format!("u.created_at {direction}"),
+        Some(_) => return Err(bad("unknown sort column")),
+    };
+    let pattern = validate::like_pattern(p.q.as_deref());
+    let (active_count, inactive_count): (i64, i64) = sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE active), count(*) FILTER (WHERE NOT active) FROM users u
+         WHERE ($1::text IS NULL OR u.display_name ILIKE $1 OR u.email ILIKE $1)",
+    )
+    .bind(&pattern)
+    .fetch_one(&mut *c)
+    .await?;
+    let total = match p.active {
+        None => active_count + inactive_count,
+        Some(true) => active_count,
+        Some(false) => inactive_count,
+    };
+    // `order` is built only from the closed list above, so the formatted SQL carries no request text.
+    let sql = format!(
+        "{} WHERE ($1::text IS NULL OR u.display_name ILIKE $1 OR u.email ILIKE $1)
+           AND ($2::bool IS NULL OR u.active = $2)
+         GROUP BY u.id ORDER BY {order} LIMIT $3 OFFSET $4",
+        user_select!()
+    );
+    let items = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(&pattern)
+        .bind(p.active)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(&mut *c)
+        .await?;
+    Ok(UserPage {
+        items,
+        total,
+        limit,
+        offset,
+        active_count,
+        inactive_count,
+    })
 }
 
 pub async fn get_user(c: &mut PgConnection, id: Uuid) -> Result<UserRow, ApiError> {

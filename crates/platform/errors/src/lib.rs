@@ -104,6 +104,19 @@ mod tests {
 
 /// Input checks shared by every domain crate; each returns the cleaned value.
 pub mod validate {
+    /// `%q%` for an ILIKE search, with LIKE wildcards escaped so a search for "50%" finds "50%", not everything.
+    /// Blank text means no search (`None`).
+    pub fn like_pattern(q: Option<&str>) -> Option<String> {
+        q.map(str::trim).filter(|q| !q.is_empty()).map(|q| {
+            format!(
+                "%{}%",
+                q.replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_")
+            )
+        })
+    }
+
     use super::ApiError;
 
     /// Trimmed, 1..=max characters.

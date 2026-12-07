@@ -310,9 +310,10 @@ async fn ledger_is_immutable_and_tenants_are_isolated(pool: PgPool) {
 
     // Tenant B sees nothing and cannot receive against A's order, even by guessing ids and keys.
     let mut tx = begin_tenant(&pool, b.tenant).await.unwrap();
-    assert!(atlas_inventory::list_balances(&mut tx)
+    assert!(atlas_inventory::list_balances(&mut tx, &Default::default())
         .await
         .unwrap()
+        .items
         .is_empty());
     assert_eq!(
         atlas_inventory::list_movements(&mut tx, &Default::default())
@@ -331,8 +332,35 @@ async fn ledger_is_immutable_and_tenants_are_isolated(pool: PgPool) {
 
     // A's view shows the stock and the movement that explains it.
     let mut tx = begin_tenant(&pool, a.tenant).await.unwrap();
-    let bal = atlas_inventory::list_balances(&mut tx).await.unwrap();
+    let bal = atlas_inventory::list_balances(&mut tx, &Default::default())
+        .await
+        .unwrap()
+        .items;
     assert_eq!((bal.len(), bal[0].quantity), (1, d("5")));
+    // Search, paging and sort are validated; a miss is an empty page, not an error.
+    let search = |q: &str, limit: Option<i64>| atlas_inventory::BalanceListParams {
+        q: Some(q.into()),
+        limit,
+        ..Default::default()
+    };
+    let hit = atlas_inventory::list_balances(&mut tx, &search(&bal[0].sku, None))
+        .await
+        .unwrap();
+    assert_eq!(hit.total, 1);
+    let miss = atlas_inventory::list_balances(&mut tx, &search("no such stock", None))
+        .await
+        .unwrap();
+    assert_eq!(miss.total, 0);
+    assert!(
+        atlas_inventory::list_balances(&mut tx, &search("x", Some(0)))
+            .await
+            .is_err()
+    );
+    let bad = atlas_inventory::BalanceListParams {
+        sort: Some("quantity; DROP TABLE stock_balances".into()),
+        ..Default::default()
+    };
+    assert!(atlas_inventory::list_balances(&mut tx, &bad).await.is_err());
     let mv = atlas_inventory::list_movements(&mut tx, &Default::default())
         .await
         .unwrap();

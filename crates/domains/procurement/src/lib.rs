@@ -438,18 +438,6 @@ pub struct SummaryPage {
     pub offset: i64,
 }
 
-/// `%q%` for an ILIKE search, with LIKE wildcards escaped so a search for "50%" finds "50%", not everything.
-fn like_pattern(q: Option<&str>) -> Option<String> {
-    q.map(str::trim).filter(|q| !q.is_empty()).map(|q| {
-        format!(
-            "%{}%",
-            q.replace('\\', "\\\\")
-                .replace('%', "\\%")
-                .replace('_', "\\_")
-        )
-    })
-}
-
 /// Orders per status for the status tabs.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct StatusCount {
@@ -463,7 +451,7 @@ pub async fn status_counts(
     c: &mut PgConnection,
     q: Option<&str>,
 ) -> Result<Vec<StatusCount>, ApiError> {
-    let pattern = like_pattern(q);
+    let pattern = atlas_errors::validate::like_pattern(q);
     let rows: Vec<(String, i64)> = sqlx::query_as(
         "SELECT po.status, count(*)
          FROM purchase_orders po
@@ -515,7 +503,7 @@ pub async fn list(c: &mut PgConnection, p: &ListParams) -> Result<SummaryPage, A
         Some("total") => format!("total {direction}"),
         Some(_) => return Err(bad("unknown sort column")),
     };
-    let pattern = like_pattern(p.q.as_deref());
+    let pattern = atlas_errors::validate::like_pattern(p.q.as_deref());
     let total: i64 = sqlx::query_scalar(
         "SELECT count(*)
          FROM purchase_orders po

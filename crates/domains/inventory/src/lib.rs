@@ -111,20 +111,85 @@ pub struct Balance {
     pub updated_at: DateTime<Utc>,
 }
 
-/// Balances above zero or ever touched, ordered by SKU then warehouse.
-pub async fn list_balances(c: &mut PgConnection) -> Result<Vec<Balance>, ApiError> {
-    Ok(sqlx::query_as(
-        "SELECT b.company_id, co.name AS company_name, b.product_id, p.sku, p.name AS product_name, b.warehouse_id, w.code AS warehouse_code,
-                u.code AS unit_code, b.quantity, b.updated_at
-         FROM stock_balances b
+/// Filters, sorting and paging for `list_balances`. `q` matches product name, SKU or warehouse code.
+#[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct BalanceListParams {
+    pub q: Option<String>,
+    /// 1-200, default 25.
+    pub limit: Option<i64>,
+    /// Default 0.
+    pub offset: Option<i64>,
+    /// product, warehouse, company or quantity. Default: company, SKU, warehouse.
+    pub sort: Option<String>,
+    /// asc (default) or desc.
+    pub dir: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct BalancePage {
+    pub items: Vec<Balance>,
+    /// Balances matching the search, ignoring paging.
+    pub total: i64,
+    pub limit: i64,
+    pub offset: i64,
+}
+
+/// Balances above zero or ever touched.
+pub async fn list_balances(
+    c: &mut PgConnection,
+    p: &BalanceListParams,
+) -> Result<BalancePage, ApiError> {
+    let limit = p.limit.unwrap_or(25);
+    let offset = p.offset.unwrap_or(0);
+    if !(1..=200).contains(&limit) || offset < 0 {
+        return Err(ApiError::Validation(
+            "limit must be 1-200 and offset 0 or more".into(),
+        ));
+    }
+    let direction = match p.dir.as_deref() {
+        None | Some("asc") => "ASC",
+        Some("desc") => "DESC",
+        Some(_) => return Err(ApiError::Validation("dir must be asc or desc".into())),
+    };
+    // The ORDER BY comes from this closed list, never from the request text.
+    let order = match p.sort.as_deref() {
+        None => "co.name, p.sku, w.code".to_string(),
+        Some("product") => format!("p.name {direction}, p.sku, w.code"),
+        Some("warehouse") => format!("w.code {direction}, p.sku"),
+        Some("company") => format!("co.name {direction}, p.sku, w.code"),
+        Some("quantity") => format!("b.quantity {direction}, p.sku, w.code"),
+        Some(_) => return Err(ApiError::Validation("unknown sort column".into())),
+    };
+    let pattern = atlas_errors::validate::like_pattern(p.q.as_deref());
+    const FROM: &str = "FROM stock_balances b
          JOIN companies co ON co.tenant_id = b.tenant_id AND co.id = b.company_id
          JOIN products p ON p.tenant_id = b.tenant_id AND p.id = b.product_id
          JOIN warehouses w ON w.tenant_id = b.tenant_id AND w.id = b.warehouse_id
          JOIN units_of_measure u ON u.tenant_id = p.tenant_id AND u.id = p.uom_id
-         ORDER BY co.name, p.sku, w.code",
-    )
-    .fetch_all(c)
-    .await?)
+         WHERE ($1::text IS NULL OR p.name ILIKE $1 OR p.sku ILIKE $1 OR w.code ILIKE $1)";
+    let total: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) {FROM}")))
+        .bind(&pattern)
+        .fetch_one(&mut *c)
+        .await?;
+    // `order` is built only from the closed list above, so the formatted SQL carries no request text.
+    let sql = format!(
+        "SELECT b.company_id, co.name AS company_name, b.product_id, p.sku, p.name AS product_name, b.warehouse_id, w.code AS warehouse_code,
+                u.code AS unit_code, b.quantity, b.updated_at
+         {FROM} ORDER BY {order} LIMIT $2 OFFSET $3"
+    );
+    let items = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(&pattern)
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(&mut *c)
+        .await?;
+    Ok(BalancePage {
+        items,
+        total,
+        limit,
+        offset,
+    })
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
