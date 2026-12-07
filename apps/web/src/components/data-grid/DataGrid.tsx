@@ -138,11 +138,11 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
                     const isSorted = active?.id === col.id
                     return (
                       <TableHead key={h.id} aria-sort={isSorted ? (active!.desc ? 'descending' : 'ascending') : col.sortable ? 'none' : undefined}
-                        className={cn('h-10 whitespace-nowrap text-xs font-medium text-muted-foreground', right.has(col.kind ?? '') && 'text-right')}>
+                        className={cn('h-10 whitespace-nowrap text-sm font-semibold text-foreground', right.has(col.kind ?? '') && 'text-right')}>
                         {col.sortable ? (
-                          <button type="button" onClick={() => toggleSort(col.id)} className={cn('inline-flex items-center gap-1 rounded-sm hover:text-foreground', isSorted && 'text-foreground')}>
+                          <button type="button" onClick={() => toggleSort(col.id)} className="group/sort inline-flex items-center gap-1 rounded-sm hover:text-primary">
                             {col.header}
-                            {isSorted ? (active!.desc ? <ArrowDown className="size-3.5" aria-hidden /> : <ArrowUp className="size-3.5" aria-hidden />) : <ChevronsUpDown className="size-3.5 opacity-40" aria-hidden />}
+                            {isSorted ? (active!.desc ? <ArrowDown className="size-3.5" aria-hidden /> : <ArrowUp className="size-3.5" aria-hidden />) : <ChevronsUpDown className="size-3.5 opacity-0 transition-opacity group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60" aria-hidden />}
                           </button>
                         ) : col.header}
                       </TableHead>
@@ -157,7 +157,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
                   {row.getAllCells().filter((c) => visibility[c.column.id] !== false).map((cell) => {
                     const col = byId.get(cell.column.id)!
                     return (
-                      <TableCell key={cell.id} className={cn(right.has(col.kind ?? '') && 'text-right tabular-nums', col.kind === 'mono' && 'font-mono text-xs tabular-nums', col.kind === 'date' && 'whitespace-nowrap tabular-nums')}>
+                      <TableCell key={cell.id} className={cn(right.has(col.kind ?? '') && 'text-right tabular-nums', col.kind === 'mono' && 'tabular-nums', col.kind === 'date' && 'whitespace-nowrap tabular-nums')}>
                         {col.render ? col.render(row.original) : cellText(col, row.original)}
                       </TableCell>
                     )

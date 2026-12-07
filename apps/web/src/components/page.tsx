@@ -1,6 +1,5 @@
 import { AlertTriangle, CheckCircle2, Inbox, Info, XCircle } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
@@ -112,12 +111,14 @@ const STATUS = {
 } as const
 
 /** Purchase order status as a labelled pill. Colour is never the only signal: the label always shows. */
+/** Fiori's object status: the state is coloured text, not a pill (a pill competes with the data). */
+const TONE: Record<string, string> = { success: 'text-success', warning: 'text-warning', info: 'text-info', destructive: 'text-destructive', neutral: 'text-muted-foreground' }
 export function StatusBadge({ status }: { status: string }) {
   const s = STATUS[status as keyof typeof STATUS] ?? { label: status.replace('_', ' '), variant: 'neutral' as const }
-  return <Badge variant={s.variant}>{s.label}</Badge>
+  return <span className={cn('whitespace-nowrap font-semibold', TONE[s.variant] ?? 'text-muted-foreground')}>{s.label}</span>
 }
 
 /** Active or inactive master data, as a labelled pill. */
 export function ActiveBadge({ active }: { active: boolean }) {
-  return <Badge variant={active ? 'success' : 'neutral'}>{active ? 'Active' : 'Inactive'}</Badge>
+  return <span className={cn('font-semibold', active ? 'text-success' : 'text-muted-foreground')}>{active ? 'Active' : 'Inactive'}</span>
 }
