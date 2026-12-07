@@ -59,7 +59,7 @@ async fn request_id(req: Request, next: Next) -> Response {
 #[openapi(
     info(title = "Atlas ERP API", version = "0.1.0"),
     paths(
-        procurement::list, procurement::get, procurement::create, procurement::update,
+        procurement::list, procurement::counts, procurement::get, procurement::create, procurement::update,
         approvals::inbox, approvals::progress, approvals::get_policy, approvals::put_policy,
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
@@ -86,7 +86,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_procurement::approvals::StepInput, atlas_procurement::approvals::StepProgress, atlas_procurement::approvals::Progress, atlas_procurement::approvals::InboxItem, atlas_procurement::approvals::InboxPage,
         atlas_inventory::Balance, atlas_inventory::Movement, atlas_inventory::MovementPage,
         atlas_inventory::LowStock, atlas_inventory::ReorderLevel, atlas_inventory::SetReorderLevel,
-        atlas_procurement::Summary, atlas_procurement::SummaryPage,
+        atlas_procurement::Summary, atlas_procurement::SummaryPage, atlas_procurement::StatusCount,
         atlas_master_data::UnitConversion, atlas_master_data::NewUnitConversion, atlas_procurement::Header, atlas_procurement::Line,
         atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
@@ -157,6 +157,7 @@ fn app(state: AppState) -> Router {
                 "/purchase-orders",
                 get(procurement::list).post(procurement::create),
             )
+            .route("/purchase-orders/counts", get(procurement::counts))
             .route(
                 "/purchase-orders/{id}",
                 get(procurement::get).put(procurement::update),

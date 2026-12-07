@@ -7,7 +7,7 @@ use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use atlas_procurement::{
     GoodsReceipt, ListParams, PurchaseOrder, PurchaseOrderInput, ReceiptInput, Received,
-    SummaryPage,
+    StatusCount, SummaryPage,
 };
 use axum::{
     extract::State,
@@ -29,6 +29,28 @@ pub async fn list(
     user.require("purchase_order.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_procurement::list(&mut tx, &params).await?))
+}
+
+/// Orders per status for the search text `q`, for the status tabs on the list. Needs `purchase_order.read`.
+#[utoipa::path(get, path = "/purchase-orders/counts", operation_id = "purchase_order_counts", security(("bearer" = [])),
+    params(CountParams), responses((status = 200, body = Vec<StatusCount>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+pub async fn counts(
+    State(s): State<AppState>,
+    user: AuthUser,
+    ApiQuery(params): ApiQuery<CountParams>,
+) -> Result<Json<Vec<StatusCount>>, ApiError> {
+    user.require("purchase_order.read", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(
+        atlas_procurement::status_counts(&mut tx, params.q.as_deref()).await?,
+    ))
+}
+
+/// Search text for `counts`.
+#[derive(Debug, Default, serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct CountParams {
+    pub q: Option<String>,
 }
 
 /// One purchase order with its lines and total. Needs `purchase_order.read`.

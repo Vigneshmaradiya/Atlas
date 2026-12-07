@@ -7,11 +7,13 @@ import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn, SortState } from '@/components/data-grid/types'
 import { EmptyState, PageHeader, StatusBadge } from '@/components/page'
 import { Button } from '@/components/ui/button'
-import { OptionSelect, SearchField } from '@/components/controls'
+import { SearchField } from '@/components/controls'
+import { StatusTabs } from '@/components/status-tabs'
 import type { components } from '@/api/schema'
 
 type Order = components['schemas']['Summary']
-const STATUS_OPTIONS = [{ value: '', label: 'All statuses' }, ...['draft', 'approved', 'partially_received', 'received', 'cancelled'].map((s) => ({ value: s, label: s.charAt(0).toUpperCase() + s.slice(1).replace('_', ' ') }))]
+const STATUSES = ['draft', 'approved', 'partially_received', 'received', 'cancelled']
+const statusLabel = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace('_', ' ')
 
 // Columns are data: a tenant's custom fields (ADR 0014) will be appended here without touching the grid.
 const COLUMNS: GridColumn<Order>[] = [
@@ -38,6 +40,15 @@ export default function PurchaseOrders() {
       params: { query: { q: q || undefined, status: status || undefined, limit, offset, sort: sort?.id, dir: sort ? (sort.desc ? 'desc' : 'asc') : undefined } },
     })),
   })
+  // Counts follow the search text but not the chosen status, so the tabs always show the whole picture.
+  const counts = useQuery({
+    queryKey: ['purchase-order-counts', q],
+    placeholderData: keepPreviousData,
+    queryFn: () => ok(api.GET('/purchase-orders/counts', { params: { query: { q: q || undefined } } })),
+  })
+  const byStatus = new Map(counts.data?.map((c) => [c.status, c.count]))
+  const tabs = [{ value: '', label: 'All', count: [...byStatus.values()].reduce((a, b) => a + b, 0) },
+    ...STATUSES.map((s) => ({ value: s, label: statusLabel(s), count: byStatus.get(s) ?? 0 }))]
   const reset = <T,>(set: (v: T) => void) => (v: T) => { set(v); setOffset(0) }
 
   return (
@@ -57,10 +68,10 @@ export default function PurchaseOrders() {
         page={orders.data && { offset, limit, total: orders.data.total }}
         onPageChange={setOffset}
         onLimitChange={reset(setLimit)}
-        empty={<EmptyState title="No purchase orders match" hint="Try a different search or status." />}
+        empty={<EmptyState title="No purchase orders match" hint="Try a different search or another status tab." />}
+        tabs={counts.data && <StatusTabs label="Order status" tabs={tabs} value={status} onChange={reset(setStatus)} />}
         toolbar={<>
           <SearchField label="Search purchase orders" placeholder="Search number or supplier" value={q} onSearch={reset(setQ)} />
-          <OptionSelect label="Filter by status" value={status} onChange={reset(setStatus)} options={STATUS_OPTIONS} />
         </>}
       />
     </div>

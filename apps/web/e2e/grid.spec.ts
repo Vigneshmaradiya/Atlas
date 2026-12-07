@@ -30,11 +30,11 @@ test('purchase order grid sorts on the server and hides columns', async ({ brows
   await page.context().close()
 })
 
-test('status dropdown filters by keyboard and mouse, and the search box clears', async ({ browser }) => {
+test('status tabs filter the list and the search box clears', async ({ browser }) => {
   const page = await loginAs(browser, 'carol', 'carol-dev')
   await page.goto('/purchase-orders')
-  await page.getByRole('combobox', { name: 'Filter by status' }).click()
-  await page.getByRole('option', { name: 'Draft' }).click()
+  await page.getByRole('tab', { name: /^Draft/ }).click()
+  await expect(page.getByRole('tab', { name: /^Draft/ })).toHaveAttribute('aria-selected', 'true')
   await expect(page).toHaveURL(/purchase-orders/)
   // Every visible row is a draft once the filtered response arrives.
   await expect.poll(async () => {

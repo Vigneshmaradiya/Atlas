@@ -54,6 +54,8 @@ type Props<T> = {
   onPageChange?: (offset: number) => void
   onLimitChange?: (limit: number) => void
   /** Filters above the table: the filter bar. */
+  /** Status tabs with counts, shown first in the panel. */
+  tabs?: ReactNode
   toolbar?: ReactNode
   /** The visible table title; the row count follows it. */
   title?: string
@@ -68,7 +70,7 @@ type Props<T> = {
  * The one table for lists. Columns are data (`GridColumn`), so every list gets sorting, a column picker, paging, loading,
  * empty and error states the same way. Built on TanStack Table; React owns the markup and accessibility.
  */
-export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, toolbar, title, actions, empty, columnPicker = true }: Props<T>) {
+export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, tabs, toolbar, title, actions, empty, columnPicker = true }: Props<T>) {
   const [localSort, setLocalSort] = useState<SortState>(null)
   const serverSide = !!onSortChange
   const active = serverSide ? (sort ?? null) : localSort
@@ -108,6 +110,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
   const bare = 'rounded-none border-0'
   return (
     <div className="overflow-hidden rounded-xl border bg-card">
+      {tabs}
       {toolbar && <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2.5">{toolbar}</div>}
       {(title || actions || columnPicker) && <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b px-4 py-1.5">
         <p className="text-sm font-semibold">{title ?? caption}{count !== undefined && <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">({count})</span>}</p>

@@ -438,6 +438,48 @@ pub struct SummaryPage {
     pub offset: i64,
 }
 
+/// `%q%` for an ILIKE search, with LIKE wildcards escaped so a search for "50%" finds "50%", not everything.
+fn like_pattern(q: Option<&str>) -> Option<String> {
+    q.map(str::trim).filter(|q| !q.is_empty()).map(|q| {
+        format!(
+            "%{}%",
+            q.replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_")
+        )
+    })
+}
+
+/// Orders per status for the status tabs.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct StatusCount {
+    pub status: String,
+    pub count: i64,
+}
+
+/// Counts per status for the search text `q` (number or supplier name), ignoring any status filter,
+/// so the tabs always show the whole picture. Statuses with no orders are left out.
+pub async fn status_counts(
+    c: &mut PgConnection,
+    q: Option<&str>,
+) -> Result<Vec<StatusCount>, ApiError> {
+    let pattern = like_pattern(q);
+    let rows: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT po.status, count(*)
+         FROM purchase_orders po
+         JOIN suppliers s ON s.tenant_id = po.tenant_id AND s.id = po.supplier_id
+         WHERE ($1::text IS NULL OR po.number ILIKE $1 OR s.name ILIKE $1)
+         GROUP BY po.status ORDER BY po.status",
+    )
+    .bind(&pattern)
+    .fetch_all(&mut *c)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(status, count)| StatusCount { status, count })
+        .collect())
+}
+
 pub async fn list(c: &mut PgConnection, p: &ListParams) -> Result<SummaryPage, ApiError> {
     let limit = p.limit.unwrap_or(25);
     let offset = p.offset.unwrap_or(0);
@@ -473,19 +515,7 @@ pub async fn list(c: &mut PgConnection, p: &ListParams) -> Result<SummaryPage, A
         Some("total") => format!("total {direction}"),
         Some(_) => return Err(bad("unknown sort column")),
     };
-    // Escape LIKE wildcards so a search for "50%" finds "50%", not everything.
-    let pattern =
-        p.q.as_deref()
-            .map(str::trim)
-            .filter(|q| !q.is_empty())
-            .map(|q| {
-                format!(
-                    "%{}%",
-                    q.replace('\\', "\\\\")
-                        .replace('%', "\\%")
-                        .replace('_', "\\_")
-                )
-            });
+    let pattern = like_pattern(p.q.as_deref());
     let total: i64 = sqlx::query_scalar(
         "SELECT count(*)
          FROM purchase_orders po

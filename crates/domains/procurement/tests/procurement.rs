@@ -556,6 +556,24 @@ async fn list_searches_filters_and_pages(pool: PgPool) {
             .total,
         1
     );
+    // Status tabs: counts per status for the search text, never filtered by status itself.
+    let counts = |c: Vec<StatusCount>| {
+        c.into_iter()
+            .map(|x| (x.status, x.count))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        counts(status_counts(&mut tx, None).await.unwrap()),
+        vec![("approved".to_string(), 1), ("draft".to_string(), 4)]
+    );
+    assert_eq!(
+        counts(status_counts(&mut tx, Some("po-000001")).await.unwrap()),
+        vec![("approved".to_string(), 1)]
+    );
+    assert!(status_counts(&mut tx, Some("no such order"))
+        .await
+        .unwrap()
+        .is_empty());
     // `%` and `_` are searched literally, not as wildcards.
     assert_eq!(
         list(&mut tx, &p(Some("%"), None, None, None))
