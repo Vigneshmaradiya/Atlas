@@ -1,0 +1,40 @@
+# UI roadmap: from first screen to thousands of records
+
+Every screen is judged against `database/seeds/volume.sql` (3,000 purchase orders, 400 suppliers; run `./scripts/seed-volume.sh`
+after `seed-dev.sh`), not against two rows. A screen that only works when it is nearly empty is not done.
+Visual values come from SAP Horizon (see ADR 0018 and `/design`).
+
+## The clutter toolkit (rules every list and record follows)
+
+| Problem at volume | Rule | Where it lives |
+|---|---|---|
+| Too many rows | Server paging, 25 by default; total shown as `x to y of N`; never load all | `DataGrid` (exists) |
+| Can't find one thing | One search box plus **filter chips** for status, supplier, date range; active filters shown as removable chips with a "Clear all" | `FilterBar` (new) |
+| Don't know what is in the list | **Status tabs with counts** above the table (All 3,000 · Draft 750 · Approved 750 …), one click to narrow | `StatusTabs` (new, needs a counts endpoint) |
+| Same questions asked daily | **Saved views** ("My drafts", "Overdue"), per user, in the URL so they can be shared | `ViewMenu` (new, per-user store) |
+| Too many columns | Sensible default columns, **Columns** menu (exists), remembered per list; wide tables scroll with a sticky first column and header | `DataGrid` |
+| Rows too tall or too loose | **Density toggle** (comfortable 44px, compact 32px), remembered | `DataGrid` |
+| Long lists of the same thing | **Group by** status or supplier with collapsible headers and counts | `DataGrid` (later) |
+| Numbers hard to compare | Right-aligned tabular figures, money with currency once in the header, never repeated per cell | `DataGrid` (exists) |
+| Heavy records | **Object page**: header facts (5 at most), then tabs (Items, Approvals, Receipts, History); each tab pages its own table | `ObjectPage` (new) |
+| Actions buried | One primary action top right; row actions in a menu; bulk actions appear only when rows are selected | page frame |
+| Empty, loading, error | Skeleton rows while loading (no layout jump), explained empty state with the next step, error with retry | `DataGrid` states |
+| Keyboard users and power users | Command palette (exists), `/` focuses search, `j/k` moves rows, `Enter` opens | shell |
+| Reading in dark and light | Contrast checked automatically by the a11y sweep | CI |
+
+## Phases
+
+Each phase is one or two pull requests, checked in light and dark at 1440 and 1280 on the volume data.
+
+1. **Foundations (done)**: Horizon tokens, shell bar, side navigation, list-report panel, message strip, `/design` page, Next.js app.
+2. **List reports at scale**: `FilterBar` with chips, `StatusTabs` with counts (API: counts by status), density toggle, sticky header and first column, skeleton rows, saved views in the URL. Applied to purchase orders, suppliers, products, stock, users.
+3. **Object pages**: `ObjectPage` frame (header facts, anchor tabs, sticky Save and Cancel footer). Purchase order first, then supplier and product. Receipts and History tabs.
+4. **Forms and dialogs**: one form grid, inline validation (message under the field plus a summary strip), dialog footer bar, unsaved-changes guard.
+5. **Home as a workbench**: actionable tiles, my to-do list from the inbox, recent items, quick create; no cards that repeat the menu.
+6. **Power features**: bulk select and actions, group by, keyboard row navigation, export of the current view.
+7. **Resume the product backlog**: send back with a reason (branch `feat/approvals-send-back`), then custom fields on purchase orders, then signed webhooks. Sales and Finance only after a domain-review ADR.
+
+## Open questions
+
+- Saved views: per user in the database (needs a migration and an ADR) or local to the browser first? Recommended: database, since views are shared by link.
+- Status counts: a dedicated `GET /purchase-orders/counts` endpoint, so the tabs do not need a second full query.
