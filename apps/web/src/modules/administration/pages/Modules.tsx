@@ -18,6 +18,16 @@ const ABOUT: Record<string, string> = {
   procurement: 'Suppliers, purchase orders, approvals and goods receipts.',
 }
 
+/** Business modules on the roadmap (ADR 0020). Display only: nothing here can be switched, and none has code yet. */
+const COMING = [
+  { name: 'Finance', code: 'FI', about: 'Ledgers, accounts payable and receivable, and period close.' },
+  { name: 'Controlling', code: 'CO', about: 'Cost centres, budgets and what things really cost.' },
+  { name: 'Sales', code: 'SD', about: 'Customers, quotes, sales orders and deliveries.' },
+  { name: 'Manufacturing', code: 'PP', about: 'Bills of materials, production orders and capacity.' },
+  { name: 'Maintenance', code: 'PM', about: 'Equipment, preventive plans and work orders.' },
+  { name: 'People', code: 'HCM', about: 'Employees, time off and payroll inputs.' },
+]
+
 export default function Modules() {
   const qc = useQueryClient()
   const [confirm, setConfirm] = useState<Module>()
@@ -58,6 +68,23 @@ export default function Modules() {
           </li>
         ))}
       </ul>
+      <section aria-labelledby="coming" className="space-y-3">
+        <h2 id="coming" className="text-base font-semibold">Coming</h2>
+        <ul className="divide-y rounded-xl border bg-card">
+          {COMING.map((c) => (
+            <li key={c.code} className="flex flex-wrap items-center gap-4 p-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium">{c.name}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{c.code}</span>
+                  <Badge variant="neutral">Coming</Badge>
+                </div>
+                <p className="text-sm text-muted-foreground">{c.about}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
       <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(undefined)}>
         <AlertDialogContent>
           <AlertDialogHeader>
