@@ -11,6 +11,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 pub mod approvals;
+pub mod requisitions;
 
 const MAX_LINES: usize = 200;
 
@@ -664,6 +665,8 @@ pub async fn cancel(
             serde_json::json!({ "from": status }),
         )
         .await?;
+    // A requisition converted into this order goes back to approved, so the need is not lost (ADR 0021).
+    requisitions::reopen_for_order(c, actor, id).await?;
     get(c, id).await
 }
 

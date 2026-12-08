@@ -2041,6 +2041,715 @@
         ]
       }
     },
+    "/purchase-requisitions": {
+      "get": {
+        "tags": [
+          "requisitions"
+        ],
+        "summary": "Purchase requisitions, newest first, with optional search by number, `status` filter and paging. Needs `requisition.read`.",
+        "operationId": "list_purchase_requisitions",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Matches the number (case-insensitive).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "draft, submitted, approved, rejected, converted or cancelled.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1-200, default 25.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisitionPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "requisitions"
+        ],
+        "summary": "Creates a draft requisition and numbers it (`PR-000001`). Needs `requisition.write`.",
+        "operationId": "create_purchase_requisition",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequisitionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requisition"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/purchase-requisitions/{id}": {
+      "get": {
+        "tags": [
+          "requisitions"
+        ],
+        "summary": "One requisition with its lines. Needs `requisition.read`.",
+        "operationId": "get_purchase_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Requisition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requisition"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "requisitions"
+        ],
+        "summary": "Replaces a draft's content and lines. Other statuses are refused (409). Needs `requisition.write`.",
+        "operationId": "update_purchase_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Requisition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequisitionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requisition"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/purchase-requisitions/{id}/approve": {
+      "post": {
+        "tags": [
+          "requisitions"
+        ],
+        "summary": "Approves a submitted requisition. The creator cannot approve their own (409). Needs `requisition.approve`.",
+        "operationId": "approve_purchase_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Requisition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requisition"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/purchase-requisitions/{id}/cancel": {
+      "post": {
+        "tags": [
+          "requisitions"
+        ],
+        "summary": "Cancels a draft, submitted or approved requisition. The creator can withdraw their own; anyone with `requisition.approve` can cancel any. Needs `requisition.write` or `requisition.approve`.",
+        "operationId": "cancel_purchase_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Requisition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requisition"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/purchase-requisitions/{id}/convert": {
+      "post": {
+        "tags": [
+          "requisitions"
+        ],
+        "summary": "Turns an approved requisition into ONE draft purchase order (409 if it was already converted). The caller gives the supplier and a price per line. Needs `purchase_order.write`.",
+        "operationId": "convert_purchase_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Requisition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConvertInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrder"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/purchase-requisitions/{id}/reject": {
+      "post": {
+        "tags": [
+          "requisitions"
+        ],
+        "summary": "Rejects a submitted requisition with a reason. Needs `requisition.approve`; the creator cannot reject their own (409).",
+        "operationId": "reject_purchase_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Requisition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rejection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requisition"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/purchase-requisitions/{id}/submit": {
+      "post": {
+        "tags": [
+          "requisitions"
+        ],
+        "summary": "Asks for approval (draft -> submitted). Only the creator submits. Needs `requisition.write`.",
+        "operationId": "submit_purchase_requisition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Requisition id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Requisition"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/reorder-levels": {
       "get": {
         "tags": [
@@ -4313,6 +5022,58 @@
           }
         }
       },
+      "ConvertInput": {
+        "type": "object",
+        "description": "What a requisition does not know and the order needs.",
+        "required": [
+          "supplier_id",
+          "prices"
+        ],
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "3-letter code, default INR."
+          },
+          "expected_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "extensions": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Values of the order's custom fields (ADR 0014); a required field must be given here.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceInput"
+            },
+            "description": "A price for every line."
+          },
+          "supplier_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "CreatedUser": {
         "type": "object",
         "description": "A new account and its one-time password.",
@@ -5520,6 +6281,31 @@
           }
         }
       },
+      "PriceInput": {
+        "type": "object",
+        "required": [
+          "requisition_line_id",
+          "unit_price"
+        ],
+        "properties": {
+          "requisition_line_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tax_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "18"
+          },
+          "unit_price": {
+            "type": "string",
+            "description": "0 or more, at most 4 decimal places, in the order's currency.",
+            "example": "99.95"
+          }
+        }
+      },
       "Product": {
         "type": "object",
         "required": [
@@ -5909,6 +6695,18 @@
           }
         }
       },
+      "Rejection": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why it is rejected, shown to the requester. 1-500 characters."
+          }
+        }
+      },
       "ReorderLevel": {
         "type": "object",
         "description": "A reorder point: stock of `product_id` in `warehouse_id` at or below `level` (product unit) needs reordering.",
@@ -5941,6 +6739,310 @@
           "warehouse_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "Requisition": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RequisitionHeader"
+          },
+          {
+            "type": "object",
+            "required": [
+              "lines"
+            ],
+            "properties": {
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RequisitionLine"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "RequisitionHeader": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "status",
+          "company_id",
+          "company_name",
+          "warehouse_id",
+          "warehouse_code",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decided_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decided_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "decision_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Required when rejected."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "needed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "number": {
+            "type": "string"
+          },
+          "purchase_order_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Set while converted: the draft order made from it."
+          },
+          "purchase_order_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "draft, submitted, approved, rejected, converted or cancelled."
+          },
+          "submitted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "warehouse_code": {
+            "type": "string"
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RequisitionInput": {
+        "type": "object",
+        "description": "The editable content of a requisition (used to create one and to replace a draft's content).",
+        "required": [
+          "warehouse_id",
+          "lines"
+        ],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequisitionLineInput"
+            },
+            "description": "1-200 lines, one per product."
+          },
+          "needed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it is needed, up to 500 characters."
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Where the goods are needed; the requisition's company is the warehouse's company."
+          }
+        }
+      },
+      "RequisitionLine": {
+        "type": "object",
+        "required": [
+          "id",
+          "line_no",
+          "product_id",
+          "sku",
+          "product_name",
+          "unit_code",
+          "quantity"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "line_no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit_code": {
+            "type": "string"
+          }
+        }
+      },
+      "RequisitionLineInput": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "quantity"
+        ],
+        "properties": {
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Greater than 0, at most 4 decimal places, in the product's own unit. A string, e.g. `\"12.5\"`.",
+            "example": "12.5"
+          }
+        }
+      },
+      "RequisitionPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RequisitionSummary"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "All requisitions matching the filters, ignoring paging."
+          }
+        }
+      },
+      "RequisitionSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "status",
+          "company_name",
+          "warehouse_code",
+          "created_at",
+          "line_count"
+        ],
+        "properties": {
+          "company_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "line_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "needed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "warehouse_code": {
+            "type": "string"
           }
         }
       },

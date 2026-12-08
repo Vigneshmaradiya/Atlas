@@ -7,6 +7,7 @@ mod master_data;
 mod modules;
 mod organisation;
 mod procurement;
+mod requisitions;
 mod system;
 mod users;
 mod webhooks;
@@ -67,6 +68,8 @@ async fn request_id(req: Request, next: Next) -> Response {
         system::health, system::me,
         modules::list, modules::set,
         custom_fields::list, custom_fields::create, custom_fields::update,
+        requisitions::list, requisitions::get, requisitions::create, requisitions::update, requisitions::submit, requisitions::approve,
+        requisitions::reject, requisitions::cancel, requisitions::convert,
         webhooks::events, webhooks::list, webhooks::create, webhooks::update, webhooks::deliveries, webhooks::retry,
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
@@ -90,6 +93,10 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_inventory::LowStock, atlas_inventory::ReorderLevel, atlas_inventory::SetReorderLevel,
         atlas_procurement::Summary, atlas_procurement::SummaryPage, atlas_procurement::StatusCount,
         atlas_master_data::UnitConversion, atlas_master_data::NewUnitConversion, atlas_procurement::Header, atlas_procurement::Line,
+        atlas_procurement::requisitions::Requisition, atlas_procurement::requisitions::RequisitionHeader, atlas_procurement::requisitions::RequisitionLine,
+        atlas_procurement::requisitions::RequisitionSummary, atlas_procurement::requisitions::RequisitionPage, atlas_procurement::requisitions::RequisitionInput,
+        atlas_procurement::requisitions::RequisitionLineInput, atlas_procurement::requisitions::Rejection, atlas_procurement::requisitions::ConvertInput,
+        atlas_procurement::requisitions::PriceInput,
         atlas_webhooks::Endpoint, atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
         atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
@@ -137,6 +144,34 @@ fn app(state: AppState) -> Router {
                 get(custom_fields::list).post(custom_fields::create),
             )
             .route("/custom-fields/{id}", patch(custom_fields::update))
+            .route(
+                "/purchase-requisitions",
+                get(requisitions::list).post(requisitions::create),
+            )
+            .route(
+                "/purchase-requisitions/{id}",
+                get(requisitions::get).put(requisitions::update),
+            )
+            .route(
+                "/purchase-requisitions/{id}/submit",
+                post(requisitions::submit),
+            )
+            .route(
+                "/purchase-requisitions/{id}/approve",
+                post(requisitions::approve),
+            )
+            .route(
+                "/purchase-requisitions/{id}/reject",
+                post(requisitions::reject),
+            )
+            .route(
+                "/purchase-requisitions/{id}/cancel",
+                post(requisitions::cancel),
+            )
+            .route(
+                "/purchase-requisitions/{id}/convert",
+                post(requisitions::convert),
+            )
             .route("/webhook-events", get(webhooks::events))
             .route(
                 "/webhook-endpoints",

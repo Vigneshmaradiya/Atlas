@@ -44,6 +44,7 @@ pub const MODULES: &[Module] = &[
             "supplier",
             "goods_receipt",
             "approval_policy",
+            "requisition",
         ],
     },
 ];
@@ -80,6 +81,19 @@ mod tests {
                 assert!(module(r).is_some_and(|d| !d.core), "{} requires {r}", m.id);
             }
             assert!(!m.core || m.prefixes.is_empty());
+        }
+    }
+
+    #[test]
+    fn requisitions_belong_to_procurement() {
+        let off = vec!["procurement".to_string()];
+        for p in [
+            "requisition.read",
+            "requisition.write",
+            "requisition.approve",
+        ] {
+            assert!(is_switched_off(p, &off), "{p}");
+            assert!(!is_switched_off(p, &["inventory".to_string()]), "{p}");
         }
     }
 }

@@ -53,6 +53,7 @@ dependencies = [
  "atlas-master-data",
  "atlas-organisation",
  "atlas-procurement",
+ "atlas-webhooks",
  "axum",
  "rust_decimal",
  "serde",

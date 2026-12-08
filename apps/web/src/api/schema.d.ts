@@ -394,6 +394,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/purchase-requisitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Purchase requisitions, newest first, with optional search by number, `status` filter and paging. Needs `requisition.read`. */
+        get: operations["list_purchase_requisitions"];
+        put?: never;
+        /** Creates a draft requisition and numbers it (`PR-000001`). Needs `requisition.write`. */
+        post: operations["create_purchase_requisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchase-requisitions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One requisition with its lines. Needs `requisition.read`. */
+        get: operations["get_purchase_requisition"];
+        /** Replaces a draft's content and lines. Other statuses are refused (409). Needs `requisition.write`. */
+        put: operations["update_purchase_requisition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchase-requisitions/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approves a submitted requisition. The creator cannot approve their own (409). Needs `requisition.approve`. */
+        post: operations["approve_purchase_requisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchase-requisitions/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels a draft, submitted or approved requisition. The creator can withdraw their own; anyone with `requisition.approve` can cancel any. Needs `requisition.write` or `requisition.approve`. */
+        post: operations["cancel_purchase_requisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchase-requisitions/{id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turns an approved requisition into ONE draft purchase order (409 if it was already converted). The caller gives the supplier and a price per line. Needs `purchase_order.write`. */
+        post: operations["convert_purchase_requisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchase-requisitions/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rejects a submitted requisition with a reason. Needs `requisition.approve`; the creator cannot reject their own (409). */
+        post: operations["reject_purchase_requisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchase-requisitions/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Asks for approval (draft -> submitted). Only the creator submits. Needs `requisition.write`. */
+        post: operations["submit_purchase_requisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reorder-levels": {
         parameters: {
             query?: never;
@@ -828,6 +949,22 @@ export interface components {
             id: string;
             name: string;
         };
+        /** @description What a requisition does not know and the order needs. */
+        ConvertInput: {
+            /** @description 3-letter code, default INR. */
+            currency?: string | null;
+            /** Format: date */
+            expected_date?: string | null;
+            /** @description Values of the order's custom fields (ADR 0014); a required field must be given here. */
+            extensions?: {
+                [key: string]: unknown;
+            } | null;
+            notes?: string | null;
+            /** @description A price for every line. */
+            prices: components["schemas"]["PriceInput"][];
+            /** Format: uuid */
+            supplier_id: string;
+        };
         /** @description A new account and its one-time password. */
         CreatedUser: {
             /** @description Shown once. The person must change it at first sign-in. Never stored, logged or audited. */
@@ -1231,6 +1368,17 @@ export interface components {
             is_default: boolean;
             steps: components["schemas"]["PolicyStep"][];
         };
+        PriceInput: {
+            /** Format: uuid */
+            requisition_line_id: string;
+            /** @example 18 */
+            tax_rate?: string | null;
+            /**
+             * @description 0 or more, at most 4 decimal places, in the order's currency.
+             * @example 99.95
+             */
+            unit_price: string;
+        };
         Product: {
             active: boolean;
             /** @description Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`. */
@@ -1364,6 +1512,10 @@ export interface components {
              */
             quantity: string;
         };
+        Rejection: {
+            /** @description Why it is rejected, shown to the requester. 1-500 characters. */
+            reason: string;
+        };
         /** @description A reorder point: stock of `product_id` in `warehouse_id` at or below `level` (product unit) needs reordering. */
         ReorderLevel: {
             level: string;
@@ -1375,6 +1527,106 @@ export interface components {
             warehouse_code: string;
             /** Format: uuid */
             warehouse_id: string;
+        };
+        Requisition: components["schemas"]["RequisitionHeader"] & {
+            lines: components["schemas"]["RequisitionLine"][];
+        };
+        RequisitionHeader: {
+            /** Format: uuid */
+            company_id: string;
+            company_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            decided_at?: string | null;
+            /** Format: uuid */
+            decided_by?: string | null;
+            /** @description Required when rejected. */
+            decision_reason?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            needed_by?: string | null;
+            number: string;
+            /**
+             * Format: uuid
+             * @description Set while converted: the draft order made from it.
+             */
+            purchase_order_id?: string | null;
+            purchase_order_number?: string | null;
+            reason?: string | null;
+            /** @description draft, submitted, approved, rejected, converted or cancelled. */
+            status: string;
+            /** Format: date-time */
+            submitted_at?: string | null;
+            warehouse_code: string;
+            /** Format: uuid */
+            warehouse_id: string;
+        };
+        /** @description The editable content of a requisition (used to create one and to replace a draft's content). */
+        RequisitionInput: {
+            /** @description 1-200 lines, one per product. */
+            lines: components["schemas"]["RequisitionLineInput"][];
+            /** Format: date */
+            needed_by?: string | null;
+            /** @description Why it is needed, up to 500 characters. */
+            reason?: string | null;
+            /**
+             * Format: uuid
+             * @description Where the goods are needed; the requisition's company is the warehouse's company.
+             */
+            warehouse_id: string;
+        };
+        RequisitionLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            line_no: number;
+            notes?: string | null;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+            quantity: string;
+            sku: string;
+            unit_code: string;
+        };
+        RequisitionLineInput: {
+            notes?: string | null;
+            /** Format: uuid */
+            product_id: string;
+            /**
+             * @description Greater than 0, at most 4 decimal places, in the product's own unit. A string, e.g. `"12.5"`.
+             * @example 12.5
+             */
+            quantity: string;
+        };
+        RequisitionPage: {
+            items: components["schemas"]["RequisitionSummary"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /**
+             * Format: int64
+             * @description All requisitions matching the filters, ignoring paging.
+             */
+            total: number;
+        };
+        RequisitionSummary: {
+            company_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            line_count: number;
+            /** Format: date */
+            needed_by?: string | null;
+            number: string;
+            status: string;
+            warehouse_code: string;
         };
         /** @description Why a goods receipt is being reversed. */
         ReverseInput: {
@@ -3028,6 +3280,511 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_purchase_requisitions: {
+        parameters: {
+            query?: {
+                /** @description Matches the number (case-insensitive). */
+                q?: string;
+                /** @description draft, submitted, approved, rejected, converted or cancelled. */
+                status?: string;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequisitionPage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_purchase_requisition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequisitionInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisition"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_purchase_requisition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Requisition id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisition"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_purchase_requisition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Requisition id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequisitionInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisition"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    approve_purchase_requisition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Requisition id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisition"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_purchase_requisition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Requisition id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisition"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    convert_purchase_requisition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Requisition id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConvertInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reject_purchase_requisition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Requisition id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rejection"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisition"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    submit_purchase_requisition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Requisition id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisition"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
