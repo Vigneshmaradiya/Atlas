@@ -3128,6 +3128,222 @@
         ]
       }
     },
+    "/stock-transfers": {
+      "get": {
+        "tags": [
+          "transfers"
+        ],
+        "summary": "Stock transfers, newest first, with optional search by number and paging. Needs `stock.read`.",
+        "operationId": "list_stock_transfers",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Matches the number (case-insensitive).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1-200, default 25.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "transfers"
+        ],
+        "summary": "Posts a transfer between two warehouses of one company: stock leaves one and arrives in the other in one step.\n409 when the source does not hold enough; nothing is posted then. Needs `stock.transfer`.",
+        "operationId": "create_stock_transfer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/stock-transfers/{id}": {
+      "get": {
+        "tags": [
+          "transfers"
+        ],
+        "summary": "One transfer with its lines. Needs `stock.read`.",
+        "operationId": "get_stock_transfer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Transfer id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transfer"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/stock/balances": {
       "get": {
         "tags": [
@@ -7459,6 +7675,236 @@
               "null"
             ],
             "description": "Absent: unchanged. Empty string: cleared."
+          }
+        }
+      },
+      "Transfer": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TransferHeader"
+          },
+          {
+            "type": "object",
+            "required": [
+              "lines"
+            ],
+            "properties": {
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TransferLine"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "TransferHeader": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "company_id",
+          "company_name",
+          "from_warehouse_id",
+          "from_warehouse_code",
+          "to_warehouse_id",
+          "to_warehouse_code",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from_warehouse_code": {
+            "type": "string"
+          },
+          "from_warehouse_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "to_warehouse_code": {
+            "type": "string"
+          },
+          "to_warehouse_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "TransferInput": {
+        "type": "object",
+        "required": [
+          "from_warehouse_id",
+          "to_warehouse_id",
+          "lines"
+        ],
+        "properties": {
+          "from_warehouse_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferLineInput"
+            },
+            "description": "1-200 lines, one per product."
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_warehouse_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "TransferLine": {
+        "type": "object",
+        "required": [
+          "line_no",
+          "product_id",
+          "sku",
+          "product_name",
+          "unit_code",
+          "quantity"
+        ],
+        "properties": {
+          "line_no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit_code": {
+            "type": "string"
+          }
+        }
+      },
+      "TransferLineInput": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "quantity"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Greater than 0, at most 4 decimal places, in the product's own unit. A string, e.g. `\"12.5\"`.",
+            "example": "12.5"
+          }
+        }
+      },
+      "TransferPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferSummary"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "All transfers matching the filters, ignoring paging."
+          }
+        }
+      },
+      "TransferSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "company_name",
+          "from_warehouse_code",
+          "to_warehouse_code",
+          "created_at",
+          "line_count"
+        ],
+        "properties": {
+          "company_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from_warehouse_code": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "line_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string"
+          },
+          "to_warehouse_code": {
+            "type": "string"
           }
         }
       },

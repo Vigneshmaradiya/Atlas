@@ -9,6 +9,7 @@ mod organisation;
 mod procurement;
 mod requisitions;
 mod system;
+mod transfers;
 mod users;
 mod webhooks;
 
@@ -70,6 +71,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         custom_fields::list, custom_fields::create, custom_fields::update,
         requisitions::list, requisitions::get, requisitions::create, requisitions::update, requisitions::submit, requisitions::approve,
         requisitions::reject, requisitions::cancel, requisitions::convert,
+        transfers::list, transfers::get, transfers::create,
         webhooks::events, webhooks::list, webhooks::create, webhooks::update, webhooks::deliveries, webhooks::retry,
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
@@ -97,6 +99,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_procurement::requisitions::RequisitionSummary, atlas_procurement::requisitions::RequisitionPage, atlas_procurement::requisitions::RequisitionInput,
         atlas_procurement::requisitions::RequisitionLineInput, atlas_procurement::requisitions::Rejection, atlas_procurement::requisitions::ConvertInput,
         atlas_procurement::requisitions::PriceInput,
+        atlas_inventory::transfers::Transfer, atlas_inventory::transfers::TransferHeader, atlas_inventory::transfers::TransferLine,
+        atlas_inventory::transfers::TransferSummary, atlas_inventory::transfers::TransferPage, atlas_inventory::transfers::TransferInput,
+        atlas_inventory::transfers::TransferLineInput,
         atlas_webhooks::Endpoint, atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
         atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
@@ -172,6 +177,11 @@ fn app(state: AppState) -> Router {
                 "/purchase-requisitions/{id}/convert",
                 post(requisitions::convert),
             )
+            .route(
+                "/stock-transfers",
+                get(transfers::list).post(transfers::create),
+            )
+            .route("/stock-transfers/{id}", get(transfers::get))
             .route("/webhook-events", get(webhooks::events))
             .route(
                 "/webhook-endpoints",

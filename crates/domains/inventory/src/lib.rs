@@ -10,6 +10,8 @@ use sqlx::PgConnection;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+pub mod transfers;
+
 /// One change to stock. `quantity` is signed (positive in, negative out) and in the product's unit.
 pub struct Posting<'a> {
     pub product_id: Uuid,
@@ -20,6 +22,27 @@ pub struct Posting<'a> {
     pub source_type: &'a str,
     pub source_id: Uuid,
     pub created_by: Uuid,
+}
+
+/// Next number for `doc_type` in one company (each company numbers its own documents). The upsert locks
+/// the counter row until the caller's transaction ends, so concurrent requests queue and never share a number.
+pub async fn next_number(
+    c: &mut PgConnection,
+    company_id: Uuid,
+    doc_type: &str,
+    prefix: &str,
+) -> Result<String, ApiError> {
+    let n: i64 = sqlx::query_scalar(
+        "INSERT INTO document_sequences (tenant_id, company_id, doc_type, last_value)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, 1)
+         ON CONFLICT (tenant_id, company_id, doc_type) DO UPDATE SET last_value = document_sequences.last_value + 1
+         RETURNING last_value",
+    )
+    .bind(company_id)
+    .bind(doc_type)
+    .fetch_one(c)
+    .await?;
+    Ok(format!("{prefix}-{n:06}"))
 }
 
 /// Appends the movement and applies it to the balance. Stock can never go negative: the balance

@@ -575,6 +575,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stock-transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock transfers, newest first, with optional search by number and paging. Needs `stock.read`. */
+        get: operations["list_stock_transfers"];
+        put?: never;
+        /**
+         * Posts a transfer between two warehouses of one company: stock leaves one and arrives in the other in one step.
+         *     409 when the source does not hold enough; nothing is posted then. Needs `stock.transfer`.
+         */
+        post: operations["create_stock_transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock-transfers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One transfer with its lines. Needs `stock.read`. */
+        get: operations["get_stock_transfer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock/balances": {
         parameters: {
             query?: never;
@@ -1762,6 +1800,80 @@ export interface components {
             name?: string | null;
             /** @description Absent: unchanged. Empty string: cleared. */
             phone?: string | null;
+        };
+        Transfer: components["schemas"]["TransferHeader"] & {
+            lines: components["schemas"]["TransferLine"][];
+        };
+        TransferHeader: {
+            /** Format: uuid */
+            company_id: string;
+            company_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            from_warehouse_code: string;
+            /** Format: uuid */
+            from_warehouse_id: string;
+            /** Format: uuid */
+            id: string;
+            notes?: string | null;
+            number: string;
+            to_warehouse_code: string;
+            /** Format: uuid */
+            to_warehouse_id: string;
+        };
+        TransferInput: {
+            /** Format: uuid */
+            from_warehouse_id: string;
+            /** @description 1-200 lines, one per product. */
+            lines: components["schemas"]["TransferLineInput"][];
+            notes?: string | null;
+            /** Format: uuid */
+            to_warehouse_id: string;
+        };
+        TransferLine: {
+            /** Format: int32 */
+            line_no: number;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+            quantity: string;
+            sku: string;
+            unit_code: string;
+        };
+        TransferLineInput: {
+            /** Format: uuid */
+            product_id: string;
+            /**
+             * @description Greater than 0, at most 4 decimal places, in the product's own unit. A string, e.g. `"12.5"`.
+             * @example 12.5
+             */
+            quantity: string;
+        };
+        TransferPage: {
+            items: components["schemas"]["TransferSummary"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /**
+             * Format: int64
+             * @description All transfers matching the filters, ignoring paging.
+             */
+            total: number;
+        };
+        TransferSummary: {
+            company_name: string;
+            /** Format: date-time */
+            created_at: string;
+            from_warehouse_code: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            line_count: number;
+            number: string;
+            to_warehouse_code: string;
         };
         Unit: {
             code: string;
@@ -4076,6 +4188,157 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_stock_transfers: {
+        parameters: {
+            query?: {
+                /** @description Matches the number (case-insensitive). */
+                q?: string;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferPage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_stock_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_stock_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Transfer id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
