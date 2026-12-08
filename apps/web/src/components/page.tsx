@@ -131,6 +131,9 @@ const STATUS = {
   partially_received: { label: 'Partially received', variant: 'warning' },
   received: { label: 'Received', variant: 'success' },
   cancelled: { label: 'Cancelled', variant: 'destructive' },
+  submitted: { label: 'Submitted', variant: 'warning' },
+  rejected: { label: 'Rejected', variant: 'destructive' },
+  converted: { label: 'Converted', variant: 'success' },
 } as const
 
 /** Purchase order status as a labelled pill. Colour is never the only signal: the label always shows. */

@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 
-export type StatusTab = { value: string; label: string; count: number }
+export type StatusTab = { value: string; label: string; count?: number }
 
 /**
  * Tabs with counts above a list ("All 3,000, Draft 750, ..."): one click narrows a long list to a state.
@@ -19,7 +19,7 @@ export function StatusTabs({ label, tabs, value, onChange }: { label: string; ta
             className={cn('-mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent text-sm whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring',
               on && 'border-primary font-semibold text-foreground')}>
             {t.label}
-            <span className={cn('tabular-nums', on ? 'text-primary' : 'text-muted-foreground')}>{t.count.toLocaleString('en-IN')}</span>
+            {t.count !== undefined && <span className={cn('tabular-nums', on ? 'text-primary' : 'text-muted-foreground')}>{t.count.toLocaleString('en-IN')}</span>}
           </button>
         )
       })}
