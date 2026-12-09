@@ -24,6 +24,9 @@ const BALANCE_COLUMNS: GridColumn<Balance>[] = [
   { id: 'warehouse', header: 'Warehouse', sortable: true, kind: 'mono', value: (b) => b.warehouse_code },
   { id: 'company', header: 'Company', sortable: true, value: (b) => b.company_name },
   { id: 'quantity', header: 'On hand', kind: 'number', sortable: true, value: (b) => b.quantity, render: (b) => <span className="font-medium">{b.quantity} {b.unit_code}</span> },
+  { id: 'reserved', header: 'Reserved', kind: 'number', value: (b) => b.reserved },
+  { id: 'available', header: 'Available', kind: 'number', value: (b) => String(Math.round((Number(b.quantity) - Number(b.reserved)) * 10000) / 10000),
+    render: (b) => { const v = Math.round((Number(b.quantity) - Number(b.reserved)) * 10000) / 10000; return <span className={v < 0 ? 'font-medium text-destructive' : ''}>{v} {b.unit_code}</span> } },
 ]
 
 const MOVEMENT_COLUMNS: GridColumn<Movement>[] = [

@@ -134,6 +134,11 @@ const STATUS = {
   submitted: { label: 'Submitted', variant: 'warning' },
   rejected: { label: 'Rejected', variant: 'destructive' },
   converted: { label: 'Converted', variant: 'success' },
+  open: { label: 'Open', variant: 'warning' },
+  posted: { label: 'Posted', variant: 'success' },
+  active: { label: 'Active', variant: 'info' },
+  fulfilled: { label: 'Fulfilled', variant: 'success' },
+  released: { label: 'Released', variant: 'neutral' },
 } as const
 
 /** Purchase order status as a labelled pill. Colour is never the only signal: the label always shows. */

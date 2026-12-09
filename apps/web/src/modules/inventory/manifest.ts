@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Boxes, ClipboardCheck, Warehouse } from 'lucide-react'
+import { ArrowLeftRight, Boxes, ClipboardCheck, Lock, Warehouse } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -10,6 +10,7 @@ export const inventory: ModuleManifest = {
       { to: '/stock', label: 'Stock', icon: Boxes, permission: 'stock.read', keywords: 'balance movement ledger reorder low' },
       { to: '/stock-transfers', label: 'Transfers', icon: ArrowLeftRight, permission: 'stock.read', keywords: 'move stock between warehouses' },
       { to: '/stock-counts', label: 'Counts', icon: ClipboardCheck, permission: 'stock.read', keywords: 'physical inventory cycle count adjustment variance' },
+      { to: '/stock-reservations', label: 'Reservations', icon: Lock, permission: 'stock.read', keywords: 'reserve set aside issue allocate' },
       { to: '/warehouses', label: 'Warehouses', icon: Warehouse, permission: 'warehouse.read', keywords: 'location' },
     ],
   },
@@ -21,6 +22,7 @@ export const inventory: ModuleManifest = {
     { path: 'stock-counts', page: lazy(() => import('./pages/StockCounts')) },
     { path: 'stock-counts/new', page: lazy(() => import('./pages/StockCountForm')) },
     { path: 'stock-counts/:id', page: lazy(() => import('./pages/StockCountDetail')) },
+    { path: 'stock-reservations', page: lazy(() => import('./pages/StockReservations')) },
     { path: 'warehouses', page: lazy(() => import('./pages/Warehouses')) },
   ],
 }
