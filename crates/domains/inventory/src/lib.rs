@@ -10,6 +10,7 @@ use sqlx::PgConnection;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+pub mod counts;
 pub mod transfers;
 
 /// One change to stock. `quantity` is signed (positive in, negative out) and in the product's unit.

@@ -1,5 +1,6 @@
 mod approvals;
 mod auth;
+mod counts;
 mod custom_fields;
 mod extract;
 mod inventory;
@@ -72,6 +73,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         requisitions::list, requisitions::get, requisitions::create, requisitions::update, requisitions::submit, requisitions::approve,
         requisitions::reject, requisitions::cancel, requisitions::convert,
         transfers::list, transfers::get, transfers::create,
+        counts::list, counts::get, counts::open, counts::update, counts::post_count, counts::cancel,
         webhooks::events, webhooks::list, webhooks::create, webhooks::update, webhooks::deliveries, webhooks::retry,
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
@@ -102,6 +104,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_inventory::transfers::Transfer, atlas_inventory::transfers::TransferHeader, atlas_inventory::transfers::TransferLine,
         atlas_inventory::transfers::TransferSummary, atlas_inventory::transfers::TransferPage, atlas_inventory::transfers::TransferInput,
         atlas_inventory::transfers::TransferLineInput,
+        atlas_inventory::counts::Count, atlas_inventory::counts::CountHeader, atlas_inventory::counts::CountLine,
+        atlas_inventory::counts::CountSummary, atlas_inventory::counts::CountPage, atlas_inventory::counts::OpenCount,
+        atlas_inventory::counts::CountUpdate, atlas_inventory::counts::CountedLine,
         atlas_webhooks::Endpoint, atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
         atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
@@ -182,6 +187,10 @@ fn app(state: AppState) -> Router {
                 get(transfers::list).post(transfers::create),
             )
             .route("/stock-transfers/{id}", get(transfers::get))
+            .route("/stock-counts", get(counts::list).post(counts::open))
+            .route("/stock-counts/{id}", get(counts::get).put(counts::update))
+            .route("/stock-counts/{id}/post", post(counts::post_count))
+            .route("/stock-counts/{id}/cancel", post(counts::cancel))
             .route("/webhook-events", get(webhooks::events))
             .route(
                 "/webhook-endpoints",
