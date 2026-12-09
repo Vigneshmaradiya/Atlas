@@ -12,7 +12,7 @@ use uuid::Uuid;
 #[derive(Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct EntityParam {
-    /// `supplier`, `product` or `purchase_order`.
+    /// `supplier`, `product`, `purchase_order` or `purchase_order_line`.
     entity: String,
 }
 
@@ -27,10 +27,16 @@ pub async fn list(
 ) -> Result<Json<Vec<FieldDef>>, ApiError> {
     if !ENTITIES.contains(&p.entity.as_str()) {
         return Err(ApiError::Validation(
-            "entity must be supplier, product or purchase_order".into(),
+            "entity must be supplier, product, purchase_order or purchase_order_line".into(),
         ));
     }
-    user.require(&format!("{}.read", p.entity), Scope::Tenant)?;
+    // A line field is read with the order it belongs to.
+    let read = if p.entity == "purchase_order_line" {
+        "purchase_order".to_owned()
+    } else {
+        p.entity.clone()
+    };
+    user.require(&format!("{read}.read"), Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(
         atlas_master_data::custom_fields::list_field_defs(&mut tx, &p.entity).await?,

@@ -34,6 +34,9 @@ pub struct NewLine {
     /// The unit the line is ordered in. Default: the product's own unit. Another unit needs a
     /// conversion to the product's unit (master data); stock is always counted in the product's unit.
     pub unit_id: Option<Uuid>,
+    /// Values of the line's custom fields (ADR 0014); a required field must be given.
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
+    pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 /// The editable content of a purchase order (used to create it and to replace a draft's content).
@@ -93,6 +96,9 @@ pub struct Line {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub received_quantity: Decimal,
+    /// Custom field values (ADR 0014), keyed by field key.
+    #[schema(value_type = std::collections::HashMap<String, serde_json::Value>)]
+    pub extensions: serde_json::Value,
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
@@ -303,10 +309,23 @@ async fn resolve_units<'a>(
 
 async fn insert_lines(c: &mut PgConnection, po: Uuid, lines: &[NewLine]) -> Result<(), ApiError> {
     for (i, r) in resolve_units(c, lines).await?.into_iter().enumerate() {
+        // A draft's lines are rewritten whole, so each line's values are validated as a new record (required fields apply).
+        let given = r.line.extensions.clone().unwrap_or_default();
+        let extensions = atlas_master_data::custom_fields::merge_extensions(
+            c,
+            "purchase_order_line",
+            &given,
+            None,
+        )
+        .await
+        .map_err(|e| match e {
+            ApiError::Validation(m) => bad(format!("line {}: {m}", i + 1)),
+            other => other,
+        })?;
         sqlx::query(
             "INSERT INTO purchase_order_lines
-               (tenant_id, purchase_order_id, line_no, product_id, quantity, unit_price, tax_rate, uom_id, uom_factor, base_quantity)
-             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9)",
+               (tenant_id, purchase_order_id, line_no, product_id, quantity, unit_price, tax_rate, uom_id, uom_factor, base_quantity, extensions)
+             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         )
         .bind(po)
         .bind(i as i32 + 1)
@@ -317,6 +336,7 @@ async fn insert_lines(c: &mut PgConnection, po: Uuid, lines: &[NewLine]) -> Resu
         .bind(r.unit_id)
         .bind(r.factor)
         .bind(r.base_quantity)
+        .bind(&extensions)
         .execute(&mut *c)
         .await?;
     }
@@ -385,7 +405,7 @@ pub async fn get(c: &mut PgConnection, id: Uuid) -> Result<PurchaseOrder, ApiErr
         "SELECT l.id, l.line_no, l.product_id, p.sku, p.name AS product_name,
                 l.uom_id AS unit_id, u.code AS unit_code, bu.code AS base_unit_code,
                 l.quantity, l.uom_factor, l.base_quantity, l.unit_price, l.line_total,
-                l.tax_rate, l.tax_amount, l.received_quantity
+                l.tax_rate, l.tax_amount, l.received_quantity, l.extensions
          FROM purchase_order_lines l
          JOIN products p ON p.tenant_id = l.tenant_id AND p.id = l.product_id
          JOIN units_of_measure u ON u.tenant_id = l.tenant_id AND u.id = l.uom_id

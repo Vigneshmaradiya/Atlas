@@ -16,8 +16,8 @@ import { Label } from '@/components/ui/label'
 import { message } from '@/lib/errors'
 
 type Input_ = components['schemas']['PurchaseOrderInput']
-type Row = { product_id: string; unit_id: string; quantity: string; unit_price: string; tax_rate: string }
-const blankRow: Row = { product_id: '', unit_id: '', quantity: '', unit_price: '', tax_rate: '' }
+type Row = { product_id: string; unit_id: string; quantity: string; unit_price: string; tax_rate: string; ext: CustomValues; extOriginal?: unknown }
+const blankRow: Row = { product_id: '', unit_id: '', quantity: '', unit_price: '', tax_rate: '', ext: {} }
 
 function useList<T>(key: string, load: () => Promise<{ data?: T[]; error?: { error: { message: string } }; response: Response }>) {
   return useQuery({
@@ -54,6 +54,7 @@ export default function PurchaseOrderForm() {
   const [notes, setNotes] = useState('')
   const [rows, setRows] = useState<Row[]>([blankRow])
   const defs = useCustomFields('purchase_order')
+  const lineDefs = useCustomFields('purchase_order_line')
   const [ext, setExt] = useState<CustomValues>({})
   // Set by anything the person changes (not by loading an existing draft); while set, closing or reloading the tab warns first.
   const [touched, setTouched] = useState(false)
@@ -82,17 +83,22 @@ export default function PurchaseOrderForm() {
     setCurrency(o.currency)
     setExpected(o.expected_date ?? '')
     setNotes(o.notes ?? '')
-    setRows(o.lines.map((l) => ({ product_id: l.product_id, unit_id: l.unit_id, quantity: l.quantity, unit_price: l.unit_price, tax_rate: l.tax_rate === '0' || l.tax_rate === '0.00' ? '' : l.tax_rate })))
+    setRows(o.lines.map((l) => ({ product_id: l.product_id, unit_id: l.unit_id, quantity: l.quantity, unit_price: l.unit_price, tax_rate: l.tax_rate === '0' || l.tax_rate === '0.00' ? '' : l.tax_rate, ext: {}, extOriginal: l.extensions })))
   }
 
   // The custom field values wait for both the draft and the definitions (same render-time copy as above).
   const [extFrom, setExtFrom] = useState<unknown>()
+  const [lineExtFrom, setLineExtFrom] = useState<unknown>()
+  if (existing.data && lineDefs.data && lineExtFrom !== existing.data && filledFrom === existing.data) {
+    setLineExtFrom(existing.data)
+    setRows((rs) => rs.map((r, i) => ({ ...r, ext: valuesFrom(lineDefs.data, existing.data.lines[i]?.extensions) })))
+  }
   if (existing.data && defs.data && extFrom !== existing.data) { setExtFrom(existing.data); setExt(valuesFrom(defs.data, existing.data.extensions)) }
 
   const activeProducts = products.data?.filter((p) => p.active) ?? []
   // The defaults (first supplier, warehouse, product) come from these lists, so saving waits for them.
   const optionsLoading = suppliers.isPending || warehouses.isPending || products.isPending || defs.isPending
-  const optionsError = suppliers.error ?? warehouses.error ?? products.error ?? defs.error
+  const optionsError = suppliers.error ?? warehouses.error ?? products.error ?? defs.error ?? lineDefs.error
   const save = useMutation({
     mutationFn: async () => {
       const body: Input_ = {
@@ -108,6 +114,7 @@ export default function PurchaseOrderForm() {
           quantity: r.quantity,
           unit_price: r.unit_price,
           tax_rate: r.tax_rate || null,
+          extensions: extensionsBody(lineDefs.data, r.ext, r.extOriginal),
         })),
       }
       const res = id
@@ -194,6 +201,9 @@ export default function PurchaseOrderForm() {
             <Input aria-label={`Unit price ${i + 1}`} placeholder="Unit price" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={r.unit_price} onChange={(e) => setRow(i, { unit_price: e.target.value })} />
             <Input aria-label={`Tax % ${i + 1}`} placeholder="Tax %" inputMode="decimal" pattern="[0-9]{1,3}(\.[0-9]{1,2})?" value={r.tax_rate} onChange={(e) => setRow(i, { tax_rate: e.target.value })} />
             <Button type="button" variant="ghost" size="icon" aria-label={`Remove line ${i + 1}`} disabled={rows.length === 1} onClick={() => { setTouched(true); setRows((rs) => rs.filter((_, j) => j !== i)) }}><Trash2 className="size-4" aria-hidden /></Button>
+            <div className="col-span-2 grid gap-3 sm:grid-cols-2 lg:col-span-full lg:col-start-2">
+              <CustomFieldInputs defs={lineDefs.data} idPrefix={`line${i + 1}`} values={r.ext} onChange={(v) => setRow(i, { ext: v })} />
+            </div>
           </div>
         ))}
         <p className="text-xs text-muted-foreground">Prices and tax are calculated exactly by the server when you save.</p>

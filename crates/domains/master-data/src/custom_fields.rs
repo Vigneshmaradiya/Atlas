@@ -10,7 +10,12 @@ use std::str::FromStr;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-pub const ENTITIES: [&str; 3] = ["supplier", "product", "purchase_order"];
+pub const ENTITIES: [&str; 4] = [
+    "supplier",
+    "product",
+    "purchase_order",
+    "purchase_order_line",
+];
 const KINDS: [&str; 5] = ["text", "decimal", "date", "boolean", "select"];
 const DEFAULT_TEXT_LENGTH: i32 = 200;
 const DEFAULT_SCALE: i32 = 2;
@@ -88,7 +93,9 @@ fn entity_ok(entity: &str) -> Result<(), ApiError> {
     if ENTITIES.contains(&entity) {
         Ok(())
     } else {
-        Err(bad("entity must be supplier, product or purchase_order"))
+        Err(bad(
+            "entity must be supplier, product, purchase_order or purchase_order_line",
+        ))
     }
 }
 
@@ -259,6 +266,9 @@ async fn option_in_use(
         ),
         "purchase_order" => sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM purchase_orders WHERE extensions ->> $1 = ANY($2))",
+        ),
+        "purchase_order_line" => sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM purchase_order_lines WHERE extensions ->> $1 = ANY($2))",
         ),
         _ => sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM products WHERE extensions ->> $1 = ANY($2))",

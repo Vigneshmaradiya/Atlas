@@ -137,6 +137,9 @@ pub struct PriceInput {
     #[serde(default, with = "rust_decimal::serde::str_option")]
     #[schema(value_type = Option<String>, example = "18")]
     pub tax_rate: Option<Decimal>,
+    /// Values of the order line's custom fields; a required field must be given here.
+    #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
+    pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 /// What a requisition does not know and the order needs.
@@ -537,6 +540,7 @@ pub async fn convert(
             unit_price: p.unit_price,
             tax_rate: p.tax_rate,
             unit_id: None,
+            extensions: p.extensions.clone(),
         });
     }
     if input.prices.len() != req.lines.len() {

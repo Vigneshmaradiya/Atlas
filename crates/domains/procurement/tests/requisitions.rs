@@ -41,6 +41,7 @@ fn prices(r: &Requisition, price: &str) -> Vec<PriceInput> {
             requisition_line_id: l.id,
             unit_price: d(price),
             tax_rate: Some(d("18")),
+            extensions: None,
         })
         .collect()
 }
@@ -240,6 +241,7 @@ async fn conversion_makes_one_draft_order_and_cancelling_it_gives_the_requisitio
         requisition_line_id: r.lines[0].id,
         unit_price: d("1"),
         tax_rate: None,
+        extensions: None,
     });
     assert!(matches!(
         convert(&mut tx, &act(w.user), id, twice).await,

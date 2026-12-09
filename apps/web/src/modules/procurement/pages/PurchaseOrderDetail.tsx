@@ -10,7 +10,7 @@ import type { GridColumn } from '@/components/data-grid/types'
 import { Field, FormDialog } from '@/components/form'
 import { ErrorState, MessageStrip, Section, StatusBadge } from '@/components/page'
 import { CustomFieldDetails, AnchorBar, RecordHeader, RecordSection } from '@/components/record'
-import { useCustomFields } from '@/components/custom-fields-lib'
+import { customColumns, useCustomFields, type FieldDef } from '@/components/custom-fields-lib'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -54,7 +54,7 @@ function Stepper({ status }: { status: string }) {
   )
 }
 
-const lineColumns = (currency: string): GridColumn<Line>[] => [
+const lineColumns = (currency: string, defs?: FieldDef[]): GridColumn<Line>[] => [
   { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
   { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
   { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => `${l.quantity} ${l.unit_code}`,
@@ -63,6 +63,7 @@ const lineColumns = (currency: string): GridColumn<Line>[] => [
   { id: 'price', header: 'Unit price', kind: 'money', value: (l) => l.unit_price, currency: () => currency },
   { id: 'tax', header: 'Tax', kind: 'money', value: (l) => l.tax_amount, currency: () => currency, render: (l) => <span>{formatMoney(l.tax_amount, currency)} <span className="text-xs text-muted-foreground">({l.tax_rate}%)</span></span> },
   { id: 'total', header: 'Line total', kind: 'money', value: (l) => l.line_total, currency: () => currency },
+  ...customColumns<Line>(defs),
 ]
 
 export default function PurchaseOrderDetail() {
@@ -71,6 +72,7 @@ export default function PurchaseOrderDetail() {
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [sendingBack, setSendingBack] = useState(false)
   const defs = useCustomFields('purchase_order')
+  const lineDefs = useCustomFields('purchase_order_line')
   const [reason, setReason] = useState('')
   const order = useQuery({ queryKey: ['purchase-order', id], queryFn: () => ok(api.GET('/purchase-orders/{id}', { params: { path: { id } } })) })
   const approval = useQuery({ queryKey: ['purchase-order', id, 'approval'], queryFn: () => ok(api.GET('/purchase-orders/{id}/approval', { params: { path: { id } } })) })
@@ -176,7 +178,7 @@ export default function PurchaseOrderDetail() {
 
       <div id="items" className="scroll-mt-14">
       <Section title="Items" description={`${o.lines.length} ${o.lines.length === 1 ? 'line' : 'lines'}`}>
-        <DataGrid caption="Order items" columns={lineColumns(o.currency)} rows={o.lines} getRowId={(l) => l.id} columnPicker={false} />
+        <DataGrid caption="Order items" columns={lineColumns(o.currency, lineDefs.data)} rows={o.lines} getRowId={(l) => l.id} />
         <dl aria-label="Order totals" className="ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-x-8 gap-y-1 text-sm">
           <dt className="text-muted-foreground">Subtotal</dt><dd className="text-right tabular-nums">{money(o.subtotal)}</dd>
           <dt className="text-muted-foreground">Tax</dt><dd className="text-right tabular-nums">{money(o.tax_total)}</dd>

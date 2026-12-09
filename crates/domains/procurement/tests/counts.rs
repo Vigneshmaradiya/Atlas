@@ -52,14 +52,14 @@ fn open_all(w: &W) -> OpenCount {
     }
 }
 
-fn counted(c: &Count, q: &[&str]) -> CountUpdate {
+/// Counted quantities by product, in the order of `products` (lines themselves come back ordered by product id).
+fn counted(c: &Count, products: &[Uuid], q: &[&str]) -> CountUpdate {
     CountUpdate {
-        counts: c
-            .lines
+        counts: products
             .iter()
             .zip(q)
-            .map(|(l, q)| CountedLine {
-                line_id: l.id,
+            .map(|(p, q)| CountedLine {
+                line_id: c.lines.iter().find(|l| l.product_id == *p).unwrap().id,
                 counted_quantity: Some(d(q)),
             })
             .collect(),
@@ -87,7 +87,7 @@ async fn a_count_snapshots_stock_and_posts_the_variances_as_adjustments(pool: Pg
     post(
         &mut tx,
         &Posting {
-            product_id: c.lines[0].product_id,
+            product_id: w.p1,
             warehouse_id: w.warehouse,
             quantity: d("3"),
             movement_type: "receipt",
@@ -102,9 +102,14 @@ async fn a_count_snapshots_stock_and_posts_the_variances_as_adjustments(pool: Pg
     assert!(
         matches!(post_count(&mut tx, &act(w.approver), c.header.id).await, Err(ApiError::Conflict(m)) if m.contains("not been counted"))
     );
-    let c = update(&mut tx, &act(w.user), c.header.id, counted(&c, &["8", "5"]))
-        .await
-        .unwrap();
+    let c = update(
+        &mut tx,
+        &act(w.user),
+        c.header.id,
+        counted(&c, &[w.p1, w.p2], &["8", "5"]),
+    )
+    .await
+    .unwrap();
     // The person who opened it cannot post it.
     assert!(
         matches!(post_count(&mut tx, &act(w.user), c.header.id).await, Err(ApiError::Conflict(m)) if m.contains("segregation"))
@@ -113,7 +118,7 @@ async fn a_count_snapshots_stock_and_posts_the_variances_as_adjustments(pool: Pg
         .await
         .unwrap();
     assert_eq!(p.header.status, "posted");
-    let first = p.lines[0].product_id;
+    let first = w.p1;
     // Expected 10, counted 8: minus 2 on top of the 13 now there.
     assert_eq!(qty(&mut tx, &w, first).await, d("11"));
     let moves: i64 = sqlx::query_scalar("SELECT count(*) FROM stock_movements WHERE source_type = 'stock_count' AND source_id = $1 AND movement_type = 'adjustment'")
@@ -203,7 +208,7 @@ async fn a_variance_that_would_go_below_zero_is_refused_whole(pool: PgPool) {
     post(
         &mut tx,
         &Posting {
-            product_id: c.lines[0].product_id,
+            product_id: w.p1,
             warehouse_id: w.warehouse,
             quantity: d("-9"),
             movement_type: "adjustment",
@@ -218,7 +223,7 @@ async fn a_variance_that_would_go_below_zero_is_refused_whole(pool: PgPool) {
         &mut tx,
         &act(w.user),
         c.header.id,
-        counted(&c, &["0", "12"]),
+        counted(&c, &[w.p1, w.p2], &["0", "12"]),
     )
     .await
     .unwrap();

@@ -5,7 +5,7 @@ import type { components } from '@/api/schema'
 import type { GridColumn } from '@/components/data-grid/types'
 
 export type FieldDef = components['schemas']['FieldDef']
-export type CustomEntity = 'supplier' | 'product' | 'purchase_order'
+export type CustomEntity = 'supplier' | 'product' | 'purchase_order' | 'purchase_order_line'
 /** What a form holds for each field while it is open: text as typed, a decimal as a string, a boolean as a boolean. */
 export type CustomValues = Record<string, string | boolean>
 

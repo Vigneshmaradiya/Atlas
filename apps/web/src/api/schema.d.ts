@@ -1386,6 +1386,10 @@ export interface components {
             base_quantity: string;
             /** @description The product's own (stock) unit. */
             base_unit_code: string;
+            /** @description Custom field values (ADR 0014), keyed by field key. */
+            extensions: {
+                [key: string]: unknown;
+            };
             /** Format: uuid */
             id: string;
             /** Format: int32 */
@@ -1516,6 +1520,10 @@ export interface components {
             scale?: number | null;
         };
         NewLine: {
+            /** @description Values of the line's custom fields (ADR 0014); a required field must be given. */
+            extensions?: {
+                [key: string]: unknown;
+            } | null;
             /** Format: uuid */
             product_id: string;
             /**
@@ -1635,6 +1643,10 @@ export interface components {
             steps: components["schemas"]["PolicyStep"][];
         };
         PriceInput: {
+            /** @description Values of the order line's custom fields; a required field must be given here. */
+            extensions?: {
+                [key: string]: unknown;
+            } | null;
             /** Format: uuid */
             requisition_line_id: string;
             /** @example 18 */
@@ -2453,7 +2465,7 @@ export interface operations {
     list_custom_fields: {
         parameters: {
             query: {
-                /** @description `supplier`, `product` or `purchase_order`. */
+                /** @description `supplier`, `product`, `purchase_order` or `purchase_order_line`. */
                 entity: string;
             };
             header?: never;

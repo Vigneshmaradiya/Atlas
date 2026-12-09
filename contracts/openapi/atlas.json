@@ -304,7 +304,7 @@
           {
             "name": "entity",
             "in": "query",
-            "description": "`supplier`, `product` or `purchase_order`.",
+            "description": "`supplier`, `product`, `purchase_order` or `purchase_order_line`.",
             "required": true,
             "schema": {
               "type": "string"
@@ -6878,7 +6878,8 @@
           "line_total",
           "tax_rate",
           "tax_amount",
-          "received_quantity"
+          "received_quantity",
+          "extensions"
         ],
         "properties": {
           "base_quantity": {
@@ -6888,6 +6889,14 @@
           "base_unit_code": {
             "type": "string",
             "description": "The product's own (stock) unit."
+          },
+          "extensions": {
+            "type": "object",
+            "description": "Custom field values (ADR 0014), keyed by field key.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "id": {
             "type": "string",
@@ -7288,6 +7297,17 @@
           "unit_price"
         ],
         "properties": {
+          "extensions": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Values of the line's custom fields (ADR 0014); a required field must be given.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "product_id": {
             "type": "string",
             "format": "uuid"
@@ -7603,6 +7623,17 @@
           "unit_price"
         ],
         "properties": {
+          "extensions": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Values of the order line's custom fields; a required field must be given here.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
           "requisition_line_id": {
             "type": "string",
             "format": "uuid"

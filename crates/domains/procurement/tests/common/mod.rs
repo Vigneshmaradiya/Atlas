@@ -123,6 +123,7 @@ pub fn line(product: Uuid, qty: &str, price: &str) -> NewLine {
         unit_price: d(price),
         tax_rate: None,
         unit_id: None,
+        extensions: None,
     }
 }
 

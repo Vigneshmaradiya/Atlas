@@ -77,3 +77,31 @@ test('a field added for purchase orders shows in the order form and on the order
   await expect(page.getByRole('row', { name: new RegExp(label) })).toContainText('Inactive')
   await page.context().close()
 })
+
+test('a field added for order lines shows on each line and is kept on edit', async ({ browser }) => {
+  const page = await loginAs(browser, 'carol', 'carol-dev')
+  const label = `Line note ${Date.now()}`
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Custom fields' }).click()
+  await page.getByRole('tab', { name: 'Order lines' }).click()
+  await page.getByRole('button', { name: 'New field' }).click()
+  await page.getByLabel('Label').fill(label)
+  await page.getByRole('button', { name: 'Save field' }).click()
+  await expect(page.getByRole('row', { name: new RegExp(label) })).toBeVisible()
+
+  await page.goto('/purchase-orders/new')
+  await page.getByLabel('Quantity 1').fill('1')
+  await page.getByLabel('Unit price 1').fill('10')
+  await page.getByLabel(label).fill('dock 4')
+  await page.getByRole('button', { name: 'Create draft' }).click()
+  await expect(page.getByRole('heading', { name: /PO-\d+ draft/i })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Edit' }).click()
+  await expect(page.getByLabel(label)).toHaveValue('dock 4')
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Custom fields' }).click()
+  await page.getByRole('tab', { name: 'Order lines' }).click()
+  await page.getByRole('row', { name: new RegExp(label) }).getByRole('button', { name: /^Actions for/ }).click()
+  await page.getByRole('menuitem', { name: 'Switch off' }).click()
+  await expect(page.getByRole('row', { name: new RegExp(label) })).toContainText('Inactive')
+  await page.context().close()
+})
