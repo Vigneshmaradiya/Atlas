@@ -255,6 +255,12 @@ The near-term priorities are:
 Roadmap items are subject to validation and may change as the project
 develops.
 
+Longer-term direction, with honest limits:
+
+-   [Gap analysis against ERPNext](docs/strategy/erpnext-gap-analysis.md)
+-   [Roadmap to broader ERP coverage](docs/strategy/roadmap.md), including what Atlas does not claim
+-   [AI integration design (proposed)](docs/decisions/0030-ai-integration.md)
+
 ## Current status and how to follow
 
 Atlas is at the planning and foundation stage. Do not use it for
