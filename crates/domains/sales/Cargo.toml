@@ -1,0 +1,26 @@
+[package]
+name = "atlas-sales"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+atlas-audit = { version = "0.1.0", path = "../../platform/audit" }
+atlas-errors = { version = "0.1.0", path = "../../platform/errors" }
+atlas-inventory = { version = "0.1.0", path = "../inventory" }
+chrono = { version = "0.4.45", features = ["serde"] }
+rust_decimal = { version = "1.43.0", features = ["serde-with-str"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sqlx = { version = "0.9.1", default-features = false, features = ["postgres", "uuid", "runtime-tokio", "chrono", "rust_decimal", "derive"] }
+utoipa = { version = "6.0.0", features = ["uuid", "chrono"] }
+uuid = { version = "1.29.3", features = ["serde"] }
+
+[dev-dependencies]
+atlas-database = { path = "../../infrastructure/database" }
+atlas-master-data = { path = "../master-data" }
+atlas-organisation = { path = "../organisation" }
+sqlx = { version = "0.9.1", default-features = false, features = ["migrate", "macros", "postgres", "uuid"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros"] }
+uuid = { version = "1.29.3", features = ["v4"] }

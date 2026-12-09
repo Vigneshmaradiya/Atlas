@@ -54,6 +54,13 @@ pub const MODULES: &[Module] = &[
         requires: &[],
         prefixes: &["finance", "account", "journal", "period"],
     },
+    Module {
+        id: "sales",
+        label: "Sales",
+        core: false,
+        requires: &["inventory"],
+        prefixes: &["customer", "quotation", "sales_order", "delivery"],
+    },
 ];
 
 pub fn module(id: &str) -> Option<&'static Module> {
@@ -88,6 +95,20 @@ mod tests {
                 assert!(module(r).is_some_and(|d| !d.core), "{} requires {r}", m.id);
             }
             assert!(!m.core || m.prefixes.is_empty());
+        }
+    }
+
+    #[test]
+    fn sales_permissions_belong_to_sales() {
+        let off = vec!["sales".to_string()];
+        for p in [
+            "customer.read",
+            "quotation.write",
+            "sales_order.confirm",
+            "delivery.reverse",
+        ] {
+            assert!(is_switched_off(p, &off), "{p}");
+            assert!(!is_switched_off(p, &["procurement".to_string()]), "{p}");
         }
     }
 

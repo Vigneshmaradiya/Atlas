@@ -140,6 +140,12 @@ const STATUS = {
   active: { label: 'Active', variant: 'info' },
   fulfilled: { label: 'Fulfilled', variant: 'success' },
   released: { label: 'Released', variant: 'neutral' },
+  sent: { label: 'Sent', variant: 'info' },
+  accepted: { label: 'Accepted', variant: 'success' },
+  expired: { label: 'Expired', variant: 'neutral' },
+  confirmed: { label: 'Confirmed', variant: 'info' },
+  partially_delivered: { label: 'Partially delivered', variant: 'warning' },
+  delivered: { label: 'Delivered', variant: 'success' },
 } as const
 
 /** Purchase order status as a labelled pill. Colour is never the only signal: the label always shows. */

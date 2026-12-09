@@ -1,6 +1,7 @@
 //! Master data: units of measure and products. Rules live here; callers pass a connection that
 //! is already inside a tenant transaction (`atlas_database::begin_tenant`), so RLS scopes every query.
 pub mod custom_fields;
+pub mod customers;
 
 use atlas_audit::Actor;
 use atlas_errors::ApiError;

@@ -2,6 +2,7 @@ mod approvals;
 mod auth;
 mod counts;
 mod custom_fields;
+mod customers;
 mod extract;
 mod finance;
 mod inventory;
@@ -14,6 +15,7 @@ mod requisitions;
 mod reservations;
 mod saved_views;
 mod stock_reports;
+mod sales;
 mod system;
 mod transfers;
 mod users;
@@ -89,6 +91,11 @@ async fn request_id(req: Request, next: Next) -> Response {
         payables::list_invoices, payables::get_invoice, payables::create_invoice, payables::match_invoice, payables::post_invoice,
         payables::cancel_invoice, payables::list_payments, payables::get_payment, payables::create_payment, payables::post_payment,
         payables::aging, payables::statement,
+        sales::list_quotations, sales::get_quotation, sales::create_quotation, sales::update_quotation, sales::send, sales::accept,
+        sales::reject, sales::expire, sales::quotation_to_order,
+        sales::list_orders, sales::get_order, sales::create_order, sales::update_order, sales::confirm_order, sales::cancel_order,
+        sales::list_deliveries, sales::list_order_deliveries, sales::get_delivery, sales::create_delivery, sales::reverse_delivery,
+        customers::list, customers::get, customers::create, customers::update,
         webhooks::events, webhooks::list, webhooks::create, webhooks::update, webhooks::deliveries, webhooks::retry,
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
@@ -139,6 +146,14 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_finance::payments::PaymentInput, atlas_finance::payments::AllocationInput, atlas_finance::payments::AllocationLine,
         atlas_finance::payments::AgingReport, atlas_finance::payments::AgingRow, atlas_finance::payments::OpenItem,
         atlas_finance::payments::Statement, atlas_finance::payments::StatementRow,
+        atlas_sales::SalesLineInput, atlas_sales::SalesLine, atlas_sales::quotations::QuotationInput, atlas_sales::quotations::QuotationHeader,
+        atlas_sales::quotations::Quotation, atlas_sales::quotations::QuotationPage,
+        atlas_sales::orders::OrderInput, atlas_sales::orders::ConfirmInput, atlas_sales::orders::OrderHeader, atlas_sales::orders::Order,
+        atlas_sales::orders::OrderPage,
+        atlas_sales::deliveries::DeliveryInput, atlas_sales::deliveries::DeliveryLineInput, atlas_sales::deliveries::DeliveryReverseInput,
+        atlas_sales::deliveries::DeliveryHeader, atlas_sales::deliveries::DeliveryLine, atlas_sales::deliveries::SalesDelivery, atlas_sales::deliveries::DeliveryPage,
+        atlas_master_data::customers::Customer, atlas_master_data::customers::CustomerPage, atlas_master_data::customers::NewCustomer,
+        atlas_master_data::customers::CustomerPatch,
         atlas_webhooks::Endpoint,atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
         atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
@@ -297,6 +312,44 @@ fn app(state: AppState) -> Router {
             .route("/supplier-payments/{id}/post", post(payables::post_payment))
             .route("/ap/aging", get(payables::aging))
             .route("/suppliers/{id}/statement", get(payables::statement))
+            .route("/customers", get(customers::list).post(customers::create))
+            .route(
+                "/customers/{id}",
+                get(customers::get).patch(customers::update),
+            )
+            .route(
+                "/quotations",
+                get(sales::list_quotations).post(sales::create_quotation),
+            )
+            .route(
+                "/quotations/{id}",
+                get(sales::get_quotation).put(sales::update_quotation),
+            )
+            .route("/quotations/{id}/send", post(sales::send))
+            .route("/quotations/{id}/accept", post(sales::accept))
+            .route("/quotations/{id}/reject", post(sales::reject))
+            .route("/quotations/{id}/expire", post(sales::expire))
+            .route(
+                "/quotations/{id}/sales-order",
+                post(sales::quotation_to_order),
+            )
+            .route(
+                "/sales-orders",
+                get(sales::list_orders).post(sales::create_order),
+            )
+            .route(
+                "/sales-orders/{id}",
+                get(sales::get_order).put(sales::update_order),
+            )
+            .route("/sales-orders/{id}/confirm", post(sales::confirm_order))
+            .route("/sales-orders/{id}/cancel", post(sales::cancel_order))
+            .route(
+                "/sales-orders/{id}/deliveries",
+                get(sales::list_order_deliveries).post(sales::create_delivery),
+            )
+            .route("/deliveries", get(sales::list_deliveries))
+            .route("/deliveries/{id}", get(sales::get_delivery))
+            .route("/deliveries/{id}/reverse", post(sales::reverse_delivery))
             .route("/webhook-events", get(webhooks::events))
             .route(
                 "/webhook-endpoints",
