@@ -11,6 +11,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 pub mod counts;
+pub mod reports;
 pub mod reservations;
 pub mod transfers;
 

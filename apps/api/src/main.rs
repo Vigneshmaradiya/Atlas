@@ -11,6 +11,7 @@ mod procurement;
 mod requisitions;
 mod reservations;
 mod saved_views;
+mod stock_reports;
 mod system;
 mod transfers;
 mod users;
@@ -68,7 +69,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         procurement::list, procurement::counts, procurement::get, procurement::create, procurement::update,
         approvals::inbox, approvals::send_back, approvals::progress, approvals::get_policy, approvals::put_policy,
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
-        inventory::balances, inventory::movements, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
+        inventory::balances, inventory::movements, stock_reports::ledger, stock_reports::overview, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
         modules::list, modules::set,
         custom_fields::list, custom_fields::create, custom_fields::update,
@@ -111,6 +112,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_inventory::counts::Count, atlas_inventory::counts::CountHeader, atlas_inventory::counts::CountLine,
         atlas_inventory::counts::CountSummary, atlas_inventory::counts::CountPage, atlas_inventory::counts::OpenCount,
         atlas_inventory::counts::CountUpdate, atlas_inventory::counts::CountedLine,
+        atlas_inventory::reports::LedgerRow, atlas_inventory::reports::LedgerPage, atlas_inventory::reports::WarehouseOverview,
         atlas_inventory::reservations::Reservation, atlas_inventory::reservations::ReservationPage, atlas_inventory::reservations::ReservationInput,
         atlas_webhooks::Endpoint, atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
         atlas_administration::saved_views::SavedView, atlas_administration::saved_views::SavedViewInput,
@@ -286,6 +288,8 @@ fn app(state: AppState) -> Router {
             )
             .route("/stock/balances", get(inventory::balances))
             .route("/stock/movements", get(inventory::movements))
+            .route("/stock/ledger", get(stock_reports::ledger))
+            .route("/stock/overview", get(stock_reports::overview))
             .route("/stock/low", get(inventory::low_stock))
             .route(
                 "/reorder-levels",

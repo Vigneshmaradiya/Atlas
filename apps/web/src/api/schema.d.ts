@@ -825,6 +825,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stock/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ledger for one product, oldest first, with a running balance; filter by warehouse, date range and movement type. Needs `stock.read`. */
+        get: operations["stock_ledger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock/low": {
         parameters: {
             query?: never;
@@ -851,6 +868,23 @@ export interface paths {
         };
         /** Stock history (the ledger), newest first, optionally for one product or warehouse. Needs `stock.read`. */
         get: operations["movements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** On hand, reserved, available and products below reorder level, per active warehouse. Needs `stock.read`. */
+        get: operations["stock_overview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1433,6 +1467,35 @@ export interface components {
              * @description Orders the caller can decide now, ignoring paging.
              */
             total: number;
+        };
+        LedgerPage: {
+            /** @description Oldest first. */
+            items: components["schemas"]["LedgerRow"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /** @description Stock just before `from` (0 when there is no `from`). */
+            opening_balance: string;
+            /** Format: int64 */
+            total: number;
+        };
+        LedgerRow: {
+            /** @description Stock after this movement, counted from the first movement ever (of the chosen warehouse, or all warehouses). */
+            balance: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            movement_type: string;
+            quantity: string;
+            /** Format: uuid */
+            source_id: string;
+            source_type: string;
+            unit_code: string;
+            warehouse_code: string;
+            /** Format: uuid */
+            warehouse_id: string;
         };
         Line: {
             /** @description `quantity x uom_factor`, in the product's unit. */
@@ -2337,6 +2400,28 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        /** @description One warehouse. Quantities add up across products, so with mixed units they are counts of units, not weights. */
+        WarehouseOverview: {
+            /** @description `on_hand - reserved`; negative is possible after a count. */
+            available: string;
+            /**
+             * Format: int64
+             * @description Active products at or below their reorder level here.
+             */
+            below_reorder: number;
+            company_name: string;
+            on_hand: string;
+            /**
+             * Format: int64
+             * @description Products with stock above zero here.
+             */
+            products: number;
+            reserved: string;
+            warehouse_code: string;
+            /** Format: uuid */
+            warehouse_id: string;
+            warehouse_name: string;
         };
         WarehousePatch: {
             active?: boolean | null;
@@ -5572,6 +5657,62 @@ export interface operations {
             };
         };
     };
+    stock_ledger: {
+        parameters: {
+            query: {
+                product_id: string;
+                warehouse_id?: string;
+                /** @description First day to include (UTC), `YYYY-MM-DD`. */
+                from?: string;
+                /** @description Last day to include (UTC), `YYYY-MM-DD`. */
+                to?: string;
+                /** @description receipt, reversal, adjustment, transfer or issue. */
+                movement_type?: string;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerPage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     low_stock: {
         parameters: {
             query?: never;
@@ -5648,6 +5789,41 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stock_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseOverview"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

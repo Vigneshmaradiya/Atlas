@@ -4516,6 +4516,127 @@
         ]
       }
     },
+    "/stock/ledger": {
+      "get": {
+        "tags": [
+          "stock_reports"
+        ],
+        "summary": "Ledger for one product, oldest first, with a running balance; filter by warehouse, date range and movement type. Needs `stock.read`.",
+        "operationId": "stock_ledger",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "warehouse_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First day to include (UTC), `YYYY-MM-DD`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last day to include (UTC), `YYYY-MM-DD`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "movement_type",
+            "in": "query",
+            "description": "receipt, reversal, adjustment, transfer or issue.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1-200, default 25.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/stock/low": {
       "get": {
         "tags": [
@@ -4638,6 +4759,52 @@
             }
           },
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/stock/overview": {
+      "get": {
+        "tags": [
+          "stock_reports"
+        ],
+        "summary": "On hand, reserved, available and products below reorder level, per active warehouse. Needs `stock.read`.",
+        "operationId": "stock_overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WarehouseOverview"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -7106,6 +7273,93 @@
             "type": "integer",
             "format": "int64",
             "description": "Orders the caller can decide now, ignoring paging."
+          }
+        }
+      },
+      "LedgerPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "opening_balance"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerRow"
+            },
+            "description": "Oldest first."
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "opening_balance": {
+            "type": "string",
+            "description": "Stock just before `from` (0 when there is no `from`)."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LedgerRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "warehouse_id",
+          "warehouse_code",
+          "unit_code",
+          "quantity",
+          "movement_type",
+          "source_type",
+          "source_id",
+          "balance",
+          "created_at"
+        ],
+        "properties": {
+          "balance": {
+            "type": "string",
+            "description": "Stock after this movement, counted from the first movement ever (of the chosen warehouse, or all warehouses)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "movement_type": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source_type": {
+            "type": "string"
+          },
+          "unit_code": {
+            "type": "string"
+          },
+          "warehouse_code": {
+            "type": "string"
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -9755,6 +10009,56 @@
             "format": "uuid"
           },
           "name": {
+            "type": "string"
+          }
+        }
+      },
+      "WarehouseOverview": {
+        "type": "object",
+        "description": "One warehouse. Quantities add up across products, so with mixed units they are counts of units, not weights.",
+        "required": [
+          "warehouse_id",
+          "warehouse_code",
+          "warehouse_name",
+          "company_name",
+          "products",
+          "on_hand",
+          "reserved",
+          "available",
+          "below_reorder"
+        ],
+        "properties": {
+          "available": {
+            "type": "string",
+            "description": "`on_hand - reserved`; negative is possible after a count."
+          },
+          "below_reorder": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Active products at or below their reorder level here."
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "on_hand": {
+            "type": "string"
+          },
+          "products": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Products with stock above zero here."
+          },
+          "reserved": {
+            "type": "string"
+          },
+          "warehouse_code": {
+            "type": "string"
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "warehouse_name": {
             "type": "string"
           }
         }
