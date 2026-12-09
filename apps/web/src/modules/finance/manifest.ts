@@ -1,4 +1,4 @@
-import { BookOpen, CalendarRange, Clock, FileText, ListTree, Scale, Wallet } from 'lucide-react'
+import { BookOpen, CalendarRange, Clock, FileText, ListTree, Scale, Settings, Wallet } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -13,6 +13,7 @@ export const finance: ModuleManifest = {
       { to: '/supplier-invoices', label: 'Supplier invoices', icon: FileText, permission: 'finance.read', keywords: 'accounts payable invoice three-way match' },
       { to: '/supplier-payments', label: 'Payments', icon: Wallet, permission: 'finance.read', keywords: 'accounts payable pay supplier bank' },
       { to: '/payables-aging', label: 'Payables aging', icon: Clock, permission: 'finance.read', keywords: 'open items overdue due buckets' },
+      { to: '/finance-settings', label: 'Finance settings', icon: Settings, permission: 'finance.read', keywords: 'account mapping payable grni bank tolerance' },
       { to: '/trial-balance', label: 'Trial balance', icon: Scale, permission: 'finance.read', keywords: 'balances totals report' },
     ],
   },
@@ -27,6 +28,7 @@ export const finance: ModuleManifest = {
     { path: 'supplier-invoices/:id', page: lazy(() => import('./pages/SupplierInvoiceDetail')) },
     { path: 'supplier-payments', page: lazy(() => import('./pages/SupplierPayments')) },
     { path: 'payables-aging', page: lazy(() => import('./pages/Aging')) },
+    { path: 'finance-settings', page: lazy(() => import('./pages/FinanceSettings')) },
     { path: 'trial-balance', page: lazy(() => import('./pages/TrialBalance')) },
   ],
 }

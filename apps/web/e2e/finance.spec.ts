@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { loginAs } from './auth.js'
 
+// Finance specs share the chart, the fiscal period and the account mapping, so they run one after another in one worker.
+test.describe.configure({ mode: 'serial' })
+
 // Written but not yet run against the dev stack (ADR 0024: the foundation slice has had no accounting review).
 test('a journal entry is drafted by one person, posted by another, then reversed', async ({ browser }) => {
   const alice = await loginAs(browser, 'alice', 'alice-dev')
@@ -58,4 +61,102 @@ test('a journal entry is drafted by one person, posted by another, then reversed
   await alice.goto(carol.url())
   await alice.getByRole('button', { name: 'Post' }).click()
   await expect(alice.getByText('Posted').first()).toBeVisible()
+})
+
+test('a supplier invoice is entered by one person, matched, posted by another, then paid in part', async ({ browser }) => {
+  const alice = await loginAs(browser, 'alice', 'alice-dev')
+  const carol = await loginAs(browser, 'carol', 'carol-dev')
+  const stamp = Date.now()
+  const number = `E2E-${stamp}`
+  const today = new Date().toISOString().slice(0, 10)
+
+  // Setup: the starter chart, if the company has none yet.
+  await alice.goto('/accounts')
+  // Wait for the list to settle first: either accounts exist or the empty state shows.
+  await expect(alice.getByText('No accounts yet').or(alice.getByRole('cell', { name: '2100', exact: true }))).toBeVisible()
+  if (await alice.getByText('No accounts yet').isVisible()) {
+    const done = alice.waitForResponse((r) => r.url().includes('/accounts/template'))
+    await alice.getByRole('button', { name: 'Add starter chart' }).click()
+    await done
+    // A parallel spec may have added it a moment earlier; reloading shows the truth either way.
+    await alice.reload()
+  }
+  await expect(alice.getByRole('cell', { name: '2100', exact: true })).toBeVisible()
+
+  // Setup: a period covering today, unless an open one exists.
+  await alice.goto('/fiscal-periods')
+  await expect(alice.getByRole('heading', { name: 'Fiscal periods' })).toBeVisible()
+  if ((await alice.getByRole('row').filter({ hasText: 'Open' }).count()) === 0) {
+    await alice.getByRole('button', { name: 'New period' }).click()
+    const d = alice.getByRole('dialog')
+    await d.getByLabel('Name').fill(`e2e-${stamp}`)
+    await d.getByLabel('From').fill(`${today.slice(0, 4)}-01-01`)
+    await d.getByLabel('To').fill(`${today.slice(0, 4)}-12-31`)
+    await d.getByRole('button', { name: 'Add period' }).click()
+    await expect(d).toHaveCount(0)
+  }
+
+  // Setup: the account mapping, through the settings page.
+  await alice.goto('/finance-settings')
+  await expect(alice.getByRole('heading', { name: 'Finance settings' })).toBeVisible()
+  for (const [label, code] of [['Payable account', '2100'], ['GRNI account', '2100'], ['Purchase expense account', '5100'], ['Bank account', '1100']]) {
+    await expect(alice.getByRole('listbox')).toHaveCount(0)
+    await alice.getByRole('combobox', { name: label }).click()
+    await alice.getByRole('option', { name: new RegExp(`^${code}`) }).click()
+  }
+  await alice.getByRole('button', { name: 'Save settings' }).click()
+  await expect(alice.getByText(/Finance settings saved/)).toBeVisible()
+
+  // Setup: a purchase order, created by alice, approved and received in full by carol.
+  await alice.goto('/purchase-orders/new')
+  await alice.getByLabel('Notes').fill(`ap ${stamp}`)
+  await alice.getByLabel('Quantity 1').fill('5')
+  await alice.getByLabel('Unit price 1').fill('1')
+  await alice.getByRole('button', { name: 'Create draft' }).click()
+  await expect(alice.getByRole('heading', { name: /PO-\d+ draft/i })).toBeVisible()
+  const po = (await alice.getByRole('heading', { level: 1 }).innerText()).match(/PO-\d+/)![0]
+  await carol.goto(alice.url())
+  await carol.getByRole('button', { name: 'Approve' }).click()
+  await expect(carol.getByRole('heading', { name: /approved/i })).toBeVisible()
+  await carol.getByLabel('Receive quantity 1').fill('5')
+  await carol.getByRole('button', { name: 'Receive' }).click()
+  await expect(carol.getByRole('heading', { name: /received/i })).toBeVisible()
+
+  // Alice enters a draft invoice against that order.
+  await alice.goto('/supplier-invoices/new')
+  await alice.getByRole('combobox', { name: 'Purchase order' }).click()
+  await alice.getByRole('option', { name: new RegExp(po) }).click()
+  await alice.getByLabel('Supplier invoice number').fill(number)
+  await alice.getByLabel(/Quantity line 1/).fill('5')
+  await alice.getByRole('button', { name: 'Save draft' }).click()
+  await expect(alice.getByRole('heading', { name: /SI-\d+/ })).toBeVisible()
+  const invoice = (await alice.getByRole('heading', { level: 1 }).innerText()).match(/SI-\d+/)![0]
+  await expect(alice.getByText('Draft').first()).toBeVisible()
+  await expect(alice.getByText(/Three-way match/).first()).toBeVisible()
+
+  // Segregation: the person who entered it cannot post it; a second person does.
+  await alice.getByRole('button', { name: 'Post' }).click()
+  await expect(alice.getByText(/cannot post/i).first()).toBeVisible()
+  await carol.goto(alice.url())
+  await carol.getByRole('button', { name: 'Post' }).click()
+  await expect(carol.getByText('Posted').first()).toBeVisible()
+  await expect(carol.getByRole('link', { name: 'posting entry' })).toBeVisible()
+
+  // A partial payment: entered by alice, posted by carol; the invoice keeps an open balance.
+  await alice.goto('/supplier-payments')
+  await alice.getByLabel(`Amount for ${invoice}`).fill('0.01')
+  await alice.getByLabel('Reference').fill(`ref-${stamp}`)
+  await alice.getByRole('button', { name: 'Save draft payment' }).click()
+  await carol.goto('/supplier-payments')
+  const row = carol.getByRole('row').filter({ hasText: `ref-${stamp}` })
+  await row.getByRole('button', { name: /Post payment PAY-/ }).click()
+  await expect(row.getByText('Posted')).toBeVisible()
+
+  // The aging report lists the open invoice.
+  await carol.goto('/payables-aging')
+  await expect(carol.getByRole('heading', { name: 'Payables aging' })).toBeVisible()
+  await expect(carol.getByRole('cell', { name: number })).toBeVisible()
+
+  await alice.context().close()
+  await carol.context().close()
 })
