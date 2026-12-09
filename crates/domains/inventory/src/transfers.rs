@@ -217,6 +217,10 @@ pub async fn create(
             other => other,
         })?;
     }
+    // Reserved stock stays where it is: refuse a transfer that leaves less than is reserved at the source.
+    for l in &input.lines {
+        crate::reservations::ensure_covered(c, l.product_id, input.from_warehouse_id).await?;
+    }
     actor
         .record(
             c,

@@ -11,6 +11,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 pub mod counts;
+pub mod reservations;
 pub mod transfers;
 
 /// One change to stock. `quantity` is signed (positive in, negative out) and in the product's unit.
@@ -132,6 +133,10 @@ pub struct Balance {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub quantity: Decimal,
+    /// Set aside by active reservations; `quantity - reserved` is what is available. Negative available is possible after a count.
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub reserved: Decimal,
     pub updated_at: DateTime<Utc>,
 }
 
@@ -199,7 +204,9 @@ pub async fn list_balances(
     // `order` is built only from the closed list above, so the formatted SQL carries no request text.
     let sql = format!(
         "SELECT b.company_id, co.name AS company_name, b.product_id, p.sku, p.name AS product_name, b.warehouse_id, w.code AS warehouse_code,
-                u.code AS unit_code, b.quantity, b.updated_at
+                u.code AS unit_code, b.quantity,
+                COALESCE((SELECT sum(r.quantity) FROM stock_reservations r WHERE r.product_id = b.product_id AND r.warehouse_id = b.warehouse_id AND r.status = 'active'), 0) AS reserved,
+                b.updated_at
          {FROM} ORDER BY {order} LIMIT $2 OFFSET $3"
     );
     let items = sqlx::query_as(sqlx::AssertSqlSafe(sql))

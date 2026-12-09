@@ -9,6 +9,7 @@ mod modules;
 mod organisation;
 mod procurement;
 mod requisitions;
+mod reservations;
 mod system;
 mod transfers;
 mod users;
@@ -74,6 +75,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         requisitions::reject, requisitions::cancel, requisitions::convert,
         transfers::list, transfers::get, transfers::create,
         counts::list, counts::get, counts::open, counts::update, counts::post_count, counts::cancel,
+        reservations::list, reservations::get, reservations::create, reservations::release, reservations::fulfil,
         webhooks::events, webhooks::list, webhooks::create, webhooks::update, webhooks::deliveries, webhooks::retry,
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
@@ -107,6 +109,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_inventory::counts::Count, atlas_inventory::counts::CountHeader, atlas_inventory::counts::CountLine,
         atlas_inventory::counts::CountSummary, atlas_inventory::counts::CountPage, atlas_inventory::counts::OpenCount,
         atlas_inventory::counts::CountUpdate, atlas_inventory::counts::CountedLine,
+        atlas_inventory::reservations::Reservation, atlas_inventory::reservations::ReservationPage, atlas_inventory::reservations::ReservationInput,
         atlas_webhooks::Endpoint, atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
         atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
@@ -191,6 +194,19 @@ fn app(state: AppState) -> Router {
             .route("/stock-counts/{id}", get(counts::get).put(counts::update))
             .route("/stock-counts/{id}/post", post(counts::post_count))
             .route("/stock-counts/{id}/cancel", post(counts::cancel))
+            .route(
+                "/stock-reservations",
+                get(reservations::list).post(reservations::create),
+            )
+            .route("/stock-reservations/{id}", get(reservations::get))
+            .route(
+                "/stock-reservations/{id}/release",
+                post(reservations::release),
+            )
+            .route(
+                "/stock-reservations/{id}/fulfil",
+                post(reservations::fulfil),
+            )
             .route("/webhook-events", get(webhooks::events))
             .route(
                 "/webhook-endpoints",
