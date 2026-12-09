@@ -10,6 +10,7 @@ mod organisation;
 mod procurement;
 mod requisitions;
 mod reservations;
+mod saved_views;
 mod system;
 mod transfers;
 mod users;
@@ -71,6 +72,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         system::health, system::me,
         modules::list, modules::set,
         custom_fields::list, custom_fields::create, custom_fields::update,
+        saved_views::list, saved_views::save, saved_views::delete,
         requisitions::list, requisitions::get, requisitions::create, requisitions::update, requisitions::submit, requisitions::approve,
         requisitions::reject, requisitions::cancel, requisitions::convert, requisitions::get_policy, requisitions::put_policy,
         transfers::list, transfers::get, transfers::create,
@@ -111,7 +113,8 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_inventory::counts::CountUpdate, atlas_inventory::counts::CountedLine,
         atlas_inventory::reservations::Reservation, atlas_inventory::reservations::ReservationPage, atlas_inventory::reservations::ReservationInput,
         atlas_webhooks::Endpoint, atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
-        atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
+        atlas_administration::saved_views::SavedView, atlas_administration::saved_views::SavedViewInput,
+        atlas_master_data::custom_fields::FieldDef,atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
         atlas_master_data::Unit, atlas_master_data::NewUnit, atlas_master_data::Product, atlas_master_data::ProductPage,
         atlas_master_data::NewProduct, atlas_master_data::ProductPatch
@@ -157,6 +160,14 @@ fn app(state: AppState) -> Router {
                 get(custom_fields::list).post(custom_fields::create),
             )
             .route("/custom-fields/{id}", patch(custom_fields::update))
+            .route(
+                "/saved-views",
+                get(saved_views::list).put(saved_views::save),
+            )
+            .route(
+                "/saved-views/{id}",
+                axum::routing::delete(saved_views::delete),
+            )
             .route(
                 "/purchase-requisitions",
                 get(requisitions::list).post(requisitions::create),

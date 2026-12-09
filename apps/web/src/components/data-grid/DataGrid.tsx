@@ -1,11 +1,14 @@
 import { columnVisibilityFeature, createColumnHelper, rowSortingFeature, tableFeatures, useTable, type SortingState, type ColumnVisibilityState } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3, Download, Rows2, Rows3 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bookmark, ChevronsUpDown, Columns3, Download, Rows2, Rows3 } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/page'
 import { OptionSelect } from '@/components/controls'
+import { Field, FormDialog } from '@/components/form'
+import { Input } from '@/components/ui/input'
+import { useSavedViews } from './useSavedViews'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { toast } from 'sonner'
 import { download, toCsv } from '@/lib/csv'
@@ -107,6 +110,14 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
     onColumnVisibilityChange: setVisibility,
   })
 
+  // Saved views (ADR 0026): named column choices kept on the server per person, so they follow them between browsers.
+  const gridKey = caption.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'grid'
+  const saved = useSavedViews(gridKey)
+  const [naming, setNaming] = useState(false)
+  const [viewName, setViewName] = useState('')
+  const hiddenNow = () => columns.filter((c) => visibility[c.id] === false).map((c) => c.id)
+  const applyView = (hidden: string[]) => setVisibility(Object.fromEntries(columns.map((c) => [c.id, !hidden.includes(c.id)])))
+
   const byId = new Map(columns.map((c) => [c.id, c]))
 
   // Keyboard for list pages (not for small tables inside a record): `/` jumps to the search box, `j` and `k` move a row
@@ -169,6 +180,18 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
              {dense ? <Rows3 className="size-4" aria-hidden /> : <Rows2 className="size-4" aria-hidden />}
            </Button>
           {columnPicker && <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}><Bookmark className="size-4" aria-hidden />Views</DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {saved.views.length > 0 && <DropdownMenuGroup>
+                <DropdownMenuLabel>Saved views</DropdownMenuLabel>
+                {saved.views.map((v) => <DropdownMenuItem key={v.id} onClick={() => applyView(v.state.hidden)}>{v.name}</DropdownMenuItem>)}
+              </DropdownMenuGroup>}
+              {saved.views.length > 0 && <DropdownMenuSeparator />}
+              <DropdownMenuItem onClick={() => { setViewName(''); setNaming(true) }}>Save current view</DropdownMenuItem>
+              {saved.views.map((v) => <DropdownMenuItem key={v.id} variant="destructive" onClick={() => saved.remove.mutate(v, { onError: (e) => toast.error((e as Error).message) })}>Delete {v.name}</DropdownMenuItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>}
+          {columnPicker && <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}><Columns3 className="size-4" aria-hidden />Columns</DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {columns.map((c) => (
@@ -178,6 +201,11 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
           </DropdownMenu>}
         </div>
       </div>}
+
+      <FormDialog title="Save current view" description="Remembers which columns are shown. Using an existing name replaces that view." open={naming} onOpenChange={setNaming} submitLabel="Save"
+        pending={saved.save.isPending} error={saved.save.error} onSubmit={() => saved.save.mutate({ name: viewName.trim(), state: { hidden: hiddenNow() } }, { onSuccess: () => { setNaming(false); toast.success('View saved') } })}>
+        <Field label="View name" htmlFor="view-name"><Input id="view-name" required maxLength={60} value={viewName} onChange={(e) => setViewName(e.target.value)} /></Field>
+      </FormDialog>
 
       {bulk && picked.size > 0 && (
         <div role="region" aria-label="Selected rows" className="flex flex-wrap items-center gap-3 border-b bg-primary/5 px-4 py-2 text-sm">

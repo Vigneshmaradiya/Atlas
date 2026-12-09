@@ -3231,6 +3231,152 @@
         ]
       }
     },
+    "/saved-views": {
+      "get": {
+        "tags": [
+          "saved_views"
+        ],
+        "summary": "The caller's own saved views for one list, by name.",
+        "operationId": "list_saved_views",
+        "parameters": [
+          {
+            "name": "grid_key",
+            "in": "query",
+            "description": "The list the views belong to, such as `purchase-orders`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SavedView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "saved_views"
+        ],
+        "summary": "Saves a view, replacing the caller's view of the same name on that list.",
+        "operationId": "save_saved_view",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedViewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/saved-views/{id}": {
+      "delete": {
+        "tags": [
+          "saved_views"
+        ],
+        "summary": "Deletes one of the caller's views. 404 for anyone else's.",
+        "operationId": "delete_saved_view",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Saved view id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/stock-counts": {
       "get": {
         "tags": [
@@ -8824,6 +8970,53 @@
               "format": "uuid"
             }
           }
+        }
+      },
+      "SavedView": {
+        "type": "object",
+        "required": [
+          "id",
+          "grid_key",
+          "name",
+          "state",
+          "updated_at"
+        ],
+        "properties": {
+          "grid_key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "description": "Opaque to the server: the grid decides what it stores (at most 4000 characters of JSON)."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SavedViewInput": {
+        "type": "object",
+        "required": [
+          "grid_key",
+          "name",
+          "state"
+        ],
+        "properties": {
+          "grid_key": {
+            "type": "string",
+            "description": "Lowercase letters, digits and dashes, such as `purchase-orders`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {}
         }
       },
       "SendBackInput": {
