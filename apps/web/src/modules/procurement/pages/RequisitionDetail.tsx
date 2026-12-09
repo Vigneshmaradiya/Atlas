@@ -36,7 +36,7 @@ export default function RequisitionDetail() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const { can } = useMe()
+  const { can, me } = useMe()
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
   const [converting, setConverting] = useState(false)
@@ -102,7 +102,7 @@ export default function RequisitionDetail() {
             <Button onClick={() => act.mutate('submit')} disabled={busy}>Submit for approval</Button>
           </>}
           {r.status === 'submitted' && canDecide && <>
-            <Button onClick={() => act.mutate('approve')} disabled={busy}>Approve</Button>
+            {!r.approvals.some((a) => a.approved_by === me?.user_id) && <Button onClick={() => act.mutate('approve')} disabled={busy}>Approve</Button>}
             <Button variant="outline" onClick={() => { reject.reset(); setRejecting(true) }}>Reject</Button>
           </>}
           {r.status === 'approved' && can('purchase_order.write') && (
@@ -117,11 +117,27 @@ export default function RequisitionDetail() {
           { label: 'Deliver to warehouse', value: r.warehouse_code },
           { label: 'Needed by', value: r.needed_by ? formatDate(r.needed_by) : 'Not set' },
           { label: 'Created', value: formatDateTime(r.created_at) },
+          ...(r.estimated_amount ? [{ label: 'Estimated amount', value: r.estimated_amount }] : []),
           ...(r.purchase_order_id ? [{ label: 'Purchase order', value: <Link className="underline-offset-4 hover:underline" to={`/purchase-orders/${r.purchase_order_id}`}>{r.purchase_order_number}</Link> }] : []),
         ]} />
 
       {r.status === 'rejected' && (
         <MessageStrip tone="warning" title={`Rejected, ${r.decided_at ? formatDateTime(r.decided_at) : ''}`}>{r.decision_reason}</MessageStrip>
+      )}
+      {r.status !== 'draft' && (
+        <section aria-label="Approval progress" className="rounded-lg border px-4 py-3 text-sm">
+          <h2 className="font-semibold">Approval {r.approvals.length} of {r.approvals_required}</h2>
+          <ol className="mt-2 space-y-1">
+            {Array.from({ length: r.approvals_required }, (_, i) => {
+              const a = r.approvals[i]
+              return (
+                <li key={i} className={a ? '' : 'text-muted-foreground'}>
+                  Step {i + 1}: {a ? `approved by ${a.approved_by_name ?? 'a user'}, ${formatDateTime(a.approved_at)}` : r.status === 'submitted' ? 'waiting for someone other than the creator and earlier approvers' : 'not given'}
+                </li>
+              )
+            })}
+          </ol>
+        </section>
       )}
       {act.error && <p role="alert" className="text-sm text-destructive">{act.error.message}</p>}
       <AnchorBar items={[{ id: 'items', label: 'Items' }]} title={<>{r.number} <StatusBadge status={r.status} /></>} />

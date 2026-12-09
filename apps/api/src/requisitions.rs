@@ -6,6 +6,7 @@ use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use atlas_procurement::requisitions::{
     ConvertInput, ListParams, Rejection, Requisition, RequisitionInput, RequisitionPage,
+    RequisitionPolicy, RequisitionPolicyInput,
 };
 use atlas_procurement::PurchaseOrder;
 use axum::{extract::State, http::StatusCode, Extension, Json};
@@ -279,4 +280,49 @@ pub async fn convert(
     .await?;
     tx.commit().await?;
     Ok(Json(r))
+}
+
+/// The requisition approval policy: the estimated amount from which two approvers are needed. Needs `requisition.read`.
+#[utoipa::path(get, path = "/requisition-approval-policy", operation_id = "get_requisition_approval_policy", security(("bearer" = [])), responses(
+    (status = 200, body = RequisitionPolicy), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+pub async fn get_policy(
+    State(s): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<RequisitionPolicy>, ApiError> {
+    user.require("requisition.read", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(
+        atlas_procurement::requisitions::get_policy(&mut tx).await?,
+    ))
+}
+
+/// Sets the threshold from which a requisition needs two approvers; a null `min_amount` restores one approval. Needs `approval_policy.write`.
+#[utoipa::path(put, path = "/requisition-approval-policy", operation_id = "put_requisition_approval_policy", security(("bearer" = [])), request_body = RequisitionPolicyInput, responses(
+    (status = 200, body = RequisitionPolicy), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn put_policy(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiJson(body): ApiJson<RequisitionPolicyInput>,
+) -> Result<Json<RequisitionPolicy>, ApiError> {
+    user.authorize(
+        &s,
+        &rid.0,
+        "approval_policy.write",
+        Scope::Tenant,
+        "requisition_approval_policy.update",
+    )
+    .await?;
+    let mut tx = s.tenant_tx(&user).await?;
+    let view = atlas_procurement::requisitions::put_policy(
+        &mut tx,
+        &Actor {
+            user_id: user.user_id,
+            request_id: &rid.0,
+        },
+        body,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(Json(view))
 }

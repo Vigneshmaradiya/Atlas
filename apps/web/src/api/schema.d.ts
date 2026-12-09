@@ -536,6 +536,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/requisition-approval-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The requisition approval policy: the estimated amount from which two approvers are needed. Needs `requisition.read`. */
+        get: operations["get_requisition_approval_policy"];
+        /** Sets the threshold from which a requisition needs two approvers; a null `min_amount` restores one approval. Needs `approval_policy.write`. */
+        put: operations["put_requisition_approval_policy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roles": {
         parameters: {
             query?: never;
@@ -1807,9 +1825,25 @@ export interface components {
             warehouse_id: string;
         };
         Requisition: components["schemas"]["RequisitionHeader"] & {
+            /** @description The approvals given so far, in order. `approvals_required` says how many are needed. */
+            approvals: components["schemas"]["RequisitionApproval"][];
             lines: components["schemas"]["RequisitionLine"][];
         };
+        RequisitionApproval: {
+            /** Format: date-time */
+            approved_at: string;
+            /** Format: uuid */
+            approved_by: string;
+            approved_by_name?: string | null;
+            /** Format: int32 */
+            step_no: number;
+        };
         RequisitionHeader: {
+            /**
+             * Format: int32
+             * @description 1 or 2, fixed when the requisition is submitted.
+             */
+            approvals_required: number;
             /** Format: uuid */
             company_id: string;
             company_name: string;
@@ -1823,6 +1857,7 @@ export interface components {
             decided_by?: string | null;
             /** @description Required when rejected. */
             decision_reason?: string | null;
+            estimated_amount?: string | null;
             /** Format: uuid */
             id: string;
             /** Format: date */
@@ -1845,6 +1880,12 @@ export interface components {
         };
         /** @description The editable content of a requisition (used to create one and to replace a draft's content). */
         RequisitionInput: {
+            /**
+             * @description What it is expected to cost, in the policy currency (0 or more, at most 2 decimals). Needed to submit while a
+             *     requisition approval policy is set; it decides how many approvals the requisition needs.
+             * @example 1500.00
+             */
+            estimated_amount?: string | null;
             /** @description 1-200 lines, one per product. */
             lines: components["schemas"]["RequisitionLineInput"][];
             /** Format: date */
@@ -1891,6 +1932,21 @@ export interface components {
              * @description All requisitions matching the filters, ignoring paging.
              */
             total: number;
+        };
+        RequisitionPolicy: {
+            /** @description None while no policy is set: one approval is always enough. */
+            currency?: string | null;
+            min_amount?: string | null;
+        };
+        RequisitionPolicyInput: {
+            /** @description 3-letter code; the estimates are in this currency. */
+            currency: string;
+            /**
+             * @description Requisitions estimated at or above this need two distinct approvers. Greater than 0, at most 2 decimals.
+             *     Null restores the default (one approval).
+             * @example 50000
+             */
+            min_amount?: string | null;
         };
         RequisitionSummary: {
             company_name: string;
@@ -4257,6 +4313,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReorderLevel"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_requisition_approval_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequisitionPolicy"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_requisition_approval_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequisitionPolicyInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequisitionPolicy"];
                 };
             };
             401: {

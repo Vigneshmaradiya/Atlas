@@ -25,7 +25,52 @@ export default function ApprovalPolicy() {
   if (policy.isPending) return <div role="status" aria-label="Loading policy"><Skeleton className="h-40 w-full" /></div>
   if (policy.error) return <ErrorState error={policy.error} onRetry={() => policy.refetch()} />
   // Keyed on the saved policy, so the form starts again from it after every save without an effect copying state.
-  return <PolicyForm key={JSON.stringify(policy.data)} policy={policy.data} roles={roles.data ?? []} />
+  return (
+    <div className="space-y-8">
+      <PolicyForm key={JSON.stringify(policy.data)} policy={policy.data} roles={roles.data ?? []} />
+      <RequisitionPolicy />
+    </div>
+  )
+}
+
+/** Requisitions: from this estimated amount a second, different approver is needed (ADR 0027). */
+function RequisitionPolicy() {
+  const policy = useQuery({ queryKey: ['requisition-approval-policy'], queryFn: () => ok(api.GET('/requisition-approval-policy')) })
+  if (policy.isPending) return <Skeleton className="h-24 w-full" />
+  if (policy.error) return <ErrorState error={policy.error} onRetry={() => policy.refetch()} />
+  return <RequisitionPolicyForm key={JSON.stringify(policy.data)} policy={policy.data} />
+}
+
+function RequisitionPolicyForm({ policy }: { policy: components['schemas']['RequisitionPolicy'] }) {
+  const qc = useQueryClient()
+  const [currency, setCurrency] = useState(policy.currency ?? 'INR')
+  const [min, setMin] = useState(policy.min_amount ?? '')
+  const save = useMutation({
+    mutationFn: (min_amount: string | null) => ok(api.PUT('/requisition-approval-policy', { body: { currency, min_amount } })),
+    onSuccess: (_, m) => { toast.success(m ? 'Requisition policy saved' : 'Default restored'); return qc.invalidateQueries({ queryKey: ['requisition-approval-policy'] }) },
+  })
+  return (
+    <form noValidate onSubmit={(e) => { e.preventDefault(); save.mutate(min.trim() || null) }} className="space-y-3 rounded-xl border bg-card p-4">
+      <div>
+        <h2 className="text-sm font-semibold">Requisition approval</h2>
+        <p className="text-xs text-muted-foreground">
+          {policy.min_amount ? `A requisition estimated at ${policy.min_amount} ${policy.currency} or more needs two different approvers, neither its creator.`
+            : 'No threshold is set, so one approval is enough. Set one to require two approvers above an estimated amount.'}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="space-y-1 text-sm">Two approvals from (estimated amount)
+          <Input id="rp-min" inputMode="decimal" value={min} className="w-40 tabular-nums" onChange={(e) => setMin(e.target.value)} />
+        </label>
+        <label className="space-y-1 text-sm">Currency
+          <Input id="rp-currency" value={currency} maxLength={3} className="w-20 uppercase" onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+        </label>
+        <Button type="submit" disabled={save.isPending}>Save requisition policy</Button>
+        {policy.min_amount && <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>Restore default</Button>}
+      </div>
+      {save.error && <MessageStrip tone="error">{save.error.message}</MessageStrip>}
+    </form>
+  )
 }
 
 function PolicyForm({ policy, roles }: { policy: Policy; roles: components['schemas']['RoleRow'][] }) {

@@ -2856,6 +2856,109 @@
         ]
       }
     },
+    "/requisition-approval-policy": {
+      "get": {
+        "tags": [
+          "requisitions"
+        ],
+        "summary": "The requisition approval policy: the estimated amount from which two approvers are needed. Needs `requisition.read`.",
+        "operationId": "get_requisition_approval_policy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisitionPolicy"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "requisitions"
+        ],
+        "summary": "Sets the threshold from which a requisition needs two approvers; a null `min_amount` restores one approval. Needs `approval_policy.write`.",
+        "operationId": "put_requisition_approval_policy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequisitionPolicyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequisitionPolicy"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/roles": {
       "get": {
         "tags": [
@@ -8096,9 +8199,17 @@
           {
             "type": "object",
             "required": [
-              "lines"
+              "lines",
+              "approvals"
             ],
             "properties": {
+              "approvals": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RequisitionApproval"
+                },
+                "description": "The approvals given so far, in order. `approvals_required` says how many are needed."
+              },
               "lines": {
                 "type": "array",
                 "items": {
@@ -8108,6 +8219,34 @@
             }
           }
         ]
+      },
+      "RequisitionApproval": {
+        "type": "object",
+        "required": [
+          "step_no",
+          "approved_by",
+          "approved_at"
+        ],
+        "properties": {
+          "approved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approved_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approved_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step_no": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "RequisitionHeader": {
         "type": "object",
@@ -8119,10 +8258,16 @@
           "company_name",
           "warehouse_id",
           "warehouse_code",
+          "approvals_required",
           "created_by",
           "created_at"
         ],
         "properties": {
+          "approvals_required": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 or 2, fixed when the requisition is submitted."
+          },
           "company_id": {
             "type": "string",
             "format": "uuid"
@@ -8158,6 +8303,12 @@
               "null"
             ],
             "description": "Required when rejected."
+          },
+          "estimated_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "id": {
             "type": "string",
@@ -8221,6 +8372,14 @@
           "lines"
         ],
         "properties": {
+          "estimated_amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it is expected to cost, in the policy currency (0 or more, at most 2 decimals). Needed to submit while a\nrequisition approval policy is set; it decides how many approvals the requisition needs.",
+            "example": "1500.00"
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -8344,6 +8503,44 @@
             "type": "integer",
             "format": "int64",
             "description": "All requisitions matching the filters, ignoring paging."
+          }
+        }
+      },
+      "RequisitionPolicy": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "None while no policy is set: one approval is always enough."
+          },
+          "min_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RequisitionPolicyInput": {
+        "type": "object",
+        "required": [
+          "currency"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "3-letter code; the estimates are in this currency."
+          },
+          "min_amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Requisitions estimated at or above this need two distinct approvers. Greater than 0, at most 2 decimals.\nNull restores the default (one approval).",
+            "example": "50000"
           }
         }
       },

@@ -72,7 +72,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         modules::list, modules::set,
         custom_fields::list, custom_fields::create, custom_fields::update,
         requisitions::list, requisitions::get, requisitions::create, requisitions::update, requisitions::submit, requisitions::approve,
-        requisitions::reject, requisitions::cancel, requisitions::convert,
+        requisitions::reject, requisitions::cancel, requisitions::convert, requisitions::get_policy, requisitions::put_policy,
         transfers::list, transfers::get, transfers::create,
         counts::list, counts::get, counts::open, counts::update, counts::post_count, counts::cancel,
         reservations::list, reservations::get, reservations::create, reservations::release, reservations::fulfil,
@@ -102,7 +102,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_procurement::requisitions::Requisition, atlas_procurement::requisitions::RequisitionHeader, atlas_procurement::requisitions::RequisitionLine,
         atlas_procurement::requisitions::RequisitionSummary, atlas_procurement::requisitions::RequisitionPage, atlas_procurement::requisitions::RequisitionInput,
         atlas_procurement::requisitions::RequisitionLineInput, atlas_procurement::requisitions::Rejection, atlas_procurement::requisitions::ConvertInput,
-        atlas_procurement::requisitions::PriceInput,
+        atlas_procurement::requisitions::PriceInput, atlas_procurement::requisitions::RequisitionApproval, atlas_procurement::requisitions::RequisitionPolicy, atlas_procurement::requisitions::RequisitionPolicyInput,
         atlas_inventory::transfers::Transfer, atlas_inventory::transfers::TransferHeader, atlas_inventory::transfers::TransferLine,
         atlas_inventory::transfers::TransferSummary, atlas_inventory::transfers::TransferPage, atlas_inventory::transfers::TransferInput,
         atlas_inventory::transfers::TransferLineInput,
@@ -255,6 +255,10 @@ fn app(state: AppState) -> Router {
             .route(
                 "/purchase-orders/{id}/send-back",
                 post(approvals::send_back),
+            )
+            .route(
+                "/requisition-approval-policy",
+                get(requisitions::get_policy).put(requisitions::put_policy),
             )
             .route("/approvals/inbox", get(approvals::inbox))
             .route(

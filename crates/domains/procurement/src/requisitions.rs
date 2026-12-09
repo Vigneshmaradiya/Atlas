@@ -38,6 +38,11 @@ pub struct RequisitionInput {
     pub needed_by: Option<NaiveDate>,
     /// Why it is needed, up to 500 characters.
     pub reason: Option<String>,
+    /// What it is expected to cost, in the policy currency (0 or more, at most 2 decimals). Needed to submit while a
+    /// requisition approval policy is set; it decides how many approvals the requisition needs.
+    #[serde(default, with = "rust_decimal::serde::str_option")]
+    #[schema(value_type = Option<String>, example = "1500.00")]
+    pub estimated_amount: Option<Decimal>,
     /// 1-200 lines, one per product.
     pub lines: Vec<RequisitionLineInput>,
 }
@@ -54,6 +59,11 @@ pub struct RequisitionHeader {
     pub warehouse_code: String,
     pub needed_by: Option<NaiveDate>,
     pub reason: Option<String>,
+    #[serde(with = "rust_decimal::serde::str_option")]
+    #[schema(value_type = Option<String>)]
+    pub estimated_amount: Option<Decimal>,
+    /// 1 or 2, fixed when the requisition is submitted.
+    pub approvals_required: i32,
     pub created_by: Uuid,
     pub created_at: DateTime<Utc>,
     pub submitted_at: Option<DateTime<Utc>>,
@@ -80,11 +90,41 @@ pub struct RequisitionLine {
     pub notes: Option<String>,
 }
 
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub struct RequisitionApproval {
+    pub step_no: i32,
+    pub approved_by: Uuid,
+    pub approved_by_name: Option<String>,
+    pub approved_at: DateTime<Utc>,
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Requisition {
     #[serde(flatten)]
     pub header: RequisitionHeader,
     pub lines: Vec<RequisitionLine>,
+    /// The approvals given so far, in order. `approvals_required` says how many are needed.
+    pub approvals: Vec<RequisitionApproval>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct RequisitionPolicy {
+    /// None while no policy is set: one approval is always enough.
+    pub currency: Option<String>,
+    #[serde(with = "rust_decimal::serde::str_option")]
+    #[schema(value_type = Option<String>)]
+    pub min_amount: Option<Decimal>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct RequisitionPolicyInput {
+    /// 3-letter code; the estimates are in this currency.
+    pub currency: String,
+    /// Requisitions estimated at or above this need two distinct approvers. Greater than 0, at most 2 decimals.
+    /// Null restores the default (one approval).
+    #[serde(with = "rust_decimal::serde::str_option")]
+    #[schema(value_type = Option<String>, example = "50000")]
+    pub min_amount: Option<Decimal>,
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
@@ -158,6 +198,14 @@ pub struct ConvertInput {
 }
 
 fn check(input: &RequisitionInput) -> Result<(Option<String>, Vec<Option<String>>), ApiError> {
+    if input
+        .estimated_amount
+        .is_some_and(|a| a.is_sign_negative() || a.scale() > 2)
+    {
+        return Err(bad(
+            "the estimated amount must be 0 or more with at most 2 decimals",
+        ));
+    }
     if input.lines.is_empty() || input.lines.len() > MAX_LINES {
         return Err(bad(format!("a requisition needs 1-{MAX_LINES} lines")));
     }
@@ -249,8 +297,8 @@ pub async fn create_requisition(
     let company = check_references(c, &input).await?;
     let number = next_number(c, company, "purchase_requisition", "PR").await?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO purchase_requisitions (tenant_id, number, company_id, warehouse_id, needed_by, reason, created_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6) RETURNING id",
+        "INSERT INTO purchase_requisitions (tenant_id, number, company_id, warehouse_id, needed_by, reason, created_by, estimated_amount)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7) RETURNING id",
     )
     .bind(&number)
     .bind(company)
@@ -258,6 +306,7 @@ pub async fn create_requisition(
     .bind(input.needed_by)
     .bind(&reason)
     .bind(actor.user_id)
+    .bind(input.estimated_amount)
     .fetch_one(&mut *c)
     .await?;
     insert_lines(c, id, &input, &notes).await?;
@@ -276,7 +325,7 @@ pub async fn create_requisition(
 pub async fn get(c: &mut PgConnection, id: Uuid) -> Result<Requisition, ApiError> {
     let header: RequisitionHeader = sqlx::query_as(
         "SELECT r.id, r.number, r.status, r.company_id, co.name AS company_name, r.warehouse_id, w.code AS warehouse_code,
-                r.needed_by, r.reason, r.created_by, r.created_at, r.submitted_at, r.decided_by, r.decided_at, r.decision_reason,
+                r.needed_by, r.reason, r.estimated_amount, r.approvals_required::int AS approvals_required, r.created_by, r.created_at, r.submitted_at, r.decided_by, r.decided_at, r.decision_reason,
                 r.purchase_order_id, po.number AS purchase_order_number
            FROM purchase_requisitions r
            JOIN companies co ON co.tenant_id = r.tenant_id AND co.id = r.company_id
@@ -298,7 +347,20 @@ pub async fn get(c: &mut PgConnection, id: Uuid) -> Result<Requisition, ApiError
     .bind(id)
     .fetch_all(&mut *c)
     .await?;
-    Ok(Requisition { header, lines })
+    let approvals = sqlx::query_as(
+        "SELECT a.step_no::int AS step_no, a.approved_by, COALESCE(u.display_name, u.email) AS approved_by_name, a.approved_at
+           FROM purchase_requisition_approvals a
+           JOIN users u ON u.tenant_id = a.tenant_id AND u.id = a.approved_by
+          WHERE a.requisition_id = $1 ORDER BY a.step_no",
+    )
+    .bind(id)
+    .fetch_all(&mut *c)
+    .await?;
+    Ok(Requisition {
+        header,
+        lines,
+        approvals,
+    })
 }
 
 pub async fn list(c: &mut PgConnection, p: &ListParams) -> Result<RequisitionPage, ApiError> {
@@ -370,12 +432,13 @@ pub async fn update_draft(
         return Err(not_now("edited", &status));
     }
     let company = check_references(c, &input).await?;
-    sqlx::query("UPDATE purchase_requisitions SET company_id = $2, warehouse_id = $3, needed_by = $4, reason = $5, updated_at = now() WHERE id = $1")
+    sqlx::query("UPDATE purchase_requisitions SET company_id = $2, warehouse_id = $3, needed_by = $4, reason = $5, estimated_amount = $6, updated_at = now() WHERE id = $1")
         .bind(id)
         .bind(company)
         .bind(input.warehouse_id)
         .bind(input.needed_by)
         .bind(&reason)
+        .bind(input.estimated_amount)
         .execute(&mut *c)
         .await?;
     sqlx::query("DELETE FROM purchase_requisition_lines WHERE requisition_id = $1")
@@ -429,10 +492,91 @@ pub async fn submit(
             "only the person who created a requisition can submit it".into(),
         ));
     }
-    move_to(c, actor, id, "UPDATE purchase_requisitions SET status = 'submitted', submitted_at = now(), updated_at = now() WHERE id = $1 AND $2 = created_by", "purchase_requisition.submitted", json!({})).await
+    // The policy is read now and the result stored, so a later policy change leaves this requisition alone.
+    let policy = get_policy(c).await?;
+    let estimate: Option<Decimal> =
+        sqlx::query_scalar("SELECT estimated_amount FROM purchase_requisitions WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *c)
+            .await?;
+    let required: i16 = match (policy.min_amount, estimate) {
+        (None, _) => 1,
+        (Some(_), None) => {
+            return Err(bad(
+                "give an estimated amount: the approval policy uses it to decide how many approvals are needed",
+            ))
+        }
+        (Some(min), Some(est)) if est >= min => 2,
+        _ => 1,
+    };
+    sqlx::query("UPDATE purchase_requisitions SET approvals_required = $2 WHERE id = $1")
+        .bind(id)
+        .bind(required)
+        .execute(&mut *c)
+        .await?;
+    move_to(c, actor, id, "UPDATE purchase_requisitions SET status = 'submitted', submitted_at = now(), updated_at = now() WHERE id = $1 AND $2 = created_by", "purchase_requisition.submitted", json!({ "approvals_required": required })).await
 }
 
-/// submitted -> approved. The creator cannot approve their own requisition (segregation of duties). The caller has
+/// The tenant's requisition approval policy (no threshold while none is set).
+pub async fn get_policy(c: &mut PgConnection) -> Result<RequisitionPolicy, ApiError> {
+    let row: Option<(String, Decimal)> =
+        sqlx::query_as("SELECT currency, min_amount FROM requisition_approval_policies")
+            .fetch_optional(&mut *c)
+            .await?;
+    Ok(RequisitionPolicy {
+        currency: row.as_ref().map(|r| r.0.clone()),
+        min_amount: row.map(|r| r.1),
+    })
+}
+
+/// Sets the threshold from which a requisition needs two approvers; a null amount restores the default.
+pub async fn put_policy(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    input: RequisitionPolicyInput,
+) -> Result<RequisitionPolicy, ApiError> {
+    match input.min_amount {
+        None => {
+            sqlx::query("DELETE FROM requisition_approval_policies")
+                .execute(&mut *c)
+                .await?;
+        }
+        Some(min) => {
+            let currency = input.currency.trim().to_uppercase();
+            if currency.len() != 3 || !currency.chars().all(|ch| ch.is_ascii_uppercase()) {
+                return Err(bad("currency must be a three-letter code such as INR"));
+            }
+            if min <= Decimal::ZERO || min.scale() > 2 {
+                return Err(bad(
+                    "the threshold must be greater than 0 with at most 2 decimals",
+                ));
+            }
+            sqlx::query(
+                "INSERT INTO requisition_approval_policies (tenant_id, currency, min_amount)
+                 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2)
+                 ON CONFLICT (tenant_id) DO UPDATE SET currency = EXCLUDED.currency, min_amount = EXCLUDED.min_amount, updated_at = now()",
+            )
+            .bind(&currency)
+            .bind(min)
+            .execute(&mut *c)
+            .await?;
+        }
+    }
+    let view = get_policy(c).await?;
+    actor
+        .record(
+            c,
+            "requisition_approval_policy.updated",
+            "requisition_approval_policy",
+            Uuid::nil(),
+            json!({ "currency": view.currency, "min_amount": view.min_amount.map(|m| m.to_string()) }),
+        )
+        .await?;
+    Ok(view)
+}
+
+/// Gives one approval. With one required it moves submitted -> approved; with two, the first leaves it submitted and the
+/// second (a different person) approves it. The creator cannot approve their own (segregation of duties). The caller has
 /// already checked `requisition.approve`.
 pub async fn approve(
     c: &mut PgConnection,
@@ -448,7 +592,45 @@ pub async fn approve(
             "segregation of duties: you cannot approve your own requisition".into(),
         ));
     }
-    move_to(c, actor, id, "UPDATE purchase_requisitions SET status = 'approved', decided_by = $2, decided_at = now(), updated_at = now() WHERE id = $1", "purchase_requisition.approved", json!({})).await
+    let required: i16 =
+        sqlx::query_scalar("SELECT approvals_required FROM purchase_requisitions WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *c)
+            .await?;
+    let given: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT approved_by FROM purchase_requisition_approvals WHERE requisition_id = $1",
+    )
+    .bind(id)
+    .fetch_all(&mut *c)
+    .await?;
+    if given.contains(&actor.user_id) {
+        return Err(ApiError::Conflict(
+            "you already gave an approval; a different person must give the next one".into(),
+        ));
+    }
+    let step = given.len() as i16 + 1;
+    sqlx::query(
+        "INSERT INTO purchase_requisition_approvals (tenant_id, requisition_id, step_no, approved_by)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3)",
+    )
+    .bind(id)
+    .bind(step)
+    .bind(actor.user_id)
+    .execute(&mut *c)
+    .await?;
+    if step < required {
+        actor
+            .record(
+                c,
+                "purchase_requisition.approval_given",
+                "purchase_requisition",
+                id,
+                json!({ "step": step, "of": required }),
+            )
+            .await?;
+        return get(c, id).await;
+    }
+    move_to(c, actor, id, "UPDATE purchase_requisitions SET status = 'approved', decided_by = $2, decided_at = now(), updated_at = now() WHERE id = $1", "purchase_requisition.approved", json!({ "step": step, "of": required })).await
 }
 
 /// submitted -> rejected, with a reason. Same eligibility as approving.

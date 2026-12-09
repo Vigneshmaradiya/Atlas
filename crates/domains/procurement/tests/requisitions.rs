@@ -30,6 +30,7 @@ fn req(w: &W, lines: Vec<RequisitionLineInput>) -> RequisitionInput {
         warehouse_id: w.warehouse,
         needed_by: None,
         reason: Some(" Line stock is low ".into()),
+        estimated_amount: None,
         lines,
     }
 }
@@ -482,4 +483,123 @@ async fn the_database_refuses_moves_and_edits_the_code_would_not_make(pool: PgPo
         list(&mut tx, &ListParams::default()).await.unwrap().total,
         0
     );
+}
+
+fn policy(min: Option<&str>) -> RequisitionPolicyInput {
+    RequisitionPolicyInput {
+        currency: "inr".into(),
+        min_amount: min.map(d),
+    }
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_requisition_above_the_threshold_needs_two_different_approvers(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let second: Uuid = sqlx::query_scalar(
+        "INSERT INTO users (tenant_id, issuer, subject) VALUES ($1, 'iss', 'second') RETURNING id",
+    )
+    .bind(w.tenant)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let (me, one, two) = (act(w.user), act(w.approver), act(second));
+
+    // Bad policies are refused; a good one is stored with an upper-cased currency.
+    for bad in ["0", "-5", "10.123"] {
+        let r = put_policy(&mut tx, &me, policy(Some(bad))).await;
+        assert!(matches!(r, Err(ApiError::Validation(_))), "{bad}: {r:?}");
+    }
+    let p = put_policy(&mut tx, &me, policy(Some("1000")))
+        .await
+        .unwrap();
+    assert_eq!(p.currency.as_deref(), Some("INR"));
+
+    let with = |amount: Option<&str>| RequisitionInput {
+        estimated_amount: amount.map(d),
+        ..req(&w, vec![line(w.p1, "1")])
+    };
+    // With a policy set, an estimate is needed to submit.
+    let r = create_requisition(&mut tx, &me, with(None)).await.unwrap();
+    let e = submit(&mut tx, &me, r.header.id).await;
+    assert!(matches!(e, Err(ApiError::Validation(_))), "{e:?}");
+
+    // Below the threshold: one approval, as before.
+    let small = create_requisition(&mut tx, &me, with(Some("999.99")))
+        .await
+        .unwrap();
+    let s = submit(&mut tx, &me, small.header.id).await.unwrap();
+    assert_eq!(s.header.approvals_required, 1);
+    let s = approve(&mut tx, &one, small.header.id).await.unwrap();
+    assert_eq!(s.header.status, "approved");
+    assert_eq!(s.approvals.len(), 1);
+
+    // At the threshold: two approvals from two different people, neither the creator.
+    let big = create_requisition(&mut tx, &me, with(Some("1000")))
+        .await
+        .unwrap();
+    let id = big.header.id;
+    let s = submit(&mut tx, &me, id).await.unwrap();
+    assert_eq!(s.header.approvals_required, 2);
+    assert!(matches!(
+        approve(&mut tx, &me, id).await,
+        Err(ApiError::Conflict(_))
+    ));
+    let s = approve(&mut tx, &one, id).await.unwrap();
+    assert_eq!(
+        (s.header.status.as_str(), s.approvals.len()),
+        ("submitted", 1)
+    );
+    assert!(s.header.decided_by.is_none());
+    // The same person cannot give the second approval.
+    let e = approve(&mut tx, &one, id).await;
+    assert!(matches!(e, Err(ApiError::Conflict(_))), "{e:?}");
+    let s = approve(&mut tx, &two, id).await.unwrap();
+    assert_eq!(s.header.status, "approved");
+    assert_eq!(s.header.decided_by, Some(second));
+    assert_eq!(
+        s.approvals
+            .iter()
+            .map(|a| (a.step_no, a.approved_by))
+            .collect::<Vec<_>>(),
+        vec![(1, w.approver), (2, second)]
+    );
+
+    // The database refuses a duplicate approver on its own, without relying on the code above.
+    let dup = sqlx::query(
+        "INSERT INTO purchase_requisition_approvals (tenant_id, requisition_id, step_no, approved_by)
+         VALUES ($1, $2, 2, $3)",
+    )
+    .bind(w.tenant)
+    .bind(id)
+    .bind(w.approver)
+    .execute(&mut *tx)
+    .await;
+    assert!(dup.is_err());
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn changing_the_policy_leaves_a_waiting_requisition_alone(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let me = act(w.user);
+    put_policy(&mut tx, &me, policy(Some("100"))).await.unwrap();
+    let r = create_requisition(
+        &mut tx,
+        &me,
+        RequisitionInput {
+            estimated_amount: Some(d("500")),
+            ..req(&w, vec![line(w.p1, "1")])
+        },
+    )
+    .await
+    .unwrap();
+    submit(&mut tx, &me, r.header.id).await.unwrap();
+    // Restoring the default does not lower what this one already needs.
+    let p = put_policy(&mut tx, &me, policy(None)).await.unwrap();
+    assert!(p.min_amount.is_none());
+    let s = approve(&mut tx, &act(w.approver), r.header.id)
+        .await
+        .unwrap();
+    assert_eq!(s.header.status, "submitted");
 }

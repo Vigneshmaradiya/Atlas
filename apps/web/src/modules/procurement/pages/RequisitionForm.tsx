@@ -30,6 +30,7 @@ export default function RequisitionForm() {
   const [warehouseId, setWarehouseId] = useState('')
   const [needed, setNeeded] = useState('')
   const [reason, setReason] = useState('')
+  const [estimate, setEstimate] = useState('')
   const [rows, setRows] = useState<Row[]>([blankRow])
   const [touched, setTouched] = useState(false)
   useEffect(() => {
@@ -52,6 +53,7 @@ export default function RequisitionForm() {
     setWarehouseId(r.warehouse_id)
     setNeeded(r.needed_by ?? '')
     setReason(r.reason ?? '')
+    setEstimate(r.estimated_amount ?? '')
     setRows(r.lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, notes: l.notes ?? '' })))
   }
 
@@ -64,6 +66,7 @@ export default function RequisitionForm() {
         warehouse_id: warehouseId || warehouses.data?.find((w) => w.active)?.id || '',
         needed_by: needed || null,
         reason: reason || null,
+        estimated_amount: estimate.trim() || null,
         lines: rows.map((r) => ({ product_id: r.product_id || activeProducts[0]?.id || '', quantity: r.quantity, notes: r.notes || null })),
       }
       const res = id
@@ -100,6 +103,10 @@ export default function RequisitionForm() {
           <div className="space-y-1.5">
             <Label htmlFor="pr-needed">Needed by</Label>
             <Input id="pr-needed" type="date" value={needed} onChange={(e) => setNeeded(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pr-estimate">Estimated amount</Label>
+            <Input id="pr-estimate" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,2})?" placeholder="Optional" value={estimate} onChange={(e) => setEstimate(e.target.value)} />
           </div>
           <div className="space-y-1.5 sm:col-span-4">
             <Label htmlFor="pr-reason">Reason</Label>
