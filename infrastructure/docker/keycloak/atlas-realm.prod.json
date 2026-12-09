@@ -1,0 +1,65 @@
+{
+  "realm": "atlas",
+  "enabled": true,
+  "sslRequired": "external",
+  "clients": [
+    {
+      "clientId": "atlas-web",
+      "enabled": true,
+      "publicClient": true,
+      "directAccessGrantsEnabled": false,
+      "standardFlowEnabled": true,
+      "redirectUris": [
+        "${ATLAS_WEB_URL}/*"
+      ],
+      "webOrigins": [
+        "${ATLAS_WEB_URL}"
+      ],
+      "protocolMappers": [
+        {
+          "name": "atlas-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "atlas-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${ATLAS_WEB_URL}/*"
+      }
+    },
+    {
+      "clientId": "atlas-provisioner",
+      "name": "Atlas user provisioning",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "secret": "${ATLAS_PROVISION_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-atlas-provisioner",
+      "enabled": true,
+      "serviceAccountClientId": "atlas-provisioner",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users"
+        ]
+      }
+    }
+  ],
+  "loginTheme": "atlas",
+  "displayName": "Atlas",
+  "displayNameHtml": "Atlas"
+}

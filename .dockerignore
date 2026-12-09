@@ -1,0 +1,8 @@
+target/
+.git/
+.env
+.env.*
+**/node_modules/
+apps/web/.next/
+apps/web/test-results/
+.claude/

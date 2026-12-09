@@ -207,6 +207,17 @@ prioritised over generating a large codebase quickly.
 10. Keep documentation and setup instructions aligned with the actual
     implementation.
 
+## Install
+
+Atlas ships as container images and a Docker Compose file (Postgres, Keycloak, API, worker, web):
+
+```sh
+./scripts/install.sh && docker compose up -d
+```
+
+See the [install guide](docs/operations/install.md) for prerequisites, first login, backup and restore, upgrades and a security
+checklist. To work on Atlas itself, use [local setup](docs/development/local-setup.md) instead.
+
 ## Contributing
 
 Contributions will be welcome as the project becomes ready for external

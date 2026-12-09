@@ -1,0 +1,9 @@
+# Optional override: build the images from this checkout instead of pulling them.
+#   COMPOSE_FILE=docker-compose.prod.yml:docker-compose.build.yml docker compose up -d --build
+services:
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+  worker:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+  web:
+    build: { context: apps/web, dockerfile: Dockerfile }

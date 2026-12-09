@@ -1,0 +1,97 @@
+# Atlas production-style stack: Postgres, Keycloak (identity), API, worker and web app.
+# Use it through .env (scripts/install.sh writes one that sets COMPOSE_FILE), see docs/operations/install.md.
+# Nothing here has a default secret: every password comes from .env and Compose refuses to start without it.
+name: atlas-prod
+
+x-api-env: &api-env
+  DATABASE_URL: postgres://atlas:${POSTGRES_PASSWORD:?run scripts/install.sh}@postgres:5432/atlas
+  OIDC_ISSUER: ${ATLAS_KEYCLOAK_URL:?run scripts/install.sh}/realms/atlas
+  OIDC_AUDIENCE: atlas-api
+  # Keys are fetched over the private network; the issuer above is only compared with the token's `iss` claim.
+  OIDC_JWKS_URL: http://keycloak:8080/realms/atlas/protocol/openid-connect/certs
+  ATLAS_PROVISION_CLIENT_ID: atlas-provisioner
+  ATLAS_PROVISION_CLIENT_SECRET: ${ATLAS_PROVISION_CLIENT_SECRET:?run scripts/install.sh}
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: atlas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/install.sh}
+      POSTGRES_DB: atlas
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs once, on an empty data directory: creates the separate database Keycloak keeps its realm in.
+      - ./infrastructure/docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-keycloak.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas -d atlas"]
+      interval: 5s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    restart: unless-stopped
+    command: start --import-realm
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: atlas
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/install.sh}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run scripts/install.sh}
+      # The public address browsers use. With TLS in front of Keycloak, use the https URL here.
+      KC_HOSTNAME: ${ATLAS_KEYCLOAK_URL:?run scripts/install.sh}
+      KC_HTTP_ENABLED: "true" # TLS is terminated by your reverse proxy, see the security checklist
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      # Substituted into the imported realm file (${...} placeholders).
+      ATLAS_WEB_URL: ${ATLAS_WEB_URL:?run scripts/install.sh}
+      ATLAS_PROVISION_CLIENT_SECRET: ${ATLAS_PROVISION_CLIENT_SECRET:?run scripts/install.sh}
+    volumes:
+      # The realm is imported once, on first start. Later changes are made in the Keycloak admin console.
+      - ./infrastructure/docker/keycloak/atlas-realm.prod.json:/opt/keycloak/data/import/atlas-realm.json:ro
+      - ./infrastructure/docker/keycloak/themes/atlas:/opt/keycloak/themes/atlas:ro
+    ports: ["${ATLAS_BIND:-127.0.0.1}:${ATLAS_KEYCLOAK_PORT:-8180}:8080"]
+    healthcheck:
+      # No curl in the Keycloak image: a bare TCP request to the realm endpoint through bash.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/atlas HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200'"]
+      interval: 10s
+      retries: 30
+      start_period: 30s
+
+  api:
+    image: ${ATLAS_IMAGE_REPO:-ghcr.io/vigneshmaradiya/atlas}-api:${ATLAS_VERSION:-latest}
+    restart: unless-stopped
+    # Applies pending database migrations before it starts listening.
+    depends_on:
+      postgres: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    environment: *api-env
+    # Not published: the web app proxies /api to it on the private network.
+
+  worker:
+    image: ${ATLAS_IMAGE_REPO:-ghcr.io/vigneshmaradiya/atlas}-api:${ATLAS_VERSION:-latest}
+    restart: unless-stopped
+    command: ["atlas-worker"]
+    # Waits for the API so migrations have been applied.
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://atlas:${POSTGRES_PASSWORD}@postgres:5432/atlas
+    healthcheck: { disable: true }
+
+  web:
+    image: ${ATLAS_IMAGE_REPO:-ghcr.io/vigneshmaradiya/atlas}-web:${ATLAS_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      OIDC_AUTHORITY: ${ATLAS_KEYCLOAK_URL}/realms/atlas
+      OIDC_CLIENT_ID: atlas-web
+    ports: ["${ATLAS_BIND:-127.0.0.1}:${ATLAS_WEB_PORT:-8081}:3000"]
+
+volumes:
+  pgdata:
