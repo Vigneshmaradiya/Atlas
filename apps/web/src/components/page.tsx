@@ -135,6 +135,7 @@ const STATUS = {
   rejected: { label: 'Rejected', variant: 'destructive' },
   converted: { label: 'Converted', variant: 'success' },
   open: { label: 'Open', variant: 'warning' },
+  closed: { label: 'Closed', variant: 'neutral' },
   posted: { label: 'Posted', variant: 'success' },
   active: { label: 'Active', variant: 'info' },
   fulfilled: { label: 'Fulfilled', variant: 'success' },

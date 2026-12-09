@@ -20,7 +20,6 @@ const ABOUT: Record<string, string> = {
 
 /** Business modules on the roadmap (ADR 0020). Display only: nothing here can be switched, and none has code yet. */
 const COMING = [
-  { name: 'Finance', code: 'FI', about: 'Ledgers, accounts payable and receivable, and period close.' },
   { name: 'Controlling', code: 'CO', about: 'Cost centres, budgets and what things really cost.' },
   { name: 'Sales', code: 'SD', about: 'Customers, quotes, sales orders and deliveries.' },
   { name: 'Manufacturing', code: 'PP', about: 'Bills of materials, production orders and capacity.' },

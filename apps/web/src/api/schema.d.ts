@@ -4,6 +4,58 @@
  */
 
 export interface paths {
+    "/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Accounts of one company or all, ordered by code. Needs `finance.read`. */
+        get: operations["list_accounts"];
+        put?: never;
+        /** Adds an account. A parent must be a header account of the same company. Needs `account.write`. */
+        post: operations["create_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gives a company with no accounts the small generic starter chart (not a statutory chart). 409 when it has accounts. Needs `account.write`. */
+        post: operations["apply_account_template"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Renames or deactivates an account. Code and type never change. Needs `account.write`. */
+        patch: operations["update_account"];
+        trace?: never;
+    };
     "/approval-policy": {
         parameters: {
             query?: never;
@@ -98,6 +150,58 @@ export interface paths {
         patch: operations["update_custom_field"];
         trace?: never;
     };
+    "/fiscal-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fiscal periods of one company or all, oldest first. Needs `finance.read`. */
+        get: operations["list_fiscal_periods"];
+        put?: never;
+        /** Adds an open period. 409 when it overlaps another of the company. Needs `period.close`. */
+        post: operations["create_fiscal_period"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fiscal-periods/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Closes a period: nothing more can be posted into it. Needs `period.close`. */
+        post: operations["close_fiscal_period"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fiscal-periods/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopens a closed period. A privileged, audited action. Needs `period.reopen`. */
+        post: operations["reopen_fiscal_period"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/goods-receipts/{id}/reverse": {
         parameters: {
             query?: never;
@@ -131,6 +235,78 @@ export interface paths {
         get: operations["health"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal-entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Journal entries, newest first, with optional company and status filters and paging. Needs `finance.read`. */
+        get: operations["list_journal_entries"];
+        put?: never;
+        /** Writes a draft entry. Debits must equal credits; header and inactive accounts are refused (422). Needs `journal.write`. */
+        post: operations["create_journal_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal-entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One entry with its lines. Needs `finance.read`. */
+        get: operations["get_journal_entry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal-entries/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Posts a draft. 409 when the caller created it, when no open fiscal period covers its date, or when it is already posted. Needs `journal.post`. */
+        post: operations["post_journal_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/journal-entries/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Writes a draft reversing entry (debits and credits swapped) linked to a posted entry. It is posted like any entry,
+         *     into the period covering its date, never into a closed one. Needs `journal.write`.
+         */
+        post: operations["reverse_journal_entry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -929,6 +1105,23 @@ export interface paths {
         patch: operations["update_supplier"];
         trace?: never;
     };
+    "/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sum of posted lines per account and currency for a company and date range. Needs `finance.read`. */
+        get: operations["get_trial_balance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/unit-conversions": {
         parameters: {
             query?: never;
@@ -1179,6 +1372,41 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Account: {
+            /** @description asset, liability, equity, income or expense. */
+            account_type: string;
+            active: boolean;
+            code: string;
+            /** Format: uuid */
+            company_id: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            /** @description False for a header account, which groups others and takes no postings. */
+            postable: boolean;
+        };
+        AccountInput: {
+            /** @description asset, liability, equity, income or expense. Fixed once created. */
+            account_type: string;
+            /** @description 1-20 characters, unique within the company. */
+            code: string;
+            /** Format: uuid */
+            company_id: string;
+            /** @description 1-200 characters. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description A header account of the same company.
+             */
+            parent_id?: string | null;
+            postable: boolean;
+        };
+        AccountPatch: {
+            active?: boolean | null;
+            name?: string | null;
+        };
         /** @description Whether the user can sign in to Atlas. */
         ActiveInput: {
             active: boolean;
@@ -1316,6 +1544,11 @@ export interface components {
             temporary_password: string;
             user: components["schemas"]["UserRow"];
         };
+        CurrencyTotal: {
+            credit: string;
+            currency: string;
+            debit: string;
+        };
         Delivery: {
             /** Format: int32 */
             attempts: number;
@@ -1360,6 +1593,79 @@ export interface components {
             /** @description Replaces the secret at once; the new one is returned once. */
             rotate_secret?: boolean | null;
             url?: string | null;
+        };
+        Entry: {
+            header: components["schemas"]["EntryHeader"];
+            lines: components["schemas"]["EntryLine"][];
+        };
+        EntryHeader: {
+            /** Format: uuid */
+            company_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            currency: string;
+            /** Format: date */
+            entry_date: string;
+            /** Format: uuid */
+            id: string;
+            memo?: string | null;
+            number: string;
+            /** Format: uuid */
+            period_id?: string | null;
+            /** Format: date-time */
+            posted_at?: string | null;
+            /** Format: uuid */
+            posted_by?: string | null;
+            /**
+             * Format: uuid
+             * @description The entry that reversed this one, once there is one.
+             */
+            reversed_by_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The posted entry this one reverses.
+             */
+            reverses_id?: string | null;
+            /** @description draft or posted. */
+            status: string;
+            total: string;
+        };
+        EntryInput: {
+            /** Format: uuid */
+            company_id: string;
+            /** @description Three capital letters, e.g. `EUR`. One currency for the whole entry. */
+            currency: string;
+            /** Format: date */
+            entry_date: string;
+            /** @description At least two lines; debits must equal credits. */
+            lines: components["schemas"]["LineInput"][];
+            /** @description Up to 200 characters. */
+            memo?: string | null;
+        };
+        EntryLine: {
+            account_code: string;
+            /** Format: uuid */
+            account_id: string;
+            account_name: string;
+            credit: string;
+            debit: string;
+            description?: string | null;
+            /** Format: int32 */
+            line_no: number;
+        };
+        EntryPage: {
+            items: components["schemas"]["EntryHeader"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /**
+             * Format: int64
+             * @description All entries matching the filters, ignoring paging.
+             */
+            total: number;
         };
         /** @description Error body shared by every non-2xx response (see `atlas_errors::ApiError`). */
         ErrorBody: {
@@ -1529,6 +1835,19 @@ export interface components {
             unit_price: string;
             /** @description 1 line unit = `uom_factor` base units, copied when the line was written. */
             uom_factor: string;
+        };
+        LineInput: {
+            /** Format: uuid */
+            account_id: string;
+            /** @example 0 */
+            credit: string;
+            /**
+             * @description At most 4 decimal places. A string, e.g. `"100.00"`. Exactly one of debit and credit is above 0.
+             * @example 100.00
+             */
+            debit: string;
+            /** @description Up to 200 characters. */
+            description?: string | null;
         };
         /**
          * @description A (warehouse, product) at or below its reorder level right now. Computed from balances and levels, so it is
@@ -1733,6 +2052,36 @@ export interface components {
         PasswordReset: {
             /** @description Shown once. The person must change it at next sign-in. */
             temporary_password: string;
+        };
+        Period: {
+            /** Format: date-time */
+            closed_at?: string | null;
+            /** Format: uuid */
+            closed_by?: string | null;
+            /** Format: uuid */
+            company_id: string;
+            /** Format: date */
+            end_date: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date */
+            start_date: string;
+            /** @description open or closed. */
+            status: string;
+        };
+        PeriodInput: {
+            /** Format: uuid */
+            company_id: string;
+            /**
+             * Format: date
+             * @description On or after the start; must not overlap another period of the company.
+             */
+            end_date: string;
+            /** @description 1-100 characters, unique within the company, e.g. `2026-01`. */
+            name: string;
+            /** Format: date */
+            start_date: string;
         };
         PolicyInput: {
             /** @description Thresholds are in this currency; an order in another currency needs every step. */
@@ -2117,10 +2466,12 @@ export interface components {
              */
             total: number;
         };
-        /** @description Why a goods receipt is being reversed. */
         ReverseInput: {
-            /** @description 1-500 characters, kept with the reversal for the audit trail. */
-            reason: string;
+            /**
+             * Format: date
+             * @description Date of the reversing entry; default today. It posts into the period covering this date, never into a closed one.
+             */
+            entry_date?: string | null;
         };
         /** @description A custom role to create or the new contents of one. */
         RoleInput: {
@@ -2268,6 +2619,10 @@ export interface components {
             /** @description Absent: unchanged. Empty string: cleared. */
             phone?: string | null;
         };
+        TemplateInput: {
+            /** Format: uuid */
+            company_id: string;
+        };
         Transfer: components["schemas"]["TransferHeader"] & {
             lines: components["schemas"]["TransferLine"][];
         };
@@ -2341,6 +2696,21 @@ export interface components {
             line_count: number;
             number: string;
             to_warehouse_code: string;
+        };
+        TrialBalance: {
+            rows: components["schemas"]["TrialBalanceRow"][];
+            /** @description Per currency; the two sides are equal because every posted entry balances. */
+            totals: components["schemas"]["CurrencyTotal"][];
+        };
+        TrialBalanceRow: {
+            /** Format: uuid */
+            account_id: string;
+            account_type: string;
+            code: string;
+            credit: string;
+            currency: string;
+            debit: string;
+            name: string;
         };
         Unit: {
             code: string;
@@ -2442,6 +2812,212 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_accounts: {
+        parameters: {
+            query?: {
+                /** @description Only this company's records. */
+                company_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    apply_account_template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Account id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_approval_policy: {
         parameters: {
             query?: never;
@@ -2821,6 +3397,207 @@ export interface operations {
             };
         };
     };
+    list_fiscal_periods: {
+        parameters: {
+            query?: {
+                /** @description Only this company's records. */
+                company_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Period"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_fiscal_period: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeriodInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Period"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    close_fiscal_period: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Period id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Period"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reopen_fiscal_period: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Period id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Period"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     reverse_receipt: {
         parameters: {
             query?: never;
@@ -2922,6 +3699,270 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_journal_entries: {
+        parameters: {
+            query?: {
+                company_id?: string;
+                /** @description draft or posted. */
+                status?: string;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryPage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_journal_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_journal_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Entry id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_journal_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Entry id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reverse_journal_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Entry id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -6030,6 +7071,55 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_trial_balance: {
+        parameters: {
+            query: {
+                company_id: string;
+                /** @description First entry date included. */
+                from: string;
+                /** @description Last entry date included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialBalance"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

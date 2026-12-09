@@ -3,6 +3,7 @@ mod auth;
 mod counts;
 mod custom_fields;
 mod extract;
+mod finance;
 mod inventory;
 mod master_data;
 mod modules;
@@ -79,6 +80,10 @@ async fn request_id(req: Request, next: Next) -> Response {
         transfers::list, transfers::get, transfers::create,
         counts::list, counts::get, counts::open, counts::update, counts::post_count, counts::cancel,
         reservations::list, reservations::get, reservations::create, reservations::release, reservations::fulfil,
+        finance::list_accounts, finance::create_account, finance::update_account, finance::apply_template,
+        finance::list_periods, finance::create_period, finance::close_period, finance::reopen_period,
+        finance::list_entries, finance::get_entry, finance::create_entry, finance::post_entry, finance::reverse_entry,
+        finance::trial_balance,
         webhooks::events, webhooks::list, webhooks::create, webhooks::update, webhooks::deliveries, webhooks::retry,
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
@@ -117,6 +122,12 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_webhooks::Endpoint, atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
         atlas_administration::saved_views::SavedView, atlas_administration::saved_views::SavedViewInput,
         atlas_master_data::custom_fields::FieldDef,atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
+        finance::TemplateInput, atlas_finance::Account, atlas_finance::AccountInput, atlas_finance::AccountPatch,
+        atlas_finance::Period, atlas_finance::PeriodInput, atlas_finance::TrialBalance, atlas_finance::TrialBalanceRow, atlas_finance::CurrencyTotal,
+        atlas_finance::journal::Entry, atlas_finance::journal::EntryHeader, atlas_finance::journal::EntryLine, atlas_finance::journal::EntryPage,
+        atlas_finance::journal::EntryInput, atlas_finance::journal::LineInput, atlas_finance::journal::ReverseInput,
+        atlas_webhooks::Endpoint,atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
+        atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
         atlas_master_data::Unit, atlas_master_data::NewUnit, atlas_master_data::Product, atlas_master_data::ProductPage,
         atlas_master_data::NewProduct, atlas_master_data::ProductPatch
@@ -220,6 +231,29 @@ fn app(state: AppState) -> Router {
                 "/stock-reservations/{id}/fulfil",
                 post(reservations::fulfil),
             )
+            .route(
+                "/accounts",
+                get(finance::list_accounts).post(finance::create_account),
+            )
+            .route("/accounts/template", post(finance::apply_template))
+            .route("/accounts/{id}", patch(finance::update_account))
+            .route(
+                "/fiscal-periods",
+                get(finance::list_periods).post(finance::create_period),
+            )
+            .route("/fiscal-periods/{id}/close", post(finance::close_period))
+            .route("/fiscal-periods/{id}/reopen", post(finance::reopen_period))
+            .route(
+                "/journal-entries",
+                get(finance::list_entries).post(finance::create_entry),
+            )
+            .route("/journal-entries/{id}", get(finance::get_entry))
+            .route("/journal-entries/{id}/post", post(finance::post_entry))
+            .route(
+                "/journal-entries/{id}/reverse",
+                post(finance::reverse_entry),
+            )
+            .route("/trial-balance", get(finance::trial_balance))
             .route("/webhook-events", get(webhooks::events))
             .route(
                 "/webhook-endpoints",

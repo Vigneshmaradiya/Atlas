@@ -710,7 +710,7 @@ async fn unknown_permissions_other_tenants_and_reseeding_are_handled(pool: PgPoo
     let roles = list_roles(&mut tx).await.unwrap();
     let auditor = roles.iter().find(|r| r.name == "Auditor").unwrap();
     assert_eq!(auditor.permissions, ["stock.read"]);
-    assert!(roles.iter().filter(|r| r.standard).count() == 5);
+    assert!(roles.iter().filter(|r| r.standard).count() == 6);
 }
 
 #[sqlx::test(migrations = "../../../database/migrations")]

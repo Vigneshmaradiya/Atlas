@@ -10,7 +10,8 @@ atlas-administration = { version = "0.1.0", path = "../../crates/domains/adminis
 atlas-audit = { version = "0.1.0", path = "../../crates/platform/audit" }
 atlas-database = { version = "0.1.0", path = "../../crates/infrastructure/database" }
 atlas-errors = { version = "0.1.0", path = "../../crates/platform/errors" }
-atlas-identity = { version = "0.1.0", path = "../../crates/platform/identity" }
+atlas-finance = { version = "0.1.0", path = "../../crates/domains/finance" }
+atlas-identity ={ version = "0.1.0", path = "../../crates/platform/identity" }
 atlas-inventory = { version = "0.1.0", path = "../../crates/domains/inventory" }
 atlas-master-data = { version = "0.1.0", path = "../../crates/domains/master-data" }
 atlas-webhooks = { version = "0.1.0", path = "../../crates/platform/webhooks" }
