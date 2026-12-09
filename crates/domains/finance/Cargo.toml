@@ -19,7 +19,9 @@ uuid = { version = "1.29.3", features = ["serde"] }
 
 [dev-dependencies]
 atlas-database = { path = "../../infrastructure/database" }
+atlas-master-data = { path = "../master-data" }
 atlas-organisation = { path = "../organisation" }
+atlas-procurement = { path = "../procurement" }
 sqlx = { version = "0.9.1", default-features = false, features = ["migrate", "macros", "postgres", "uuid"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros"] }
 uuid = { version = "1.29.3", features = ["v4"] }

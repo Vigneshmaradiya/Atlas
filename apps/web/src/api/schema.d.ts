@@ -56,6 +56,23 @@ export interface paths {
         patch: operations["update_account"];
         trace?: never;
     };
+    "/ap/aging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open posted invoices with days past due and the buckets current, 1-30, 31-60 and 61+, per supplier. Needs `finance.read`. */
+        get: operations["get_ap_aging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/approval-policy": {
         parameters: {
             query?: never;
@@ -148,6 +165,45 @@ export interface paths {
          *     Needs `custom_field.write`; 409 when a removed option is still used.
          */
         patch: operations["update_custom_field"];
+        trace?: never;
+    };
+    "/finance/account-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The account mapping posting uses, for one company (all entries empty when never set). Needs `finance.read`. */
+        get: operations["get_finance_account_settings"];
+        /**
+         * Replaces the mapping (payable and GRNI: liability, expense: expense, bank: asset; all active and postable).
+         *     Leaving one out clears it, and posting that needs it then refuses. Needs `finance.settings`.
+         */
+        put: operations["put_finance_account_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/ap-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tenant's three-way match tolerance in percent (default 0). Needs `finance.read`. */
+        get: operations["get_ap_settings"];
+        /** Sets the match tolerance (0-100 percent). Needs `finance.settings`. */
+        put: operations["put_ap_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/fiscal-periods": {
@@ -1069,6 +1125,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/supplier-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier invoices, newest first, with company, supplier and status filters. Needs `finance.read`. */
+        get: operations["list_supplier_invoices"];
+        put?: never;
+        /**
+         * Enters a draft invoice against an approved purchase order. The supplier's own number must be unique per supplier
+         *     (409). Needs `supplier_invoice.write`.
+         */
+        post: operations["create_supplier_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supplier-invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One invoice with its lines. Needs `finance.read`. */
+        get: operations["get_supplier_invoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supplier-invoices/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancels a posted invoice by a linked reversing journal entry. 409 when it has payments or the caller posted it.
+         *     Needs `supplier_invoice.post`.
+         */
+        post: operations["cancel_supplier_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supplier-invoices/{id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compares the invoice with the order and its receipts without posting: ordered, received and invoiced quantities
+         *     and prices, with the tenant's tolerance. Needs `finance.read`.
+         */
+        get: operations["match_supplier_invoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supplier-invoices/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Posts a draft invoice and its journal entry in one transaction. 409 when the caller entered it, when the account
+         *     mapping is incomplete, or when the three-way match fails and no override is given; an override needs
+         *     `supplier_invoice.override_match` (403 without it) and a reason. Needs `supplier_invoice.post`.
+         */
+        post: operations["post_supplier_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supplier-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supplier payments, newest first. Needs `finance.read`. */
+        get: operations["list_supplier_payments"];
+        put?: never;
+        /** Enters a draft payment, in full or in part, of posted invoices of one supplier. Needs `payment.write`. */
+        post: operations["create_supplier_payment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supplier-payments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One payment with its allocations. Needs `finance.read`. */
+        get: operations["get_supplier_payment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/supplier-payments/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Posts a draft payment and its journal entry (debit payable, credit bank). 409 when the caller entered it or the
+         *     account mapping is incomplete. Needs `payment.post`.
+         */
+        post: operations["post_supplier_payment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/suppliers": {
         parameters: {
             query?: never;
@@ -1103,6 +1313,26 @@ export interface paths {
         head?: never;
         /** Updates a supplier; an empty email or phone clears it. Needs `supplier.write`. */
         patch: operations["update_supplier"];
+        trace?: never;
+    };
+    "/suppliers/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A supplier's statement for one company and currency: opening balance, posted invoices, cancellations and payments
+         *     in the range with a running balance owed. Needs `finance.read`.
+         */
+        get: operations["get_supplier_statement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/trial-balance": {
@@ -1407,9 +1637,91 @@ export interface components {
             active?: boolean | null;
             name?: string | null;
         };
+        AccountSettings: {
+            /**
+             * Format: uuid
+             * @description Credited when a payment is posted. An asset account.
+             */
+            bank_account_id?: string | null;
+            /** Format: uuid */
+            company_id: string;
+            /**
+             * Format: uuid
+             * @description Debited for the rest of an invoice (not yet received, and tax carried as data). An expense account.
+             */
+            expense_account_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Goods received not invoiced (clearing). Debited for the part of an invoice covered by receipts. A liability account.
+             */
+            grni_account_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Credited when an invoice is posted, debited when it is paid. A liability account.
+             */
+            payable_account_id?: string | null;
+        };
+        AccountSettingsInput: {
+            /** Format: uuid */
+            bank_account_id?: string | null;
+            /** Format: uuid */
+            company_id: string;
+            /** Format: uuid */
+            expense_account_id?: string | null;
+            /** Format: uuid */
+            grni_account_id?: string | null;
+            /** Format: uuid */
+            payable_account_id?: string | null;
+        };
         /** @description Whether the user can sign in to Atlas. */
         ActiveInput: {
             active: boolean;
+        };
+        AgingReport: {
+            /** Format: date */
+            as_of: string;
+            /** @description Posted invoices with something still open, by due date. */
+            items: components["schemas"]["OpenItem"][];
+            /** @description One row per supplier and currency. */
+            rows: components["schemas"]["AgingRow"][];
+        };
+        AgingRow: {
+            currency: string;
+            current: string;
+            days_1_30: string;
+            days_31_60: string;
+            days_61_plus: string;
+            /** Format: uuid */
+            supplier_id: string;
+            supplier_name: string;
+            total: string;
+        };
+        AllocationInput: {
+            /**
+             * @description At most 2 decimal places; no more than the invoice still has open (a partial payment is fine).
+             * @example 100.00
+             */
+            amount: string;
+            /**
+             * Format: uuid
+             * @description A posted invoice of the same supplier and company.
+             */
+            invoice_id: string;
+        };
+        AllocationLine: {
+            amount: string;
+            /** Format: uuid */
+            invoice_id: string;
+            invoice_number: string;
+            supplier_invoice_number: string;
+        };
+        ApSettings: {
+            /**
+             * @description 0-100, at most 2 decimal places. Allowed excess of invoiced over received quantity, and allowed difference
+             *     of invoiced from ordered unit price, in percent. Default 0 (exact match).
+             * @example 0
+             */
+            match_tolerance_percent: string;
         };
         Balance: {
             /** Format: uuid */
@@ -1440,6 +1752,13 @@ export interface components {
              * @description Balances matching the search, ignoring paging.
              */
             total: number;
+        };
+        CancelInput: {
+            /**
+             * Format: date
+             * @description Date of the reversing entry; default today. It posts into the open period covering this date.
+             */
+            entry_date?: string | null;
         };
         Company: {
             /** Format: uuid */
@@ -1774,6 +2093,118 @@ export interface components {
              */
             total: number;
         };
+        Invoice: {
+            header: components["schemas"]["InvoiceHeader"];
+            lines: components["schemas"]["InvoiceLine"][];
+        };
+        InvoiceHeader: {
+            /**
+             * Format: uuid
+             * @description The reversing journal entry written on cancellation.
+             */
+            cancel_entry_id?: string | null;
+            /** Format: date-time */
+            cancelled_at?: string | null;
+            /** Format: uuid */
+            cancelled_by?: string | null;
+            /** Format: uuid */
+            company_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            currency: string;
+            /** Format: date */
+            due_date: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            invoice_date: string;
+            /**
+             * Format: uuid
+             * @description The journal entry written when the invoice was posted.
+             */
+            journal_entry_id?: string | null;
+            /** Format: uuid */
+            match_overridden_by?: string | null;
+            /** @description Set when posting overrode a failed match. */
+            match_override_reason?: string | null;
+            /** @description Internal number, per company. */
+            number: string;
+            /** @description Still to pay: total minus paid for a posted invoice, otherwise 0. */
+            open: string;
+            /** @description Sum of posted payments allocated to this invoice. */
+            paid: string;
+            /** Format: date-time */
+            posted_at?: string | null;
+            /** Format: uuid */
+            posted_by?: string | null;
+            /** Format: uuid */
+            purchase_order_id: string;
+            purchase_order_number: string;
+            /** @description draft, posted or cancelled. */
+            status: string;
+            subtotal: string;
+            /** Format: uuid */
+            supplier_id: string;
+            supplier_invoice_number: string;
+            supplier_name: string;
+            /** @description Carried from the order lines' tax rates as data. */
+            tax_total: string;
+            total: string;
+        };
+        InvoiceInput: {
+            /**
+             * Format: date
+             * @description On or after the invoice date.
+             */
+            due_date: string;
+            /** Format: date */
+            invoice_date: string;
+            lines: components["schemas"]["InvoiceLineInput"][];
+            /** Format: uuid */
+            purchase_order_id: string;
+            /** @description The supplier's own invoice number, 1-50 characters, unique per supplier. */
+            supplier_invoice_number: string;
+        };
+        InvoiceLine: {
+            /** Format: int32 */
+            line_no: number;
+            line_total: string;
+            /** Format: int32 */
+            po_line_no: number;
+            /** Format: uuid */
+            product_id: string;
+            quantity: string;
+            tax_amount: string;
+            unit_price: string;
+        };
+        InvoiceLineInput: {
+            /**
+             * Format: int32
+             * @description The purchase order line this invoice line is for.
+             */
+            po_line_no: number;
+            /**
+             * @description At most 4 decimal places, in the order line's unit.
+             * @example 10
+             */
+            quantity: string;
+            /**
+             * @description Invoiced unit price, at most 4 decimal places.
+             * @example 2.50
+             */
+            unit_price: string;
+        };
+        InvoicePage: {
+            items: components["schemas"]["InvoiceHeader"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /** Format: int64 */
+            total: number;
+        };
         LedgerPage: {
             /** @description Oldest first. */
             items: components["schemas"]["LedgerRow"][];
@@ -1867,6 +2298,28 @@ export interface components {
             warehouse_code: string;
             /** Format: uuid */
             warehouse_id: string;
+        };
+        MatchLine: {
+            /** @description Part of the invoiced quantity that receipts cover and no earlier invoice has used; it clears GRNI. */
+            covered_quantity: string;
+            invoiced: string;
+            invoiced_unit_price: string;
+            /** @description Empty when the line matches. */
+            issues: string[];
+            /** Format: int32 */
+            line_no: number;
+            ordered: string;
+            ordered_unit_price: string;
+            /** Format: int32 */
+            po_line_no: number;
+            /** @description On other posted invoices for the same order line. */
+            previously_invoiced: string;
+            received: string;
+        };
+        MatchResult: {
+            lines: components["schemas"]["MatchLine"][];
+            matched: boolean;
+            tolerance_percent: string;
         };
         Me: {
             display_name?: string | null;
@@ -2048,10 +2501,80 @@ export interface components {
             /** Format: uuid */
             warehouse_id: string;
         };
+        OpenItem: {
+            /** @description current (not overdue), 1-30, 31-60 or 61+. */
+            bucket: string;
+            currency: string;
+            /**
+             * Format: int64
+             * @description Positive when overdue, 0 or negative when not yet due.
+             */
+            days_overdue: number;
+            /** Format: date */
+            due_date: string;
+            /** Format: uuid */
+            invoice_id: string;
+            number: string;
+            open: string;
+            /** Format: uuid */
+            supplier_id: string;
+            supplier_invoice_number: string;
+            supplier_name: string;
+        };
         /** @description A fresh one-time password. */
         PasswordReset: {
             /** @description Shown once. The person must change it at next sign-in. */
             temporary_password: string;
+        };
+        Payment: {
+            allocations: components["schemas"]["AllocationLine"][];
+            header: components["schemas"]["PaymentHeader"];
+        };
+        PaymentHeader: {
+            amount: string;
+            /** Format: uuid */
+            company_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            currency: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            journal_entry_id?: string | null;
+            number: string;
+            /** Format: date */
+            payment_date: string;
+            /** Format: date-time */
+            posted_at?: string | null;
+            /** Format: uuid */
+            posted_by?: string | null;
+            reference?: string | null;
+            /** @description draft or posted. */
+            status: string;
+            /** Format: uuid */
+            supplier_id: string;
+            supplier_name: string;
+        };
+        PaymentInput: {
+            /** @description One or more invoices, all in one currency. The payment amount is their sum. */
+            allocations: components["schemas"]["AllocationInput"][];
+            /** Format: date */
+            payment_date: string;
+            /** @description Up to 100 characters, e.g. a bank reference. */
+            reference?: string | null;
+            /** Format: uuid */
+            supplier_id: string;
+        };
+        PaymentPage: {
+            items: components["schemas"]["PaymentHeader"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /** Format: int64 */
+            total: number;
         };
         Period: {
             /** Format: date-time */
@@ -2106,6 +2629,13 @@ export interface components {
             currency?: string | null;
             is_default: boolean;
             steps: components["schemas"]["PolicyStep"][];
+        };
+        PostInvoiceInput: {
+            /**
+             * @description Needed to post an invoice whose three-way match failed. Only a user with `supplier_invoice.override_match`
+             *     may give it. 1-500 characters; recorded on the invoice and in the audit log.
+             */
+            override_reason?: string | null;
         };
         PriceInput: {
             /** @description Values of the order line's custom fields; a required field must be given here. */
@@ -2527,6 +3057,35 @@ export interface components {
             product_id: string;
             /** Format: uuid */
             warehouse_id: string;
+        };
+        Statement: {
+            closing_balance: string;
+            currency: string;
+            /** Format: date */
+            from: string;
+            lines: components["schemas"]["StatementRow"][];
+            /** @description Owed before `from`. */
+            opening_balance: string;
+            /** Format: uuid */
+            supplier_id: string;
+            supplier_name: string;
+            /** Format: date */
+            to: string;
+        };
+        StatementRow: {
+            /** @description Added to what is owed (invoices) or taken off it (negative: payments and cancellations). */
+            amount: string;
+            /** @description Owed to the supplier after this line. */
+            balance: string;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            document_id: string;
+            /** @description invoice, cancellation or payment. */
+            kind: string;
+            number: string;
+            /** @description The supplier's invoice number or the payment reference. */
+            reference?: string | null;
         };
         /** @description Orders per status for the status tabs. */
         StatusCount: {
@@ -3018,6 +3577,53 @@ export interface operations {
             };
         };
     };
+    get_ap_aging: {
+        parameters: {
+            query: {
+                company_id: string;
+                /** @description Days past due are counted to this date; default today. */
+                as_of?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgingReport"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_approval_policy: {
         parameters: {
             query?: never;
@@ -3380,6 +3986,172 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_finance_account_settings: {
+        parameters: {
+            query: {
+                company_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_finance_account_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountSettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_ap_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApSettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_ap_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApSettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6874,6 +7646,544 @@ export interface operations {
             };
         };
     };
+    list_supplier_invoices: {
+        parameters: {
+            query?: {
+                company_id?: string;
+                supplier_id?: string;
+                /** @description draft, posted or cancelled. */
+                status?: string;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoicePage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_supplier_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_supplier_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invoice id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_supplier_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invoice id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    match_supplier_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invoice id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchResult"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_supplier_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invoice id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostInvoiceInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_supplier_payments: {
+        parameters: {
+            query?: {
+                company_id?: string;
+                supplier_id?: string;
+                /** @description draft or posted. */
+                status?: string;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentPage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_supplier_payment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_supplier_payment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Payment id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_supplier_payment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Payment id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_suppliers: {
         parameters: {
             query?: {
@@ -7052,6 +8362,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Supplier"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_supplier_statement: {
+        parameters: {
+            query: {
+                company_id: string;
+                /** @description One currency per statement. */
+                currency: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                /** @description Supplier id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Statement"];
                 };
             };
             401: {

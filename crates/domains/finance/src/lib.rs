@@ -10,7 +10,9 @@ use sqlx::PgConnection;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+pub mod ap;
 pub mod journal;
+pub mod payments;
 
 const TYPES: [&str; 5] = ["asset", "liability", "equity", "income", "expense"];
 

@@ -121,11 +121,12 @@ macro_rules! select {
 }
 
 /// Validates the lines and writes header and lines. The database re-checks balance at commit.
-async fn insert_entry(
+pub(crate) async fn insert_entry(
     c: &mut PgConnection,
     actor: &Actor<'_>,
     input: &EntryInput,
     reverses: Option<Uuid>,
+    created_by: Uuid,
 ) -> Result<Uuid, ApiError> {
     let currency = input.currency.trim();
     if currency.len() != 3 || !currency.bytes().all(|b| b.is_ascii_uppercase()) {
@@ -212,7 +213,7 @@ async fn insert_entry(
     .bind(currency)
     .bind(memo)
     .bind(reverses)
-    .bind(actor.user_id)
+    .bind(created_by)
     .fetch_one(&mut *c)
     .await?;
     for (i, l) in input.lines.iter().enumerate() {
@@ -251,7 +252,7 @@ pub async fn create(
     actor: &Actor<'_>,
     input: EntryInput,
 ) -> Result<Entry, ApiError> {
-    let id = insert_entry(c, actor, &input, None).await?;
+    let id = insert_entry(c, actor, &input, None, actor.user_id).await?;
     get(c, id).await
 }
 
@@ -376,6 +377,18 @@ pub async fn reverse(
     id: Uuid,
     input: ReverseInput,
 ) -> Result<Entry, ApiError> {
+    reverse_as(c, actor, actor.user_id, id, input).await
+}
+
+/// Like [`reverse`] but records `creator` as the entry's creator, so a subledger can write a reversal on behalf of
+/// the person who posted the original and let a different person post it.
+pub(crate) async fn reverse_as(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    creator: Uuid,
+    id: Uuid,
+    input: ReverseInput,
+) -> Result<Entry, ApiError> {
     let original = get(c, id).await?;
     let h = &original.header;
     if h.status != "posted" {
@@ -409,6 +422,6 @@ pub async fn reverse(
             })
             .collect(),
     };
-    let new_id = insert_entry(c, actor, &reversal, Some(id)).await?;
+    let new_id = insert_entry(c, actor, &reversal, Some(id), creator).await?;
     get(c, new_id).await
 }

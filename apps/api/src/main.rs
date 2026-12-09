@@ -8,6 +8,7 @@ mod inventory;
 mod master_data;
 mod modules;
 mod organisation;
+mod payables;
 mod procurement;
 mod requisitions;
 mod reservations;
@@ -84,6 +85,10 @@ async fn request_id(req: Request, next: Next) -> Response {
         finance::list_periods, finance::create_period, finance::close_period, finance::reopen_period,
         finance::list_entries, finance::get_entry, finance::create_entry, finance::post_entry, finance::reverse_entry,
         finance::trial_balance,
+        payables::get_account_settings, payables::put_account_settings, payables::get_ap_settings, payables::put_ap_settings,
+        payables::list_invoices, payables::get_invoice, payables::create_invoice, payables::match_invoice, payables::post_invoice,
+        payables::cancel_invoice, payables::list_payments, payables::get_payment, payables::create_payment, payables::post_payment,
+        payables::aging, payables::statement,
         webhooks::events, webhooks::list, webhooks::create, webhooks::update, webhooks::deliveries, webhooks::retry,
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         organisation::list_companies, organisation::create_company,
@@ -126,6 +131,14 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_finance::Period, atlas_finance::PeriodInput, atlas_finance::TrialBalance, atlas_finance::TrialBalanceRow, atlas_finance::CurrencyTotal,
         atlas_finance::journal::Entry, atlas_finance::journal::EntryHeader, atlas_finance::journal::EntryLine, atlas_finance::journal::EntryPage,
         atlas_finance::journal::EntryInput, atlas_finance::journal::LineInput, atlas_finance::journal::ReverseInput,
+        payables::PostInvoiceInput, atlas_finance::ap::AccountSettings, atlas_finance::ap::AccountSettingsInput, atlas_finance::ap::ApSettings,
+        atlas_finance::ap::Invoice, atlas_finance::ap::InvoiceHeader, atlas_finance::ap::InvoiceLine, atlas_finance::ap::InvoicePage,
+        atlas_finance::ap::InvoiceInput, atlas_finance::ap::InvoiceLineInput, atlas_finance::ap::CancelInput,
+        atlas_finance::ap::MatchResult, atlas_finance::ap::MatchLine,
+        atlas_finance::payments::Payment, atlas_finance::payments::PaymentHeader, atlas_finance::payments::PaymentPage,
+        atlas_finance::payments::PaymentInput, atlas_finance::payments::AllocationInput, atlas_finance::payments::AllocationLine,
+        atlas_finance::payments::AgingReport, atlas_finance::payments::AgingRow, atlas_finance::payments::OpenItem,
+        atlas_finance::payments::Statement, atlas_finance::payments::StatementRow,
         atlas_webhooks::Endpoint,atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
         atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
@@ -254,6 +267,36 @@ fn app(state: AppState) -> Router {
                 post(finance::reverse_entry),
             )
             .route("/trial-balance", get(finance::trial_balance))
+            .route(
+                "/finance/account-settings",
+                get(payables::get_account_settings).put(payables::put_account_settings),
+            )
+            .route(
+                "/finance/ap-settings",
+                get(payables::get_ap_settings).put(payables::put_ap_settings),
+            )
+            .route(
+                "/supplier-invoices",
+                get(payables::list_invoices).post(payables::create_invoice),
+            )
+            .route("/supplier-invoices/{id}", get(payables::get_invoice))
+            .route(
+                "/supplier-invoices/{id}/match",
+                get(payables::match_invoice),
+            )
+            .route("/supplier-invoices/{id}/post", post(payables::post_invoice))
+            .route(
+                "/supplier-invoices/{id}/cancel",
+                post(payables::cancel_invoice),
+            )
+            .route(
+                "/supplier-payments",
+                get(payables::list_payments).post(payables::create_payment),
+            )
+            .route("/supplier-payments/{id}", get(payables::get_payment))
+            .route("/supplier-payments/{id}/post", post(payables::post_payment))
+            .route("/ap/aging", get(payables::aging))
+            .route("/suppliers/{id}/statement", get(payables::statement))
             .route("/webhook-events", get(webhooks::events))
             .route(
                 "/webhook-endpoints",

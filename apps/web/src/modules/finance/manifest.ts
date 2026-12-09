@@ -1,4 +1,4 @@
-import { BookOpen, CalendarRange, ListTree, Scale } from 'lucide-react'
+import { BookOpen, CalendarRange, Clock, FileText, ListTree, Scale, Wallet } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -10,6 +10,9 @@ export const finance: ModuleManifest = {
       { to: '/journal-entries', label: 'Journal entries', icon: BookOpen, permission: 'finance.read', keywords: 'ledger post debit credit reversal' },
       { to: '/accounts', label: 'Accounts', icon: ListTree, permission: 'finance.read', keywords: 'chart of accounts gl' },
       { to: '/fiscal-periods', label: 'Periods', icon: CalendarRange, permission: 'finance.read', keywords: 'fiscal period close reopen' },
+      { to: '/supplier-invoices', label: 'Supplier invoices', icon: FileText, permission: 'finance.read', keywords: 'accounts payable invoice three-way match' },
+      { to: '/supplier-payments', label: 'Payments', icon: Wallet, permission: 'finance.read', keywords: 'accounts payable pay supplier bank' },
+      { to: '/payables-aging', label: 'Payables aging', icon: Clock, permission: 'finance.read', keywords: 'open items overdue due buckets' },
       { to: '/trial-balance', label: 'Trial balance', icon: Scale, permission: 'finance.read', keywords: 'balances totals report' },
     ],
   },
@@ -19,6 +22,11 @@ export const finance: ModuleManifest = {
     { path: 'journal-entries/:id', page: lazy(() => import('./pages/JournalDetail')) },
     { path: 'accounts', page: lazy(() => import('./pages/Accounts')) },
     { path: 'fiscal-periods', page: lazy(() => import('./pages/Periods')) },
+    { path: 'supplier-invoices', page: lazy(() => import('./pages/SupplierInvoices')) },
+    { path: 'supplier-invoices/new', page: lazy(() => import('./pages/SupplierInvoiceForm')) },
+    { path: 'supplier-invoices/:id', page: lazy(() => import('./pages/SupplierInvoiceDetail')) },
+    { path: 'supplier-payments', page: lazy(() => import('./pages/SupplierPayments')) },
+    { path: 'payables-aging', page: lazy(() => import('./pages/Aging')) },
     { path: 'trial-balance', page: lazy(() => import('./pages/TrialBalance')) },
   ],
 }
