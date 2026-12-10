@@ -27,7 +27,9 @@ test('an administrator adds a person, who signs in with the temporary password a
   await admin.getByRole('button', { name: 'Cancel' }).click()
 
   // Dana signs in with the temporary password and must choose her own.
-  const dana = await browser.newContext().then((c) => c.newPage())
+  const danaContext = await browser.newContext()
+  await danaContext.addInitScript(() => localStorage.setItem('atlas.nav', JSON.stringify({ '*': true })))
+  const dana = await danaContext.newPage()
   await dana.goto('/')
   await dana.getByRole('button', { name: 'Sign in' }).click()
   await dana.getByLabel('Username or email').fill(email)

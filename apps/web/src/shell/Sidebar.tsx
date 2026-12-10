@@ -1,4 +1,6 @@
-import { NavLink } from 'react-router'
+import { ChevronRight } from 'lucide-react'
+import { useState } from 'react'
+import { NavLink, useLocation } from 'react-router'
 import { cn } from '@/lib/utils'
 import { useMe } from '@/shell/me'
 import { visibleNav } from '@/shell/nav'
@@ -6,12 +8,23 @@ import { visibleNav } from '@/shell/nav'
 /** Grouped navigation. Collapsed, it shows icons only; names stay available to screen readers and as tooltips. */
 export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const { can } = useMe()
+  const { pathname } = useLocation()
+  // Sections fold to keep a long menu short: the one holding the current page is always open, the rest remember the user's choice.
+  const [open, setOpen] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('atlas.nav') ?? '{}') } catch { return {} } })
+  const toggle = (label: string, now: boolean) => setOpen((o) => { const n = { ...o, [label]: !now }; localStorage.setItem('atlas.nav', JSON.stringify(n)); return n })
   return (
     <nav aria-label="Main" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
-      {visibleNav(can).map((group) => (
+      {visibleNav(can).map((group, gi) => {
+        const here = group.items.some((i) => (i.to === '/' ? pathname === '/' : pathname === i.to || pathname.startsWith(`${i.to}/`)))
+        const expanded = collapsed || here || open['*'] === true || (open[group.label] ?? gi === 0)
+        return (
         <div key={group.label} className="space-y-0.5">
-          <div className={cn('px-3 pb-1 text-xs font-medium text-muted-foreground', collapsed && 'sr-only')}>{group.label}</div>
-          {group.items.map(({ to, label, icon: Icon }) => (
+          <button type="button" aria-expanded={expanded} onClick={() => toggle(group.label, expanded)} disabled={collapsed || here}
+            className={cn('flex w-full items-center justify-between rounded-md px-3 pb-1 text-xs font-medium text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground', collapsed && 'sr-only')}>
+            {group.label}
+            {!collapsed && <ChevronRight className={cn('size-3.5 transition-transform', expanded && 'rotate-90')} aria-hidden />}
+          </button>
+          {expanded && group.items.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -36,7 +49,8 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
             </NavLink>
           ))}
         </div>
-      ))}
+        )
+      })}
     </nav>
   )
 }
