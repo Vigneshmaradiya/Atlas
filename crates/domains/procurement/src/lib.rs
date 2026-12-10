@@ -892,8 +892,8 @@ pub async fn receive(
         .iter()
         .map(|l| l.purchase_order_line_id)
         .collect();
-    let rows: Vec<(Uuid, Uuid, i32, Decimal, Decimal)> = sqlx::query_as(
-        "SELECT id, product_id, line_no, base_quantity, received_quantity
+    let rows: Vec<(Uuid, Uuid, i32, Decimal, Decimal, Decimal, Decimal)> = sqlx::query_as(
+        "SELECT id, product_id, line_no, base_quantity, received_quantity, unit_price, quantity
          FROM purchase_order_lines WHERE purchase_order_id = $1 AND id = ANY($2) ORDER BY line_no FOR UPDATE",
     )
     .bind(purchase_order_id)
@@ -903,7 +903,7 @@ pub async fn receive(
     if rows.len() != ids.len() {
         return Err(bad("a line does not belong to this purchase order"));
     }
-    for (id, _, line_no, base, got) in &rows {
+    for (id, _, line_no, base, got, ..) in &rows {
         let qty = input
             .lines
             .iter()
@@ -931,7 +931,7 @@ pub async fn receive(
     .bind(company_id)
     .fetch_one(&mut *c)
     .await?;
-    for (line_id, product_id, _, _, _) in &rows {
+    for (line_id, product_id, _, base, _, price, ordered) in &rows {
         let qty = input
             .lines
             .iter()
@@ -953,7 +953,8 @@ pub async fn receive(
             .bind(qty)
             .execute(&mut *c)
             .await?;
-        atlas_inventory::post(
+        // Stock is valued at the order price: price per order unit, converted to the base unit (ADR 0041).
+        atlas_inventory::post_valued(
             c,
             &atlas_inventory::Posting {
                 product_id: *product_id,
@@ -964,6 +965,13 @@ pub async fn receive(
                 source_id: receipt_id,
                 created_by: actor.user_id,
             },
+            None,
+            atlas_inventory::Cost::Total(
+                (qty * price * ordered / base).round_dp_with_strategy(
+                    2,
+                    rust_decimal::RoundingStrategy::MidpointAwayFromZero,
+                ),
+            ),
         )
         .await?;
     }

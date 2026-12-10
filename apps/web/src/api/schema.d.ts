@@ -1201,6 +1201,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/posting-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The company's posting rules (stock event to debit and credit account). An empty list means stock posts no journal.
+         *     Needs `posting_rule.read`.
+         */
+        get: operations["list_posting_rules"];
+        /**
+         * Replaces the company's posting rules; kinds left out are switched off. 409 when the goods receipt rule does not credit the
+         *     GRNI account of the finance settings; 422 for accounts of another company, inactive, header or cost-centre-bound ones.
+         *     Needs `posting_rule.write`.
+         */
+        put: operations["put_posting_rules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posting-rules/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested rules from the starter chart accounts (1300, 5100) and the GRNI account of the finance settings. Saves nothing.
+         *     Needs `posting_rule.read`.
+         */
+        get: operations["get_posting_rule_defaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/production-orders": {
         parameters: {
             query?: never;
@@ -2124,6 +2169,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stock-documents/{source_type}/{id}/journals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Journal entries a stock document produced: `source_type` is goods_receipt, delivery, production_completion or stock_count.
+         *     Empty when posting was off. Needs `finance.read`.
+         */
+        get: operations["list_stock_document_journals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock-reservations": {
         parameters: {
             query?: never;
@@ -2223,6 +2288,26 @@ export interface paths {
         };
         /** One transfer with its lines. Needs `stock.read`. */
         get: operations["get_stock_transfer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock-valuation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock value per company, warehouse and product (moving average), the total, and per company the ledger balance of the
+         *     inventory account against stock value. Needs `valuation.read`.
+         */
+        get: operations["get_stock_valuation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3599,6 +3684,16 @@ export interface components {
             /** @description draft or posted. */
             status: string;
         };
+        DefaultRule: {
+            /** Format: uuid */
+            credit_account_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Empty when the starter-chart account is missing; the user picks one.
+             */
+            debit_account_id?: string | null;
+            event_kind: string;
+        };
         Delivery: {
             /** Format: int32 */
             attempts: number;
@@ -3678,6 +3773,17 @@ export interface components {
         DeliveryReverseInput: {
             /** @description 1-500 characters. */
             reason: string;
+        };
+        DocumentJournal: {
+            /** @description posting or reversal. */
+            direction: string;
+            /** Format: date */
+            entry_date: string;
+            event_kind: string;
+            /** Format: uuid */
+            journal_entry_id: string;
+            number: string;
+            total: string;
         };
         Endpoint: {
             active: boolean;
@@ -4713,6 +4819,20 @@ export interface components {
              */
             override_reason?: string | null;
         };
+        PostingRule: {
+            /** Format: uuid */
+            company_id: string;
+            credit_account_code: string;
+            /** Format: uuid */
+            credit_account_id: string;
+            /** @description The ledger currency of generated entries. Stock costs are taken to be in it; nothing is converted. */
+            currency: string;
+            debit_account_code: string;
+            /** Format: uuid */
+            debit_account_id: string;
+            /** @description goods_receipt, goods_issue_sale, goods_issue_production (reserved), production_receipt or stock_adjustment. */
+            event_kind: string;
+        };
         PriceInput: {
             /** @description Values of the order line's custom fields; a required field must be given here. */
             extensions?: {
@@ -5020,6 +5140,21 @@ export interface components {
              */
             quantity: string;
         };
+        /** @description Stock value of a company against the ledger balance of the inventory account named by its goods-receipt rule. */
+        Reconciliation: {
+            account_code: string;
+            /** Format: uuid */
+            account_id: string;
+            account_name: string;
+            /** Format: uuid */
+            company_id: string;
+            company_name: string;
+            /** @description Ledger less stock. Not zero when stock predates posting, opening stock was imported, or the account is shared. */
+            difference: string;
+            /** @description Debits less credits of posted entries on the account. */
+            ledger_balance: string;
+            stock_value: string;
+        };
         Rejection: {
             /** @description Why it is rejected, shown to the requester. 1-500 characters. */
             reason: string;
@@ -5297,6 +5432,27 @@ export interface components {
             message: string;
             /** @description 1-based data row (the header is not counted). */
             row: number;
+        };
+        RuleDefaults: {
+            /** Format: uuid */
+            company_id: string;
+            currency: string;
+            rules: components["schemas"]["DefaultRule"][];
+        };
+        RuleInput: {
+            /** Format: uuid */
+            credit_account_id: string;
+            /** Format: uuid */
+            debit_account_id: string;
+            event_kind: string;
+        };
+        /** @description The complete set of rules of one company. Kinds left out are removed, which turns posting off for them. */
+        RulesInput: {
+            /** Format: uuid */
+            company_id: string;
+            /** @description Three capital letters, e.g. `EUR`. */
+            currency: string;
+            rules: components["schemas"]["RuleInput"][];
         };
         SalesDelivery: components["schemas"]["DeliveryHeader"] & {
             lines: components["schemas"]["DeliveryLine"][];
@@ -5763,6 +5919,28 @@ export interface components {
             id: string;
             /** @description Role names, sorted. */
             roles: string[];
+        };
+        ValuationReport: {
+            reconciliation: components["schemas"]["Reconciliation"][];
+            rows: components["schemas"]["ValuationRow"][];
+            total_value: string;
+        };
+        ValuationRow: {
+            /** @description Value divided by quantity; 0 when there is no stock. */
+            average_cost: string;
+            /** Format: uuid */
+            company_id: string;
+            company_name: string;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+            quantity: string;
+            sku: string;
+            unit_code: string;
+            value: string;
+            warehouse_code: string;
+            /** Format: uuid */
+            warehouse_id: string;
         };
         VarianceRow: {
             account_code: string;
@@ -9735,6 +9913,159 @@ export interface operations {
             };
         };
     };
+    list_posting_rules: {
+        parameters: {
+            query: {
+                company_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingRule"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_posting_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulesInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingRule"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_posting_rule_defaults: {
+        parameters: {
+            query: {
+                company_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDefaults"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_production_orders: {
         parameters: {
             query?: {
@@ -13412,6 +13743,54 @@ export interface operations {
             };
         };
     };
+    list_stock_document_journals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description goods_receipt, delivery, production_completion or stock_count */
+                source_type: string;
+                /** @description Document id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentJournal"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_stock_reservations: {
         parameters: {
             query?: {
@@ -13815,6 +14194,52 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_stock_valuation: {
+        parameters: {
+            query?: {
+                company_id?: string;
+                warehouse_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ValuationReport"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

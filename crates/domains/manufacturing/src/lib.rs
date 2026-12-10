@@ -5,7 +5,7 @@
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use atlas_inventory::reservations::{self, ReservationInput};
-use atlas_inventory::{next_number, post, Posting};
+use atlas_inventory::{next_number, original_value, post, post_valued, Cost, Posting};
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
@@ -826,7 +826,15 @@ pub async fn complete_order(
         .execute(&mut *c)
         .await?;
     }
-    post(
+    // The finished product costs what its components cost at the moment they were issued (no WIP, labour or overhead, ADR 0041).
+    let consumed: Decimal = sqlx::query_scalar(
+        "SELECT COALESCE(-sum(value), 0) FROM stock_movements
+         WHERE source_type = 'production_completion' AND source_id = $1 AND movement_type = 'issue'",
+    )
+    .bind(completion)
+    .fetch_one(&mut *c)
+    .await?;
+    post_valued(
         c,
         &Posting {
             product_id: o.product_id,
@@ -837,6 +845,8 @@ pub async fn complete_order(
             source_id: completion,
             created_by: actor.user_id,
         },
+        None,
+        Cost::Total(consumed),
     )
     .await?;
     let done = cumulative >= o.quantity_planned;
@@ -915,7 +925,20 @@ pub async fn reverse_completion(
     .fetch_one(&mut *c)
     .await?;
     release_reservations(c, actor, order_id).await?;
-    post(
+    // Reversal movements carry the cost of the movements they undo (their source is the completion, not the reversal).
+    let fg_cost = match original_value(
+        c,
+        "production_completion",
+        completion_id,
+        o.product_id,
+        receipt_wh,
+    )
+    .await?
+    {
+        Some((v, _)) => Cost::Total(v),
+        None => Cost::Auto,
+    };
+    post_valued(
         c,
         &Posting {
             product_id: o.product_id,
@@ -926,6 +949,8 @@ pub async fn reverse_completion(
             source_id: rid,
             created_by: actor.user_id,
         },
+        None,
+        fg_cost,
     )
     .await
     .map_err(|e| match e {
@@ -942,7 +967,19 @@ pub async fn reverse_completion(
     .fetch_all(&mut *c)
     .await?;
     for (product, qty) in lines {
-        post(
+        let cost = match original_value(
+            c,
+            "production_completion",
+            completion_id,
+            product,
+            o.warehouse_id,
+        )
+        .await?
+        {
+            Some((v, _)) => Cost::Total(v),
+            None => Cost::Auto,
+        };
+        post_valued(
             c,
             &Posting {
                 product_id: product,
@@ -953,6 +990,8 @@ pub async fn reverse_completion(
                 source_id: rid,
                 created_by: actor.user_id,
             },
+            None,
+            cost,
         )
         .await?;
     }

@@ -194,6 +194,16 @@ pub async fn complete_order(
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let o = atlas_manufacturing::complete_order(&mut tx, &actor(&user, &rid), id, body).await?;
+    // The completion just made is the one with the highest sequence number (ADR 0041).
+    if let Some(done) = o.completions.iter().max_by_key(|c| c.seq) {
+        atlas_finance::stock_posting::post_event(
+            &mut tx,
+            &actor(&user, &rid),
+            atlas_finance::stock_posting::Event::Completion,
+            done.id,
+        )
+        .await?;
+    }
     tx.commit().await?;
     Ok(Json(o))
 }
@@ -225,6 +235,13 @@ pub async fn reverse_completion(
         id,
         completion_id,
         body.reason,
+    )
+    .await?;
+    atlas_finance::stock_posting::post_event(
+        &mut tx,
+        &actor(&user, &rid),
+        atlas_finance::stock_posting::Event::CompletionReversal,
+        completion_id,
     )
     .await?;
     tx.commit().await?;

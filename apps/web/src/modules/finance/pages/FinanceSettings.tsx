@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
 import { useCompany } from '../CompanyPicker'
+import { PostingRules } from '../PostingRules'
 
 const NONE = 'none'
 // Each mapping needs a posting account of one type (the server checks the same rule).
@@ -65,6 +66,7 @@ export default function FinanceSettings() {
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate() }
 
   return (
+    <div className="space-y-6">
     <form onSubmit={submit} className="space-y-6">
       <PageHeader title="Finance settings" description="Which accounts supplier and customer invoices, payments and receipts post to, and how far a supplier invoice may differ from the order and receipts."
         actions={picker} />
@@ -96,5 +98,7 @@ export default function FinanceSettings() {
         <Button type="submit" disabled={!canWrite || save.isPending || !companyId}>Save settings</Button>
       </div>
     </form>
+    <PostingRules companyId={companyId} />
+    </div>
   )
 }

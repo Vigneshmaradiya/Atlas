@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
+import { RelatedDocuments } from '@/components/related-documents'
+import { useStockJournalDocs } from '@/components/stock-journals'
 import { useMe } from '@/shell/me'
 
 type Component = components['schemas']['ProductionOrderComponent']
@@ -36,11 +38,13 @@ export default function ProductionOrderDetail() {
   })
   const warehouses = useQuery({ queryKey: ['warehouses'], queryFn: () => ok(api.GET('/warehouses')), enabled: open })
   const warehouseOptions = (warehouses.data ?? []).filter((w) => w.active && w.company_id === q.data?.order.company_id).map((w) => ({ value: w.id, label: `${w.name} (${w.code})` }))
+  const journals = useStockJournalDocs('production_completion', (q.data?.completions ?? []).map((c) => c.id))
   const refresh = async () => {
     await qc.invalidateQueries({ queryKey: key })
     await qc.invalidateQueries({ queryKey: ['production-orders'] })
     await qc.invalidateQueries({ queryKey: ['production-shortages'] })
     await qc.invalidateQueries({ queryKey: ['stock'] })
+    await qc.invalidateQueries({ queryKey: ['stock-journals'] })
   }
   const act = useMutation({
     mutationFn: (action: 'release' | 'cancel') => ok(api.POST(`/production-orders/{id}/${action}`, { params: { path: { id } } })),
@@ -113,6 +117,7 @@ export default function ProductionOrderDetail() {
       <Section title="Completions" description="Each one took components out and received the finished product. Reversing writes opposite stock movements.">
         <DataGrid caption="Completions" columns={completionColumns} rows={completions} getRowId={(c) => c.id} columnPicker={false} />
       </Section>
+      <RelatedDocuments after={journals} />
       <FormDialog title="Complete production" description="Takes the components out of the component warehouse and receives the finished product, all or nothing. Partial quantities are allowed."
         open={open} onOpenChange={setOpen} onSubmit={() => complete.mutate()} pending={complete.isPending} error={complete.error} submitLabel="Complete" disabled={!warehouseOptions.length}>
         <Field label="Quantity produced" htmlFor="pc-qty" hint={`At most ${(Number(o.quantity_planned) - Number(o.quantity_produced)).toString()} ${o.unit_code} are left.`}><Input id="pc-qty" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>

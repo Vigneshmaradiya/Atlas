@@ -48,6 +48,46 @@ pub async fn next_number(
     Ok(format!("{prefix}-{n:06}"))
 }
 
+/// How a movement is valued (ADR 0041, moving average).
+pub enum Cost {
+    /// Outgoing and incoming stock at the current average; a reversal at the cost of the movements it undoes.
+    Auto,
+    /// Per unit of the product's unit.
+    Unit(Decimal),
+    /// The whole movement's value (positive), e.g. a purchase line or the consumed components of a completion.
+    Total(Decimal),
+}
+
+fn r2(d: Decimal) -> Decimal {
+    d.round_dp_with_strategy(2, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
+}
+
+/// Absolute value of the non-reversal movements of one source for a product and warehouse, with their quantity.
+/// A caller that reverses a document by other means (manufacturing) uses it to pass the original cost.
+pub async fn original_value(
+    c: &mut PgConnection,
+    source_type: &str,
+    source_id: Uuid,
+    product_id: Uuid,
+    warehouse_id: Uuid,
+) -> Result<Option<(Decimal, Decimal)>, ApiError> {
+    let r: (Option<Decimal>, Option<Decimal>) = sqlx::query_as(
+        "SELECT abs(sum(value)), abs(sum(quantity)) FROM stock_movements
+         WHERE source_type = $1 AND source_id = $2 AND product_id = $3 AND warehouse_id = $4
+           AND movement_type <> 'reversal' AND value IS NOT NULL",
+    )
+    .bind(source_type)
+    .bind(source_id)
+    .bind(product_id)
+    .bind(warehouse_id)
+    .fetch_one(c)
+    .await?;
+    Ok(match r {
+        (Some(v), Some(q)) if !q.is_zero() => Some((v, q)),
+        _ => None,
+    })
+}
+
 /// Appends the movement and applies it to the balance. Stock can never go negative: the balance
 /// CHECK rejects it and this returns a conflict.
 pub async fn post(c: &mut PgConnection, p: &Posting<'_>) -> Result<Uuid, ApiError> {
@@ -62,52 +102,108 @@ pub async fn post_with(
     at: Option<DateTime<Utc>>,
     unit_cost: Option<Decimal>,
 ) -> Result<Uuid, ApiError> {
+    post_valued(c, p, at, unit_cost.map_or(Cost::Auto, Cost::Unit)).await
+}
+
+/// [`post_with`] with an explicit [`Cost`]. Appends the movement with its signed value and moves quantity and value of
+/// the balance together, under the balance row's lock, so average cost is always value / quantity.
+pub async fn post_valued(
+    c: &mut PgConnection,
+    p: &Posting<'_>,
+    at: Option<DateTime<Utc>>,
+    cost: Cost,
+) -> Result<Uuid, ApiError> {
+    let not_enough = || ApiError::Conflict("not enough stock".into());
+    let q = p.quantity;
+    let bal: Option<(Decimal, Decimal)> = sqlx::query_as(
+        "SELECT quantity, value FROM stock_balances WHERE product_id = $1 AND warehouse_id = $2 FOR UPDATE",
+    )
+    .bind(p.product_id)
+    .bind(p.warehouse_id)
+    .fetch_optional(&mut *c)
+    .await?;
+    let (bq, bv) = bal.unwrap_or_default();
+    // Outgoing stock must find a balance to take from.
+    if q.is_sign_negative() && (bal.is_none() || bq + q < Decimal::ZERO) {
+        return Err(not_enough());
+    }
+    let average = |units: Decimal| {
+        if bq > Decimal::ZERO {
+            r2(units * bv / bq)
+        } else {
+            Decimal::ZERO
+        }
+    };
+    let magnitude = q.abs();
+    let mut v = match cost {
+        Cost::Total(t) => t,
+        Cost::Unit(u) => r2(magnitude * u),
+        Cost::Auto if p.movement_type == "reversal" => {
+            match original_value(c, p.source_type, p.source_id, p.product_id, p.warehouse_id)
+                .await?
+            {
+                Some((ov, oq)) => r2(magnitude * ov / oq),
+                None => average(magnitude),
+            }
+        }
+        Cost::Auto => average(magnitude),
+    };
+    if q.is_sign_negative() {
+        // Never take out more value than is there; emptying the balance takes the rest, so no rounding residue stays.
+        v = if bq + q == Decimal::ZERO {
+            bv
+        } else {
+            v.min(bv)
+        };
+        v = -v;
+    }
+    let unit_cost = if q.is_zero() {
+        Decimal::ZERO
+    } else {
+        (v.abs() / magnitude).round_dp(4)
+    };
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO stock_movements (tenant_id, company_id, product_id, warehouse_id, quantity, movement_type, source_type, source_id, created_by, created_at, unit_cost)
-         SELECT w.tenant_id, w.company_id, $1, w.id, $3, $4, $5, $6, $7, COALESCE($8, now()), $9 FROM warehouses w WHERE w.id = $2
+        "INSERT INTO stock_movements (tenant_id, company_id, product_id, warehouse_id, quantity, movement_type, source_type, source_id, created_by, created_at, unit_cost, value)
+         SELECT w.tenant_id, w.company_id, $1, w.id, $3, $4, $5, $6, $7, COALESCE($8, now()), $9, $10 FROM warehouses w WHERE w.id = $2
          RETURNING id",
     )
     .bind(p.product_id)
     .bind(p.warehouse_id)
-    .bind(p.quantity)
+    .bind(q)
     .bind(p.movement_type)
     .bind(p.source_type)
     .bind(p.source_id)
     .bind(p.created_by)
     .bind(at)
     .bind(unit_cost)
+    .bind(v)
     .fetch_optional(&mut *c)
     .await?
     .ok_or_else(|| ApiError::Validation("warehouse does not exist".into()))?;
-    // Incoming stock may create the balance row. Outgoing stock must find one: an upsert cannot be used,
-    // because its proposed (negative) row is checked against `quantity >= 0` before any conflict.
-    let balance = if p.quantity.is_sign_negative() {
+    // Incoming stock may create the balance row. Outgoing stock updates the one found above.
+    let balance = if q.is_sign_negative() {
         sqlx::query(
-            "UPDATE stock_balances SET quantity = quantity + $3, updated_at = now()
+            "UPDATE stock_balances SET quantity = quantity + $3, value = value + $4, updated_at = now()
              WHERE product_id = $1 AND warehouse_id = $2",
         )
         .bind(p.product_id)
         .bind(p.warehouse_id)
-        .bind(p.quantity)
+        .bind(q)
+        .bind(v)
         .execute(&mut *c)
         .await
-        .and_then(|r| {
-            if r.rows_affected() == 0 {
-                Err(sqlx::Error::RowNotFound)
-            } else {
-                Ok(())
-            }
-        })
+        .map(|_| ())
     } else {
         sqlx::query(
-            "INSERT INTO stock_balances (tenant_id, company_id, product_id, warehouse_id, quantity)
-             SELECT w.tenant_id, w.company_id, $1, w.id, $3 FROM warehouses w WHERE w.id = $2
+            "INSERT INTO stock_balances (tenant_id, company_id, product_id, warehouse_id, quantity, value)
+             SELECT w.tenant_id, w.company_id, $1, w.id, $3, $4 FROM warehouses w WHERE w.id = $2
              ON CONFLICT (tenant_id, product_id, warehouse_id)
-             DO UPDATE SET quantity = stock_balances.quantity + EXCLUDED.quantity, updated_at = now()",
+             DO UPDATE SET quantity = stock_balances.quantity + EXCLUDED.quantity, value = stock_balances.value + EXCLUDED.value, updated_at = now()",
         )
         .bind(p.product_id)
         .bind(p.warehouse_id)
-        .bind(p.quantity)
+        .bind(q)
+        .bind(v)
         .execute(&mut *c)
         .await
         .map(|_| ())
@@ -125,11 +221,7 @@ pub async fn post_with(
             .await?;
             Ok(id)
         }
-        // No balance row to take from, or the CHECK refused a negative result.
-        Err(sqlx::Error::RowNotFound) => Err(ApiError::Conflict("not enough stock".into())),
-        Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("23514") => {
-            Err(ApiError::Conflict("not enough stock".into()))
-        }
+        Err(sqlx::Error::Database(e)) if e.code().as_deref() == Some("23514") => Err(not_enough()),
         Err(e) => Err(e.into()),
     }
 }

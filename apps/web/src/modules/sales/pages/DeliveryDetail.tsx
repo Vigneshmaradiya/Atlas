@@ -10,6 +10,7 @@ import { Field, FormDialog } from '@/components/form'
 import { ErrorState, MessageStrip, Section, StatusBadge } from '@/components/page'
 import { RecordHeader } from '@/components/record'
 import { RelatedDocuments } from '@/components/related-documents'
+import { useStockJournalDocs } from '@/components/stock-journals'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
@@ -35,11 +36,12 @@ export default function DeliveryDetail() {
     queryKey: ['order-billing', orderId], enabled: !!orderId && can('customer_invoice.read'),
     queryFn: () => ok(api.GET('/sales-orders/{id}/billing', { params: { path: { id: orderId ?? '' } } })),
   })
+  const journals = useStockJournalDocs('delivery', [id])
   const reverse = useMutation({
     mutationFn: () => ok(api.POST('/deliveries/{id}/reverse', { params: { path: { id } }, body: { reason } })),
     onSuccess: async () => {
       setReversing(false); setReason('')
-      for (const key of ['delivery', 'deliveries', 'sales-orders', 'sales-order', 'stock']) await qc.invalidateQueries({ queryKey: [key] })
+      for (const key of ['delivery', 'deliveries', 'sales-orders', 'sales-order', 'stock', 'stock-journals']) await qc.invalidateQueries({ queryKey: [key] })
     },
   })
   if (d.isPending) return <div className="space-y-4" role="status" aria-label="Loading delivery"><Skeleton className="h-10 w-72" /><Skeleton className="h-64 w-full" /></div>
@@ -67,7 +69,7 @@ export default function DeliveryDetail() {
       </Section>
       <RelatedDocuments
         before={[{ kind: 'Sales order', label: r.order_number, to: `/sales-orders/${r.sales_order_id}` }]}
-        after={(billing.data?.invoices ?? []).filter((i) => i.delivery_ids.includes(id)).map((i) => ({ kind: 'Invoice', label: i.number, to: `/customer-invoices/${i.id}`, status: i.status }))} />
+        after={[...(billing.data?.invoices ?? []).filter((i) => i.delivery_ids.includes(id)).map((i) => ({ kind: 'Invoice', label: i.number, to: `/customer-invoices/${i.id}`, status: i.status })), ...journals]} />
       <FormDialog title={`Reverse ${r.number}`} description="The stock goes back by a reversing movement and the order's quantities re-open. This can be done once."
         open={reversing} onOpenChange={setReversing} onSubmit={() => reverse.mutate()} pending={reverse.isPending} error={reverse.error} submitLabel="Reverse delivery">
         <Field label="Reason" htmlFor="reverse-reason" hint="1 to 500 characters.">

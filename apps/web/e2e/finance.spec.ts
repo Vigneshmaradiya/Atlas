@@ -86,6 +86,7 @@ test('a supplier invoice is entered by one person, matched, posted by another, t
   // Setup: a period covering today, unless an open one exists.
   await alice.goto('/fiscal-periods')
   await expect(alice.getByRole('heading', { name: 'Fiscal periods' })).toBeVisible()
+  await alice.waitForLoadState('networkidle') // the list must have loaded before we decide a period is missing
   if ((await alice.getByRole('row').filter({ hasText: 'Open' }).count()) === 0) {
     await alice.getByRole('button', { name: 'New period' }).click()
     const d = alice.getByRole('dialog')
@@ -159,4 +160,82 @@ test('a supplier invoice is entered by one person, matched, posted by another, t
 
   await alice.context().close()
   await carol.context().close()
+})
+
+// Needs a delivered sales order (sales.spec.ts, with stock from the procurement specs); skips itself when there is none.
+// It lives here so it never races the other tests that save the finance settings.
+test('a delivered order is invoiced in part, posted by another person, and collected in part', async ({ browser }) => {
+  const alice = await loginAs(browser, 'alice', 'alice-dev')
+  const carol = await loginAs(browser, 'carol', 'carol-dev')
+
+  // Chart and open period (finance.spec.ts does the same; whichever runs first creates them).
+  await alice.goto('/accounts')
+  const starter = alice.getByRole('button', { name: 'Add starter chart' })
+  await expect(starter.or(alice.getByRole('cell', { name: '1100', exact: true }))).toBeVisible()
+  if (await starter.isVisible()) await starter.click()
+  await expect(alice.getByRole('cell', { name: '1100', exact: true })).toBeVisible()
+  const today = new Date().toISOString().slice(0, 10)
+  await alice.goto('/fiscal-periods')
+  await expect(alice.getByRole('heading', { name: 'Fiscal periods' }).or(alice.getByRole('heading', { name: 'Periods' }))).toBeVisible()
+  if ((await alice.getByRole('row').filter({ hasText: 'Open' }).count()) === 0) {
+    await alice.getByRole('button', { name: 'New period' }).click()
+    const d = alice.getByRole('dialog')
+    await d.getByLabel('Name').fill(`e2e-ar-${Date.now()}`)
+    await d.getByLabel('From').fill(`${today.slice(0, 4)}-01-01`)
+    await d.getByLabel('To').fill(`${today.slice(0, 4)}-12-31`)
+    await d.getByRole('button', { name: 'Add period' }).click()
+    // A parallel spec may have created the period first; then the dialog stays open with an overlap error.
+    await d.waitFor({ state: 'hidden', timeout: 4000 }).catch(() => alice.keyboard.press('Escape'))
+  }
+
+  // Account mapping for receivables (the first account of each kind in the starter chart).
+  await alice.goto('/finance-settings')
+  for (const [label, code] of [['Receivable account', '1200'], ['Revenue account', '4100'], ['Bank account', '1100']] as const) {
+    await alice.getByRole('combobox', { name: label }).click()
+    await alice.getByRole('option', { name: new RegExp(`^${code}`) }).click()
+  }
+  await alice.getByRole('button', { name: 'Save settings' }).click()
+  await expect(alice.getByText('Finance settings saved')).toBeVisible()
+
+  // An order with something delivered.
+  await alice.goto('/sales-orders')
+  const row = alice.getByRole('row').filter({ hasText: /delivered/i }).first()
+  test.skip((await row.count()) === 0, 'no delivered sales order: needs stock from the procurement specs')
+  await row.getByRole('link').first().click()
+  await expect(alice.getByRole('heading', { name: /SO-\d+/ })).toBeVisible()
+  await expect(alice.getByText('Related documents')).toBeVisible()
+
+  // Create invoice from the order: the form is prefilled; invoice only part of the first line.
+  await alice.getByRole('link', { name: 'Create invoice' }).click()
+  await expect(alice.getByRole('heading', { name: 'New customer invoice' })).toBeVisible()
+  const qty = alice.getByRole('textbox', { name: /^Quantity / }).first()
+  await expect(qty).not.toHaveValue('')
+  await qty.fill('1')
+  await alice.getByRole('button', { name: 'Save draft' }).click()
+  await expect(alice.getByRole('heading', { name: /CI-\d+/ })).toBeVisible()
+  await expect(alice.getByText('Related documents')).toBeVisible()
+
+  // Segregation: the person who entered it is refused, a second person posts.
+  await alice.getByRole('button', { name: 'Post' }).click()
+  await expect(alice.getByText(/cannot post it/i)).toBeVisible()
+  await carol.goto(alice.url())
+  await carol.getByRole('button', { name: 'Post' }).click()
+  await expect(carol.getByText('Unpaid').first()).toBeVisible()
+
+  // Receipts: collecting more than is open is refused; a smaller amount is a draft that alice posts.
+  await alice.goto('/customer-receipts')
+  await alice.getByRole('textbox', { name: /^Amount for CI-/ }).first().fill('999999999')
+  await alice.getByRole('button', { name: 'Save draft receipt' }).click()
+  await expect(alice.getByRole('alert')).toContainText(/exceeds/i)
+  await alice.getByRole('textbox', { name: /^Amount for CI-/ }).first().fill('0.01')
+  await alice.getByRole('button', { name: 'Save draft receipt' }).click()
+  await carol.goto('/customer-receipts')
+  await carol.getByRole('button', { name: /^Post receipt RC-/ }).first().click()
+  await expect(carol.getByRole('row').filter({ hasText: 'Posted' }).first()).toBeVisible()
+
+  // Reports.
+  await carol.goto('/receivables-aging')
+  await expect(carol.getByRole('heading', { name: 'Receivables aging' })).toBeVisible()
+  await carol.goto('/customer-statement')
+  await expect(carol.getByRole('heading', { name: 'Customer statement' })).toBeVisible()
 })

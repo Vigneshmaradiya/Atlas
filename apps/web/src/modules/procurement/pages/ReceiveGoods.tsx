@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { RelatedDocuments } from '@/components/related-documents'
+import { useStockJournalDocs } from '@/components/stock-journals'
 import { formatDateTime } from '@/lib/format'
 
 type Order = components['schemas']['PurchaseOrder']
@@ -37,6 +39,7 @@ export default function ReceiveGoods({ order }: { order: Order }) {
     },
   })
 
+  const journals = useStockJournalDocs('goods_receipt', (receipts.data ?? []).map((r) => r.id))
   const receive = useMutation({
     mutationFn: async () => {
       const lines = order.lines
@@ -52,7 +55,7 @@ export default function ReceiveGoods({ order }: { order: Order }) {
       setNotes('')
       setKey(crypto.randomUUID())
       await Promise.all(
-        [['purchase-order', id], ['purchase-orders'], ['receipts', id], ['stock']].map((k) => qc.invalidateQueries({ queryKey: k })),
+        [['purchase-order', id], ['purchase-orders'], ['receipts', id], ['stock'], ['stock-journals']].map((k) => qc.invalidateQueries({ queryKey: k })),
       )
     },
   })
@@ -68,7 +71,7 @@ export default function ReceiveGoods({ order }: { order: Order }) {
       setReason('')
       setReverseKey(crypto.randomUUID())
       await Promise.all(
-        [['purchase-order', id], ['purchase-orders'], ['receipts', id], ['stock']].map((k) => qc.invalidateQueries({ queryKey: k })),
+        [['purchase-order', id], ['purchase-orders'], ['receipts', id], ['stock'], ['stock-journals']].map((k) => qc.invalidateQueries({ queryKey: k })),
       )
     },
   })
@@ -120,6 +123,8 @@ export default function ReceiveGoods({ order }: { order: Order }) {
         <DataGrid caption="Receipts" columns={receiptColumns} rows={receipts.data} getRowId={(r) => r.id} loading={receipts.isFetching} error={receipts.error} onRetry={() => receipts.refetch()}
           columnPicker={false} empty={<EmptyState title="Nothing received yet" hint={canReceive ? 'Record the first delivery above.' : undefined} />} />
       </Section>
+
+      <RelatedDocuments after={journals} />
 
       <Dialog open={!!reversing} onOpenChange={(o) => !o && setReversing(null)}>
         <DialogContent>

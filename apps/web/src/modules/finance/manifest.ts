@@ -17,7 +17,7 @@ export const finance: ModuleManifest = {
       { to: '/customer-receipts', label: 'Receipts', icon: HandCoins, permission: 'customer_invoice.read', keywords: 'accounts receivable customer payment collect bank' },
       { to: '/receivables-aging', label: 'Receivables aging', icon: Receipt, permission: 'customer_invoice.read', keywords: 'open items overdue due buckets customers owe' },
       { to: '/customer-statement', label: 'Customer statement', icon: Users, permission: 'customer_invoice.read', keywords: 'account statement balance owed customer' },
-      { to: '/finance-settings', label: 'Finance settings', icon: Settings, permission: 'finance.read', keywords: 'account mapping payable grni bank tolerance' },
+      { to: '/finance-settings', label: 'Finance settings', icon: Settings, permission: 'finance.read', keywords: 'account mapping payable grni bank tolerance posting rules stock inventory cogs' },
       { to: '/trial-balance', label: 'Trial balance', icon: Scale, permission: 'finance.read', keywords: 'balances totals report' },
     ],
   },

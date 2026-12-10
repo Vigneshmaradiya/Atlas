@@ -259,6 +259,19 @@ pub async fn receive(
         body,
     )
     .await?;
+    if let Received::Created(r) = &out {
+        // Stock first, then its journal entry, in the same transaction (ADR 0041; nothing posts without a rule).
+        atlas_finance::stock_posting::post_event(
+            &mut tx,
+            &Actor {
+                user_id: user.user_id,
+                request_id: &rid.0,
+            },
+            atlas_finance::stock_posting::Event::GoodsReceipt,
+            r.header.id,
+        )
+        .await?;
+    }
     tx.commit().await?;
     Ok(match out {
         Received::Created(r) => (StatusCode::CREATED, Json(r)),
@@ -316,6 +329,18 @@ pub async fn reverse_receipt(
         &body.reason,
     )
     .await?;
+    if let Received::Created(_) = &out {
+        atlas_finance::stock_posting::post_event(
+            &mut tx,
+            &Actor {
+                user_id: user.user_id,
+                request_id: &rid.0,
+            },
+            atlas_finance::stock_posting::Event::GoodsReceiptReversal,
+            id,
+        )
+        .await?;
+    }
     tx.commit().await?;
     Ok(match out {
         Received::Created(r) => (StatusCode::CREATED, Json(r)),

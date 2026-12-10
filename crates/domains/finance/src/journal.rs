@@ -133,6 +133,19 @@ pub(crate) async fn insert_entry(
     reverses: Option<Uuid>,
     created_by: Uuid,
 ) -> Result<Uuid, ApiError> {
+    insert_entry_with(c, actor, input, reverses, created_by, false).await
+}
+
+/// [`insert_entry`] with the `system_generated` flag, which only the stock posting engine sets (ADR 0041): such an
+/// entry is posted by the person who created it, in the same transaction, and is never a draft anyone else could see.
+pub(crate) async fn insert_entry_with(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    input: &EntryInput,
+    reverses: Option<Uuid>,
+    created_by: Uuid,
+    system_generated: bool,
+) -> Result<Uuid, ApiError> {
     let currency = input.currency.trim();
     if currency.len() != 3 || !currency.bytes().all(|b| b.is_ascii_uppercase()) {
         return Err(bad("currency must be three capital letters"));
@@ -239,8 +252,8 @@ pub(crate) async fn insert_entry(
     }
     let number = next_number(c, input.company_id, "journal_entry", "JE").await?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO journal_entries (tenant_id, company_id, number, entry_date, currency, memo, reverses_id, created_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7) RETURNING id",
+        "INSERT INTO journal_entries (tenant_id, company_id, number, entry_date, currency, memo, reverses_id, created_by, system_generated)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
     )
     .bind(input.company_id)
     .bind(&number)
@@ -249,6 +262,7 @@ pub(crate) async fn insert_entry(
     .bind(memo)
     .bind(reverses)
     .bind(created_by)
+    .bind(system_generated)
     .fetch_one(&mut *c)
     .await?;
     for (i, l) in input.lines.iter().enumerate() {
@@ -352,18 +366,18 @@ pub async fn list(c: &mut PgConnection, p: &ListParams) -> Result<EntryPage, Api
 /// Posts a draft into the open fiscal period that covers its date. 409 when the poster created it, when no period
 /// covers the date, or when that period is closed.
 pub async fn post(c: &mut PgConnection, actor: &Actor<'_>, id: Uuid) -> Result<Entry, ApiError> {
-    let e: Option<(String, Uuid, Uuid, NaiveDate, String)> = sqlx::query_as(
-        "SELECT status, created_by, company_id, entry_date, number FROM journal_entries WHERE id = $1 FOR UPDATE",
+    let e: Option<(String, Uuid, Uuid, NaiveDate, String, bool)> = sqlx::query_as(
+        "SELECT status, created_by, company_id, entry_date, number, system_generated FROM journal_entries WHERE id = $1 FOR UPDATE",
     )
     .bind(id)
     .fetch_optional(&mut *c)
     .await?;
-    let (status, created_by, company, date, number) =
+    let (status, created_by, company, date, number, system) =
         e.ok_or(ApiError::NotFound("journal entry"))?;
     if status != "draft" {
         return Err(ApiError::Conflict("the entry is already posted".into()));
     }
-    if created_by == actor.user_id {
+    if created_by == actor.user_id && !system {
         return Err(ApiError::Conflict(
             "the person who created an entry cannot post it".into(),
         ));
@@ -429,6 +443,16 @@ pub(crate) async fn reverse_as(
 ) -> Result<Entry, ApiError> {
     let original = get(c, id).await?;
     let h = &original.header;
+    let system: bool =
+        sqlx::query_scalar("SELECT system_generated FROM journal_entries WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *c)
+            .await?;
+    if system {
+        return Err(ApiError::Conflict(
+            "this entry was generated from a stock document; reverse that document instead".into(),
+        ));
+    }
     if h.status != "posted" {
         return Err(ApiError::Conflict(
             "only a posted entry can be reversed".into(),

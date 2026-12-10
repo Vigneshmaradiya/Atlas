@@ -14,5 +14,11 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
+  // Posting rules are company-wide and change what every stock movement needs (an open period), so the spec that
+  // switches them on runs after everything else.
+  projects: [
+    { name: 'main', testIgnore: /stock-valuation\.spec/ },
+    { name: 'posting', testMatch: /stock-valuation\.spec/, dependencies: ['main'] },
+  ],
   outputDir: 'test-results',
 })

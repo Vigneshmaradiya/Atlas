@@ -23,6 +23,7 @@ mod requisitions;
 mod reservations;
 mod sales;
 mod saved_views;
+mod stock_posting;
 mod stock_reports;
 mod system;
 mod transfers;
@@ -113,6 +114,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         receivables::order_billing, receivables::list_invoices, receivables::get_invoice, receivables::create_invoice,
         receivables::post_invoice, receivables::void_invoice, receivables::list_receipts, receivables::get_receipt,
         receivables::create_receipt, receivables::post_receipt, receivables::aging, receivables::statement,
+        stock_posting::list_rules, stock_posting::rule_defaults, stock_posting::put_rules, stock_posting::valuation, stock_posting::document_journals,
         sales::list_quotations, sales::get_quotation, sales::create_quotation, sales::update_quotation, sales::send, sales::accept,
         sales::reject, sales::expire, sales::quotation_to_order,
         sales::list_orders, sales::get_order, sales::create_order, sales::update_order, sales::confirm_order, sales::cancel_order,
@@ -175,6 +177,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_manufacturing::Bom, atlas_manufacturing::ProductionOrderInput, atlas_manufacturing::ProductionOrder, atlas_manufacturing::ProductionOrderDetail,
         atlas_manufacturing::ProductionOrderPage, atlas_manufacturing::ProductionOrderComponent, atlas_manufacturing::Completion,
         atlas_manufacturing::CompleteInput, atlas_manufacturing::ShortageRow, manufacturing::ReverseBody,
+        atlas_finance::stock_posting::PostingRule, atlas_finance::stock_posting::RuleInput, atlas_finance::stock_posting::RulesInput,
+        atlas_finance::stock_posting::DefaultRule, atlas_finance::stock_posting::RuleDefaults, atlas_finance::stock_posting::DocumentJournal,
+        atlas_finance::stock_posting::ValuationRow, atlas_finance::stock_posting::Reconciliation, atlas_finance::stock_posting::ValuationReport,
         payables::PostInvoiceInput, atlas_finance::ap::AccountSettings, atlas_finance::ap::AccountSettingsInput, atlas_finance::ap::ApSettings,
         atlas_finance::ap::Invoice, atlas_finance::ap::InvoiceHeader, atlas_finance::ap::InvoiceLine, atlas_finance::ap::InvoicePage,
         atlas_finance::ap::InvoiceInput, atlas_finance::ap::InvoiceLineInput, atlas_finance::ap::CancelInput,
@@ -450,6 +455,16 @@ fn app(state: AppState) -> Router {
             .route(
                 "/customer-receipts/{id}/post",
                 post(receivables::post_receipt),
+            )
+            .route(
+                "/posting-rules",
+                get(stock_posting::list_rules).put(stock_posting::put_rules),
+            )
+            .route("/posting-rules/defaults", get(stock_posting::rule_defaults))
+            .route("/stock-valuation", get(stock_posting::valuation))
+            .route(
+                "/stock-documents/{source_type}/{id}/journals",
+                get(stock_posting::document_journals),
             )
             .route("/ar/aging", get(receivables::aging))
             .route("/customers/{id}/statement", get(receivables::statement))

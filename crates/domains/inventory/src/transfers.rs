@@ -1,5 +1,5 @@
 //! Stock transfers (ADR 0022): a posted, immutable document that moves stock between two warehouses of one company.
-use crate::{next_number, post, Posting};
+use crate::{next_number, post_valued, Cost, Posting};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use chrono::{DateTime, Utc};
@@ -191,13 +191,41 @@ pub async fn create(
         .bind(l.quantity)
         .execute(&mut *c)
         .await?;
-        postings.push((l.product_id, input.from_warehouse_id, -l.quantity));
-        postings.push((l.product_id, input.to_warehouse_id, l.quantity));
+        postings.push((l.product_id, input.from_warehouse_id, -l.quantity, i));
+        postings.push((l.product_id, input.to_warehouse_id, l.quantity, i));
     }
     // A fixed order, so two opposite transfers take their balance-row locks in the same order and never deadlock.
-    postings.sort_by_key(|p| (p.0, p.1));
-    for (product_id, warehouse_id, quantity) in postings {
-        post(
+    postings.sort_by_key(|p| (p.0, p.1, p.3));
+    // Lock the balances in that order, then value each line once at the source average. Both legs of a line carry exactly
+    // that value, so the company's stock value does not move (ADR 0041). Running totals keep repeated products exact.
+    let mut source: std::collections::HashMap<Uuid, (Decimal, Decimal)> = Default::default();
+    for (product_id, warehouse_id, ..) in &postings {
+        let row: Option<(Decimal, Decimal)> = sqlx::query_as(
+            "SELECT quantity, value FROM stock_balances WHERE product_id = $1 AND warehouse_id = $2 FOR UPDATE",
+        )
+        .bind(product_id)
+        .bind(warehouse_id)
+        .fetch_optional(&mut *c)
+        .await?;
+        if *warehouse_id == input.from_warehouse_id {
+            source.insert(*product_id, row.unwrap_or_default());
+        }
+    }
+    let mut line_value = vec![Decimal::ZERO; input.lines.len()];
+    for (i, l) in input.lines.iter().enumerate() {
+        let (rq, rv) = source.entry(l.product_id).or_default();
+        let v = if l.quantity >= *rq {
+            *rv
+        } else {
+            (l.quantity * *rv / *rq)
+                .round_dp_with_strategy(2, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
+        };
+        line_value[i] = v;
+        *rq -= l.quantity;
+        *rv -= v;
+    }
+    for (product_id, warehouse_id, quantity, line) in postings {
+        post_valued(
             c,
             &Posting {
                 product_id,
@@ -208,6 +236,8 @@ pub async fn create(
                 source_id: id,
                 created_by: actor.user_id,
             },
+            None,
+            Cost::Total(line_value[line]),
         )
         .await
         .map_err(|e| match e {

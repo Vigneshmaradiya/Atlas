@@ -125,6 +125,16 @@ pub async fn post_count(
         id,
     )
     .await?;
+    atlas_finance::stock_posting::post_event(
+        &mut tx,
+        &Actor {
+            user_id: user.user_id,
+            request_id: &rid.0,
+        },
+        atlas_finance::stock_posting::Event::CountAdjustment,
+        id,
+    )
+    .await?;
     tx.commit().await?;
     Ok(Json(c))
 }

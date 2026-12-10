@@ -5498,6 +5498,216 @@
         ]
       }
     },
+    "/posting-rules": {
+      "get": {
+        "tags": [
+          "stock_posting"
+        ],
+        "summary": "The company's posting rules (stock event to debit and credit account). An empty list means stock posts no journal.\nNeeds `posting_rule.read`.",
+        "operationId": "list_posting_rules",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PostingRule"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "stock_posting"
+        ],
+        "summary": "Replaces the company's posting rules; kinds left out are switched off. 409 when the goods receipt rule does not credit the\nGRNI account of the finance settings; 422 for accounts of another company, inactive, header or cost-centre-bound ones.\nNeeds `posting_rule.write`.",
+        "operationId": "put_posting_rules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PostingRule"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/posting-rules/defaults": {
+      "get": {
+        "tags": [
+          "stock_posting"
+        ],
+        "summary": "Suggested rules from the starter chart accounts (1300, 5100) and the GRNI account of the finance settings. Saves nothing.\nNeeds `posting_rule.read`.",
+        "operationId": "get_posting_rule_defaults",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/production-orders": {
       "get": {
         "tags": [
@@ -10691,6 +10901,82 @@
         ]
       }
     },
+    "/stock-documents/{source_type}/{id}/journals": {
+      "get": {
+        "tags": [
+          "stock_posting"
+        ],
+        "summary": "Journal entries a stock document produced: `source_type` is goods_receipt, delivery, production_completion or stock_count.\nEmpty when posting was off. Needs `finance.read`.",
+        "operationId": "list_stock_document_journals",
+        "parameters": [
+          {
+            "name": "source_type",
+            "in": "path",
+            "description": "goods_receipt, delivery, production_completion or stock_count",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentJournal"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/stock-reservations": {
       "get": {
         "tags": [
@@ -11262,6 +11548,78 @@
             }
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/stock-valuation": {
+      "get": {
+        "tags": [
+          "stock_posting"
+        ],
+        "summary": "Stock value per company, warehouse and product (moving average), the total, and per company the ledger balance of the\ninventory account against stock value. Needs `valuation.read`.",
+        "operationId": "get_stock_valuation",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "warehouse_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
@@ -16540,6 +16898,32 @@
           }
         }
       },
+      "DefaultRule": {
+        "type": "object",
+        "required": [
+          "event_kind"
+        ],
+        "properties": {
+          "credit_account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "debit_account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Empty when the starter-chart account is missing; the user picks one."
+          },
+          "event_kind": {
+            "type": "string"
+          }
+        }
+      },
       "Delivery": {
         "type": "object",
         "required": [
@@ -16784,6 +17168,40 @@
           "reason": {
             "type": "string",
             "description": "1-500 characters."
+          }
+        }
+      },
+      "DocumentJournal": {
+        "type": "object",
+        "required": [
+          "journal_entry_id",
+          "number",
+          "entry_date",
+          "direction",
+          "event_kind",
+          "total"
+        ],
+        "properties": {
+          "direction": {
+            "type": "string",
+            "description": "posting or reversal."
+          },
+          "entry_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "event_kind": {
+            "type": "string"
+          },
+          "journal_entry_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
           }
         }
       },
@@ -19872,6 +20290,46 @@
           }
         }
       },
+      "PostingRule": {
+        "type": "object",
+        "required": [
+          "company_id",
+          "event_kind",
+          "debit_account_id",
+          "debit_account_code",
+          "credit_account_id",
+          "credit_account_code",
+          "currency"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "credit_account_code": {
+            "type": "string"
+          },
+          "credit_account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The ledger currency of generated entries. Stock costs are taken to be in it; nothing is converted."
+          },
+          "debit_account_code": {
+            "type": "string"
+          },
+          "debit_account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_kind": {
+            "type": "string",
+            "description": "goods_receipt, goods_issue_sale, goods_issue_production (reserved), production_receipt or stock_adjustment."
+          }
+        }
+      },
       "PriceInput": {
         "type": "object",
         "required": [
@@ -20752,6 +21210,50 @@
           }
         }
       },
+      "Reconciliation": {
+        "type": "object",
+        "description": "Stock value of a company against the ledger balance of the inventory account named by its goods-receipt rule.",
+        "required": [
+          "company_id",
+          "company_name",
+          "account_id",
+          "account_code",
+          "account_name",
+          "ledger_balance",
+          "stock_value",
+          "difference"
+        ],
+        "properties": {
+          "account_code": {
+            "type": "string"
+          },
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "account_name": {
+            "type": "string"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "string",
+            "description": "Ledger less stock. Not zero when stock predates posting, opening stock was imported, or the account is shared."
+          },
+          "ledger_balance": {
+            "type": "string",
+            "description": "Debits less credits of posted entries on the account."
+          },
+          "stock_value": {
+            "type": "string"
+          }
+        }
+      },
       "Rejection": {
         "type": "object",
         "required": [
@@ -21573,6 +22075,75 @@
             "type": "integer",
             "description": "1-based data row (the header is not counted).",
             "minimum": 0
+          }
+        }
+      },
+      "RuleDefaults": {
+        "type": "object",
+        "required": [
+          "company_id",
+          "currency",
+          "rules"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DefaultRule"
+            }
+          }
+        }
+      },
+      "RuleInput": {
+        "type": "object",
+        "required": [
+          "event_kind",
+          "debit_account_id",
+          "credit_account_id"
+        ],
+        "properties": {
+          "credit_account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "debit_account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_kind": {
+            "type": "string"
+          }
+        }
+      },
+      "RulesInput": {
+        "type": "object",
+        "description": "The complete set of rules of one company. Kinds left out are removed, which turns posting off for them.",
+        "required": [
+          "company_id",
+          "currency",
+          "rules"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "description": "Three capital letters, e.g. `EUR`."
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleInput"
+            }
           }
         }
       },
@@ -22982,6 +23553,86 @@
               "type": "string"
             },
             "description": "Role names, sorted."
+          }
+        }
+      },
+      "ValuationReport": {
+        "type": "object",
+        "required": [
+          "rows",
+          "total_value",
+          "reconciliation"
+        ],
+        "properties": {
+          "reconciliation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reconciliation"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValuationRow"
+            }
+          },
+          "total_value": {
+            "type": "string"
+          }
+        }
+      },
+      "ValuationRow": {
+        "type": "object",
+        "required": [
+          "company_id",
+          "company_name",
+          "warehouse_id",
+          "warehouse_code",
+          "product_id",
+          "sku",
+          "product_name",
+          "unit_code",
+          "quantity",
+          "value",
+          "average_cost"
+        ],
+        "properties": {
+          "average_cost": {
+            "type": "string",
+            "description": "Value divided by quantity; 0 when there is no stock."
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit_code": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "warehouse_code": {
+            "type": "string"
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },

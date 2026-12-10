@@ -386,6 +386,13 @@ pub async fn create_delivery(
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let d = atlas_sales::deliveries::create(&mut tx, &actor(&user, &rid), id, body).await?;
+    atlas_finance::stock_posting::post_event(
+        &mut tx,
+        &actor(&user, &rid),
+        atlas_finance::stock_posting::Event::Delivery,
+        d.header.id,
+    )
+    .await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(d)))
 }
@@ -413,6 +420,13 @@ pub async fn reverse_delivery(
     let mut tx = s.tenant_tx(&user).await?;
     let d =
         atlas_sales::deliveries::reverse(&mut tx, &actor(&user, &rid), id, &body.reason).await?;
+    atlas_finance::stock_posting::post_event(
+        &mut tx,
+        &actor(&user, &rid),
+        atlas_finance::stock_posting::Event::DeliveryReversal,
+        id,
+    )
+    .await?;
     tx.commit().await?;
     Ok(Json(d))
 }
