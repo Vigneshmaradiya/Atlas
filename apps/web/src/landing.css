@@ -79,6 +79,35 @@
 .landing .chip.is-live { background: var(--lp-color-accent-soft); border-color: transparent; color: var(--lp-color-ink); }
 .landing .chip.is-next { background: var(--lp-color-cool-soft); border-color: transparent; color: var(--lp-color-ink); }
 
+/* hero actions, section intro */
+.landing .actions { display: flex; flex-wrap: wrap; gap: 16px; }
+.landing a.btn { text-decoration: none; }
+.landing a.btn:hover { color: var(--lp-color-accent-ink); }
+.landing .btn-ghost { background: transparent; border-color: var(--lp-color-rule-2); color: var(--lp-color-ink); }
+.landing a.btn-ghost:hover { background: var(--lp-color-paper-2); border-color: var(--lp-color-accent); color: var(--lp-color-ink); }
+.landing .note { font-size: 0.9375rem; }
+.landing .intro { margin-top: 20px; }
+
+/* module grid */
+.landing .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--lp-color-rule); border: 1px solid var(--lp-color-rule); border-radius: var(--lp-radius-card); overflow: hidden; margin-top: 48px; }
+.landing .grid > li { background: var(--lp-color-paper-2); padding: 28px; display: grid; gap: 12px; align-content: start; }
+.landing .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.landing .card-head h3 { color: var(--lp-color-ink); }
+.landing .chip.is-found { background: transparent; color: var(--lp-color-ink-2); }
+.landing .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--lp-gap); margin-top: 48px; }
+.landing .gallery figure { margin: 0; border: 1px solid var(--lp-color-rule); border-radius: var(--lp-radius-card); overflow: hidden; background: var(--lp-color-paper-3); }
+.landing .gallery img { width: 100%; height: auto; display: block; }
+.landing .gallery figcaption { padding: 12px 16px; font-size: 0.875rem; color: var(--lp-color-muted); border-top: 1px solid var(--lp-color-rule); }
+
+/* document chains */
+.landing .chains { display: grid; gap: 40px; }
+.landing .chain { display: grid; gap: 12px; }
+.landing .chain h3 { color: var(--lp-color-ink); }
+.landing .chain ol { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.landing .chain ol li { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--lp-color-rule-2); border-radius: var(--lp-radius-pill); background: var(--lp-color-paper-2); color: var(--lp-color-ink); }
+.landing .chain ol li:not(:last-child)::after { content: "\2192"; position: absolute; right: -22px; color: var(--lp-color-accent); }
+.landing .chain ol li.is-planned { border-style: dashed; background: transparent; color: var(--lp-color-ink-2); }
+
 /* footer */
 .landing footer { color: var(--lp-color-ink); margin-top: var(--lp-section-gap); border-top: 1px solid var(--lp-color-rule); padding-block: 40px 56px; background: var(--lp-color-paper-3); }
 .landing footer .container { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
@@ -87,13 +116,19 @@
 @media (max-width: 60rem) {
   .landing { --lp-gutter: 24px; --lp-section-gap: 96px; }
   .landing .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .landing .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .landing .gallery { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 40rem) {
   .landing { --lp-gutter: 16px; --lp-section-gap: 72px; }
   .landing .nav ul { display: none; }
   .landing .panels { grid-template-columns: minmax(0, 1fr); }
   .landing .panels > li, .landing .panels > li:first-child { padding: 28px 20px; }
-  .landing .btn { width: 100%; justify-content: center; }
+  .landing .grid { grid-template-columns: minmax(0, 1fr); }
+  .landing .actions, .landing .btn { width: 100%; }
+  .landing .btn { justify-content: center; }
+  .landing .chain ol { flex-direction: column; align-items: stretch; gap: 24px; }
+  .landing .chain ol li:not(:last-child)::after { content: "\2193"; right: auto; left: 50%; bottom: -22px; }
   .landing .state-list li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .landing *, .landing *::before, .landing *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
