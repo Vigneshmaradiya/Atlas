@@ -21,9 +21,36 @@ pub struct Entry<'a> {
 /// back with the change it describes. The tenant is read from the transaction's own
 /// `app.tenant_id`, so an entry can't be attributed to a different tenant than the change.
 pub async fn record(conn: &mut PgConnection, e: Entry<'_>) -> Result<(), sqlx::Error> {
+    record_as(conn, ActorKind::Human, e).await
+}
+
+/// What acted. `actor` stays the responsible person even for `Ai`: an AI call is made on a user's behalf.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActorKind {
+    Human,
+    Ai,
+    System,
+}
+
+impl ActorKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Human => "human",
+            Self::Ai => "ai",
+            Self::System => "system",
+        }
+    }
+}
+
+/// Like [`record`], with an explicit actor kind (ADR 0030).
+pub async fn record_as(
+    conn: &mut PgConnection,
+    kind: ActorKind,
+    e: Entry<'_>,
+) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "INSERT INTO audit_logs (tenant_id, actor_user_id, action, entity_type, entity_id, request_id, metadata)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6)",
+        "INSERT INTO audit_logs (tenant_id, actor_user_id, action, entity_type, entity_id, request_id, metadata, actor_kind)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7)",
     )
     .bind(e.actor)
     .bind(e.action)
@@ -31,6 +58,7 @@ pub async fn record(conn: &mut PgConnection, e: Entry<'_>) -> Result<(), sqlx::E
     .bind(e.entity_id)
     .bind(e.request_id)
     .bind(e.metadata)
+    .bind(kind.as_str())
     .execute(conn)
     .await?;
     Ok(())

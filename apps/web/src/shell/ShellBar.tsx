@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { AskAtlas } from '@/shell/AskAtlas'
 import { Brand } from '@/shell/Brand'
 import { useMe } from '@/shell/me'
 import { ThemeToggle } from '@/shell/ThemeToggle'
@@ -52,6 +53,7 @@ export function ShellBar({ collapsed, onToggle, onMenu, onSearch }: { collapsed:
       </button>
       <div className="ml-auto flex items-center gap-1 sm:ml-0">
         <Button variant="ghost" size="icon" className="sm:hidden" onClick={onSearch} aria-label="Search"><Search className="size-4" aria-hidden /></Button>
+        <AskAtlas />
         <InboxLink />
         <ThemeToggle />
         <span className="ml-1"><UserMenu /></span>

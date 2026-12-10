@@ -294,6 +294,269 @@
         ]
       }
     },
+    "/ai/ask": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Answers a question in plain language using only the read tools, with the caller's own permissions. Refused unless AI\nis enabled for the organisation and the monthly request limit is not reached. Needs `ai.use`.",
+        "operationId": "ask_ai",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/ai/settings": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "The organisation's AI settings. The key itself is never stored or returned. Needs `ai.settings`.",
+        "operationId": "get_ai_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Switches AI on or off and sets the provider. Off by default. Needs `ai.settings`.",
+        "operationId": "put_ai_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/ai/status": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Whether the shell should offer the assistant: AI is on for the organisation and the caller holds `ai.use`.",
+        "operationId": "get_ai_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/ai/tools": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "The tool catalogue, generated from the OpenAPI contract: read tools the assistant can run, and write operations\nlisted as `proposal only, not implemented`. Approve, post, pay, reverse and role or policy changes never appear.\nNeeds `ai.use`.",
+        "operationId": "list_ai_tools",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ToolInfo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/ap/aging": {
       "get": {
         "tags": [
@@ -10941,6 +11204,18 @@
           }
         }
       },
+      "AiStatus": {
+        "type": "object",
+        "required": [
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "AI is switched on for the organisation and the caller holds `ai.use`."
+          }
+        }
+      },
       "AllocationInput": {
         "type": "object",
         "required": [
@@ -10984,6 +11259,24 @@
           }
         }
       },
+      "Answer": {
+        "type": "object",
+        "required": [
+          "answer",
+          "tool_calls"
+        ],
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "tool_calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolCallLog"
+            }
+          }
+        }
+      },
       "ApSettings": {
         "type": "object",
         "required": [
@@ -10994,6 +11287,18 @@
             "type": "string",
             "description": "0-100, at most 2 decimal places. Allowed excess of invoiced over received quantity, and allowed difference\nof invoiced from ordered unit price, in percent. Default 0 (exact match).",
             "example": "0"
+          }
+        }
+      },
+      "AskInput": {
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "The question, 1 to 2000 characters."
           }
         }
       },
@@ -15913,6 +16218,103 @@
           }
         }
       },
+      "Settings": {
+        "type": "object",
+        "description": "What the API returns. The key itself is never returned; `api_key_set` says whether the server can read it.",
+        "required": [
+          "enabled",
+          "provider",
+          "api_key_set",
+          "monthly_request_cap",
+          "allow_private_endpoint",
+          "used_this_month"
+        ],
+        "properties": {
+          "allow_private_endpoint": {
+            "type": "boolean",
+            "description": "Allows a private-network or plain-http endpoint, for a local model."
+          },
+          "api_key_env": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Name of the server environment variable holding the key; must start with `ATLAS_AI_KEY_`."
+          },
+          "api_key_set": {
+            "type": "boolean"
+          },
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "monthly_request_cap": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "provider": {
+            "type": "string",
+            "description": "`anthropic` (stored, no client yet), `openai_compatible` or `local` (an OpenAI-compatible server you run)."
+          },
+          "used_this_month": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SettingsInput": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "provider",
+          "monthly_request_cap",
+          "allow_private_endpoint"
+        ],
+        "properties": {
+          "allow_private_endpoint": {
+            "type": "boolean"
+          },
+          "api_key_env": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "monthly_request_cap": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "provider": {
+            "type": "string"
+          }
+        }
+      },
       "Statement": {
         "type": "object",
         "required": [
@@ -16288,6 +16690,69 @@
           "company_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "ToolCallLog": {
+        "type": "object",
+        "required": [
+          "tool",
+          "arguments",
+          "ok"
+        ],
+        "properties": {
+          "arguments": {},
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "False when the tool was refused or failed; the model was told so."
+          },
+          "tool": {
+            "type": "string"
+          }
+        }
+      },
+      "ToolInfo": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind",
+          "status",
+          "operation_id",
+          "description",
+          "input_schema"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "input_schema": {
+            "description": "JSON Schema of the arguments, generated from the OpenAPI operation."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`read` runs under the caller's permissions; `write` is never run directly."
+          },
+          "name": {
+            "type": "string"
+          },
+          "operation_id": {
+            "type": "string"
+          },
+          "permission": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "`available`, or `proposal only, not implemented`."
           }
         }
       },

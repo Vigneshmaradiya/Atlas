@@ -1,6 +1,6 @@
 # 0030: AI integration: a client of the typed API, proposals only
 
-Status: proposed. Nothing in this ADR is built. It turns the blueprint's section 8 and the plan's phases 4 and 5 into a concrete design.
+Status: proposed; stage 0 partly built (see "Stage 0 as built"). The rest of this ADR is not built. It turns the blueprint's section 8 and the plan's phases 4 and 5 into a concrete design.
 Builds on [0014](0014-extensibility.md) (extensions never bypass Rust), [0019](0019-signed-webhooks.md) (events), the audit crate, and the
 committed OpenAPI contract.
 
@@ -154,3 +154,25 @@ These are Rust integration tests against a stub model that scripts tool calls, s
 
 AI answers can be wrong. Atlas does not claim accuracy beyond measured evaluation results, which are published with their data and
 method. The design limits damage (no writes without a human, no extra permissions); it does not make the model correct.
+
+## Stage 0 as built
+
+Delivered (migration 0037, `crates/platform/ai`, `apps/api/src/ai.rs`, the AI settings page and the Ask Atlas dialog):
+
+- **Audit actor kind**: `audit_logs.actor_kind` (`human` default, `ai`, `system`); `atlas_audit::record_as`. `record` and `Actor` are unchanged.
+  The ADR text names the kinds `user | extension`; the column uses `human | ai | system` and can be widened later.
+- **Settings and permissions**: `ai_settings` per organisation (off by default, provider, endpoint, model, monthly request cap, private-endpoint opt-in),
+  permissions `ai.settings` (the ADR calls it `ai.configure`) and `ai.use`, held by the admin role only. The **API key is never stored**: the settings hold
+  the name of a server environment variable, which must start with `ATLAS_AI_KEY_` so an administrator cannot point it at `DATABASE_URL` and make Atlas send it
+  to an endpoint they chose. The repo has no secrets facility yet; a per-organisation encrypted key store is later work.
+- **Endpoints**: `GET/PUT /ai/settings`, `GET /ai/status`, `GET /ai/tools` (catalogue generated from the OpenAPI contract: five read tools, and `create_*`
+  operations listed as "proposal only, not implemented"; approve, post, pay, reverse, role, policy and AI settings operations never appear), `POST /ai/ask`.
+- **Provider**: a trait plus one client for OpenAI-compatible chat endpoints, using `reqwest` (already in the workspace; no new dependency) with the webhook
+  SSRF rule (ADR 0019). The `anthropic` kind can be stored but has no client yet. Tests use a fake provider; no real provider has been exercised.
+- **Ask loop**: the model is offered only the read tools the caller may use; each runs through the same domain functions in the caller's tenant transaction;
+  tool output is wrapped in a delimited untrusted-data block; at most 5 rounds and 8 calls; every request and tool call is audited with actor kind `ai` and the human's id.
+  The monthly cap counts `ai.request` audit rows (the settings row is locked while counting).
+
+Not done: `act=ai` token exchange (tools run in-process with the caller's permissions instead of over HTTP), the `ai_tool_calls` table (stage 1, audit rows are used),
+per-tool and per-role switches, per-user rate limits, token or currency budgets, column-level "never send" fields, and acceptance tests A4 as a contract-level check
+(A4 is covered by the in-code allowlist), A9 beyond "the key is never stored or returned". Stage 0's exit criteria are therefore only partly met.

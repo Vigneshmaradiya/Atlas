@@ -1,3 +1,4 @@
+mod ai;
 mod approvals;
 mod auth;
 mod counts;
@@ -76,6 +77,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, stock_reports::ledger, stock_reports::overview, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
+        ai::get_settings, ai::put_settings, ai::status, ai::tools, ai::ask,
         modules::list, modules::set,
         custom_fields::list, custom_fields::create, custom_fields::update,
         saved_views::list, saved_views::save, saved_views::delete,
@@ -108,6 +110,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         master_data::list_products, master_data::get_product, master_data::create_product, master_data::update_product
     ),
     components(schemas(
+        ai::AiStatus, ai::ToolInfo, ai::AskInput, atlas_ai::Settings, atlas_ai::SettingsInput, atlas_ai::Answer, atlas_ai::ToolCallLog,
         system::Me, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::UserPage, atlas_administration::RoleRow, atlas_administration::NewUser,
         users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, system::ErrorBody, system::ErrorDetail,
         atlas_organisation::Company, atlas_organisation::NewCompany, atlas_organisation::Warehouse,
@@ -193,6 +196,10 @@ fn app(state: AppState) -> Router {
             .route("/openapi.json", get(|| async { Json(ApiDoc::openapi()) }))
             .route("/health", get(system::health))
             .route("/me", get(system::me))
+            .route("/ai/settings", get(ai::get_settings).put(ai::put_settings))
+            .route("/ai/status", get(ai::status))
+            .route("/ai/tools", get(ai::tools))
+            .route("/ai/ask", post(ai::ask))
             .route("/users", get(users::list).post(users::create))
             .route("/roles", get(users::list_roles).post(users::create_role))
             .route(

@@ -56,6 +56,82 @@ export interface paths {
         patch: operations["update_account"];
         trace?: never;
     };
+    "/ai/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answers a question in plain language using only the read tools, with the caller's own permissions. Refused unless AI
+         *     is enabled for the organisation and the monthly request limit is not reached. Needs `ai.use`.
+         */
+        post: operations["ask_ai"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's AI settings. The key itself is never stored or returned. Needs `ai.settings`. */
+        get: operations["get_ai_settings"];
+        /** Switches AI on or off and sets the provider. Off by default. Needs `ai.settings`. */
+        put: operations["put_ai_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the shell should offer the assistant: AI is on for the organisation and the caller holds `ai.use`. */
+        get: operations["get_ai_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The tool catalogue, generated from the OpenAPI contract: read tools the assistant can run, and write operations
+         *     listed as `proposal only, not implemented`. Approve, post, pay, reverse and role or policy changes never appear.
+         *     Needs `ai.use`.
+         */
+        get: operations["list_ai_tools"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ap/aging": {
         parameters: {
             query?: never;
@@ -2055,6 +2131,10 @@ export interface components {
             supplier_name: string;
             total: string;
         };
+        AiStatus: {
+            /** @description AI is switched on for the organisation and the caller holds `ai.use`. */
+            available: boolean;
+        };
         AllocationInput: {
             /**
              * @description At most 2 decimal places; no more than the invoice still has open (a partial payment is fine).
@@ -2074,6 +2154,10 @@ export interface components {
             invoice_number: string;
             supplier_invoice_number: string;
         };
+        Answer: {
+            answer: string;
+            tool_calls: components["schemas"]["ToolCallLog"][];
+        };
         ApSettings: {
             /**
              * @description 0-100, at most 2 decimal places. Allowed excess of invoiced over received quantity, and allowed difference
@@ -2081,6 +2165,10 @@ export interface components {
              * @example 0
              */
             match_tolerance_percent: string;
+        };
+        AskInput: {
+            /** @description The question, 1 to 2000 characters. */
+            question: string;
         };
         Balance: {
             /** Format: uuid */
@@ -3732,6 +3820,33 @@ export interface components {
             /** Format: uuid */
             warehouse_id: string;
         };
+        /** @description What the API returns. The key itself is never returned; `api_key_set` says whether the server can read it. */
+        Settings: {
+            /** @description Allows a private-network or plain-http endpoint, for a local model. */
+            allow_private_endpoint: boolean;
+            /** @description Name of the server environment variable holding the key; must start with `ATLAS_AI_KEY_`. */
+            api_key_env?: string | null;
+            api_key_set: boolean;
+            base_url?: string | null;
+            enabled: boolean;
+            model?: string | null;
+            /** Format: int32 */
+            monthly_request_cap: number;
+            /** @description `anthropic` (stored, no client yet), `openai_compatible` or `local` (an OpenAI-compatible server you run). */
+            provider: string;
+            /** Format: int64 */
+            used_this_month: number;
+        };
+        SettingsInput: {
+            allow_private_endpoint: boolean;
+            api_key_env?: string | null;
+            base_url?: string | null;
+            enabled: boolean;
+            model?: string | null;
+            /** Format: int32 */
+            monthly_request_cap: number;
+            provider: string;
+        };
         Statement: {
             closing_balance: string;
             currency: string;
@@ -3855,6 +3970,25 @@ export interface components {
         TemplateInput: {
             /** Format: uuid */
             company_id: string;
+        };
+        ToolCallLog: {
+            arguments: unknown;
+            error?: string | null;
+            /** @description False when the tool was refused or failed; the model was told so. */
+            ok: boolean;
+            tool: string;
+        };
+        ToolInfo: {
+            description: string;
+            /** @description JSON Schema of the arguments, generated from the OpenAPI operation. */
+            input_schema: unknown;
+            /** @description `read` runs under the caller's permissions; `write` is never run directly. */
+            kind: string;
+            name: string;
+            operation_id: string;
+            permission?: string | null;
+            /** @description `available`, or `proposal only, not implemented`. */
+            status: string;
         };
         Transfer: components["schemas"]["TransferHeader"] & {
             lines: components["schemas"]["TransferLine"][];
@@ -4242,6 +4376,213 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    ask_ai: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_ai_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_ai_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_ai_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiStatus"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_ai_tools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolInfo"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
