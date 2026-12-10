@@ -1,4 +1,4 @@
-import { Blocks, Building2, ShieldCheck, SlidersHorizontal, Users as UsersIcon, Webhook } from 'lucide-react'
+import { Blocks, Building2, FileUp, ShieldCheck, SlidersHorizontal, Users as UsersIcon, Webhook } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -12,6 +12,7 @@ export const administration: ModuleManifest = {
       { to: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'role.read', keywords: 'permissions access custom' },
       { to: '/custom-fields', label: 'Custom fields', icon: SlidersHorizontal, permission: 'custom_field.write', keywords: 'extra attributes extensions' },
       { to: '/webhooks', label: 'Webhooks', icon: Webhook, permission: 'webhook.manage', keywords: 'integration events notify callback api signed' },
+      { to: '/imports', label: 'Data import', icon: FileUp, permission: 'import.run', keywords: 'csv upload migrate load suppliers products customers' },
       { to: '/modules', label: 'Modules', icon: Blocks, permission: 'module.write', keywords: 'enable disable switch apps features' },
     ],
   },
@@ -20,6 +21,7 @@ export const administration: ModuleManifest = {
     { path: 'roles', page: lazy(() => import('./pages/Roles')) },
     { path: 'custom-fields', page: lazy(() => import('./pages/CustomFields')) },
     { path: 'webhooks', page: lazy(() => import('./pages/Webhooks')) },
+    { path: 'imports', page: lazy(() => import('./pages/Imports')) },
     { path: 'modules', page: lazy(() => import('./pages/Modules')) },
     { path: 'users', page: lazy(() => import('./pages/Users')) },
   ],

@@ -384,6 +384,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last 50 imports, newest first. Needs `import.run`. */
+        get: operations["list_imports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{entity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Writes every row in one transaction through the normal create rules, or none of them. When any row fails the response
+         *     has `committed: false` and lists the issues. Needs `import.run` and the entity's write permission.
+         */
+        post: operations["run_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/imports/{entity}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry run: checks every row against the real create rules and reports per-row errors. Writes nothing. Needs `import.run`
+         *     and the entity's write permission.
+         */
+        post: operations["validate_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/journal-entries": {
         parameters: {
             query?: never;
@@ -2471,6 +2528,46 @@ export interface components {
             /** Format: uuid */
             warehouse_id: string;
         };
+        ImportRecord: {
+            /** @description ISO timestamp as rendered by Postgres. */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            created_by_email?: string | null;
+            /** Format: int32 */
+            created_rows: number;
+            entity: string;
+            /** Format: int32 */
+            error_rows: number;
+            /** Format: uuid */
+            id: string;
+            skip_existing: boolean;
+            /** Format: int32 */
+            skipped_rows: number;
+            status: string;
+            /** Format: int32 */
+            total_rows: number;
+        };
+        ImportReport: {
+            /** @description True only for a commit that wrote everything. Validate always reports false. */
+            committed: boolean;
+            /** @description Rows written (commit) or that would be written (validate). */
+            created: number;
+            entity: string;
+            /** Format: uuid */
+            import_id?: string | null;
+            issues: components["schemas"]["RowIssue"][];
+            skipped: number;
+            total: number;
+        };
+        ImportRequest: {
+            /** @description One object per CSV row, keyed by Atlas field name (the browser maps columns). Custom fields use `ext.<key>`. */
+            rows: {
+                [key: string]: string;
+            }[];
+            /** @description Rows whose code already exists are skipped instead of reported as conflicts. */
+            skip_existing?: boolean;
+        };
         InboxItem: {
             currency: string;
             /** Format: uuid */
@@ -3554,6 +3651,14 @@ export interface components {
         /** @description The roles to give a user (replaces the current ones). */
         RolesInput: {
             role_ids: string[];
+        };
+        RowIssue: {
+            code: string;
+            /** @description `error` (a rule failed) or `conflict` (the code already exists, or repeats in the file). */
+            kind: string;
+            message: string;
+            /** @description 1-based data row (the header is not counted). */
+            row: number;
         };
         SalesDelivery: components["schemas"]["DeliveryHeader"] & {
             lines: components["schemas"]["DeliveryLine"][];
@@ -5415,6 +5520,157 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_imports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRecord"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    run_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description One of `suppliers`, `products`, `customers`, `unit-conversions`. */
+                entity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    validate_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description One of `suppliers`, `products`, `customers`, `unit-conversions`. */
+                entity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };

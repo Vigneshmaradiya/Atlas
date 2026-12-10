@@ -5,6 +5,7 @@ mod custom_fields;
 mod customers;
 mod extract;
 mod finance;
+mod imports;
 mod inventory;
 mod master_data;
 mod modules;
@@ -13,9 +14,9 @@ mod payables;
 mod procurement;
 mod requisitions;
 mod reservations;
+mod sales;
 mod saved_views;
 mod stock_reports;
-mod sales;
 mod system;
 mod transfers;
 mod users;
@@ -78,6 +79,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         modules::list, modules::set,
         custom_fields::list, custom_fields::create, custom_fields::update,
         saved_views::list, saved_views::save, saved_views::delete,
+        imports::list, imports::validate, imports::run,
         requisitions::list, requisitions::get, requisitions::create, requisitions::update, requisitions::submit, requisitions::approve,
         requisitions::reject, requisitions::cancel, requisitions::convert, requisitions::get_policy, requisitions::put_policy,
         transfers::list, transfers::get, transfers::create,
@@ -158,7 +160,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_master_data::custom_fields::FieldDef, atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         atlas_master_data::Supplier, atlas_master_data::SupplierPage, atlas_master_data::NewSupplier, atlas_master_data::SupplierPatch,
         atlas_master_data::Unit, atlas_master_data::NewUnit, atlas_master_data::Product, atlas_master_data::ProductPage,
-        atlas_master_data::NewProduct, atlas_master_data::ProductPatch
+        atlas_master_data::NewProduct, atlas_master_data::ProductPatch,
+        atlas_master_data::imports::ImportRequest, atlas_master_data::imports::ImportReport, atlas_master_data::imports::RowIssue,
+        atlas_master_data::imports::ImportRecord
     )),
     modifiers(&BearerAuth)
 )]
@@ -205,6 +209,9 @@ fn app(state: AppState) -> Router {
                 "/saved-views",
                 get(saved_views::list).put(saved_views::save),
             )
+            .route("/imports", get(imports::list))
+            .route("/imports/{entity}", post(imports::run))
+            .route("/imports/{entity}/validate", post(imports::validate))
             .route(
                 "/saved-views/{id}",
                 axum::routing::delete(saved_views::delete),

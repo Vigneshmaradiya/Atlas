@@ -2,6 +2,7 @@
 //! is already inside a tenant transaction (`atlas_database::begin_tenant`), so RLS scopes every query.
 pub mod custom_fields;
 pub mod customers;
+pub mod imports;
 
 use atlas_audit::Actor;
 use atlas_errors::ApiError;

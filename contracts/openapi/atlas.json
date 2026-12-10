@@ -2050,6 +2050,216 @@
         }
       }
     },
+    "/imports": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "The last 50 imports, newest first. Needs `import.run`.",
+        "operationId": "list_imports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportRecord"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/imports/{entity}": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Writes every row in one transaction through the normal create rules, or none of them. When any row fails the response\nhas `committed: false` and lists the issues. Needs `import.run` and the entity's write permission.",
+        "operationId": "run_import",
+        "parameters": [
+          {
+            "name": "entity",
+            "in": "path",
+            "description": "One of `suppliers`, `products`, `customers`, `unit-conversions`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/imports/{entity}/validate": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Dry run: checks every row against the real create rules and reports per-row errors. Writes nothing. Needs `import.run`\nand the entity's write permission.",
+        "operationId": "validate_import",
+        "parameters": [
+          {
+            "name": "entity",
+            "in": "path",
+            "description": "One of `suppliers`, `products`, `customers`, `unit-conversions`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/journal-entries": {
       "get": {
         "tags": [
@@ -12186,6 +12396,137 @@
           }
         }
       },
+      "ImportRecord": {
+        "type": "object",
+        "required": [
+          "id",
+          "entity",
+          "status",
+          "total_rows",
+          "created_rows",
+          "skipped_rows",
+          "error_rows",
+          "skip_existing",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "description": "ISO timestamp as rendered by Postgres."
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_by_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_rows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entity": {
+            "type": "string"
+          },
+          "error_rows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "skip_existing": {
+            "type": "boolean"
+          },
+          "skipped_rows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total_rows": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ImportReport": {
+        "type": "object",
+        "required": [
+          "entity",
+          "total",
+          "created",
+          "skipped",
+          "issues",
+          "committed"
+        ],
+        "properties": {
+          "committed": {
+            "type": "boolean",
+            "description": "True only for a commit that wrote everything. Validate always reports false."
+          },
+          "created": {
+            "type": "integer",
+            "description": "Rows written (commit) or that would be written (validate).",
+            "minimum": 0
+          },
+          "entity": {
+            "type": "string"
+          },
+          "import_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RowIssue"
+            }
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ImportRequest": {
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "propertyNames": {
+                "type": "string"
+              }
+            },
+            "description": "One object per CSV row, keyed by Atlas field name (the browser maps columns). Custom fields use `ext.<key>`."
+          },
+          "skip_existing": {
+            "type": "boolean",
+            "description": "Rows whose code already exists are skipped instead of reported as conflicts."
+          }
+        }
+      },
       "InboxItem": {
         "type": "object",
         "required": [
@@ -15336,6 +15677,32 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "RowIssue": {
+        "type": "object",
+        "required": [
+          "row",
+          "code",
+          "kind",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`error` (a rule failed) or `conflict` (the code already exists, or repeats in the file)."
+          },
+          "message": {
+            "type": "string"
+          },
+          "row": {
+            "type": "integer",
+            "description": "1-based data row (the header is not counted).",
+            "minimum": 0
           }
         }
       },
