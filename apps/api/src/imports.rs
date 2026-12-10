@@ -3,11 +3,12 @@ use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
+use atlas_data_exchange::imports::Kind;
 use atlas_errors::ApiError;
-use atlas_master_data::imports::{self, Entity, ImportRecord, ImportReport, ImportRequest};
+use atlas_master_data::imports::{self, ImportRecord, ImportReport, ImportRequest, Importer};
 use axum::{extract::State, Extension, Json};
 
-const ENTITY: &str = "One of `suppliers`, `products`, `customers`, `unit-conversions`.";
+const ENTITY: &str = "One of `suppliers`, `products`, `customers`, `unit-conversions`, `accounts`, `cost-centres`, `opening-stock`, `boms`, `opening-balances`.";
 
 /// Dry run: checks every row against the real create rules and reports per-row errors. Writes nothing. Needs `import.run`
 /// and the entity's write permission.
@@ -22,9 +23,9 @@ pub async fn validate(
     ApiPath(entity): ApiPath<String>,
     ApiJson(body): ApiJson<ImportRequest>,
 ) -> Result<Json<ImportReport>, ApiError> {
-    let e = Entity::parse(&entity)?;
+    let e = Kind::parse(&entity)?;
     user.require("import.run", Scope::Tenant)?;
-    user.require(e.permission(), Scope::Tenant)?;
+    user.require(Importer::permission(&e), Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     let actor = Actor {
         user_id: user.user_id,
@@ -48,11 +49,17 @@ pub async fn run(
     ApiPath(entity): ApiPath<String>,
     ApiJson(body): ApiJson<ImportRequest>,
 ) -> Result<Json<ImportReport>, ApiError> {
-    let e = Entity::parse(&entity)?;
+    let e = Kind::parse(&entity)?;
     user.authorize(&s, &rid.0, "import.run", Scope::Tenant, "import.run")
         .await?;
-    user.authorize(&s, &rid.0, e.permission(), Scope::Tenant, "import.run")
-        .await?;
+    user.authorize(
+        &s,
+        &rid.0,
+        Importer::permission(&e),
+        Scope::Tenant,
+        "import.run",
+    )
+    .await?;
     let actor = Actor {
         user_id: user.user_id,
         request_id: &rid.0,

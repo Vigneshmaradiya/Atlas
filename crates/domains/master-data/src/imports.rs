@@ -17,6 +17,73 @@ use uuid::Uuid;
 /// Most rows one import may carry.
 pub const MAX_ROWS: usize = 5000;
 
+/// One CSV row keyed by Atlas field name.
+pub type Row = BTreeMap<String, String>;
+
+/// What the import engine needs from a kind of data. The master-data entities below implement it; other domains
+/// (ledger, stock, BOMs) implement it in `atlas-data-exchange`, so the validate/commit/history flow exists once.
+pub trait Importer: Copy + Send + Sync {
+    fn name(&self) -> &'static str;
+    /// The write permission required on top of `import.run`.
+    fn permission(&self) -> &'static str;
+    /// Custom-field entity name, where the entity has custom fields (ADR 0014).
+    fn custom_entity(&self) -> Option<&'static str> {
+        None
+    }
+    /// The units the engine processes, each with the 1-based number of the row it starts at. By default every row is
+    /// its own unit; an importer whose rows belong together (BOM lines, journal lines) merges them here.
+    fn units(&self, rows: &[Row]) -> Vec<(usize, Row)> {
+        rows.iter()
+            .cloned()
+            .enumerate()
+            .map(|(i, r)| (i + 1, r))
+            .collect()
+    }
+    /// Natural key of a unit as shown in the report, and whether a record with it exists. A key that repeats in the
+    /// file is a conflict.
+    fn key_exists(
+        &self,
+        c: &mut PgConnection,
+        row: &Row,
+    ) -> impl std::future::Future<Output = Result<(String, bool), ApiError>> + Send;
+    /// Writes one unit through the normal domain function.
+    fn create_row(
+        &self,
+        c: &mut PgConnection,
+        actor: &Actor<'_>,
+        row: &Row,
+        defs: &[custom_fields::FieldDef],
+    ) -> impl std::future::Future<Output = Result<(), ApiError>> + Send;
+}
+
+impl Importer for Entity {
+    fn name(&self) -> &'static str {
+        Entity::name(*self)
+    }
+    fn permission(&self) -> &'static str {
+        Entity::permission(*self)
+    }
+    fn custom_entity(&self) -> Option<&'static str> {
+        Entity::custom_entity(*self)
+    }
+    async fn key_exists(
+        &self,
+        c: &mut PgConnection,
+        row: &Row,
+    ) -> Result<(String, bool), ApiError> {
+        key_exists(c, *self, row).await
+    }
+    async fn create_row(
+        &self,
+        c: &mut PgConnection,
+        actor: &Actor<'_>,
+        row: &Row,
+        defs: &[custom_fields::FieldDef],
+    ) -> Result<(), ApiError> {
+        create_row(c, actor, *self, row, defs).await
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Entity {
     Suppliers,
@@ -121,11 +188,11 @@ pub async fn history(c: &mut PgConnection) -> Result<Vec<ImportRecord>, ApiError
     .await?)
 }
 
-fn cell<'a>(row: &'a BTreeMap<String, String>, k: &str) -> Option<&'a str> {
+pub fn cell<'a>(row: &'a BTreeMap<String, String>, k: &str) -> Option<&'a str> {
     row.get(k).map(|v| v.trim()).filter(|v| !v.is_empty())
 }
 
-fn bad(m: impl Into<String>) -> ApiError {
+pub fn bad(m: impl Into<String>) -> ApiError {
     ApiError::Validation(m.into())
 }
 
@@ -275,10 +342,10 @@ async fn create_row(
 }
 
 /// Runs every row on the caller's transaction and reports. Nothing is committed here.
-async fn run(
+async fn run<I: Importer>(
     c: &mut PgConnection,
     actor: &Actor<'_>,
-    e: Entity,
+    e: I,
     req: &ImportRequest,
 ) -> Result<(usize, usize, Vec<RowIssue>), ApiError> {
     if req.rows.is_empty() {
@@ -290,15 +357,15 @@ async fn run(
             req.rows.len()
         )));
     }
-    let defs = match e.custom_entity() {
+    let defs = match Importer::custom_entity(&e) {
         Some(n) => custom_fields::list_field_defs(c, n).await?,
         None => vec![],
     };
     let (mut created, mut skipped, mut issues) = (0, 0, Vec::new());
     let mut seen: HashMap<String, usize> = HashMap::new();
-    for (i, row) in req.rows.iter().enumerate() {
-        let n = i + 1;
-        let (key, exists) = key_exists(c, e, row).await?;
+    for (n, row) in &e.units(&req.rows) {
+        let n = *n;
+        let (key, exists) = e.key_exists(c, row).await?;
         let mut issue = |kind, message: String| {
             issues.push(RowIssue {
                 row: n,
@@ -320,7 +387,7 @@ async fn run(
             issue("conflict", "already exists".into());
         } else {
             let mut sp = c.begin().await?;
-            match create_row(&mut sp, actor, e, row, &defs).await {
+            match e.create_row(&mut sp, actor, row, &defs).await {
                 Ok(()) => {
                     sp.commit().await?;
                     created += 1;
@@ -336,13 +403,13 @@ async fn run(
     Ok((created, skipped, issues))
 }
 
-fn report(
-    e: Entity,
+fn report<I: Importer>(
+    e: I,
     req: &ImportRequest,
     (created, skipped, issues): (usize, usize, Vec<RowIssue>),
 ) -> ImportReport {
     ImportReport {
-        entity: e.name().into(),
+        entity: e.name().to_owned(),
         total: req.rows.len(),
         created,
         skipped,
@@ -353,10 +420,10 @@ fn report(
 }
 
 /// Dry run: the same rules as the commit, on a transaction the caller must roll back (just drop it).
-pub async fn validate(
+pub async fn validate<I: Importer>(
     c: &mut PgConnection,
     actor: &Actor<'_>,
-    e: Entity,
+    e: I,
     req: &ImportRequest,
 ) -> Result<ImportReport, ApiError> {
     Ok(report(e, req, run(c, actor, e, req).await?))
@@ -364,10 +431,10 @@ pub async fn validate(
 
 /// All or nothing. If any row has an issue the report says so and the caller must roll back and call
 /// [`record_rejected`]; otherwise the history row and the one audit entry are added and the caller commits.
-pub async fn commit(
+pub async fn commit<I: Importer>(
     c: &mut PgConnection,
     actor: &Actor<'_>,
-    e: Entity,
+    e: I,
     req: &ImportRequest,
 ) -> Result<ImportReport, ApiError> {
     let mut r = report(e, req, run(c, actor, e, req).await?);
@@ -389,20 +456,20 @@ pub async fn commit(
 }
 
 /// History row for an import that wrote nothing; runs on its own transaction after the rollback.
-pub async fn record_rejected(
+pub async fn record_rejected<I: Importer>(
     c: &mut PgConnection,
     actor: &Actor<'_>,
-    e: Entity,
+    e: I,
     req: &ImportRequest,
     r: &ImportReport,
 ) -> Result<Uuid, ApiError> {
     insert_history(c, actor, e, req, r, "rejected").await
 }
 
-async fn insert_history(
+async fn insert_history<I: Importer>(
     c: &mut PgConnection,
     actor: &Actor<'_>,
-    e: Entity,
+    e: I,
     req: &ImportRequest,
     r: &ImportReport,
     status: &str,

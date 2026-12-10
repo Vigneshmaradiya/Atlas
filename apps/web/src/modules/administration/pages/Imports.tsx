@@ -18,7 +18,8 @@ type Record_ = components['schemas']['ImportRecord']
 type Body = components['schemas']['ImportRequest']
 
 type Field = { name: string; required?: boolean; example: string }
-const ENTITIES: Record<string, { label: string; fields: Field[] }> = {
+type EntityDef = { label: string; fields: Field[]; help?: string; sample?: string[][] }
+const ENTITIES: Record<string, EntityDef> = {
   suppliers: { label: 'Suppliers', fields: [
     { name: 'code', required: true, example: 'SUP-001' }, { name: 'name', required: true, example: 'Acme Metals' },
     { name: 'email', example: 'sales@acme.example' }, { name: 'phone', example: '+91 98765 43210' }] },
@@ -32,6 +33,31 @@ const ENTITIES: Record<string, { label: string; fields: Field[] }> = {
   'unit-conversions': { label: 'Unit conversions', fields: [
     { name: 'from_unit_code', required: true, example: 'BOX' }, { name: 'to_unit_code', required: true, example: 'PCS' },
     { name: 'factor', required: true, example: '12' }] },
+  accounts: { label: 'Chart of accounts', fields: [
+    { name: 'company', example: 'Acme Ltd' }, { name: 'code', required: true, example: '1100' }, { name: 'name', required: true, example: 'Bank' },
+    { name: 'account_type', required: true, example: 'asset' }, { name: 'postable', example: 'true' },
+    { name: 'parent_code', example: '1000' }, { name: 'requires_cost_centre', example: 'false' }],
+    help: 'account_type is asset, liability, equity, income or expense. postable is false for a header account that only groups others. A parent must be a header account listed earlier in the file. company is the company name; leave it empty when you have only one company.',
+    sample: [['company', 'code', 'name', 'account_type', 'postable', 'parent_code', 'requires_cost_centre'], ['', '1000', 'Assets', 'asset', 'false', '', 'false'], ['', '1100', 'Bank', 'asset', 'true', '1000', 'false']] },
+  'cost-centres': { label: 'Cost centres', fields: [
+    { name: 'company', example: 'Acme Ltd' }, { name: 'code', required: true, example: 'OPS' }, { name: 'name', required: true, example: 'Operations' },
+    { name: 'parent_code', example: '' }],
+    help: 'A parent cost centre must be listed earlier in the file. company is the company name; leave it empty when you have only one company.' },
+  'opening-stock': { label: 'Opening stock', fields: [
+    { name: 'warehouse_code', required: true, example: 'MAIN' }, { name: 'product_sku', required: true, example: 'BOLT-M8' },
+    { name: 'quantity', required: true, example: '100' }, { name: 'as_of', required: true, example: '2026-04-01' }, { name: 'unit_cost', example: '2.50' }],
+    help: 'Each row posts an opening movement into the stock ledger, dated as_of (YYYY-MM-DD). Refused if that date falls in a closed fiscal period, or if the warehouse already has an opening movement for the product. unit_cost is stored for later valuation.' },
+  boms: { label: 'Bills of materials', fields: [
+    { name: 'product_sku', required: true, example: 'WIDGET' }, { name: 'component_sku', required: true, example: 'BOLT-M8' },
+    { name: 'quantity_per', required: true, example: '4' }, { name: 'scrap_percent', example: '2' }, { name: 'note', example: 'First version' }],
+    help: 'One row per component. Rows with the same product_sku form one BOM. quantity_per is per ONE finished unit. A product that already has a BOM is reported as a conflict (create new versions on the BOM page).',
+    sample: [['product_sku', 'component_sku', 'quantity_per', 'scrap_percent', 'note'], ['WIDGET', 'BOLT-M8', '4', '2', 'First version'], ['WIDGET', 'PLATE-A', '1', '', '']] },
+  'opening-balances': { label: 'Opening balances (journal)', fields: [
+    { name: 'company', example: 'Acme Ltd' }, { name: 'entry_date', required: true, example: '2026-04-01' }, { name: 'currency', example: 'INR' },
+    { name: 'account_code', required: true, example: '1100' }, { name: 'debit', example: '5000' }, { name: 'credit', example: '0' },
+    { name: 'cost_centre_code', example: '' }, { name: 'description', example: 'Opening balance' }],
+    help: 'The whole file becomes ONE journal entry, so total debits must equal total credits or nothing is imported. It is saved as a draft: a second person must post it (the person who created an entry cannot post it). The date, company and currency are taken from the first row that has them.',
+    sample: [['company', 'entry_date', 'currency', 'account_code', 'debit', 'credit', 'cost_centre_code', 'description'], ['', '2026-04-01', 'INR', '1100', '5000', '0', '', 'Opening balance'], ['', '2026-04-01', 'INR', '3000', '0', '5000', '', 'Opening balance']] },
 }
 const MAX_ROWS = 5000
 
@@ -57,8 +83,8 @@ function parseCsv(text: string): string[][] {
 
 const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)
 function downloadTemplate(entity: string) {
-  const f = ENTITIES[entity].fields
-  const csv = `${f.map((x) => x.name).join(',')}\n${f.map((x) => csvCell(x.example)).join(',')}\n`
+  const { fields: f, sample } = ENTITIES[entity]
+  const csv = (sample ?? [f.map((x) => x.name), f.map((x) => x.example)]).map((r) => r.map(csvCell).join(',')).join('\n') + '\n'
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
   a.download = `${entity}-template.csv`
@@ -143,7 +169,7 @@ export default function Imports() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Data import" description="Bring master data in from a CSV file. Every row goes through the same rules as adding a record by hand. If any row fails, nothing is imported." />
+      <PageHeader title="Data import" description="Bring master data, the chart of accounts, opening stock, bills of materials and opening balances in from a CSV file. Every row goes through the same rules as adding a record by hand. If any row fails, nothing is imported." />
 
       <Section title="1. Choose what to import">
         <div className="flex flex-wrap items-end gap-3">
@@ -157,6 +183,7 @@ export default function Imports() {
         </div>
         <p className="text-sm text-muted-foreground">Columns: {fields.map((f) => f.name + (f.required ? ' (required)' : '')).join(', ')}.
           {(entity === 'suppliers' || entity === 'products') && ' Custom fields: add a column named ext.<field key>.'} Up to {MAX_ROWS} rows.</p>
+        {ENTITIES[entity].help && <p className="text-sm text-muted-foreground">{ENTITIES[entity].help}</p>}
       </Section>
 
       <Section title="2. Add the CSV">

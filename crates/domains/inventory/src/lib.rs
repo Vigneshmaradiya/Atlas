@@ -51,9 +51,20 @@ pub async fn next_number(
 /// Appends the movement and applies it to the balance. Stock can never go negative: the balance
 /// CHECK rejects it and this returns a conflict.
 pub async fn post(c: &mut PgConnection, p: &Posting<'_>) -> Result<Uuid, ApiError> {
+    post_with(c, p, None, None).await
+}
+
+/// [`post`] with the movement dated `at` (default now) and an optional unit cost. Only opening balances (the data
+/// import, ADR 0040) need either; the ledger is still append-only.
+pub async fn post_with(
+    c: &mut PgConnection,
+    p: &Posting<'_>,
+    at: Option<DateTime<Utc>>,
+    unit_cost: Option<Decimal>,
+) -> Result<Uuid, ApiError> {
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO stock_movements (tenant_id, company_id, product_id, warehouse_id, quantity, movement_type, source_type, source_id, created_by)
-         SELECT w.tenant_id, w.company_id, $1, w.id, $3, $4, $5, $6, $7 FROM warehouses w WHERE w.id = $2
+        "INSERT INTO stock_movements (tenant_id, company_id, product_id, warehouse_id, quantity, movement_type, source_type, source_id, created_by, created_at, unit_cost)
+         SELECT w.tenant_id, w.company_id, $1, w.id, $3, $4, $5, $6, $7, COALESCE($8, now()), $9 FROM warehouses w WHERE w.id = $2
          RETURNING id",
     )
     .bind(p.product_id)
@@ -63,6 +74,8 @@ pub async fn post(c: &mut PgConnection, p: &Posting<'_>) -> Result<Uuid, ApiErro
     .bind(p.source_type)
     .bind(p.source_id)
     .bind(p.created_by)
+    .bind(at)
+    .bind(unit_cost)
     .fetch_optional(&mut *c)
     .await?
     .ok_or_else(|| ApiError::Validation("warehouse does not exist".into()))?;

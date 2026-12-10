@@ -3367,6 +3367,135 @@
         ]
       }
     },
+    "/exports": {
+      "get": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "The exports the signed-in user may run, with what the date filters apply to.",
+        "operationId": "list_exports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExportInfo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/exports/{entity}": {
+      "get": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "One CSV file (UTF-8 with a byte-order mark). At most 50000 rows: beyond that the request is refused with a message to\nnarrow `from`/`to`. Cells that a spreadsheet would run as a formula are prefixed with an apostrophe. Writes one\n`export.completed` audit entry. Needs the list's own read permission.",
+        "operationId": "run_export",
+        "parameters": [
+          {
+            "name": "entity",
+            "in": "path",
+            "description": "One of `suppliers`, `customers`, `products`, `purchase-orders`, `sales-orders`, `stock-balances`, `stock-movements`, `journal-lines`, `supplier-invoices`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First date to include (inclusive), `YYYY-MM-DD`. What it filters on is listed by `GET /exports`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last date to include (inclusive).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/finance/account-settings": {
       "get": {
         "tags": [
@@ -4043,7 +4172,7 @@
           {
             "name": "entity",
             "in": "path",
-            "description": "One of `suppliers`, `products`, `customers`, `unit-conversions`.",
+            "description": "One of `suppliers`, `products`, `customers`, `unit-conversions`, `accounts`, `cost-centres`, `opening-stock`, `boms`, `opening-balances`.",
             "required": true,
             "schema": {
               "type": "string"
@@ -4125,7 +4254,7 @@
           {
             "name": "entity",
             "in": "path",
-            "description": "One of `suppliers`, `products`, `customers`, `unit-conversions`.",
+            "description": "One of `suppliers`, `products`, `customers`, `unit-conversions`, `accounts`, `cost-centres`, `opening-stock`, `boms`, `opening-balances`.",
             "required": true,
             "schema": {
               "type": "string"
@@ -16731,6 +16860,32 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "ExportInfo": {
+        "type": "object",
+        "required": [
+          "entity",
+          "label",
+          "date_field",
+          "permission"
+        ],
+        "properties": {
+          "date_field": {
+            "type": "string",
+            "description": "What the `from` and `to` filters apply to."
+          },
+          "entity": {
+            "type": "string",
+            "description": "Use in `GET /exports/{entity}`."
+          },
+          "label": {
+            "type": "string"
+          },
+          "permission": {
+            "type": "string",
+            "description": "Permission needed to run it (the list's own read permission)."
           }
         }
       },

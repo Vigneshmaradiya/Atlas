@@ -102,8 +102,8 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 
 | ID | Package | Size | Status |
 |---|---|---|---|
-| D1 | Import: CSV for suppliers, products, customers, conversions (done); add accounts, opening balances, opening stock, price lists, BOMs, cost centres | M | todo |
-| D2 | Export per entity and report (CSV, XLSX), scheduled export | M | todo |
+| D1 | Import: CSV for suppliers, products, customers, conversions, accounts, cost centres, opening stock, BOMs, opening balances (done, ADR 0040); price lists still to do | M | done (price lists open) |
+| D2 | Export per entity and report (CSV done, ADR 0040; XLSX and scheduled export open) | M | partly done |
 | D3 | Migration kits: ERPNext, SAP (MM/SD/FI flat files), Odoo, QuickBooks mappings with dry-run | L | todo |
 | D4 | Attachments on documents (storage abstraction: disk, S3-compatible) with virus-scan hook | M | todo |
 | D5 | Data dictionary, custom fields everywhere, custom document types (lightweight) | L | todo |

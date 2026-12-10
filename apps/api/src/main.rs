@@ -5,6 +5,7 @@ mod controlling;
 mod counts;
 mod custom_fields;
 mod customers;
+mod exports;
 mod extract;
 mod finance;
 mod imports;
@@ -86,6 +87,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         custom_fields::list, custom_fields::create, custom_fields::update,
         saved_views::list, saved_views::save, saved_views::delete,
         imports::list, imports::validate, imports::run,
+        exports::list, exports::run,
         requisitions::list, requisitions::get, requisitions::create, requisitions::update, requisitions::submit, requisitions::approve,
         requisitions::reject, requisitions::cancel, requisitions::convert, requisitions::get_policy, requisitions::put_policy,
         transfers::list, transfers::get, transfers::create,
@@ -196,7 +198,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_master_data::Unit, atlas_master_data::NewUnit, atlas_master_data::Product, atlas_master_data::ProductPage,
         atlas_master_data::NewProduct, atlas_master_data::ProductPatch,
         atlas_master_data::imports::ImportRequest, atlas_master_data::imports::ImportReport, atlas_master_data::imports::RowIssue,
-        atlas_master_data::imports::ImportRecord
+        atlas_master_data::imports::ImportRecord, atlas_data_exchange::exports::ExportInfo
     )),
     modifiers(&BearerAuth)
 )]
@@ -258,6 +260,8 @@ fn app(state: AppState) -> Router {
                 "/saved-views",
                 get(saved_views::list).put(saved_views::save),
             )
+            .route("/exports", get(exports::list))
+            .route("/exports/{entity}", get(exports::run))
             .route("/imports", get(imports::list))
             .route("/imports/{entity}", post(imports::run))
             .route("/imports/{entity}/validate", post(imports::validate))

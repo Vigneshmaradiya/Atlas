@@ -645,6 +645,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The exports the signed-in user may run, with what the date filters apply to. */
+        get: operations["list_exports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exports/{entity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One CSV file (UTF-8 with a byte-order mark). At most 50000 rows: beyond that the request is refused with a message to
+         *     narrow `from`/`to`. Cells that a spreadsheet would run as a formula are prefixed with an apostrophe. Writes one
+         *     `export.completed` audit entry. Needs the list's own read permission.
+         */
+        get: operations["run_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance/account-settings": {
         parameters: {
             query?: never;
@@ -3640,6 +3678,15 @@ export interface components {
             /** @description Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, unavailable, internal. */
             code: string;
             message: string;
+        };
+        ExportInfo: {
+            /** @description What the `from` and `to` filters apply to. */
+            date_field: string;
+            /** @description Use in `GET /exports/{entity}`. */
+            entity: string;
+            label: string;
+            /** @description Permission needed to run it (the list's own read permission). */
+            permission: string;
         };
         FieldDef: {
             active: boolean;
@@ -7918,6 +7965,92 @@ export interface operations {
             };
         };
     };
+    list_exports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportInfo"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    run_export: {
+        parameters: {
+            query?: {
+                /** @description First date to include (inclusive), `YYYY-MM-DD`. What it filters on is listed by `GET /exports`. */
+                from?: string;
+                /** @description Last date to include (inclusive). */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                /** @description One of `suppliers`, `customers`, `products`, `purchase-orders`, `sales-orders`, `stock-balances`, `stock-movements`, `journal-lines`, `supplier-invoices`. */
+                entity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_finance_account_settings: {
         parameters: {
             query: {
@@ -8429,7 +8562,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description One of `suppliers`, `products`, `customers`, `unit-conversions`. */
+                /** @description One of `suppliers`, `products`, `customers`, `unit-conversions`, `accounts`, `cost-centres`, `opening-stock`, `boms`, `opening-balances`. */
                 entity: string;
             };
             cookie?: never;
@@ -8487,7 +8620,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description One of `suppliers`, `products`, `customers`, `unit-conversions`. */
+                /** @description One of `suppliers`, `products`, `customers`, `unit-conversions`, `accounts`, `cost-centres`, `opening-stock`, `boms`, `opening-balances`. */
                 entity: string;
             };
             cookie?: never;
