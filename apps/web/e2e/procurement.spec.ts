@@ -17,6 +17,9 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   // Alice creates a draft for 4 of the first product and 2 of the second.
   await alice.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Purchase orders' }).click()
   await alice.getByRole('link', { name: 'New purchase order' }).click()
+  // Not the first supplier: other specs create and deactivate suppliers that sort first.
+  await alice.getByRole('combobox', { name: 'Supplier' }).click()
+  await alice.getByRole('option').last().click()
   await alice.getByLabel('Notes').fill(note)
   await alice.getByLabel('Quantity 1').fill('4')
   await alice.getByLabel('Unit price 1').fill('10')

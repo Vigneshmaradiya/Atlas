@@ -23,6 +23,9 @@ test('an approver finds an order in My inbox and approves it from there; the cre
   const carol = await loginAs(browser, 'carol', 'carol-dev')
   await alice.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Purchase orders' }).click()
   await alice.getByRole('link', { name: 'New purchase order' }).click()
+  // Not the first supplier: other specs create and deactivate suppliers that sort first.
+  await alice.getByRole('combobox', { name: 'Supplier' }).click()
+  await alice.getByRole('option').last().click()
   await alice.getByLabel('Notes').fill(`inbox ${Date.now()}`)
   await alice.getByLabel('Quantity 1').fill('1')
   await alice.getByLabel('Unit price 1').fill('10')
