@@ -109,5 +109,8 @@
   ],
   "loginTheme": "atlas",
   "displayName": "Atlas",
-  "displayNameHtml": "Atlas"
+  "displayNameHtml": "Atlas",
+  "rememberMe": true,
+  "resetPasswordAllowed": true,
+  "loginWithEmailAllowed": true
 }
