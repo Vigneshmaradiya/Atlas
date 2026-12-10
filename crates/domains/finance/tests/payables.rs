@@ -83,6 +83,7 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
             account_type: "liability".into(),
             postable: true,
             parent_id: Some(header),
+            requires_cost_centre: false,
         },
     )
     .await

@@ -16,7 +16,7 @@ import { useCompany } from '../CompanyPicker'
 
 type Account = components['schemas']['Account']
 const TYPES = ['asset', 'liability', 'equity', 'income', 'expense']
-const blank = { code: '', name: '', accountType: 'asset', postable: 'yes', parentId: '' }
+const blank = { code: '', name: '', accountType: 'asset', postable: 'yes', parentId: '', requiresCc: 'no' }
 
 export default function Accounts() {
   const qc = useQueryClient()
@@ -36,6 +36,7 @@ export default function Accounts() {
     mutationFn: () => ok(api.POST('/accounts', { body: {
       company_id: companyId, code: form.code, name: form.name, account_type: form.accountType,
       postable: form.postable === 'yes', parent_id: form.parentId || null,
+      requires_cost_centre: form.accountType === 'expense' && form.requiresCc === 'yes',
     } })),
     onSuccess: async () => { toast.success(`Account ${form.code} added`); setOpen(false); setForm(blank); await refresh() },
   })
@@ -57,6 +58,7 @@ export default function Accounts() {
     { id: 'type', header: 'Type', value: (a) => a.account_type },
     { id: 'kind', header: 'Kind', value: (a) => (a.postable ? 'Posting' : 'Header') },
     { id: 'parent', header: 'Parent', kind: 'mono', value: (a) => (a.parent_id ? byId.get(a.parent_id)?.code ?? '' : '') },
+    { id: 'cc', header: 'Cost centre', value: (a) => (a.requires_cost_centre ? 'Required' : '') },
     { id: 'active', header: 'Status', value: (a) => (a.active ? 'Active' : 'Inactive'), render: (a) => <ActiveBadge active={a.active} /> },
     ...(canWrite ? [{ id: 'actions', header: '', value: () => '',
       render: (a: Account) => <Button size="sm" variant="ghost" disabled={toggle.isPending} aria-label={`${a.active ? 'Deactivate' : 'Activate'} ${a.code}`} onClick={() => toggle.mutate(a)}>{a.active ? 'Deactivate' : 'Activate'}</Button> } satisfies GridColumn<Account>] : []),
@@ -78,6 +80,7 @@ export default function Accounts() {
         <Field label="Code" htmlFor="ac-code"><Input id="ac-code" required maxLength={20} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>
         <Field label="Name" htmlFor="ac-name"><Input id="ac-name" required maxLength={200} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
         <Field label="Type"><OptionSelect label="Type" className="w-full" value={form.accountType} onChange={(v) => setForm({ ...form, accountType: v })} options={TYPES.map((t) => ({ value: t, label: t.charAt(0).toUpperCase() + t.slice(1) }))} /></Field>
+        {form.accountType === 'expense' && <Field label="Cost centre on postings"><OptionSelect label="Cost centre on postings" className="w-full" value={form.requiresCc} onChange={(v) => setForm({ ...form, requiresCc: v })} options={[{ value: 'no', label: 'Optional' }, { value: 'yes', label: 'Required' }]} /></Field>}
         <Field label="Kind"><OptionSelect label="Kind" className="w-full" value={form.postable} onChange={(v) => setForm({ ...form, postable: v })} options={[{ value: 'yes', label: 'Posting account' }, { value: 'no', label: 'Header account' }]} /></Field>
         <Field label="Parent"><OptionSelect label="Parent" className="w-full" value={form.parentId} onChange={(v) => setForm({ ...form, parentId: v })} options={[{ value: '', label: 'None' }, ...headers.map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))]} /></Field>
       </FormDialog>

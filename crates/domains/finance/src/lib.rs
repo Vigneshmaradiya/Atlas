@@ -34,6 +34,8 @@ pub struct Account {
     pub postable: bool,
     pub parent_id: Option<Uuid>,
     pub active: bool,
+    /// Expense accounts only: every journal line on it needs a cost centre (ADR 0035).
+    pub requires_cost_centre: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -48,17 +50,21 @@ pub struct AccountInput {
     pub postable: bool,
     /// A header account of the same company.
     pub parent_id: Option<Uuid>,
+    /// Expense accounts only. Default false.
+    #[serde(default)]
+    pub requires_cost_centre: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct AccountPatch {
     pub name: Option<String>,
     pub active: Option<bool>,
+    pub requires_cost_centre: Option<bool>,
 }
 
 macro_rules! account_cols {
     () => {
-        "id, company_id, code, name, account_type, postable, parent_id, active"
+        "id, company_id, code, name, account_type, postable, parent_id, active, requires_cost_centre"
     };
 }
 
@@ -93,6 +99,9 @@ pub async fn create_account(
             "account_type must be asset, liability, equity, income or expense",
         ));
     }
+    if input.requires_cost_centre && input.account_type != "expense" {
+        return Err(bad("only an expense account can require a cost centre"));
+    }
     if let Some(p) = input.parent_id {
         let parent: Option<(Uuid, bool)> =
             sqlx::query_as("SELECT company_id, postable FROM accounts WHERE id = $1")
@@ -109,8 +118,8 @@ pub async fn create_account(
         }
     }
     let a: Account = sqlx::query_as(concat!(
-        "INSERT INTO accounts (tenant_id, company_id, code, name, account_type, postable, parent_id)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6) RETURNING ", account_cols!(), ""
+        "INSERT INTO accounts (tenant_id, company_id, code, name, account_type, postable, parent_id, requires_cost_centre)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7) RETURNING ", account_cols!(), ""
     ))
     .bind(input.company_id)
     .bind(code)
@@ -118,6 +127,7 @@ pub async fn create_account(
     .bind(&input.account_type)
     .bind(input.postable)
     .bind(input.parent_id)
+    .bind(input.requires_cost_centre)
     .fetch_one(&mut *c)
     .await?;
     actor
@@ -143,13 +153,18 @@ pub async fn update_account(
         return Err(bad("name must be 1-200 characters"));
     }
     let a: Account = sqlx::query_as(concat!(
-        "UPDATE accounts SET name = COALESCE($2, name), active = COALESCE($3, active) WHERE id = $1 RETURNING ", account_cols!(), ""
+        "UPDATE accounts SET name = COALESCE($2, name), active = COALESCE($3, active), requires_cost_centre = COALESCE($4, requires_cost_centre) WHERE id = $1 RETURNING ", account_cols!(), ""
     ))
     .bind(id)
     .bind(name)
     .bind(patch.active)
+    .bind(patch.requires_cost_centre)
     .fetch_optional(&mut *c)
-    .await?
+    .await
+    .map_err(|e| match e.as_database_error().and_then(|d| d.constraint()) {
+        Some("accounts_cc_expense_only") => bad("only an expense account can require a cost centre"),
+        _ => e.into(),
+    })?
     .ok_or(ApiError::NotFound("account"))?;
     actor
         .record(
@@ -224,6 +239,7 @@ pub async fn apply_template(
                 account_type: ty.into(),
                 postable,
                 parent_id,
+                requires_cost_centre: false,
             },
         )
         .await?;

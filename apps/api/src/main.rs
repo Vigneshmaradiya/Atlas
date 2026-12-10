@@ -1,6 +1,7 @@
 mod ai;
 mod approvals;
 mod auth;
+mod controlling;
 mod counts;
 mod custom_fields;
 mod customers;
@@ -91,6 +92,8 @@ async fn request_id(req: Request, next: Next) -> Response {
         finance::list_periods, finance::create_period, finance::close_period, finance::reopen_period,
         finance::list_entries, finance::get_entry, finance::create_entry, finance::post_entry, finance::reverse_entry,
         finance::trial_balance,
+        controlling::list_cost_centres, controlling::create_cost_centre, controlling::update_cost_centre, controlling::cost_centre_report,
+        controlling::list_budgets, controlling::get_budget, controlling::create_budget, controlling::budget_variance,
         payables::get_account_settings, payables::put_account_settings, payables::get_ap_settings, payables::put_ap_settings,
         payables::list_invoices, payables::get_invoice, payables::create_invoice, payables::match_invoice, payables::post_invoice,
         payables::cancel_invoice, payables::list_payments, payables::get_payment, payables::create_payment, payables::post_payment,
@@ -143,6 +146,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_finance::Period, atlas_finance::PeriodInput, atlas_finance::TrialBalance, atlas_finance::TrialBalanceRow, atlas_finance::CurrencyTotal,
         atlas_finance::journal::Entry, atlas_finance::journal::EntryHeader, atlas_finance::journal::EntryLine, atlas_finance::journal::EntryPage,
         atlas_finance::journal::EntryInput, atlas_finance::journal::LineInput, atlas_finance::journal::ReverseInput,
+        atlas_controlling::CostCentre, atlas_controlling::CostCentreInput, atlas_controlling::CostCentreUpdate, atlas_controlling::CostCentreReport,
+        atlas_controlling::ReportRow, atlas_controlling::RollupRow, atlas_controlling::Budget, atlas_controlling::BudgetHeader,
+        atlas_controlling::BudgetLine, atlas_controlling::BudgetInput, atlas_controlling::BudgetLineInput, atlas_controlling::VarianceRow,
         payables::PostInvoiceInput, atlas_finance::ap::AccountSettings, atlas_finance::ap::AccountSettingsInput, atlas_finance::ap::ApSettings,
         atlas_finance::ap::Invoice, atlas_finance::ap::InvoiceHeader, atlas_finance::ap::InvoiceLine, atlas_finance::ap::InvoicePage,
         atlas_finance::ap::InvoiceInput, atlas_finance::ap::InvoiceLineInput, atlas_finance::ap::CancelInput,
@@ -296,6 +302,18 @@ fn app(state: AppState) -> Router {
                 post(finance::reverse_entry),
             )
             .route("/trial-balance", get(finance::trial_balance))
+            .route(
+                "/cost-centres",
+                get(controlling::list_cost_centres).post(controlling::create_cost_centre),
+            )
+            .route("/cost-centres/{id}", put(controlling::update_cost_centre))
+            .route("/cost-centre-report", get(controlling::cost_centre_report))
+            .route(
+                "/budgets",
+                get(controlling::list_budgets).post(controlling::create_budget),
+            )
+            .route("/budgets/{id}", get(controlling::get_budget))
+            .route("/budget-variance", get(controlling::budget_variance))
             .route(
                 "/finance/account-settings",
                 get(payables::get_account_settings).put(payables::put_account_settings),

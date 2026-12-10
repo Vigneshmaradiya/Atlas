@@ -97,6 +97,7 @@ fn line(account_id: Uuid, debit: &str, credit: &str) -> LineInput {
         debit: d(debit),
         credit: d(credit),
         description: None,
+        cost_centre_id: None,
     }
 }
 
@@ -510,6 +511,7 @@ async fn template_applies_once_and_accounts_validate(pool: PgPool) {
         account_type: "asset".into(),
         postable: true,
         parent_id: parent,
+        requires_cost_centre: false,
     };
     assert!(
         create_account(&mut tx, &act(w.alice), input("1110", Some(header)))

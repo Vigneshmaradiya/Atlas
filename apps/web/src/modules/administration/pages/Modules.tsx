@@ -16,11 +16,11 @@ const ABOUT: Record<string, string> = {
   'master-data': 'Products and unit conversions every other module uses.',
   inventory: 'Stock balances, the movement ledger, warehouses and reorder levels.',
   procurement: 'Suppliers, purchase orders, approvals and goods receipts.',
+  controlling: 'Cost centres, budgets and actual-versus-budget reports.',
 }
 
 /** Business modules on the roadmap (ADR 0020). Display only: nothing here can be switched, and none has code yet. */
 const COMING = [
-  { name: 'Controlling', code: 'CO', about: 'Cost centres, budgets and what things really cost.' },
   { name: 'Manufacturing', code: 'PP', about: 'Bills of materials, production orders and capacity.' },
   { name: 'Maintenance', code: 'PM', about: 'Equipment, preventive plans and work orders.' },
   { name: 'People', code: 'HCM', about: 'Employees, time off and payroll inputs.' },

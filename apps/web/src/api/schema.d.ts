@@ -184,6 +184,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/budget-variance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current budget versions of a year against posted actuals. Needs `budget.read`. */
+        get: operations["get_budget_variance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Budget versions, newest year first. Needs `budget.read`. */
+        get: operations["list_budgets"];
+        put?: never;
+        /** Writes the next version of a budget; earlier versions stay. Needs `budget.write`. */
+        post: operations["create_budget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/budgets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One budget version with its lines. Needs `budget.read`. */
+        get: operations["get_budget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies": {
         parameters: {
             query?: never;
@@ -196,6 +248,58 @@ export interface paths {
         put?: never;
         /** Creates a company and its audit entry in one transaction. Needs `company.write`. */
         post: operations["create_company"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost-centre-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posted actuals per cost centre and account with a hierarchy roll-up. Needs `cost_centre.read`. */
+        get: operations["get_cost_centre_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost-centres": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cost centres of one company or all, ordered by code. Needs `cost_centre.read`. */
+        get: operations["list_cost_centres"];
+        put?: never;
+        /** Adds a cost centre. A parent must be a cost centre of the same company. Needs `cost_centre.write`. */
+        post: operations["create_cost_centre"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cost-centres/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces name, parent, responsible user and active flag. A move that would make a cost centre its own ancestor is 422. Needs `cost_centre.write`. */
+        put: operations["update_cost_centre"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2051,6 +2155,8 @@ export interface components {
             parent_id?: string | null;
             /** @description False for a header account, which groups others and takes no postings. */
             postable: boolean;
+            /** @description Expense accounts only: every journal line on it needs a cost centre (ADR 0035). */
+            requires_cost_centre: boolean;
         };
         AccountInput: {
             /** @description asset, liability, equity, income or expense. Fixed once created. */
@@ -2067,10 +2173,13 @@ export interface components {
              */
             parent_id?: string | null;
             postable: boolean;
+            /** @description Expense accounts only. Default false. */
+            requires_cost_centre?: boolean;
         };
         AccountPatch: {
             active?: boolean | null;
             name?: string | null;
+            requires_cost_centre?: boolean | null;
         };
         AccountSettings: {
             /**
@@ -2200,6 +2309,68 @@ export interface components {
              */
             total: number;
         };
+        Budget: {
+            header: components["schemas"]["BudgetHeader"];
+            lines: components["schemas"]["BudgetLine"][];
+        };
+        BudgetHeader: {
+            /** Format: uuid */
+            company_id: string;
+            cost_centre_code: string;
+            /** Format: uuid */
+            cost_centre_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            currency: string;
+            /** Format: int32 */
+            fiscal_year: number;
+            /** Format: uuid */
+            id: string;
+            note?: string | null;
+            /**
+             * Format: int32
+             * @description 1 for the first budget; every change adds the next number. The highest is current.
+             */
+            version: number;
+        };
+        BudgetInput: {
+            /** Format: uuid */
+            company_id: string;
+            /** Format: uuid */
+            cost_centre_id: string;
+            /** @description Three capital letters. Actuals in other currencies are not compared. */
+            currency: string;
+            /**
+             * Format: int32
+             * @description The calendar year in this slice.
+             */
+            fiscal_year: number;
+            /** @description At least one line, at most one per account. */
+            lines: components["schemas"]["BudgetLineInput"][];
+            /** @description Up to 200 characters, e.g. why this version exists. */
+            note?: string | null;
+        };
+        BudgetLine: {
+            account_code: string;
+            /** Format: uuid */
+            account_id: string;
+            account_name: string;
+            amount: string;
+        };
+        BudgetLineInput: {
+            /**
+             * Format: uuid
+             * @description Any account of the company; a header account covers its descendants.
+             */
+            account_id: string;
+            /**
+             * @description Annual amount, 0 or more, at most 4 decimal places.
+             * @example 12000.00
+             */
+            amount: string;
+        };
         CancelInput: {
             /**
              * Format: date
@@ -2231,6 +2402,49 @@ export interface components {
             prices: components["schemas"]["PriceInput"][];
             /** Format: uuid */
             supplier_id: string;
+        };
+        CostCentre: {
+            active: boolean;
+            code: string;
+            /** Format: uuid */
+            company_id: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            /** Format: uuid */
+            responsible_user_id?: string | null;
+        };
+        CostCentreInput: {
+            /** @description 1-20 characters, unique within the company. Fixed once created. */
+            code: string;
+            /** Format: uuid */
+            company_id: string;
+            /** @description 1-200 characters. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description A cost centre of the same company.
+             */
+            parent_id?: string | null;
+            /** Format: uuid */
+            responsible_user_id?: string | null;
+        };
+        CostCentreReport: {
+            /** @description Per cost centre and currency with the hierarchy roll-up. Cost centres with no postings are left out. */
+            rollup: components["schemas"]["RollupRow"][];
+            /** @description Per cost centre, account and currency. */
+            rows: components["schemas"]["ReportRow"][];
+        };
+        /** @description The whole editable state (a PUT): send every field, `null` clears a parent or responsible user. */
+        CostCentreUpdate: {
+            active: boolean;
+            name: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            /** Format: uuid */
+            responsible_user_id?: string | null;
         };
         Count: components["schemas"]["CountHeader"] & {
             lines: components["schemas"]["CountLine"][];
@@ -2515,6 +2729,9 @@ export interface components {
             /** Format: uuid */
             account_id: string;
             account_name: string;
+            cost_centre_code?: string | null;
+            /** Format: uuid */
+            cost_centre_id?: string | null;
             credit: string;
             debit: string;
             description?: string | null;
@@ -2857,6 +3074,11 @@ export interface components {
         LineInput: {
             /** Format: uuid */
             account_id: string;
+            /**
+             * Format: uuid
+             * @description An active cost centre of the same company; required when the account requires one (ADR 0035).
+             */
+            cost_centre_id?: string | null;
             /** @example 0 */
             credit: string;
             /**
@@ -3520,6 +3742,18 @@ export interface components {
             /** Format: uuid */
             warehouse_id: string;
         };
+        ReportRow: {
+            account_code: string;
+            /** Format: uuid */
+            account_id: string;
+            account_name: string;
+            cost_centre_code: string;
+            /** Format: uuid */
+            cost_centre_id: string;
+            credit: string;
+            currency: string;
+            debit: string;
+        };
         Requisition: components["schemas"]["RequisitionHeader"] & {
             /** @description The approvals given so far, in order. `approvals_required` says how many are needed. */
             approvals: components["schemas"]["RequisitionApproval"][];
@@ -3739,6 +3973,21 @@ export interface components {
         /** @description The roles to give a user (replaces the current ones). */
         RolesInput: {
             role_ids: string[];
+        };
+        RollupRow: {
+            code: string;
+            /** Format: uuid */
+            cost_centre_id: string;
+            currency: string;
+            name: string;
+            own_credit: string;
+            /** @description Posted lines on this cost centre alone. */
+            own_debit: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            rolled_credit: string;
+            /** @description This cost centre plus every descendant. */
+            rolled_debit: string;
         };
         RowIssue: {
             code: string;
@@ -4127,6 +4376,25 @@ export interface components {
             id: string;
             /** @description Role names, sorted. */
             roles: string[];
+        };
+        VarianceRow: {
+            account_code: string;
+            /** Format: uuid */
+            account_id: string;
+            account_name: string;
+            /** @description Posted debits minus credits on the account and its descendants for the cost centre, in the budget's currency. */
+            actual: string;
+            budget: string;
+            /** Format: uuid */
+            budget_id: string;
+            cost_centre_code: string;
+            /** Format: uuid */
+            cost_centre_id: string;
+            currency: string;
+            /** @description Budget minus actual; negative means overspent. */
+            variance: string;
+            /** Format: int32 */
+            version: number;
         };
         Warehouse: {
             active: boolean;
@@ -4769,6 +5037,194 @@ export interface operations {
             };
         };
     };
+    get_budget_variance: {
+        parameters: {
+            query: {
+                company_id: string;
+                fiscal_year: number;
+                /** @description Only this cost centre. */
+                cost_centre_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VarianceRow"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_budgets: {
+        parameters: {
+            query?: {
+                company_id?: string;
+                cost_centre_id?: string;
+                fiscal_year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetHeader"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Budget"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Budget id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Budget"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_companies: {
         parameters: {
             query?: never;
@@ -4834,6 +5290,206 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_cost_centre_report: {
+        parameters: {
+            query: {
+                company_id: string;
+                /** @description First entry date included. */
+                from: string;
+                /** @description Last entry date included. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostCentreReport"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_cost_centres: {
+        parameters: {
+            query?: {
+                /** @description Only this company's records. */
+                company_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostCentre"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_cost_centre: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CostCentreInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostCentre"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_cost_centre: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Cost centre id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CostCentreUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostCentre"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

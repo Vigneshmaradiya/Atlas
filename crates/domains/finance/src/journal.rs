@@ -24,6 +24,9 @@ pub struct LineInput {
     pub credit: Decimal,
     /// Up to 200 characters.
     pub description: Option<String>,
+    /// An active cost centre of the same company; required when the account requires one (ADR 0035).
+    #[serde(default)]
+    pub cost_centre_id: Option<Uuid>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -81,6 +84,8 @@ pub struct EntryLine {
     #[schema(value_type = String)]
     pub credit: Decimal,
     pub description: Option<String>,
+    pub cost_centre_id: Option<Uuid>,
+    pub cost_centre_code: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -179,11 +184,12 @@ pub(crate) async fn insert_entry(
         )));
     }
     for (i, l) in input.lines.iter().enumerate() {
-        let a: Option<(Uuid, bool, bool)> =
-            sqlx::query_as("SELECT company_id, postable, active FROM accounts WHERE id = $1")
-                .bind(l.account_id)
-                .fetch_optional(&mut *c)
-                .await?;
+        let a: Option<(Uuid, bool, bool, bool)> = sqlx::query_as(
+            "SELECT company_id, postable, active, requires_cost_centre FROM accounts WHERE id = $1",
+        )
+        .bind(l.account_id)
+        .fetch_optional(&mut *c)
+        .await?;
         match a {
             None => return Err(bad(format!("line {}: account does not exist", i + 1))),
             Some((co, ..)) if co != input.company_id => {
@@ -192,14 +198,43 @@ pub(crate) async fn insert_entry(
                     i + 1
                 )))
             }
-            Some((_, false, _)) => {
+            Some((_, false, ..)) => {
                 return Err(bad(format!(
                     "line {}: a header account takes no postings",
                     i + 1
                 )))
             }
-            Some((_, _, false)) => return Err(bad(format!("line {}: account is inactive", i + 1))),
-            Some(_) => {}
+            Some((_, _, false, _)) => {
+                return Err(bad(format!("line {}: account is inactive", i + 1)))
+            }
+            Some((.., req)) => {
+                if req && l.cost_centre_id.is_none() {
+                    return Err(bad(format!(
+                        "line {}: this account requires a cost centre",
+                        i + 1
+                    )));
+                }
+            }
+        }
+        if let Some(cc) = l.cost_centre_id {
+            let r: Option<(Uuid, bool)> =
+                sqlx::query_as("SELECT company_id, active FROM cost_centres WHERE id = $1")
+                    .bind(cc)
+                    .fetch_optional(&mut *c)
+                    .await?;
+            match r {
+                None => return Err(bad(format!("line {}: cost centre does not exist", i + 1))),
+                Some((co, _)) if co != input.company_id => {
+                    return Err(bad(format!(
+                        "line {}: cost centre belongs to another company",
+                        i + 1
+                    )))
+                }
+                Some((_, false)) => {
+                    return Err(bad(format!("line {}: cost centre is inactive", i + 1)))
+                }
+                Some(_) => {}
+            }
         }
     }
     let number = next_number(c, input.company_id, "journal_entry", "JE").await?;
@@ -218,8 +253,8 @@ pub(crate) async fn insert_entry(
     .await?;
     for (i, l) in input.lines.iter().enumerate() {
         sqlx::query(
-            "INSERT INTO journal_lines (tenant_id, entry_id, line_no, account_id, debit, credit, description)
-             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6)",
+            "INSERT INTO journal_lines (tenant_id, entry_id, line_no, account_id, debit, credit, description, cost_centre_id)
+             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7)",
         )
         .bind(id)
         .bind(i as i32 + 1)
@@ -227,6 +262,7 @@ pub(crate) async fn insert_entry(
         .bind(l.debit)
         .bind(l.credit)
         .bind(l.description.as_deref().map(str::trim).filter(|d| !d.is_empty()))
+        .bind(l.cost_centre_id)
         .execute(&mut *c)
         .await?;
     }
@@ -263,8 +299,10 @@ pub async fn get(c: &mut PgConnection, id: Uuid) -> Result<Entry, ApiError> {
         .await?
         .ok_or(ApiError::NotFound("journal entry"))?;
     let lines = sqlx::query_as(
-        "SELECT l.line_no, l.account_id, a.code AS account_code, a.name AS account_name, l.debit, l.credit, l.description
+        "SELECT l.line_no, l.account_id, a.code AS account_code, a.name AS account_name, l.debit, l.credit, l.description,
+                l.cost_centre_id, cc.code AS cost_centre_code
            FROM journal_lines l JOIN accounts a ON a.tenant_id = l.tenant_id AND a.id = l.account_id
+           LEFT JOIN cost_centres cc ON cc.tenant_id = l.tenant_id AND cc.id = l.cost_centre_id
           WHERE l.entry_id = $1 ORDER BY l.line_no",
     )
     .bind(id)
@@ -419,6 +457,7 @@ pub(crate) async fn reverse_as(
                 debit: l.credit,
                 credit: l.debit,
                 description: l.description.clone(),
+                cost_centre_id: l.cost_centre_id,
             })
             .collect(),
     };

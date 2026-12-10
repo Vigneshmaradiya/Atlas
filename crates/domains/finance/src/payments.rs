@@ -335,12 +335,14 @@ pub async fn post_payment(
                 debit: amount,
                 credit: Decimal::ZERO,
                 description: Some("accounts payable".into()),
+                cost_centre_id: None,
             },
             LineInput {
                 account_id: map.bank.expect("checked"),
                 debit: Decimal::ZERO,
                 credit: amount,
                 description: Some("bank".into()),
+                cost_centre_id: None,
             },
         ],
     };

@@ -800,6 +800,7 @@ pub async fn post_invoice(
                 debit: amt,
                 credit: Decimal::ZERO,
                 description: Some(what.into()),
+                cost_centre_id: None,
             });
         }
     }
@@ -808,6 +809,7 @@ pub async fn post_invoice(
         debit: Decimal::ZERO,
         credit: h.total,
         description: Some(format!("supplier invoice {}", h.supplier_invoice_number)),
+        cost_centre_id: None,
     });
     let entry = EntryInput {
         company_id: h.company_id,

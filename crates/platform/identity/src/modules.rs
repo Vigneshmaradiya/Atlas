@@ -61,6 +61,13 @@ pub const MODULES: &[Module] = &[
         requires: &["inventory"],
         prefixes: &["customer", "quotation", "sales_order", "delivery"],
     },
+    Module {
+        id: "controlling",
+        label: "Controlling",
+        core: false,
+        requires: &["finance"],
+        prefixes: &["cost_centre", "budget"],
+    },
 ];
 
 pub fn module(id: &str) -> Option<&'static Module> {

@@ -807,6 +807,299 @@
         ]
       }
     },
+    "/budget-variance": {
+      "get": {
+        "tags": [
+          "controlling"
+        ],
+        "summary": "Current budget versions of a year against posted actuals. Needs `budget.read`.",
+        "operationId": "get_budget_variance",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fiscal_year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "cost_centre_id",
+            "in": "query",
+            "description": "Only this cost centre.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VarianceRow"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/budgets": {
+      "get": {
+        "tags": [
+          "controlling"
+        ],
+        "summary": "Budget versions, newest year first. Needs `budget.read`.",
+        "operationId": "list_budgets",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cost_centre_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "fiscal_year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BudgetHeader"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "controlling"
+        ],
+        "summary": "Writes the next version of a budget; earlier versions stay. Needs `budget.write`.",
+        "operationId": "create_budget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Budget"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/budgets/{id}": {
+      "get": {
+        "tags": [
+          "controlling"
+        ],
+        "summary": "One budget version with its lines. Needs `budget.read`.",
+        "operationId": "get_budget",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Budget id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Budget"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/companies": {
       "get": {
         "tags": [
@@ -888,6 +1181,299 @@
             }
           },
           "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/cost-centre-report": {
+      "get": {
+        "tags": [
+          "controlling"
+        ],
+        "summary": "Posted actuals per cost centre and account with a hierarchy roll-up. Needs `cost_centre.read`.",
+        "operationId": "get_cost_centre_report",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First entry date included.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last entry date included.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostCentreReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/cost-centres": {
+      "get": {
+        "tags": [
+          "controlling"
+        ],
+        "summary": "Cost centres of one company or all, ordered by code. Needs `cost_centre.read`.",
+        "operationId": "list_cost_centres",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "description": "Only this company's records.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CostCentre"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "controlling"
+        ],
+        "summary": "Adds a cost centre. A parent must be a cost centre of the same company. Needs `cost_centre.write`.",
+        "operationId": "create_cost_centre",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostCentreInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostCentre"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/cost-centres/{id}": {
+      "put": {
+        "tags": [
+          "controlling"
+        ],
+        "summary": "Replaces name, parent, responsible user and active flag. A move that would make a cost centre its own ancestor is 422. Needs `cost_centre.write`.",
+        "operationId": "update_cost_centre",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Cost centre id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostCentreUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostCentre"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -10947,7 +11533,8 @@
           "name",
           "account_type",
           "postable",
-          "active"
+          "active",
+          "requires_cost_centre"
         ],
         "properties": {
           "account_type": {
@@ -10981,6 +11568,10 @@
           "postable": {
             "type": "boolean",
             "description": "False for a header account, which groups others and takes no postings."
+          },
+          "requires_cost_centre": {
+            "type": "boolean",
+            "description": "Expense accounts only: every journal line on it needs a cost centre (ADR 0035)."
           }
         }
       },
@@ -11020,6 +11611,10 @@
           },
           "postable": {
             "type": "boolean"
+          },
+          "requires_cost_centre": {
+            "type": "boolean",
+            "description": "Expense accounts only. Default false."
           }
         }
       },
@@ -11035,6 +11630,12 @@
           "name": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "requires_cost_centre": {
+            "type": [
+              "boolean",
               "null"
             ]
           }
@@ -11388,6 +11989,167 @@
           }
         }
       },
+      "Budget": {
+        "type": "object",
+        "required": [
+          "header",
+          "lines"
+        ],
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/BudgetHeader"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetLine"
+            }
+          }
+        }
+      },
+      "BudgetHeader": {
+        "type": "object",
+        "required": [
+          "id",
+          "company_id",
+          "cost_centre_id",
+          "cost_centre_code",
+          "fiscal_year",
+          "currency",
+          "version",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cost_centre_code": {
+            "type": "string"
+          },
+          "cost_centre_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fiscal_year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 for the first budget; every change adds the next number. The highest is current."
+          }
+        }
+      },
+      "BudgetInput": {
+        "type": "object",
+        "required": [
+          "company_id",
+          "cost_centre_id",
+          "fiscal_year",
+          "currency",
+          "lines"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cost_centre_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "description": "Three capital letters. Actuals in other currencies are not compared."
+          },
+          "fiscal_year": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The calendar year in this slice."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BudgetLineInput"
+            },
+            "description": "At least one line, at most one per account."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 200 characters, e.g. why this version exists."
+          }
+        }
+      },
+      "BudgetLine": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "account_code",
+          "account_name",
+          "amount"
+        ],
+        "properties": {
+          "account_code": {
+            "type": "string"
+          },
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "account_name": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          }
+        }
+      },
+      "BudgetLineInput": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "amount"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Any account of the company; a header account covers its descendants."
+          },
+          "amount": {
+            "type": "string",
+            "description": "Annual amount, 0 or more, at most 4 decimal places.",
+            "example": "12000.00"
+          }
+        }
+      },
       "CancelInput": {
         "type": "object",
         "properties": {
@@ -11477,6 +12239,139 @@
           },
           "supplier_id": {
             "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CostCentre": {
+        "type": "object",
+        "required": [
+          "id",
+          "company_id",
+          "code",
+          "name",
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "responsible_user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CostCentreInput": {
+        "type": "object",
+        "required": [
+          "company_id",
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "1-20 characters, unique within the company. Fixed once created."
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "1-200 characters."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A cost centre of the same company."
+          },
+          "responsible_user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CostCentreReport": {
+        "type": "object",
+        "required": [
+          "rows",
+          "rollup"
+        ],
+        "properties": {
+          "rollup": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RollupRow"
+            },
+            "description": "Per cost centre and currency with the hierarchy roll-up. Cost centres with no postings are left out."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportRow"
+            },
+            "description": "Per cost centre, account and currency."
+          }
+        }
+      },
+      "CostCentreUpdate": {
+        "type": "object",
+        "description": "The whole editable state (a PUT): send every field, `null` clears a parent or responsible user.",
+        "required": [
+          "name",
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "responsible_user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           }
         }
@@ -12389,6 +13284,19 @@
           },
           "account_name": {
             "type": "string"
+          },
+          "cost_centre_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cost_centre_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "credit": {
             "type": "string"
@@ -13385,6 +14293,14 @@
           "account_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "cost_centre_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An active cost centre of the same company; required when the account requires one (ADR 0035)."
           },
           "credit": {
             "type": "string",
@@ -15350,6 +16266,47 @@
           }
         }
       },
+      "ReportRow": {
+        "type": "object",
+        "required": [
+          "cost_centre_id",
+          "cost_centre_code",
+          "account_id",
+          "account_code",
+          "account_name",
+          "currency",
+          "debit",
+          "credit"
+        ],
+        "properties": {
+          "account_code": {
+            "type": "string"
+          },
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "account_name": {
+            "type": "string"
+          },
+          "cost_centre_code": {
+            "type": "string"
+          },
+          "cost_centre_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "credit": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "debit": {
+            "type": "string"
+          }
+        }
+      },
       "Requisition": {
         "allOf": [
           {
@@ -15982,6 +16939,55 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "RollupRow": {
+        "type": "object",
+        "required": [
+          "cost_centre_id",
+          "code",
+          "name",
+          "currency",
+          "own_debit",
+          "own_credit",
+          "rolled_debit",
+          "rolled_credit"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "cost_centre_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "own_credit": {
+            "type": "string"
+          },
+          "own_debit": {
+            "type": "string",
+            "description": "Posted lines on this cost centre alone."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "rolled_credit": {
+            "type": "string"
+          },
+          "rolled_debit": {
+            "type": "string",
+            "description": "This cost centre plus every descendant."
           }
         }
       },
@@ -17179,6 +18185,63 @@
               "type": "string"
             },
             "description": "Role names, sorted."
+          }
+        }
+      },
+      "VarianceRow": {
+        "type": "object",
+        "required": [
+          "budget_id",
+          "version",
+          "cost_centre_id",
+          "cost_centre_code",
+          "currency",
+          "account_id",
+          "account_code",
+          "account_name",
+          "budget",
+          "actual",
+          "variance"
+        ],
+        "properties": {
+          "account_code": {
+            "type": "string"
+          },
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "account_name": {
+            "type": "string"
+          },
+          "actual": {
+            "type": "string",
+            "description": "Posted debits minus credits on the account and its descendants for the cost centre, in the budget's currency."
+          },
+          "budget": {
+            "type": "string"
+          },
+          "budget_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cost_centre_code": {
+            "type": "string"
+          },
+          "cost_centre_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "variance": {
+            "type": "string",
+            "description": "Budget minus actual; negative means overspent."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

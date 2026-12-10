@@ -9,10 +9,11 @@ import { PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useMe } from '@/shell/me'
 import { useCompany } from '../CompanyPicker'
 
-type Row = { account_id: string; debit: string; credit: string }
-const blankRow: Row = { account_id: '', debit: '', credit: '' }
+type Row = { account_id: string; debit: string; credit: string; cost_centre_id: string }
+const blankRow: Row = { account_id: '', debit: '', credit: '', cost_centre_id: '' }
 const AMOUNT = '[0-9]+(\\.[0-9]{1,4})?'
 const cents = (s: string) => Math.round(Number(s || 0) * 10000)
 
@@ -25,6 +26,12 @@ export default function JournalForm() {
     queryKey: ['accounts', companyId], enabled: !!companyId,
     queryFn: () => ok(api.GET('/accounts', { params: { query: { company_id: companyId } } })),
   })
+  const { can } = useMe()
+  const centres = useQuery({
+    queryKey: ['cost-centres', companyId], enabled: !!companyId && can('cost_centre.read'),
+    queryFn: () => ok(api.GET('/cost-centres', { params: { query: { company_id: companyId } } })),
+  })
+  const centreOptions = [{ value: '', label: 'No cost centre' }, ...(centres.data ?? []).filter((c) => c.active).map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))]
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [currency, setCurrency] = useState('EUR')
   const [memo, setMemo] = useState('')
@@ -38,7 +45,7 @@ export default function JournalForm() {
   const save = useMutation({
     mutationFn: () => ok(api.POST('/journal-entries', { body: {
       company_id: companyId, entry_date: date, currency: currency.toUpperCase(), memo: memo || null,
-      lines: rows.map((r) => ({ account_id: r.account_id || options[0]?.value || '', debit: r.debit || '0', credit: r.credit || '0' })),
+      lines: rows.map((r) => ({ account_id: r.account_id || options[0]?.value || '', debit: r.debit || '0', credit: r.credit || '0', cost_centre_id: r.cost_centre_id || null })),
     } })),
     onSuccess: async (e) => { await qc.invalidateQueries({ queryKey: ['journal-entries'] }); navigate(`/journal-entries/${e.header.id}`) },
   })
@@ -61,11 +68,12 @@ export default function JournalForm() {
           <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, blankRow])}><Plus className="size-4" aria-hidden />Add line</Button>
         </div>
         {rows.map((r, i) => (
-          <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-lg border bg-background p-3 lg:grid-cols-[2rem_minmax(0,1fr)_9rem_9rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0">
+          <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-lg border bg-background p-3 lg:grid-cols-[2rem_minmax(0,1fr)_14rem_9rem_9rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0">
             <span className="hidden text-sm tabular-nums text-muted-foreground lg:block">{i + 1}</span>
             <div className="col-span-2 lg:col-span-1">
               <OptionSelect label={`Account ${i + 1}`} className="w-full" value={r.account_id || options[0]?.value || ''} onChange={(v) => setRow(i, { account_id: v })} options={options} />
             </div>
+            <OptionSelect label={`Cost centre ${i + 1}`} className="w-full" value={r.cost_centre_id} onChange={(v) => setRow(i, { cost_centre_id: v })} options={centreOptions} />
             <Input aria-label={`Debit ${i + 1}`} placeholder="Debit" inputMode="decimal" pattern={AMOUNT} value={r.debit} onChange={(e) => setRow(i, { debit: e.target.value, credit: e.target.value ? '' : r.credit })} />
             <Input aria-label={`Credit ${i + 1}`} placeholder="Credit" inputMode="decimal" pattern={AMOUNT} value={r.credit} onChange={(e) => setRow(i, { credit: e.target.value, debit: e.target.value ? '' : r.debit })} />
             <Button type="button" variant="ghost" size="icon" aria-label={`Remove line ${i + 1}`} disabled={rows.length <= 2} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}><Trash2 className="size-4" aria-hidden /></Button>
