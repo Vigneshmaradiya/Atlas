@@ -184,6 +184,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/boms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bills of materials, newest version first per product. Needs `bom.read`. */
+        get: operations["list_boms"];
+        put?: never;
+        /** Adds the next BOM version of a product; earlier versions stay. Needs `bom.write`. */
+        post: operations["create_bom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/boms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One BOM with its lines. Needs `bom.read`. */
+        get: operations["get_bom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/budget-variance": {
         parameters: {
             query?: never;
@@ -756,6 +791,126 @@ export interface paths {
         };
         /** Every permission code that exists, for building a role. Needs `role.read`. */
         get: operations["list_permissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/production-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Production orders, newest first, with search (number or SKU), `status` filter and paging. Needs `production_order.read`. */
+        get: operations["list_production_orders"];
+        put?: never;
+        /** Creates a draft order from the product's BOM (current version unless `bom_id` is given). Needs `production_order.write`. */
+        post: operations["create_production_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/production-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One production order with its components and completions. Needs `production_order.read`. */
+        get: operations["get_production_order"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/production-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** draft or released -> cancelled; reservations are released. Needs `production_order.write`. */
+        post: operations["cancel_production_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/production-orders/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reports a (partial) completion: consumes components and receives the finished product in one transaction. 409 on missing stock or too large a quantity. Needs `production_order.complete`. */
+        post: operations["complete_production_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/production-orders/{id}/completions/{completion_id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reverses one completion with opposite stock movements. 409 when already reversed or the finished product is gone. Needs `production_order.complete`. */
+        post: operations["reverse_production_completion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/production-orders/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** draft -> released: reserves every component. 409 when a component is not available (nothing is reserved). Needs `production_order.release`. */
+        post: operations["release_production_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/production-shortages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Components of open orders not covered by free stock. Needs `production_order.read`. */
+        get: operations["list_production_shortages"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2309,6 +2464,62 @@ export interface components {
              */
             total: number;
         };
+        Bom: {
+            header: components["schemas"]["BomHeader"];
+            lines: components["schemas"]["BomLine"][];
+        };
+        BomHeader: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            current: boolean;
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            line_count: number;
+            note?: string | null;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+            sku: string;
+            /**
+             * Format: int32
+             * @description 1 for the first BOM of the product; every change adds the next number. The highest is current.
+             */
+            version: number;
+        };
+        BomInput: {
+            /** @description 1-200 lines, one per component. */
+            lines: components["schemas"]["BomLineInput"][];
+            /** @description Up to 200 characters. */
+            note?: string | null;
+            /** Format: uuid */
+            product_id: string;
+        };
+        BomLine: {
+            /** Format: uuid */
+            component_product_id: string;
+            product_name: string;
+            quantity_per: string;
+            scrap_percent: string;
+            sku: string;
+            unit_code: string;
+        };
+        BomLineInput: {
+            /** Format: uuid */
+            component_product_id: string;
+            /**
+             * @description Per ONE finished unit, in the component's own unit. Greater than 0, at most 4 decimal places.
+             * @example 2
+             */
+            quantity_per: string;
+            /**
+             * @description 0 up to (not including) 100, at most 4 decimal places. Default 0.
+             * @example 5
+             */
+            scrap_percent?: string | null;
+        };
         Budget: {
             header: components["schemas"]["BudgetHeader"];
             lines: components["schemas"]["BudgetLine"][];
@@ -2382,6 +2593,37 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        CompleteInput: {
+            /**
+             * @description Produced now: greater than 0, at most 4 decimal places, not more than the open quantity.
+             * @example 4
+             */
+            quantity: string;
+            /**
+             * Format: uuid
+             * @description Where the finished product is received (same company as the order).
+             */
+            receipt_warehouse_id: string;
+        };
+        Completion: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: uuid */
+            id: string;
+            quantity: string;
+            receipt_warehouse_code: string;
+            /** Format: uuid */
+            receipt_warehouse_id: string;
+            /**
+             * Format: date-time
+             * @description Set when the completion was reversed.
+             */
+            reversed_at?: string | null;
+            /** Format: int32 */
+            seq: number;
         };
         ConfirmInput: {
             /** @description Needed to confirm an order that takes the customer over their credit limit; also needs `sales_order.credit_override`. 1-500 characters. */
@@ -3575,6 +3817,88 @@ export interface components {
             } | null;
             name?: string | null;
         };
+        ProductionOrder: {
+            /** Format: uuid */
+            bom_id: string;
+            /** Format: int32 */
+            bom_version: number;
+            /** Format: date-time */
+            closed_at?: string | null;
+            /** Format: uuid */
+            company_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+            quantity_planned: string;
+            /** @description Completed and not reversed. */
+            quantity_produced: string;
+            /** Format: date-time */
+            released_at?: string | null;
+            sku: string;
+            /** @description draft, released, in_progress, completed or cancelled. */
+            status: string;
+            unit_code: string;
+            warehouse_code: string;
+            /** Format: uuid */
+            warehouse_id: string;
+        };
+        ProductionOrderComponent: {
+            /** @description Taken out so far by completions that were not reversed. */
+            consumed: string;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+            quantity_per: string;
+            /** @description For the whole planned quantity. */
+            required: string;
+            scrap_percent: string;
+            sku: string;
+            unit_code: string;
+        };
+        ProductionOrderDetail: {
+            completions: components["schemas"]["Completion"][];
+            components: components["schemas"]["ProductionOrderComponent"][];
+            order: components["schemas"]["ProductionOrder"];
+        };
+        ProductionOrderInput: {
+            /**
+             * Format: uuid
+             * @description A BOM of that product. Default: its current (highest) version.
+             */
+            bom_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: uuid */
+            product_id: string;
+            /**
+             * @description Greater than 0, at most 4 decimal places, in the finished product's unit.
+             * @example 10
+             */
+            quantity: string;
+            /**
+             * Format: uuid
+             * @description The warehouse the components are taken from and reserved in. Decides the company.
+             */
+            warehouse_id: string;
+        };
+        ProductionOrderPage: {
+            items: components["schemas"]["ProductionOrder"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /** Format: int64 */
+            total: number;
+        };
         Progress: {
             /** @description True when the caller may decide the next step now (the Approve button). */
             can_act: boolean;
@@ -3949,6 +4273,10 @@ export interface components {
              */
             total: number;
         };
+        ReverseBody: {
+            /** @description Up to 200 characters. */
+            reason?: string | null;
+        };
         ReverseInput: {
             /**
              * Format: date
@@ -4109,6 +4437,24 @@ export interface components {
              * @description Requests one user may make per hour, 1 to 10000.
              */
             user_hourly_limit: number;
+        };
+        ShortageRow: {
+            /** @description On hand minus other reservations (not this order's own). */
+            free: string;
+            on_hand: string;
+            /** Format: uuid */
+            order_id: string;
+            order_number: string;
+            order_status: string;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+            /** @description Still to be consumed. */
+            remaining: string;
+            shortage: string;
+            sku: string;
+            unit_code: string;
+            warehouse_code: string;
         };
         Statement: {
             closing_balance: string;
@@ -5042,6 +5388,144 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_boms: {
+        parameters: {
+            query?: {
+                product_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BomHeader"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_bom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BomInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bom"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_bom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description BOM id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bom"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7084,6 +7568,429 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_production_orders: {
+        parameters: {
+            query?: {
+                /** @description Matches the number or the finished product's SKU. */
+                q?: string;
+                status?: string;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderPage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_production_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductionOrderInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderDetail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_production_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Production order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderDetail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    cancel_production_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Production order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderDetail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    complete_production_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Production order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderDetail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reverse_production_completion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Production order id */
+                id: string;
+                /** @description Completion id */
+                completion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderDetail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    release_production_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Production order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionOrderDetail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_production_shortages: {
+        parameters: {
+            query?: {
+                order_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortageRow"][];
                 };
             };
             401: {

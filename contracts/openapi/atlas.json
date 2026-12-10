@@ -807,6 +807,196 @@
         ]
       }
     },
+    "/boms": {
+      "get": {
+        "tags": [
+          "manufacturing"
+        ],
+        "summary": "Bills of materials, newest version first per product. Needs `bom.read`.",
+        "operationId": "list_boms",
+        "parameters": [
+          {
+            "name": "product_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BomHeader"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "manufacturing"
+        ],
+        "summary": "Adds the next BOM version of a product; earlier versions stay. Needs `bom.write`.",
+        "operationId": "create_bom",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BomInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bom"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/boms/{id}": {
+      "get": {
+        "tags": [
+          "manufacturing"
+        ],
+        "summary": "One BOM with its lines. Needs `bom.read`.",
+        "operationId": "get_bom",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "BOM id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bom"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/budget-variance": {
       "get": {
         "tags": [
@@ -3670,6 +3860,618 @@
                   "type": "array",
                   "items": {
                     "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/production-orders": {
+      "get": {
+        "tags": [
+          "manufacturing"
+        ],
+        "summary": "Production orders, newest first, with search (number or SKU), `status` filter and paging. Needs `production_order.read`.",
+        "operationId": "list_production_orders",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Matches the number or the finished product's SKU.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1-200, default 25.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "manufacturing"
+        ],
+        "summary": "Creates a draft order from the product's BOM (current version unless `bom_id` is given). Needs `production_order.write`.",
+        "operationId": "create_production_order",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionOrderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/production-orders/{id}": {
+      "get": {
+        "tags": [
+          "manufacturing"
+        ],
+        "summary": "One production order with its components and completions. Needs `production_order.read`.",
+        "operationId": "get_production_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Production order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/production-orders/{id}/cancel": {
+      "post": {
+        "tags": [
+          "manufacturing"
+        ],
+        "summary": "draft or released -> cancelled; reservations are released. Needs `production_order.write`.",
+        "operationId": "cancel_production_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Production order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/production-orders/{id}/complete": {
+      "post": {
+        "tags": [
+          "manufacturing"
+        ],
+        "summary": "Reports a (partial) completion: consumes components and receives the finished product in one transaction. 409 on missing stock or too large a quantity. Needs `production_order.complete`.",
+        "operationId": "complete_production_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Production order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/production-orders/{id}/completions/{completion_id}/reverse": {
+      "post": {
+        "tags": [
+          "manufacturing"
+        ],
+        "summary": "Reverses one completion with opposite stock movements. 409 when already reversed or the finished product is gone. Needs `production_order.complete`.",
+        "operationId": "reverse_production_completion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Production order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "completion_id",
+            "in": "path",
+            "description": "Completion id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/production-orders/{id}/release": {
+      "post": {
+        "tags": [
+          "manufacturing"
+        ],
+        "summary": "draft -> released: reserves every component. 409 when a component is not available (nothing is reserved). Needs `production_order.release`.",
+        "operationId": "release_production_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Production order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionOrderDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/production-shortages": {
+      "get": {
+        "tags": [
+          "manufacturing"
+        ],
+        "summary": "Components of open orders not covered by free stock. Needs `production_order.read`.",
+        "operationId": "list_production_shortages",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShortageRow"
                   }
                 }
               }
@@ -11989,6 +12791,165 @@
           }
         }
       },
+      "Bom": {
+        "type": "object",
+        "required": [
+          "header",
+          "lines"
+        ],
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/BomHeader"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BomLine"
+            }
+          }
+        }
+      },
+      "BomHeader": {
+        "type": "object",
+        "required": [
+          "id",
+          "product_id",
+          "sku",
+          "product_name",
+          "version",
+          "current",
+          "line_count",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "line_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 for the first BOM of the product; every change adds the next number. The highest is current."
+          }
+        }
+      },
+      "BomInput": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "lines"
+        ],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BomLineInput"
+            },
+            "description": "1-200 lines, one per component."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 200 characters."
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "BomLine": {
+        "type": "object",
+        "required": [
+          "component_product_id",
+          "sku",
+          "product_name",
+          "unit_code",
+          "quantity_per",
+          "scrap_percent"
+        ],
+        "properties": {
+          "component_product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "quantity_per": {
+            "type": "string"
+          },
+          "scrap_percent": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit_code": {
+            "type": "string"
+          }
+        }
+      },
+      "BomLineInput": {
+        "type": "object",
+        "required": [
+          "component_product_id",
+          "quantity_per"
+        ],
+        "properties": {
+          "component_product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity_per": {
+            "type": "string",
+            "description": "Per ONE finished unit, in the component's own unit. Greater than 0, at most 4 decimal places.",
+            "example": "2"
+          },
+          "scrap_percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "0 up to (not including) 100, at most 4 decimal places. Default 0.",
+            "example": "5"
+          }
+        }
+      },
       "Budget": {
         "type": "object",
         "required": [
@@ -12176,6 +13137,73 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "CompleteInput": {
+        "type": "object",
+        "required": [
+          "quantity",
+          "receipt_warehouse_id"
+        ],
+        "properties": {
+          "quantity": {
+            "type": "string",
+            "description": "Produced now: greater than 0, at most 4 decimal places, not more than the open quantity.",
+            "example": "4"
+          },
+          "receipt_warehouse_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Where the finished product is received (same company as the order)."
+          }
+        }
+      },
+      "Completion": {
+        "type": "object",
+        "required": [
+          "id",
+          "seq",
+          "quantity",
+          "receipt_warehouse_id",
+          "receipt_warehouse_code",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "receipt_warehouse_code": {
+            "type": "string"
+          },
+          "receipt_warehouse_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reversed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Set when the completion was reversed."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -15762,6 +16790,243 @@
           }
         }
       },
+      "ProductionOrder": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "status",
+          "company_id",
+          "warehouse_id",
+          "warehouse_code",
+          "product_id",
+          "sku",
+          "product_name",
+          "unit_code",
+          "bom_id",
+          "bom_version",
+          "quantity_planned",
+          "quantity_produced",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "bom_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bom_version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "closed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "quantity_planned": {
+            "type": "string"
+          },
+          "quantity_produced": {
+            "type": "string",
+            "description": "Completed and not reversed."
+          },
+          "released_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "draft, released, in_progress, completed or cancelled."
+          },
+          "unit_code": {
+            "type": "string"
+          },
+          "warehouse_code": {
+            "type": "string"
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ProductionOrderComponent": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "sku",
+          "product_name",
+          "unit_code",
+          "quantity_per",
+          "scrap_percent",
+          "required",
+          "consumed"
+        ],
+        "properties": {
+          "consumed": {
+            "type": "string",
+            "description": "Taken out so far by completions that were not reversed."
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "quantity_per": {
+            "type": "string"
+          },
+          "required": {
+            "type": "string",
+            "description": "For the whole planned quantity."
+          },
+          "scrap_percent": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit_code": {
+            "type": "string"
+          }
+        }
+      },
+      "ProductionOrderDetail": {
+        "type": "object",
+        "required": [
+          "order",
+          "components",
+          "completions"
+        ],
+        "properties": {
+          "completions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Completion"
+            }
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductionOrderComponent"
+            }
+          },
+          "order": {
+            "$ref": "#/components/schemas/ProductionOrder"
+          }
+        }
+      },
+      "ProductionOrderInput": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "warehouse_id",
+          "quantity"
+        ],
+        "properties": {
+          "bom_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A BOM of that product. Default: its current (highest) version."
+          },
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Greater than 0, at most 4 decimal places, in the finished product's unit.",
+            "example": "10"
+          },
+          "warehouse_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The warehouse the components are taken from and reserved in. Decides the company."
+          }
+        }
+      },
+      "ProductionOrderPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductionOrder"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Progress": {
         "type": "object",
         "required": [
@@ -16865,6 +18130,18 @@
           }
         }
       },
+      "ReverseBody": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 200 characters."
+          }
+        }
+      },
       "ReverseInput": {
         "type": "object",
         "properties": {
@@ -17340,6 +18617,65 @@
             "type": "integer",
             "format": "int32",
             "description": "Requests one user may make per hour, 1 to 10000."
+          }
+        }
+      },
+      "ShortageRow": {
+        "type": "object",
+        "required": [
+          "order_id",
+          "order_number",
+          "order_status",
+          "warehouse_code",
+          "product_id",
+          "sku",
+          "product_name",
+          "unit_code",
+          "remaining",
+          "on_hand",
+          "free",
+          "shortage"
+        ],
+        "properties": {
+          "free": {
+            "type": "string",
+            "description": "On hand minus other reservations (not this order's own)."
+          },
+          "on_hand": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "order_status": {
+            "type": "string"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "remaining": {
+            "type": "string",
+            "description": "Still to be consumed."
+          },
+          "shortage": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit_code": {
+            "type": "string"
+          },
+          "warehouse_code": {
+            "type": "string"
           }
         }
       },

@@ -459,6 +459,7 @@ async fn switching_a_module_off_removes_its_permissions_and_on_restores_them(poo
 
     // Sales also needs inventory, so it goes first.
     switch(&pool, &w, "sales", false).await.unwrap();
+    switch(&pool, &w, "manufacturing", false).await.unwrap();
     // Procurement cannot come back while inventory is off.
     switch(&pool, &w, "inventory", false).await.unwrap();
     assert!(matches!(
@@ -712,7 +713,7 @@ async fn unknown_permissions_other_tenants_and_reseeding_are_handled(pool: PgPoo
     let roles = list_roles(&mut tx).await.unwrap();
     let auditor = roles.iter().find(|r| r.name == "Auditor").unwrap();
     assert_eq!(auditor.permissions, ["stock.read"]);
-    assert!(roles.iter().filter(|r| r.standard).count() == 7);
+    assert!(roles.iter().filter(|r| r.standard).count() == 8);
 }
 
 #[sqlx::test(migrations = "../../../database/migrations")]

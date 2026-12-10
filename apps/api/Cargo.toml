@@ -12,6 +12,7 @@ atlas-audit = { version = "0.1.0", path = "../../crates/platform/audit" }
 atlas-database = { version = "0.1.0", path = "../../crates/infrastructure/database" }
 atlas-errors = { version = "0.1.0", path = "../../crates/platform/errors" }
 atlas-controlling = { version = "0.1.0", path = "../../crates/domains/controlling" }
+atlas-manufacturing = { version = "0.1.0", path = "../../crates/domains/manufacturing" }
 atlas-finance = { version = "0.1.0", path = "../../crates/domains/finance" }
 atlas-identity ={ version = "0.1.0", path = "../../crates/platform/identity" }
 atlas-inventory = { version = "0.1.0", path = "../../crates/domains/inventory" }

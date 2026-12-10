@@ -9,6 +9,7 @@ mod extract;
 mod finance;
 mod imports;
 mod inventory;
+mod manufacturing;
 mod master_data;
 mod modules;
 mod organisation;
@@ -94,6 +95,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         finance::trial_balance,
         controlling::list_cost_centres, controlling::create_cost_centre, controlling::update_cost_centre, controlling::cost_centre_report,
         controlling::list_budgets, controlling::get_budget, controlling::create_budget, controlling::budget_variance,
+        manufacturing::list_boms, manufacturing::get_bom, manufacturing::create_bom,
+        manufacturing::list_orders, manufacturing::get_order, manufacturing::create_order, manufacturing::release_order,
+        manufacturing::cancel_order, manufacturing::complete_order, manufacturing::reverse_completion, manufacturing::shortages,
         payables::get_account_settings, payables::put_account_settings, payables::get_ap_settings, payables::put_ap_settings,
         payables::list_invoices, payables::get_invoice, payables::create_invoice, payables::match_invoice, payables::post_invoice,
         payables::cancel_invoice, payables::list_payments, payables::get_payment, payables::create_payment, payables::post_payment,
@@ -149,6 +153,10 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_controlling::CostCentre, atlas_controlling::CostCentreInput, atlas_controlling::CostCentreUpdate, atlas_controlling::CostCentreReport,
         atlas_controlling::ReportRow, atlas_controlling::RollupRow, atlas_controlling::Budget, atlas_controlling::BudgetHeader,
         atlas_controlling::BudgetLine, atlas_controlling::BudgetInput, atlas_controlling::BudgetLineInput, atlas_controlling::VarianceRow,
+        atlas_manufacturing::BomInput, atlas_manufacturing::BomLineInput, atlas_manufacturing::BomHeader, atlas_manufacturing::BomLine,
+        atlas_manufacturing::Bom, atlas_manufacturing::ProductionOrderInput, atlas_manufacturing::ProductionOrder, atlas_manufacturing::ProductionOrderDetail,
+        atlas_manufacturing::ProductionOrderPage, atlas_manufacturing::ProductionOrderComponent, atlas_manufacturing::Completion,
+        atlas_manufacturing::CompleteInput, atlas_manufacturing::ShortageRow, manufacturing::ReverseBody,
         payables::PostInvoiceInput, atlas_finance::ap::AccountSettings, atlas_finance::ap::AccountSettingsInput, atlas_finance::ap::ApSettings,
         atlas_finance::ap::Invoice, atlas_finance::ap::InvoiceHeader, atlas_finance::ap::InvoiceLine, atlas_finance::ap::InvoicePage,
         atlas_finance::ap::InvoiceInput, atlas_finance::ap::InvoiceLineInput, atlas_finance::ap::CancelInput,
@@ -314,6 +322,33 @@ fn app(state: AppState) -> Router {
             )
             .route("/budgets/{id}", get(controlling::get_budget))
             .route("/budget-variance", get(controlling::budget_variance))
+            .route(
+                "/boms",
+                get(manufacturing::list_boms).post(manufacturing::create_bom),
+            )
+            .route("/boms/{id}", get(manufacturing::get_bom))
+            .route(
+                "/production-orders",
+                get(manufacturing::list_orders).post(manufacturing::create_order),
+            )
+            .route("/production-orders/{id}", get(manufacturing::get_order))
+            .route(
+                "/production-orders/{id}/release",
+                post(manufacturing::release_order),
+            )
+            .route(
+                "/production-orders/{id}/cancel",
+                post(manufacturing::cancel_order),
+            )
+            .route(
+                "/production-orders/{id}/complete",
+                post(manufacturing::complete_order),
+            )
+            .route(
+                "/production-orders/{id}/completions/{completion_id}/reverse",
+                post(manufacturing::reverse_completion),
+            )
+            .route("/production-shortages", get(manufacturing::shortages))
             .route(
                 "/finance/account-settings",
                 get(payables::get_account_settings).put(payables::put_account_settings),
