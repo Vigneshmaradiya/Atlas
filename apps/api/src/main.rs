@@ -13,6 +13,7 @@ mod inventory;
 mod manufacturing;
 mod master_data;
 mod modules;
+mod notifications;
 mod onboarding;
 mod organisation;
 mod payables;
@@ -27,6 +28,7 @@ mod system;
 mod transfers;
 mod users;
 mod webhooks;
+mod workspace;
 
 use atlas_identity::{Provisioner, Verifier};
 use auth::{AppState, RequestId};
@@ -82,6 +84,8 @@ async fn request_id(req: Request, next: Next) -> Response {
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, stock_reports::ledger, stock_reports::overview, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
+        notifications::list, notifications::unread_count, notifications::mark_read, notifications::mark_all_read,
+        workspace::search, workspace::home_summary,
         ai::get_settings, ai::put_settings, ai::status, ai::tools, ai::ask,
         modules::list, modules::set,
         custom_fields::list, custom_fields::create, custom_fields::update,
@@ -127,6 +131,8 @@ async fn request_id(req: Request, next: Next) -> Response {
     ),
     components(schemas(
         ai::AiStatus, ai::ToolInfo, ai::AskInput, atlas_ai::Settings, atlas_ai::SettingsInput, atlas_ai::Answer, atlas_ai::ToolCallLog,
+        atlas_notifications::Notification, atlas_notifications::Page, notifications::UnreadCount,
+        atlas_search::Results, atlas_search::Group, atlas_search::Hit, workspace::HomeSummary,
         system::Me, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::UserPage, atlas_administration::RoleRow, atlas_administration::NewUser,
         users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, system::ErrorBody, system::ErrorDetail,
         atlas_onboarding::setup::PackInfo, atlas_onboarding::setup::SetupInput, atlas_onboarding::setup::SetupRecord, atlas_onboarding::setup::SetupResult,
@@ -229,6 +235,18 @@ fn app(state: AppState) -> Router {
             .route("/openapi.json", get(|| async { Json(ApiDoc::openapi()) }))
             .route("/health", get(system::health))
             .route("/me", get(system::me))
+            .route("/notifications", get(notifications::list))
+            .route(
+                "/notifications/unread-count",
+                get(notifications::unread_count),
+            )
+            .route(
+                "/notifications/read-all",
+                post(notifications::mark_all_read),
+            )
+            .route("/notifications/{id}/read", post(notifications::mark_read))
+            .route("/search", get(workspace::search))
+            .route("/home/summary", get(workspace::home_summary))
             .route("/ai/settings", get(ai::get_settings).put(ai::put_settings))
             .route("/ai/status", get(ai::status))
             .route("/ai/tools", get(ai::tools))

@@ -957,3 +957,59 @@ pub async fn cancel_invoice(
         .await?;
     get_invoice(c, id).await
 }
+
+/// Days before the due date from which an unpaid invoice is "due soon".
+pub const DUE_SOON_DAYS: i32 = 3;
+
+/// The time-based sweep (ADR 0039): tells holders of `payment.write` about posted invoices with an open balance that are
+/// due within [`DUE_SOON_DAYS`] days of `today` or already overdue. There is no event for "a day passed", so the worker
+/// runs this on a tenant transaction; the dedupe key makes running it again (or every hour) harmless. Returns how many
+/// notifications were written. `today` is passed in so tests do not depend on the clock.
+pub async fn notify_due(c: &mut PgConnection, today: NaiveDate) -> Result<u64, ApiError> {
+    let rows: Vec<(Uuid, String, String, NaiveDate, Decimal, String)> = sqlx::query_as(
+        "SELECT i.id, i.number, s.name, i.due_date, i.total - pd.paid, i.currency
+           FROM supplier_invoices i
+           JOIN suppliers s ON s.tenant_id = i.tenant_id AND s.id = i.supplier_id
+           CROSS JOIN LATERAL (SELECT COALESCE(sum(a.amount), 0) AS paid FROM payment_allocations a
+                JOIN supplier_payments p ON p.tenant_id = a.tenant_id AND p.id = a.payment_id
+                WHERE a.tenant_id = i.tenant_id AND a.invoice_id = i.id AND p.status = 'posted') pd
+          WHERE i.status = 'posted' AND i.total - pd.paid > 0 AND i.due_date <= $1 + $2",
+    )
+    .bind(today)
+    .bind(DUE_SOON_DAYS)
+    .fetch_all(&mut *c)
+    .await?;
+    let mut sent = 0;
+    for (id, number, supplier, due, open, currency) in rows {
+        let (kind, key, title) = if due < today {
+            (
+                "invoice_overdue",
+                format!("invoice-overdue:{id}"),
+                format!("Invoice {number} is overdue"),
+            )
+        } else {
+            (
+                "invoice_due",
+                format!("invoice-due:{id}"),
+                format!("Invoice {number} is due soon"),
+            )
+        };
+        sent += atlas_notifications::notify_holders(
+            c,
+            "payment.write",
+            None,
+            &[],
+            &atlas_notifications::Note {
+                kind,
+                title: &title,
+                body: &format!("{supplier}: {open} {currency} open, due {due}."),
+                link: &format!("/supplier-invoices/{id}"),
+                source_type: "supplier_invoice",
+                source_id: id,
+                dedupe_key: Some(&key),
+            },
+        )
+        .await?;
+    }
+    Ok(sent)
+}

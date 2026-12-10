@@ -76,10 +76,10 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 | ID | Package | Size | Status |
 |---|---|---|---|
 | B1 | Collapsible sidebar sections (done); next: app launchpad on Home, pinned and recent items, per-role start page | M | doing |
-| B2 | Role workspaces on Home: buyer, warehouse, sales, accountant, planner, admin, executive, each a composed set of KPI, work queue, charts | M | doing (first version merged) |
-| B3 | Global search across documents with filters; command palette actions ("create PO for supplier X") | M | todo |
+| B2 | Role workspaces on Home: buyer, warehouse, sales, accountant, planner, admin, executive, each a composed set of KPI, work queue, charts | M | doing (My work queue, quick create, Apps launchpad and one summary call done, ADR 0039; per-role presets not yet) |
+| B3 | Global search across documents with filters; command palette actions ("create PO for supplier X") | M | done for search and permission-filtered actions (ADR 0039); filters and prefilled actions todo |
 | B4 | Related documents panel and document flow diagram on every record | M | todo |
-| B5 | Notifications centre and tasks (approvals, shortages, overdue) with email digest | M | todo |
+| B5 | Notifications centre and tasks (approvals, shortages, overdue) with email digest | M | in-app centre done (ADR 0039); email digest and tasks todo |
 | B6 | Mobile layout for warehouse tasks (receive, count, pick) | L | todo |
 | B7 | Theme and white-label per organisation (logo, colours) | S | todo |
 

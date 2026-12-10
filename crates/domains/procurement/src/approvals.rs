@@ -234,6 +234,81 @@ impl Eval {
     }
 }
 
+/// Tells the people who may decide the order's next step that it waits for them (ADR 0039). It uses the same rule as the
+/// inbox (`evaluate` + `Eval::check`), so a notification never goes to someone the inbox would not show it to.
+pub(crate) async fn notify_deciders(c: &mut PgConnection, id: Uuid) -> Result<(), ApiError> {
+    let policy = load_policy(c).await?;
+    let ev = evaluate(c, id, &policy).await?;
+    let Some(next) = &ev.next else {
+        return Ok(());
+    };
+    let (number, supplier): (String, String) = sqlx::query_as(
+        "SELECT po.number, s.name FROM purchase_orders po JOIN suppliers s ON s.tenant_id = po.tenant_id AND s.id = po.supplier_id WHERE po.id = $1",
+    )
+    .bind(id)
+    .fetch_one(&mut *c)
+    .await?;
+    let candidates =
+        atlas_notifications::holders(c, "purchase_order.approve", next.role_id, &[ev.creator])
+            .await?;
+    let mut eligible = Vec::new();
+    for u in candidates {
+        if ev.check(c, u).await.is_ok() {
+            eligible.push(u);
+        }
+    }
+    atlas_notifications::notify_each(
+        c,
+        &eligible,
+        &atlas_notifications::Note {
+            kind: "approval_requested",
+            title: &format!("Purchase order {number} needs your decision"),
+            body: &supplier,
+            link: &format!("/purchase-orders/{id}"),
+            source_type: "purchase_order",
+            source_id: id,
+            dedupe_key: None,
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+/// Tells the order's creator how it went (approved, or sent back).
+async fn notify_creator(
+    c: &mut PgConnection,
+    id: Uuid,
+    kind: &str,
+    verb: &str,
+    body: &str,
+) -> Result<(), ApiError> {
+    let (creator, number): (Uuid, String) =
+        sqlx::query_as("SELECT created_by, number FROM purchase_orders WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *c)
+            .await?;
+    atlas_notifications::notify(
+        c,
+        creator,
+        &atlas_notifications::Note {
+            kind,
+            title: &format!("Purchase order {number} was {verb}"),
+            body,
+            link: &format!("/purchase-orders/{id}"),
+            source_type: "purchase_order",
+            source_id: id,
+            dedupe_key: None,
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+/// Whether the draft is waiting for its creator after being sent back.
+pub(crate) async fn is_sent_back(c: &mut PgConnection, id: Uuid) -> Result<bool, ApiError> {
+    Ok(current_return(c, id).await?.is_some())
+}
+
 /// Records the caller's decision on the next step; the order becomes `approved` once no step is left.
 /// The caller has already checked `purchase_order.approve`.
 pub async fn decide(
@@ -310,6 +385,9 @@ pub async fn decide(
             serde_json::json!({ "number": number }),
         )
         .await?;
+        notify_creator(c, id, "document_approved", "approved", "").await?;
+    } else {
+        notify_deciders(c, id).await?;
     }
     get(c, id).await
 }
@@ -359,6 +437,7 @@ pub async fn send_back(
             serde_json::json!({ "reason": reason }),
         )
         .await?;
+    notify_creator(c, id, "document_rejected", "sent back", reason).await?;
     get(c, id).await
 }
 

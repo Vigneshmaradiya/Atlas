@@ -554,6 +554,37 @@ pub async fn create_order(
             json!({ "number": number }),
         )
         .await?;
+    // Releasing an order refuses when stock does not cover it (and rolls back), so a shortage can only be reported here,
+    // while the order is a draft: tell its creator which components are missing (ADR 0039).
+    let short = shortages(c, &ShortageParams { order_id: Some(id) }).await?;
+    if !short.is_empty() {
+        let skus: Vec<&str> = short.iter().take(3).map(|s| s.sku.as_str()).collect();
+        let more = short.len().saturating_sub(3);
+        let body = format!(
+            "Short of {}{}.",
+            skus.join(", "),
+            if more > 0 {
+                format!(" and {more} more")
+            } else {
+                String::new()
+            }
+        );
+        let key = format!("shortage:{id}");
+        atlas_notifications::notify(
+            c,
+            actor.user_id,
+            &atlas_notifications::Note {
+                kind: "production_shortage",
+                title: &format!("Production order {number} has a component shortage"),
+                body: &body,
+                link: &format!("/production-orders/{id}"),
+                source_type: "production_order",
+                source_id: id,
+                dedupe_key: Some(&key),
+            },
+        )
+        .await?;
+    }
     order_detail(c, id).await
 }
 

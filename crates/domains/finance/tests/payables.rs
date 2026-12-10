@@ -731,6 +731,79 @@ async fn payments_partial_then_full_with_journal_and_statement(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../../database/migrations")]
+async fn due_and_overdue_invoices_notify_payment_holders_once_each(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    // Carol may pay; Alice may not.
+    let role: Uuid =
+        sqlx::query_scalar("INSERT INTO roles (tenant_id, name) VALUES ($1, 'payer') RETURNING id")
+            .bind(w.tenant)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    sqlx::query("INSERT INTO role_permissions (tenant_id, role_id, permission_code) VALUES ($1, $2, 'payment.write')")
+        .bind(w.tenant)
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)")
+        .bind(w.tenant)
+        .bind(w.carol)
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
+    // 22.00 each: one due in 2 days, one 5 days past due, one far in the future.
+    for (n, due) in [
+        ("SOON", "2026-03-17"),
+        ("LATE", "2026-03-10"),
+        ("LATER", "2026-04-30"),
+    ] {
+        let id = enter(&pool, &w, n, "10", "2", "2026-01-05", due)
+            .await
+            .unwrap();
+        post_inv(&pool, &w, w.bob, id, None, false).await.unwrap();
+    }
+    let sweep = |day: &'static str| {
+        let pool = pool.clone();
+        let tenant = w.tenant;
+        async move {
+            let mut tx = begin_tenant(&pool, tenant).await.unwrap();
+            let n = notify_due(&mut tx, date(day)).await.unwrap();
+            tx.commit().await.unwrap();
+            n
+        }
+    };
+    assert_eq!(
+        sweep("2026-03-15").await,
+        2,
+        "soon and late, not the far one"
+    );
+    assert_eq!(
+        sweep("2026-03-15").await,
+        0,
+        "running again repeats nothing"
+    );
+    let kinds: Vec<String> =
+        sqlx::query_scalar("SELECT kind FROM notifications WHERE user_id = $1 ORDER BY kind")
+            .bind(w.carol)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(kinds, ["invoice_due", "invoice_overdue"]);
+    let alice: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM notifications WHERE user_id = $1 AND kind LIKE 'invoice%'",
+    )
+    .bind(w.alice)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(alice, 0);
+    // Two days on, the "soon" invoice is overdue: a different kind, so it is told once more.
+    assert_eq!(sweep("2026-03-18").await, 1);
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
 async fn aging_buckets_by_due_date(pool: PgPool) {
     let w = world(&pool, "A", true).await;
     // Ten of 2.00 plus 10% tax = 22.00 each; due dates relative to 2026-03-15.

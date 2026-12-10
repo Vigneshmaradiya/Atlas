@@ -9,7 +9,8 @@ license.workspace = true
 atlas-audit = { version = "0.1.0", path = "../../platform/audit" }
 atlas-errors = { version = "0.1.0", path = "../../platform/errors" }
 atlas-inventory = { version = "0.1.0", path = "../inventory" }
-atlas-master-data = { version = "0.1.0", path = "../master-data" }
+atlas-notifications = { version = "0.1.0", path = "../../platform/notifications" }
+atlas-master-data ={ version = "0.1.0", path = "../master-data" }
 atlas-reliability = { version = "0.1.0", path = "../../platform/reliability" }
 chrono = { version = "0.4.45", features = ["serde"] }
 rust_decimal = { version = "1.43.0", features = ["serde-with-str"] }

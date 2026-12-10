@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
+import { bumpUsage, mostUsed } from '@/lib/usage'
 import { cn } from '@/lib/utils'
 import { useMe } from '@/shell/me'
 import { visibleNav } from '@/shell/nav'
@@ -12,11 +13,19 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
   // Sections fold to keep a long menu short: the one holding the current page is always open, the rest remember the user's choice.
   const [open, setOpen] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('atlas.nav') ?? '{}') } catch { return {} } })
   const toggle = (label: string, now: boolean) => setOpen((o) => { const n = { ...o, [label]: !now }; localStorage.setItem('atlas.nav', JSON.stringify(n)); return n })
+  const groups = visibleNav(can)
+  // The section the user opens most stays open by default; chosen once per page load so the menu does not jump while browsing.
+  const [favourite] = useState(() => mostUsed(groups.map((g) => g.label).filter((l) => l !== 'Overview')))
+  useEffect(() => {
+    const here = groups.find((g) => g.label !== 'Overview' && g.items.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`)))
+    if (here) bumpUsage(here.label)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- counts a visit when the page changes, not when the menu is rebuilt
+  }, [pathname])
   return (
     <nav aria-label="Main" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
-      {visibleNav(can).map((group, gi) => {
+      {groups.map((group, gi) => {
         const here = group.items.some((i) => (i.to === '/' ? pathname === '/' : pathname === i.to || pathname.startsWith(`${i.to}/`)))
-        const expanded = collapsed || here || open['*'] === true || (open[group.label] ?? gi === 0)
+        const expanded = collapsed || here || open['*'] === true || (open[group.label] ?? (gi === 0 || group.label === favourite))
         return (
         <div key={group.label} className="space-y-0.5">
           <button type="button" aria-expanded={expanded} onClick={() => toggle(group.label, expanded)} disabled={collapsed || here}

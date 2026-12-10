@@ -380,6 +380,7 @@ pub async fn create(
             serde_json::json!({ "number": number, "lines": input.lines.len(), "extensions": given }),
         )
         .await?;
+    approvals::notify_deciders(c, id).await?;
     get(c, id).await
 }
 
@@ -578,6 +579,8 @@ pub async fn update_draft(
             "an order in status {status} cannot be edited"
         )));
     }
+    // Judged before the update below: the edit itself moves `updated_at`, which ends the "sent back" state.
+    let was_sent_back = approvals::is_sent_back(c, id).await?;
     let company = check_references(c, &input).await?;
     let given = input.extensions.clone().unwrap_or_default();
     let current: serde_json::Value =
@@ -622,6 +625,10 @@ pub async fn update_draft(
             serde_json::json!({ "lines": input.lines.len(), "extensions": given }),
         )
         .await?;
+    // An edit puts a sent-back draft back in the inbox: tell the approvers again.
+    if was_sent_back {
+        approvals::notify_deciders(c, id).await?;
+    }
     get(c, id).await
 }
 

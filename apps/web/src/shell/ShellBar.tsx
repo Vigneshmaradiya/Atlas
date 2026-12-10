@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { AskAtlas } from '@/shell/AskAtlas'
 import { Brand } from '@/shell/Brand'
 import { useMe } from '@/shell/me'
+import { NotificationBell } from '@/shell/NotificationBell'
 import { ThemeToggle } from '@/shell/ThemeToggle'
 import { UserMenu } from '@/shell/UserMenu'
 
@@ -48,13 +49,14 @@ export function ShellBar({ collapsed, onToggle, onMenu, onSearch }: { collapsed:
         className="mx-auto hidden h-8 w-full max-w-md items-center gap-2 rounded-full bg-muted px-3.5 text-sm text-muted-foreground transition-colors hover:bg-accent sm:flex"
       >
         <Search className="size-4" aria-hidden />
-        <span className="flex-1 truncate whitespace-nowrap text-left">Search pages, orders and suppliers</span>
+        <span className="flex-1 truncate whitespace-nowrap text-left">Search documents, suppliers and pages</span>
         <kbd className="font-sans text-xs">{mac ? '⌘' : 'Ctrl'} K</kbd>
       </button>
       <div className="ml-auto flex items-center gap-1 sm:ml-0">
         <Button variant="ghost" size="icon" className="sm:hidden" onClick={onSearch} aria-label="Search"><Search className="size-4" aria-hidden /></Button>
         <AskAtlas />
         <InboxLink />
+        <NotificationBell />
         <ThemeToggle />
         <span className="ml-1"><UserMenu /></span>
       </div>

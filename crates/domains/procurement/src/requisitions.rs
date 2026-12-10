@@ -413,6 +413,45 @@ async fn lock(c: &mut PgConnection, id: Uuid) -> Result<(String, Uuid), ApiError
         .ok_or(ApiError::NotFound("purchase requisition"))
 }
 
+/// Tells approvers (everyone with `requisition.approve` except the creator and anyone who already approved) that it
+/// waits for them, or the creator how it went (ADR 0039). Runs on the transaction of the status change.
+async fn notify(
+    c: &mut PgConnection,
+    id: Uuid,
+    kind: &str,
+    title_tail: &str,
+    body: &str,
+) -> Result<(), ApiError> {
+    let (creator, number): (Uuid, String) =
+        sqlx::query_as("SELECT created_by, number FROM purchase_requisitions WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *c)
+            .await?;
+    let title = format!("Requisition {number} {title_tail}");
+    let note = atlas_notifications::Note {
+        kind,
+        title: &title,
+        body,
+        link: &format!("/requisitions/{id}"),
+        source_type: "purchase_requisition",
+        source_id: id,
+        dedupe_key: None,
+    };
+    if kind == "approval_requested" {
+        let mut skip: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT approved_by FROM purchase_requisition_approvals WHERE requisition_id = $1",
+        )
+        .bind(id)
+        .fetch_all(&mut *c)
+        .await?;
+        skip.push(creator);
+        atlas_notifications::notify_holders(c, "requisition.approve", None, &skip, &note).await?;
+    } else {
+        atlas_notifications::notify(c, creator, &note).await?;
+    }
+    Ok(())
+}
+
 fn not_now(action: &str, status: &str) -> ApiError {
     ApiError::Conflict(format!(
         "a requisition in status {status} cannot be {action}"
@@ -514,7 +553,9 @@ pub async fn submit(
         .bind(required)
         .execute(&mut *c)
         .await?;
-    move_to(c, actor, id, "UPDATE purchase_requisitions SET status = 'submitted', submitted_at = now(), updated_at = now() WHERE id = $1 AND $2 = created_by", "purchase_requisition.submitted", json!({ "approvals_required": required })).await
+    let r = move_to(c, actor, id, "UPDATE purchase_requisitions SET status = 'submitted', submitted_at = now(), updated_at = now() WHERE id = $1 AND $2 = created_by", "purchase_requisition.submitted", json!({ "approvals_required": required })).await?;
+    notify(c, id, "approval_requested", "needs your decision", "").await?;
+    Ok(r)
 }
 
 /// The tenant's requisition approval policy (no threshold while none is set).
@@ -628,9 +669,12 @@ pub async fn approve(
                 json!({ "step": step, "of": required }),
             )
             .await?;
+        notify(c, id, "approval_requested", "needs a second approval", "").await?;
         return get(c, id).await;
     }
-    move_to(c, actor, id, "UPDATE purchase_requisitions SET status = 'approved', decided_by = $2, decided_at = now(), updated_at = now() WHERE id = $1", "purchase_requisition.approved", json!({ "step": step, "of": required })).await
+    let r = move_to(c, actor, id, "UPDATE purchase_requisitions SET status = 'approved', decided_by = $2, decided_at = now(), updated_at = now() WHERE id = $1", "purchase_requisition.approved", json!({ "step": step, "of": required })).await?;
+    notify(c, id, "document_approved", "was approved", "").await?;
+    Ok(r)
 }
 
 /// submitted -> rejected, with a reason. Same eligibility as approving.
@@ -668,6 +712,7 @@ pub async fn reject(
             json!({ "reason": reason }),
         )
         .await?;
+    notify(c, id, "document_rejected", "was rejected", &reason).await?;
     get(c, id).await
 }
 

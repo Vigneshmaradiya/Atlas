@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ArrowRight, ArrowUpRight, ClipboardCheck, PackageCheck, Plus } from 'lucide-react'
+import { AlertTriangle, ArrowRight, ArrowUpRight, BellRing, CheckCheck, ClipboardCheck, PackageCheck, PackageX, Receipt } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ok } from '@/api/call'
@@ -10,19 +10,23 @@ import { EmptyState, ErrorState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatMoney } from '@/lib/format'
+import { useMarkRead } from '@/lib/notifications'
+import { QUICK_ACTIONS } from '@/lib/quick-actions'
 import { readRecent } from '@/lib/recent'
 import { cn } from '@/lib/utils'
+import { NotificationRow } from '@/screens/Notifications'
 import { useMe } from '@/shell/me'
+import { visibleNav } from '@/shell/nav'
 
 /** One figure of the strip: a label, the number, and what it counts. The whole cell opens the list behind it. */
-function Kpi({ to, icon, label, value, note, attention }: { to: string; icon: ReactNode; label: string; value?: number; note: string; attention?: boolean }) {
+function Kpi({ to, icon, label, value, note, attention }: { to: string; icon: ReactNode; label: string; value?: number | null; note: string; attention?: boolean }) {
   return (
     <Link to={to} className="group flex flex-col gap-3 p-5 transition-colors hover:bg-accent/50">
       <span className="flex items-center justify-between text-sm font-medium">
         <span className="flex items-center gap-2 text-muted-foreground">{icon}{label}</span>
         <ArrowUpRight className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
       </span>
-      {value === undefined ? <Skeleton className="h-9 w-14" /> : <span className={cn('font-display text-4xl leading-none tabular-nums', attention && value > 0 && 'text-warning')}>{value}</span>}
+      {value == null ? <Skeleton className="h-9 w-14" /> : <span className={cn('font-display text-4xl leading-none tabular-nums', attention && value > 0 && 'text-warning')}>{value}</span>}
       <span className="text-sm text-muted-foreground">{note}</span>
     </Link>
   )
@@ -63,22 +67,132 @@ const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good 
 const today = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
 
 /** One step of the business flow: what it is, how many are open, and where it leads. */
-function Step({ to, label, count }: { to: string; label: string; count?: number }) {
+function Step({ to, label, count }: { to: string; label: string; count?: number | null }) {
   return (
     <li className="flex items-center gap-2 [&:last-child>svg]:hidden">
       <Link to={to} className="flex min-w-28 flex-col rounded-lg border bg-background px-3 py-2 transition-colors hover:border-ring hover:bg-accent/50">
         <span className="text-xs text-muted-foreground">{label}</span>
-        <span className="font-display text-2xl tabular-nums">{count === undefined ? '–' : count}</span>
+        <span className="font-display text-2xl tabular-nums">{count == null ? '–' : count}</span>
       </Link>
       <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
     </li>
   )
 }
 
+/** What each menu section is for, in one line, for the Apps launchpad. A section not listed shows its first pages instead. */
+const APP_BLURB: Record<string, string> = {
+  Purchasing: 'Requisitions, purchase orders, approvals and receiving.',
+  Sales: 'Quotations, sales orders and deliveries.',
+  Inventory: 'Stock, transfers, counts, reservations and reports.',
+  Finance: 'Journals, supplier invoices, payments and reports.',
+  Controlling: 'Cost centres, budgets and variance.',
+  Manufacturing: 'Bills of materials, production orders and shortages.',
+  'Master data': 'Suppliers, customers, products and units.',
+  Administration: 'Users, roles, modules, imports and settings.',
+}
+
+/** The modules the user can open, as tiles. Shown from three modules up; fewer are already one glance in the sidebar. */
+function Apps() {
+  const { can } = useMe()
+  const apps = visibleNav(can).filter((g) => g.label !== 'Overview')
+  if (apps.length < 3) return null
+  return (
+    <section aria-label="Apps" className="space-y-2">
+      <h2 className="text-sm font-semibold">Apps</h2>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {apps.map((g) => {
+          const Icon = g.items[0].icon
+          return (
+            <li key={g.label}>
+              <Link to={g.items[0].to} className="flex h-full items-start gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-ring hover:bg-accent/50">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-[1.125rem]" aria-hidden /></span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{g.label}</span>
+                  <span className="block text-xs text-muted-foreground">{APP_BLURB[g.label] ?? g.items.slice(0, 3).map((i) => i.label).join(', ')}</span>
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+/** Quick create: one button per document the user may start. */
+function QuickCreate() {
+  const { can } = useMe()
+  const actions = QUICK_ACTIONS.filter((a) => can(a.permission))
+  if (actions.length === 0) return null
+  return (
+    <section aria-label="Quick create" className="space-y-2">
+      <h2 className="text-sm font-semibold">Quick create</h2>
+      <div className="flex flex-wrap gap-2">
+        {actions.map((a, i) => <Button key={a.to} variant={i === 0 ? 'default' : 'outline'} render={<Link to={a.to} />}><a.icon className="size-4" aria-hidden />{a.label}</Button>)}
+      </div>
+    </section>
+  )
+}
+
+type Summary = NonNullable<ReturnType<typeof useSummary>['data']>
+const useSummary = () => useQuery({ queryKey: ['home', 'summary'], queryFn: () => ok(api.GET('/home/summary')), staleTime: 30_000 })
+
+/** My work: what is waiting for this person, most urgent first, then their latest unread notifications. */
+function MyWork({ s }: { s?: Summary }) {
+  const { can } = useMe()
+  const { one, all } = useMarkRead()
+  const unread = useQuery({ queryKey: ['notifications', 'home'], staleTime: 30_000,
+    queryFn: () => ok(api.GET('/notifications', { params: { query: { unread: true, limit: 5 } } })) })
+  const queue = s ? ([
+    [s.approvals_waiting, '/approvals', ClipboardCheck, 'purchase orders waiting for your decision'],
+    [can('requisition.approve') ? s.requisitions_submitted : null, '/requisitions?status=submitted', ClipboardCheck, 'requisitions to approve'],
+    [s.production_shortages, '/production-shortages', PackageX, 'production components in short supply'],
+    [s.low_stock, '/stock', AlertTriangle, 'items at or below their reorder level'],
+    [s.invoices_overdue, '/supplier-invoices', Receipt, 'supplier invoices past their due date'],
+  ] as const).filter(([n]) => (n ?? 0) > 0) : []
+  return (
+    <section aria-label="My work" className="overflow-hidden rounded-xl border bg-card">
+      <header className="flex min-h-12 items-center justify-between border-b px-4">
+        <h2 className="text-sm font-semibold">My work</h2>
+        <Button variant="ghost" size="sm" disabled={!unread.data?.unread || all.isPending} onClick={() => all.mutate()}><CheckCheck className="size-4" aria-hidden />Mark read</Button>
+      </header>
+      {!s || unread.isPending ? <div className="space-y-3 p-4"><Skeleton className="h-5 w-full" /><Skeleton className="h-5 w-3/4" /></div> : (
+        <>
+          {queue.length > 0 && (
+            <ul className="divide-y border-b">
+              {queue.map(([n, to, Icon, text]) => (
+                <li key={to}>
+                  <Link to={to} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent/50">
+                    <Icon className="size-4 shrink-0 text-warning" aria-hidden />
+                    <span className="min-w-0 flex-1"><span className="font-semibold tabular-nums">{n}</span> {text}</span>
+                    <ArrowRight className="size-4 text-muted-foreground" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {unread.data && unread.data.items.length > 0 && (
+            <ul className="divide-y">
+              {unread.data.items.map((n) => <li key={n.id}><NotificationRow n={n} onOpen={() => one.mutate(n.id)} /></li>)}
+            </ul>
+          )}
+          {queue.length === 0 && (unread.data?.items.length ?? 0) === 0 && (
+            <EmptyState icon={<BellRing className="size-5" aria-hidden />} title="You are all caught up" hint="Approvals, shortages, overdue invoices and news about your documents show up here." className="m-3 border-0" />
+          )}
+          {(unread.data?.total ?? 0) > 5 && <div className="border-t px-4 py-2 text-sm"><Link to="/notifications" className="text-muted-foreground hover:text-foreground">All {unread.data?.total} unread notifications</Link></div>}
+        </>
+      )}
+    </section>
+  )
+}
+
 const num = (s: string) => Number(s) || 0
 const dayKey = (iso: string) => iso.slice(0, 10)
 
-/** Home: what needs attention, how things stand, and how the work flows between modules, from the user's own permissions. */
+/**
+ * Home, composed from the user's own permissions: what is waiting for them, how to start work, how things stand, and how work
+ * flows between modules. Every figure comes from one summary call; the rest are charts and lists, each cached for 30 seconds.
+ */
 export default function Dashboard() {
   const { user } = useAuth()
   const { me, can } = useMe()
@@ -90,55 +204,44 @@ export default function Dashboard() {
   const payables = can('supplier_invoice.read') || can('finance.read')
   const approver = can('purchase_order.approve')
 
-  const total = (key: string, enabled: boolean, fn: () => Promise<{ total: number }>) =>
-    useQuery({ queryKey: ['home', key], enabled, queryFn: async () => (await fn()).total, staleTime: 30_000 }) // eslint-disable-line react-hooks/rules-of-hooks -- fixed call order
-  const po = (status: string) => total(`po-${status}`, orders, () => ok(api.GET('/purchase-orders', { params: { query: { status, limit: 1 } } })))
-  const drafts = po('draft'), approved = po('approved'), partial = po('partially_received'), received = po('received'), cancelled = po('cancelled')
-  const inbox = useQuery({ queryKey: ['approvals-inbox', 'count'], enabled: approver,
-    queryFn: async () => (await ok(api.GET('/approvals/inbox', { params: { query: { limit: 1 } } }))).total })
-  const reqOpen = total('req-submitted', reqs, () => ok(api.GET('/purchase-requisitions', { params: { query: { status: 'submitted', limit: 1 } } })))
-  const soConfirmed = total('so-confirmed', sales, () => ok(api.GET('/sales-orders', { params: { query: { status: 'confirmed', limit: 1 } } })))
-  const soPartial = total('so-partial', sales, () => ok(api.GET('/sales-orders', { params: { query: { status: 'partially_delivered', limit: 1 } } })))
-  const quoteSent = total('quote-sent', quotes, () => ok(api.GET('/quotations', { params: { query: { status: 'sent', limit: 1 } } })))
-  const invoicesDraft = total('inv-draft', payables, () => ok(api.GET('/supplier-invoices', { params: { query: { status: 'draft', limit: 1 } } })))
-  const invoicesPosted = total('inv-posted', payables, () => ok(api.GET('/supplier-invoices', { params: { query: { status: 'posted', limit: 1 } } })))
-
-  const low = useQuery({ queryKey: ['stock', 'low'], enabled: stock, queryFn: () => ok(api.GET('/stock/low')) })
+  const summary = useSummary()
+  const s = summary.data
   const overview = useQuery({ queryKey: ['home', 'overview'], enabled: stock, queryFn: () => ok(api.GET('/stock/overview')), staleTime: 30_000 })
   const moves = useQuery({ queryKey: ['home', 'moves'], enabled: stock, queryFn: () => ok(api.GET('/stock/movements', { params: { query: { limit: 200 } } })), staleTime: 30_000 })
-  const companies = useQuery({ queryKey: ['companies'], enabled: can('finance.read'), queryFn: () => ok(api.GET('/companies')) })
+  const companies = useQuery({ queryKey: ['companies'], enabled: can('finance.read'), queryFn: () => ok(api.GET('/companies')), staleTime: 60_000 })
   const companyId = companies.data?.[0]?.id ?? ''
   const aging = useQuery({ queryKey: ['home', 'aging', companyId], enabled: !!companyId && can('finance.read'),
     queryFn: () => ok(api.GET('/ap/aging', { params: { query: { company_id: companyId } } })), staleTime: 30_000 })
   const waiting = useQuery({
-    queryKey: ['home', 'waiting', approver], enabled: orders,
+    queryKey: ['home', 'waiting', approver], enabled: orders, staleTime: 30_000,
     queryFn: async () => approver
       ? (await ok(api.GET('/approvals/inbox', { params: { query: { limit: 6 } } }))).items.map((o) => ({ ...o, note: o.step_no ? `Step ${o.step_no}${o.step_role ? `, ${o.step_role}` : ''}` : 'Final sign-off' }))
       : (await ok(api.GET('/purchase-orders', { params: { query: { status: 'draft', limit: 6 } } }))).items.map((o) => ({ ...o, note: 'Draft' })),
   })
   const recent = readRecent(user?.profile.sub ?? '')
   const first = user?.profile.given_name ?? user?.profile.preferred_username ?? ''
-  const open = (approved.data ?? 0) + (partial.data ?? 0)
+  const ready = s ? (s.po_approved ?? 0) + (s.po_partially_received ?? 0) : undefined
+  const toDeliver = s ? (s.sales_orders_confirmed ?? 0) + (s.sales_orders_partially_delivered ?? 0) : undefined
 
   const kpis = [
-    orders && <Kpi key="a" to={approver ? '/approvals' : '/purchase-orders?status=draft'} icon={<ClipboardCheck className="size-4" aria-hidden />} label="Awaiting approval" value={approver ? inbox.data : drafts.data}
+    orders && <Kpi key="a" to={approver ? '/approvals' : '/purchase-orders?status=draft'} icon={<ClipboardCheck className="size-4" aria-hidden />} label="Awaiting approval" value={s && (approver ? s.approvals_waiting : s.po_draft)}
       note={approver ? 'orders waiting for your decision' : 'draft orders not yet approved'} attention />,
-    orders && <Kpi key="b" to="/purchase-orders?status=approved" icon={<PackageCheck className="size-4" aria-hidden />} label="Ready to receive" value={approved.isPending || partial.isPending ? undefined : open}
+    orders && <Kpi key="b" to="/purchase-orders?status=approved" icon={<PackageCheck className="size-4" aria-hidden />} label="Ready to receive" value={ready}
       note="approved or partly received" />,
-    stock && <Kpi key="c" to="/stock" icon={<AlertTriangle className="size-4" aria-hidden />} label="Below reorder level" value={low.data?.length}
+    stock && <Kpi key="c" to="/stock" icon={<AlertTriangle className="size-4" aria-hidden />} label="Below reorder level" value={s?.low_stock}
       note="items at or under their level" attention />,
-    sales && <Kpi key="d" to="/sales-orders" icon={<PackageCheck className="size-4" aria-hidden />} label="Sales orders to deliver" value={soConfirmed.isPending || soPartial.isPending ? undefined : (soConfirmed.data ?? 0) + (soPartial.data ?? 0)}
+    sales && <Kpi key="d" to="/sales-orders" icon={<PackageCheck className="size-4" aria-hidden />} label="Sales orders to deliver" value={toDeliver}
       note="confirmed or partly delivered" />,
   ].filter(Boolean)
 
   const orderStatus: Datum[] = [
-    { label: 'Draft', value: drafts.data ?? 0, tone: 'muted', to: '/purchase-orders?status=draft' },
-    { label: 'Approved', value: approved.data ?? 0, tone: 'primary' },
-    { label: 'Partly received', value: partial.data ?? 0, tone: 'warning' },
-    { label: 'Received', value: received.data ?? 0, tone: 'success' },
-    { label: 'Cancelled', value: cancelled.data ?? 0, tone: 'destructive' },
+    { label: 'Draft', value: s?.po_draft ?? 0, tone: 'muted', to: '/purchase-orders?status=draft' },
+    { label: 'Approved', value: s?.po_approved ?? 0, tone: 'primary' },
+    { label: 'Partly received', value: s?.po_partially_received ?? 0, tone: 'warning' },
+    { label: 'Received', value: s?.po_received ?? 0, tone: 'success' },
+    { label: 'Cancelled', value: s?.po_cancelled ?? 0, tone: 'destructive' },
   ]
-  const orderTotal = orderStatus.reduce((s, d) => s + d.value, 0)
+  const orderTotal = orderStatus.reduce((t, d) => t + d.value, 0)
 
   const byWarehouse: Datum[] = (overview.data ?? []).map((w) => ({ label: w.warehouse_name, value: num(w.available), tone: num(w.available) < 0 ? 'destructive' : 'primary' }))
   const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (13 - i)); return d.toISOString().slice(0, 10) })
@@ -146,7 +249,7 @@ export default function Dashboard() {
 
   const cur = aging.data?.rows[0]?.currency
   const rows = (aging.data?.rows ?? []).filter((r) => r.currency === cur)
-  const sum = (f: (r: (typeof rows)[number]) => string) => rows.reduce((s, r) => s + num(f(r)), 0)
+  const sum = (f: (r: (typeof rows)[number]) => string) => rows.reduce((t, r) => t + num(f(r)), 0)
   const agingData: Datum[] = [
     { label: 'Not yet due', value: sum((r) => r.current), tone: 'success' },
     { label: '1-30 days', value: sum((r) => r.days_1_30), tone: 'primary' },
@@ -155,29 +258,34 @@ export default function Dashboard() {
   ]
 
   const flow = [
-    reqs && <Step key="1" to="/purchase-requisitions" label="Requisitions to approve" count={reqOpen.data} />,
-    orders && <Step key="2" to="/purchase-orders" label="Orders to approve" count={(drafts.data ?? 0)} />,
-    orders && <Step key="3" to="/purchase-orders?status=approved" label="Goods to receive" count={open} />,
-    stock && <Step key="4" to="/stock" label="Below reorder" count={low.data?.length} />,
-    payables && <Step key="5" to="/supplier-invoices" label="Invoices to post" count={invoicesDraft.data} />,
-    payables && <Step key="6" to="/supplier-payments" label="Invoices to pay" count={invoicesPosted.data} />,
+    reqs && <Step key="1" to="/requisitions" label="Requisitions to approve" count={s?.requisitions_submitted} />,
+    orders && <Step key="2" to="/purchase-orders" label="Orders to approve" count={s?.po_draft} />,
+    orders && <Step key="3" to="/purchase-orders?status=approved" label="Goods to receive" count={ready} />,
+    stock && <Step key="4" to="/stock" label="Below reorder" count={s?.low_stock} />,
+    payables && <Step key="5" to="/supplier-invoices" label="Invoices to post" count={s?.invoices_draft} />,
+    payables && <Step key="6" to="/supplier-payments" label="Invoices to pay" count={s?.invoices_posted} />,
   ].filter(Boolean)
   const salesFlow = [
-    quotes && <Step key="q" to="/quotations" label="Quotes sent" count={quoteSent.data} />,
-    sales && <Step key="s" to="/sales-orders" label="Orders to deliver" count={(soConfirmed.data ?? 0) + (soPartial.data ?? 0)} />,
+    quotes && <Step key="q" to="/quotations" label="Quotes sent" count={s?.quotations_sent} />,
+    sales && <Step key="s" to="/sales-orders" label="Orders to deliver" count={toDeliver} />,
   ].filter(Boolean)
 
   return (
     <div className="space-y-6">
-      <PageHeader title={`${greeting()}${first ? `, ${first}` : ''}`} description={`${today}${me ? ` at ${me.tenant_name}` : ''}${me?.roles?.length ? ` as ${me.roles.join(', ')}` : ''}. Here is what needs attention.`}
-        actions={<>
-          {can('requisition.write') && <Button variant="outline" render={<Link to="/purchase-requisitions/new" />}>New requisition</Button>}
-          {can('purchase_order.write') && <Button render={<Link to="/purchase-orders/new" />}><Plus className="size-4" aria-hidden />New purchase order</Button>}
-        </>} />
+      <PageHeader title={`${greeting()}${first ? `, ${first}` : ''}`} description={`${today}${me ? ` at ${me.tenant_name}` : ''}${me?.roles?.length ? ` as ${me.roles.join(', ')}` : ''}. Here is what needs attention.`} />
 
       {can('setup.run') && <SetupCard />}
 
-      {kpis.length > 0 && <div className={cn('grid divide-y overflow-hidden rounded-xl border bg-card sm:divide-x sm:divide-y-0', kpis.length >= 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : kpis.length === 3 ? 'sm:grid-cols-3' : kpis.length === 2 ? 'sm:grid-cols-2' : '')}>{kpis}</div>}
+      <Apps />
+
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <MyWork s={s} />
+        <div className="space-y-6 lg:col-span-2">
+          <QuickCreate />
+          {summary.error ? <ErrorState error={summary.error} onRetry={() => void summary.refetch()} /> :
+            kpis.length > 0 && <div className={cn('grid divide-y overflow-hidden rounded-xl border bg-card sm:divide-x sm:divide-y-0', kpis.length >= 4 ? 'sm:grid-cols-2 xl:grid-cols-4' : kpis.length === 3 ? 'sm:grid-cols-3' : kpis.length === 2 ? 'sm:grid-cols-2' : '')}>{kpis}</div>}
+        </div>
+      </div>
 
       {(flow.length > 0 || salesFlow.length > 0) && (
         <section aria-label="How work flows" className="space-y-3 rounded-xl border bg-card p-4">

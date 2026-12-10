@@ -7,7 +7,9 @@ license.workspace = true
 
 [dependencies]
 atlas-database = { path = "../../crates/infrastructure/database" }
+atlas-finance = { path = "../../crates/domains/finance" }
 atlas-inventory = { path = "../../crates/domains/inventory" }
+chrono = "0.4.45"
 atlas-reliability = { path = "../../crates/platform/reliability" }
 atlas-webhooks = { path = "../../crates/platform/webhooks" }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "uuid"] }

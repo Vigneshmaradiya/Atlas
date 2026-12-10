@@ -5,6 +5,7 @@ use tokio::sync::watch;
 const BATCH: u32 = 50;
 const MAX_ATTEMPTS: i32 = 5;
 const IDLE: Duration = Duration::from_secs(2);
+const SWEEP_EVERY: Duration = Duration::from_secs(3600);
 const ERROR_BACKOFF: Duration = Duration::from_secs(10);
 
 #[tokio::main]
@@ -28,7 +29,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let local = atlas_webhooks::Local::from_env();
     tracing::info!("worker started");
+    // The loop wakes every couple of seconds; the invoice sweep only needs to run about once an hour.
+    let mut last_sweep: Option<std::time::Instant> = None;
     while !*stop.borrow() {
+        if last_sweep.is_none_or(|t| t.elapsed() >= SWEEP_EVERY) {
+            last_sweep = Some(std::time::Instant::now());
+            match atlas_worker::sweep_due(&pool, chrono::Utc::now().date_naive()).await {
+                Ok(n) if n > 0 => tracing::info!(sent = n, "due-invoice notifications"),
+                Ok(_) => {}
+                Err(e) => tracing::error!(error = %e, "due-invoice sweep failed"),
+            }
+        }
         let wait = match atlas_reliability::drain(&pool, BATCH, MAX_ATTEMPTS, |e| {
             dispatch(&pool, e)
         })

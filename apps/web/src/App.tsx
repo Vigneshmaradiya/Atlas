@@ -7,6 +7,7 @@ import { AuthProvider } from '@/auth'
 import AcceptInvite from '@/screens/AcceptInvite'
 import Callback from '@/screens/Callback'
 import Dashboard from '@/screens/Dashboard'
+import Notifications from '@/screens/Notifications'
 import { MODULES } from '@/modules'
 import { AppShell } from '@/shell/AppShell'
 import { CrashGuard, NotFound, SignIn, Splash } from '@/shell/Gate'
@@ -28,6 +29,7 @@ function AppRoutes() {
         {MODULES.filter((m) => hasModule(m.id)).flatMap((m) => m.routes).map(({ path, page: Page }) => (
           <Route key={path} path={path} element={<Suspense fallback={<Splash />}><Page /></Suspense>} />
         ))}
+        <Route path="notifications" element={<CrashGuard><Notifications /></CrashGuard>} />
         <Route path="design" element={<Suspense fallback={<Splash />}><DesignSystem /></Suspense>} />
         <Route path="*" element={<NotFound />} />
       </Route>

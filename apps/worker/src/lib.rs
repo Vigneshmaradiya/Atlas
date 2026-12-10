@@ -35,6 +35,31 @@ pub async fn dispatch(pool: &PgPool, event: Event) -> Result<(), String> {
     }
 }
 
+/// The daily-style sweep for supplier invoices that are due soon or overdue (ADR 0039). As the worker role it can only
+/// list the organisations; each one is then handled in its own tenant transaction. Safe to run as often as you like:
+/// notifications carry a dedupe key. Returns how many were written.
+pub async fn sweep_due(pool: &PgPool, today: chrono::NaiveDate) -> Result<u64, String> {
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    sqlx::query("SET LOCAL ROLE atlas_worker")
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    let tenants: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants")
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    tx.commit().await.map_err(|e| e.to_string())?;
+    let mut sent = 0;
+    for t in tenants {
+        let mut tx = begin_tenant(pool, t).await.map_err(|e| e.to_string())?;
+        sent += atlas_finance::ap::notify_due(&mut tx, today)
+            .await
+            .map_err(|e| format!("{e:?}"))?;
+        tx.commit().await.map_err(|e| e.to_string())?;
+    }
+    Ok(sent)
+}
+
 fn pair(event: &Event) -> Result<(Uuid, Uuid), String> {
     let get = |k: &str| {
         event.payload[k]

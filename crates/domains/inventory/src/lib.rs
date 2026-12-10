@@ -518,6 +518,30 @@ pub async fn recheck(
     match opened {
         Some(id) => {
             system_audit(c, "stock_alert.opened", id).await?;
+            // The alert opens once per crossing, so this tells storekeepers once per crossing too (ADR 0039).
+            let (sku, wh): (String, String) = sqlx::query_as(
+                "SELECT p.sku, w.code FROM products p, warehouses w WHERE p.id = $1 AND w.id = $2",
+            )
+            .bind(product_id)
+            .bind(warehouse_id)
+            .fetch_one(&mut *c)
+            .await?;
+            atlas_notifications::notify_holders(
+                c,
+                "reorder_level.write",
+                None,
+                &[],
+                &atlas_notifications::Note {
+                    kind: "low_stock",
+                    title: &format!("{sku} is at or below its reorder level in {wh}"),
+                    body: &format!("On hand {quantity}, reorder level {level}."),
+                    link: "/stock",
+                    source_type: "stock_alert",
+                    source_id: id,
+                    dedupe_key: None,
+                },
+            )
+            .await?;
             Ok(Alert::Opened)
         }
         None => Ok(Alert::Unchanged),

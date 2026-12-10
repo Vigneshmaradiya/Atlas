@@ -245,6 +245,29 @@ async fn boms_are_versioned_and_validated(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../../database/migrations")]
+async fn an_order_with_missing_components_tells_its_creator_once(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    bom(&pool, &w).await;
+    stock(&pool, &w, w.c1, "25").await;
+    stock(&pool, &w, w.c2, "10").await; // needs 11
+    order(&pool, &w, "10").await;
+    order(&pool, &w, "1").await; // fully covered by stock: says nothing
+    let got: Vec<(String, String)> =
+        sqlx::query_as("SELECT kind, body FROM notifications WHERE user_id = $1")
+            .bind(w.user)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        got,
+        [(
+            "production_shortage".to_string(),
+            "Short of C2.".to_string()
+        )]
+    );
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
 async fn release_reserves_components_and_refuses_on_shortage(pool: PgPool) {
     let w = world(&pool, "A").await;
     bom(&pool, &w).await;

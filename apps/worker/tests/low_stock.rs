@@ -173,6 +173,65 @@ async fn alert_opens_at_the_level_and_resolves_when_stock_recovers(pool: PgPool)
 }
 
 #[sqlx::test(migrations = "../../database/migrations")]
+async fn crossing_the_level_notifies_storekeepers_once_per_crossing(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let role: Uuid = sqlx::query_scalar(
+        "INSERT INTO roles (tenant_id, name) VALUES ($1, 'keeper') RETURNING id",
+    )
+    .bind(w.tenant)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO role_permissions (tenant_id, role_id, permission_code) VALUES ($1, $2, 'reorder_level.write')")
+        .bind(w.tenant)
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)")
+        .bind(w.tenant)
+        .bind(w.user)
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let told = || async {
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM notifications WHERE kind = 'low_stock'")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    };
+    level(&pool, &w, "10").await;
+    stock(&pool, &w, "20", "receipt").await;
+    run(&pool).await;
+    assert_eq!(told().await, 0);
+    stock(&pool, &w, "-12", "adjustment").await; // crosses
+    run(&pool).await;
+    stock(&pool, &w, "-3", "adjustment").await; // still low: no second one
+    run(&pool).await;
+    assert_eq!(told().await, 1);
+    stock(&pool, &w, "20", "receipt").await; // recovers
+    run(&pool).await;
+    stock(&pool, &w, "-20", "adjustment").await; // crosses again
+    run(&pool).await;
+    assert_eq!(told().await, 2);
+}
+
+#[sqlx::test(migrations = "../../database/migrations")]
+async fn the_sweep_finds_every_tenant_as_the_worker_role_without_failing_on_empty_ones(
+    pool: PgPool,
+) {
+    world(&pool, "A").await;
+    world(&pool, "B").await;
+    assert_eq!(
+        atlas_worker::sweep_due(&pool, "2026-03-15".parse().unwrap())
+            .await
+            .unwrap(),
+        0
+    );
+}
+
+#[sqlx::test(migrations = "../../database/migrations")]
 async fn the_same_event_delivered_twice_leaves_one_alert(pool: PgPool) {
     let w = world(&pool, "A").await;
     level(&pool, &w, "10").await;

@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { CornerDownLeft, FilePlus2, Search } from 'lucide-react'
+import { CornerDownLeft, Search } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { StatusBadge } from '@/components/page'
+import { QUICK_ACTIONS } from '@/lib/quick-actions'
 import { cn } from '@/lib/utils'
 import { useMe } from '@/shell/me'
 import { visibleNav } from '@/shell/nav'
@@ -28,10 +28,12 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) { setWasOpen(open); if (!open) { setText(''); setTerm('') } }
 
-  const orders = useQuery({
-    queryKey: ['palette-orders', term],
-    enabled: open && term.length >= 2 && can('purchase_order.read'),
-    queryFn: () => ok(api.GET('/purchase-orders', { params: { query: { q: term, limit: 5 } } })),
+  // The server decides what this user may find; it answers per kind of record, at most five each.
+  const found = useQuery({
+    queryKey: ['search', term],
+    enabled: open && term.length >= 2,
+    staleTime: 30_000,
+    queryFn: () => ok(api.GET('/search', { params: { query: { q: term } } })),
   })
 
   const items = useMemo<{ heading: string; items: Item[] }[]>(() => {
@@ -39,11 +41,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     const match = (s: string) => !q || s.toLowerCase().includes(q)
     const pages = visibleNav(can).flatMap((g) => g.items).filter((i) => match(`${i.label} ${i.keywords ?? ''}`))
       .map<Item>((i) => ({ id: i.to, label: i.label, to: i.to, icon: <i.icon className="size-4" aria-hidden /> }))
-    const actions: Item[] = can('purchase_order.write') && match('new purchase order create')
-      ? [{ id: 'new-po', label: 'New purchase order', to: '/purchase-orders/new', icon: <FilePlus2 className="size-4" aria-hidden /> }] : []
-    const found = (orders.data?.items ?? []).map<Item>((o) => ({ id: o.id, label: o.number, to: `/purchase-orders/${o.id}`, hint: <span className="flex items-center gap-2"><span className="text-muted-foreground">{o.supplier_name}</span><StatusBadge status={o.status} /></span> }))
-    return [{ heading: 'Actions', items: actions }, { heading: 'Go to', items: pages }, { heading: 'Purchase orders', items: found }].filter((g) => g.items.length > 0)
-  }, [text, can, orders.data])
+    const actions = QUICK_ACTIONS.filter((a) => can(a.permission) && match(`${a.label} ${a.keywords}`))
+      .map<Item>((a) => ({ id: `action-${a.to}`, label: a.label, to: a.to, icon: <a.icon className="size-4" aria-hidden /> }))
+    const docs = (found.data?.groups ?? []).map((g) => ({
+      heading: g.heading,
+      items: g.hits.map<Item>((h) => ({ id: `${g.kind}-${h.id}`, label: h.label, to: h.link, hint: h.hint ? <span className="truncate text-muted-foreground">{h.hint}</span> : undefined })),
+    }))
+    return [{ heading: 'Actions', items: actions }, ...docs, { heading: 'Go to', items: pages }].filter((g) => g.items.length > 0)
+  }, [text, can, found.data])
 
   const flat = items.flatMap((g) => g.items)
   // A new search or a different number of results puts the highlight back on the first row.
@@ -57,7 +62,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className="top-[18%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
         <DialogTitle className="sr-only">Search and navigate</DialogTitle>
-        <DialogDescription className="sr-only">Type to find a page or a purchase order. Use the arrow keys and Enter.</DialogDescription>
+        <DialogDescription className="sr-only">Type to find a page, a document, a supplier or a product. Use the arrow keys and Enter.</DialogDescription>
         <div className="flex items-center gap-3 border-b px-4">
           <Search className="size-4 text-muted-foreground" aria-hidden />
           <input
@@ -66,8 +71,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             aria-expanded
             aria-controls="palette-list"
             aria-activedescendant={flat[active] ? `palette-${flat[active].id}` : undefined}
-            aria-label="Search pages and purchase orders"
-            placeholder="Search pages, or an order number…"
+            aria-label="Search pages and documents"
+            placeholder="Search documents, people and pages…"
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
@@ -97,7 +102,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               })}
             </div>
           ))}
-          {flat.length === 0 && <p className="px-3 py-8 text-center text-sm text-muted-foreground">{orders.isFetching ? 'Searching…' : 'Nothing found.'}</p>}
+          {flat.length === 0 && <p className="px-3 py-8 text-center text-sm text-muted-foreground">{found.isFetching ? 'Searching…' : 'Nothing found.'}</p>}
         </div>
       </DialogContent>
     </Dialog>

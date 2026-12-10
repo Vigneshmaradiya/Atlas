@@ -813,6 +813,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/home/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One call for every figure on Home, so the page needs a handful of requests instead of twenty. Each figure follows
+         *     the permission of its own list.
+         */
+        get: operations["home_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/imports": {
         parameters: {
             query?: never;
@@ -1090,6 +1110,74 @@ export interface paths {
          */
         put: operations["set_module"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's notifications, newest first, with the unread count. Optional `unread=true` and paging. */
+        get: operations["list_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks all of the caller's notifications read. */
+        post: operations["mark_all_notifications_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many of the caller's notifications are unread (the number on the bell). */
+        get: operations["notifications_unread_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks one of the caller's notifications read. 404 for anyone else's. */
+        post: operations["mark_notification_read"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1884,6 +1972,26 @@ export interface paths {
         post?: never;
         /** Deletes one of the caller's views. 404 for anyone else's. */
         delete: operations["delete_saved_view"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents and master data matching `q`, grouped by kind, at most 5 per kind, only kinds the caller may read (each kind
+         *     needs the same read permission as its list).
+         */
+        get: operations["global_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3733,6 +3841,13 @@ export interface components {
         GoodsReceipt: components["schemas"]["ReceiptHeader"] & {
             lines: components["schemas"]["ReceiptLine"][];
         };
+        Group: {
+            /** @description Heading to show, e.g. `Purchase orders`. */
+            heading: string;
+            hits: components["schemas"]["Hit"][];
+            /** @description Stable id of the record kind, e.g. `purchase_order`. */
+            kind: string;
+        };
         Header: {
             /** Format: uuid */
             approved_by?: string | null;
@@ -3761,6 +3876,60 @@ export interface components {
             warehouse_code: string;
             /** Format: uuid */
             warehouse_id: string;
+        };
+        Hit: {
+            /** @description What helps tell it apart: a name, the supplier, the status. */
+            hint?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description The number or code, e.g. `PO-000012`. */
+            label: string;
+            /** @description In-app path. */
+            link: string;
+        };
+        /** @description The counts Home shows. A count is `null` when the caller lacks the permission behind it. */
+        HomeSummary: {
+            /**
+             * Format: int64
+             * @description Purchase orders the caller can decide now (`purchase_order.approve`).
+             */
+            approvals_waiting?: number | null;
+            /** Format: int64 */
+            invoices_draft?: number | null;
+            /**
+             * Format: int64
+             * @description Posted invoices with an open balance past their due date.
+             */
+            invoices_overdue?: number | null;
+            /** Format: int64 */
+            invoices_posted?: number | null;
+            /** Format: int64 */
+            low_stock?: number | null;
+            /** Format: int64 */
+            po_approved?: number | null;
+            /** Format: int64 */
+            po_cancelled?: number | null;
+            /** Format: int64 */
+            po_draft?: number | null;
+            /** Format: int64 */
+            po_partially_received?: number | null;
+            /** Format: int64 */
+            po_received?: number | null;
+            /**
+             * Format: int64
+             * @description Components of open production orders that stock does not cover.
+             */
+            production_shortages?: number | null;
+            /** Format: int64 */
+            quotations_sent?: number | null;
+            /** Format: int64 */
+            requisitions_submitted?: number | null;
+            /** Format: int64 */
+            sales_orders_confirmed?: number | null;
+            /** Format: int64 */
+            sales_orders_partially_delivered?: number | null;
+            /** Format: int64 */
+            unread_notifications: number;
         };
         ImportRecord: {
             /** @description ISO timestamp as rendered by Postgres. */
@@ -4290,6 +4459,21 @@ export interface components {
             company_id: string;
             name: string;
         };
+        Notification: {
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            link?: string | null;
+            /** Format: date-time */
+            read_at?: string | null;
+            /** Format: uuid */
+            source_id?: string | null;
+            source_type?: string | null;
+            title: string;
+        };
         OpenCount: {
             /** @description The products to count. Empty or missing: every product that has stock in the warehouse. */
             product_ids?: string[] | null;
@@ -4399,6 +4583,19 @@ export interface components {
             version: number;
             /** @description The warehouse created (code and name), if any. */
             warehouse?: string | null;
+        };
+        Page: {
+            items: components["schemas"]["Notification"][];
+            /**
+             * Format: int64
+             * @description Matching the filter, ignoring paging.
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description Unread, whatever the filter.
+             */
+            unread: number;
         };
         /** @description A fresh one-time password. */
         PasswordReset: {
@@ -5046,6 +5243,9 @@ export interface components {
              */
             total: number;
         };
+        Results: {
+            groups: components["schemas"]["Group"][];
+        };
         ReverseBody: {
             /** @description Up to 200 characters. */
             reason?: string | null;
@@ -5529,6 +5729,10 @@ export interface components {
             to_code: string;
             /** Format: uuid */
             to_unit_id: string;
+        };
+        UnreadCount: {
+            /** Format: int64 */
+            unread: number;
         };
         UserPage: {
             /**
@@ -8522,6 +8726,33 @@ export interface operations {
             };
         };
     };
+    home_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeSummary"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_imports: {
         parameters: {
             query?: never;
@@ -9330,6 +9561,136 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_notifications: {
+        parameters: {
+            query?: {
+                /** @description Only unread ones. */
+                unread?: boolean;
+                /** @description 1-100, default 20. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    mark_all_notifications_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    notifications_unread_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCount"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    mark_notification_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12560,6 +12921,44 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    global_search: {
+        parameters: {
+            query: {
+                /** @description 2-80 characters: matched against numbers, codes, SKUs and names. */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Results"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
