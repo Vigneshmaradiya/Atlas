@@ -4078,23 +4078,37 @@ export interface components {
             api_key_set: boolean;
             base_url?: string | null;
             enabled: boolean;
+            /** Format: int32 */
+            max_tokens: number;
             model?: string | null;
             /** Format: int32 */
             monthly_request_cap: number;
-            /** @description `anthropic` (stored, no client yet), `openai_compatible` or `local` (an OpenAI-compatible server you run). */
+            /** @description `anthropic` (Messages API; endpoint defaults to api.anthropic.com), `openai_compatible` or `local` (an OpenAI-compatible server you run). */
             provider: string;
             /** Format: int64 */
             used_this_month: number;
+            /** Format: int32 */
+            user_hourly_limit: number;
         };
         SettingsInput: {
             allow_private_endpoint: boolean;
             api_key_env?: string | null;
             base_url?: string | null;
             enabled: boolean;
+            /**
+             * Format: int32
+             * @description Output token budget per model call, 64 to 8192.
+             */
+            max_tokens: number;
             model?: string | null;
             /** Format: int32 */
             monthly_request_cap: number;
             provider: string;
+            /**
+             * Format: int32
+             * @description Requests one user may make per hour, 1 to 10000.
+             */
+            user_hourly_limit: number;
         };
         Statement: {
             closing_balance: string;

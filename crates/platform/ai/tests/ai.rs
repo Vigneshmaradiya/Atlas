@@ -34,6 +34,8 @@ fn input(enabled: bool, cap: i32) -> SettingsInput {
         api_key_env: Some("ATLAS_AI_KEY_TEST".into()),
         monthly_request_cap: cap,
         allow_private_endpoint: true,
+        max_tokens: 256,
+        user_hourly_limit: 100,
     }
 }
 
@@ -250,4 +252,143 @@ async fn openai_compatible_client_speaks_the_chat_format() {
             && req.contains("\"tools\"")
             && !req.to_lowercase().contains("authorization")
     );
+}
+
+/// Serves the given (status, body) replies in order on a loopback port; returns the port and the raw requests seen.
+async fn mock(replies: Vec<(u16, &'static str)>) -> (u16, tokio::task::JoinHandle<Vec<String>>) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let h = tokio::spawn(async move {
+        let mut seen = Vec::new();
+        for (status, body) in replies {
+            let (mut s, _) = l.accept().await.unwrap();
+            let mut buf = vec![0u8; 65536];
+            let n = s.read(&mut buf).await.unwrap();
+            seen.push(String::from_utf8_lossy(&buf[..n]).to_string());
+            s.write_all(format!("HTTP/1.1 {status} X\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len()).as_bytes()).await.unwrap();
+        }
+        seen
+    });
+    (port, h)
+}
+
+fn json_body(req: &str) -> Value {
+    serde_json::from_str(req.split("\r\n\r\n").nth(1).unwrap()).unwrap()
+}
+
+/// Anthropic wire format: request shape, then a tool_use -> tool_result round trip.
+#[tokio::test]
+async fn anthropic_client_maps_tool_use_and_tool_result() {
+    let (port, server) = mock(vec![
+        (200, r#"{"content":[{"type":"text","text":"Looking."},{"type":"tool_use","id":"tu_1","name":"list_products","input":{"q":"x"}}],"stop_reason":"tool_use"}"#),
+        (200, r#"{"content":[{"type":"text","text":"Two products."}],"stop_reason":"end_turn"}"#),
+    ])
+    .await;
+    let p = Anthropic::for_test(format!("http://127.0.0.1:{port}"), "claude-test");
+    let tools = [ToolSpec {
+        name: "list_products".into(),
+        description: "d".into(),
+        parameters: json!({"type": "object"}),
+    }];
+    let mut msgs = vec![Message::System("sys".into()), Message::User("hi".into())];
+    let r = p.chat(&msgs, &tools).await.unwrap();
+    assert_eq!(r.tool_calls.len(), 1);
+    assert_eq!(r.tool_calls[0].id, "tu_1");
+    assert_eq!(r.tool_calls[0].arguments, r#"{"q":"x"}"#);
+    msgs.push(Message::Assistant(r));
+    msgs.push(Message::Tool {
+        call_id: "tu_1".into(),
+        content: "A".into(),
+    });
+    let r2 = p.chat(&msgs, &tools).await.unwrap();
+    assert_eq!(r2.content.as_deref(), Some("Two products."));
+    assert!(r2.tool_calls.is_empty());
+
+    let seen = server.await.unwrap();
+    let lower = seen[0].to_lowercase();
+    assert!(seen[0].starts_with("POST /v1/messages"));
+    assert!(
+        lower.contains("x-api-key: test-key") && lower.contains("anthropic-version: 2023-06-01")
+    );
+    assert!(!lower.contains("authorization"));
+    let b1 = json_body(&seen[0]);
+    assert_eq!(b1["model"], "claude-test");
+    assert_eq!(b1["max_tokens"], 256);
+    assert_eq!(b1["system"], "sys");
+    assert_eq!(b1["messages"], json!([{"role": "user", "content": "hi"}]));
+    assert_eq!(b1["tools"][0]["input_schema"], json!({"type": "object"}));
+    let b2 = json_body(&seen[1]);
+    let m = b2["messages"].as_array().unwrap();
+    assert_eq!(m.len(), 3);
+    assert_eq!(m[1]["role"], "assistant");
+    assert_eq!(
+        m[1]["content"][1],
+        json!({"type": "tool_use", "id": "tu_1", "name": "list_products", "input": {"q": "x"}})
+    );
+    assert_eq!(m[2]["role"], "user");
+    assert_eq!(
+        m[2]["content"][0],
+        json!({"type": "tool_result", "tool_use_id": "tu_1", "content": "A"})
+    );
+}
+
+#[tokio::test]
+async fn anthropic_client_merges_parallel_tool_results_and_maps_errors() {
+    let (port, server) = mock(vec![
+        (200, r#"{"content":[{"type":"text","text":"ok"}]}"#),
+        (401, r#"{"type":"error","error":{"type":"authentication_error","message":"bad key sk-secret"}}"#),
+        (200, r#"{"unexpected":true}"#),
+    ])
+    .await;
+    let p = Anthropic::for_test(format!("http://127.0.0.1:{port}"), "m");
+    let call = |id: &str| ToolCall {
+        id: id.into(),
+        name: "t".into(),
+        arguments: "{}".into(),
+    };
+    let msgs = vec![
+        Message::User("q".into()),
+        Message::Assistant(Assistant {
+            content: None,
+            tool_calls: vec![call("a"), call("b")],
+        }),
+        Message::Tool {
+            call_id: "a".into(),
+            content: "1".into(),
+        },
+        Message::Tool {
+            call_id: "b".into(),
+            content: "2".into(),
+        },
+    ];
+    p.chat(&msgs, &[]).await.unwrap();
+    let e = p.chat(&msgs, &[]).await.unwrap_err();
+    assert!(e.0.contains("401") && !e.0.contains("sk-secret"));
+    assert!(p.chat(&msgs, &[]).await.is_err());
+    let seen = server.await.unwrap();
+    let b = json_body(&seen[0]);
+    assert!(b.get("tools").is_none());
+    let last = &b["messages"][2];
+    assert_eq!(b["messages"].as_array().unwrap().len(), 3);
+    assert_eq!(last["content"].as_array().unwrap().len(), 2);
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn per_user_hourly_limit_and_token_budget_are_enforced(pool: PgPool) {
+    let (t, u) = tenant_user(&pool, "A").await;
+    let low = SettingsInput {
+        max_tokens: 10,
+        ..input(true, 100)
+    };
+    assert!(save(&pool, t, u, low).await.is_err());
+    let one = SettingsInput {
+        user_hourly_limit: 1,
+        ..input(true, 100)
+    };
+    save(&pool, t, u, one).await.unwrap();
+    let f = Fake::new();
+    ask(&pool, t, u, "r", "hi", &Echo, |_| Ok(&f)).await.unwrap();
+    let r = ask(&pool, t, u, "r", "hi", &Echo, |_| Ok(&f)).await;
+    assert!(matches!(r, Err(ApiError::Conflict(m)) if m.contains("hourly")));
 }

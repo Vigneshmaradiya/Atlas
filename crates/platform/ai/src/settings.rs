@@ -19,11 +19,13 @@ pub struct Row {
     pub api_key_env: Option<String>,
     pub monthly_request_cap: i32,
     pub allow_private_endpoint: bool,
+    pub max_tokens: i32,
+    pub user_hourly_limit: i32,
 }
 
 macro_rules! cols {
     () => {
-        "enabled, provider, base_url, model, api_key_env, monthly_request_cap, allow_private_endpoint"
+        "enabled, provider, base_url, model, api_key_env, monthly_request_cap, allow_private_endpoint, max_tokens, user_hourly_limit"
     };
 }
 
@@ -31,7 +33,7 @@ macro_rules! cols {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct Settings {
     pub enabled: bool,
-    /// `anthropic` (stored, no client yet), `openai_compatible` or `local` (an OpenAI-compatible server you run).
+    /// `anthropic` (Messages API; endpoint defaults to api.anthropic.com), `openai_compatible` or `local` (an OpenAI-compatible server you run).
     pub provider: String,
     pub base_url: Option<String>,
     pub model: Option<String>,
@@ -41,6 +43,8 @@ pub struct Settings {
     pub monthly_request_cap: i32,
     /// Allows a private-network or plain-http endpoint, for a local model.
     pub allow_private_endpoint: bool,
+    pub max_tokens: i32,
+    pub user_hourly_limit: i32,
     pub used_this_month: i64,
 }
 
@@ -53,6 +57,10 @@ pub struct SettingsInput {
     pub api_key_env: Option<String>,
     pub monthly_request_cap: i32,
     pub allow_private_endpoint: bool,
+    /// Output token budget per model call, 64 to 8192.
+    pub max_tokens: i32,
+    /// Requests one user may make per hour, 1 to 10000.
+    pub user_hourly_limit: i32,
 }
 
 pub(crate) async fn lock(c: &mut PgConnection) -> Result<Option<Row>, sqlx::Error> {
@@ -65,6 +73,16 @@ pub(crate) async fn lock(c: &mut PgConnection) -> Result<Option<Row>, sqlx::Erro
 
 pub(crate) async fn used_this_month(c: &mut PgConnection) -> Result<i64, sqlx::Error> {
     sqlx::query_scalar("SELECT count(*) FROM audit_logs WHERE actor_kind = 'ai' AND action = 'ai.request' AND created_at >= date_trunc('month', now())")
+        .fetch_one(c)
+        .await
+}
+
+pub(crate) async fn used_by_user_last_hour(
+    c: &mut PgConnection,
+    user: uuid::Uuid,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT count(*) FROM audit_logs WHERE actor_kind = 'ai' AND action = 'ai.request' AND actor_user_id = $1 AND created_at >= now() - interval '1 hour'")
+        .bind(user)
         .fetch_one(c)
         .await
 }
@@ -87,6 +105,8 @@ pub async fn get_settings(c: &mut PgConnection) -> Result<Settings, ApiError> {
         api_key_env: None,
         monthly_request_cap: 1000,
         allow_private_endpoint: false,
+        max_tokens: 1024,
+        user_hourly_limit: 30,
     });
     Ok(Settings {
         api_key_set: key_is_set(&r.api_key_env),
@@ -97,6 +117,8 @@ pub async fn get_settings(c: &mut PgConnection) -> Result<Settings, ApiError> {
         api_key_env: r.api_key_env,
         monthly_request_cap: r.monthly_request_cap,
         allow_private_endpoint: r.allow_private_endpoint,
+        max_tokens: r.max_tokens,
+        user_hourly_limit: r.user_hourly_limit,
         used_this_month: used,
     })
 }
@@ -144,6 +166,12 @@ pub async fn put_settings(
     if !(1..=1_000_000).contains(&i.monthly_request_cap) {
         return Err(bad("monthly request cap must be 1 to 1000000"));
     }
+    if !(64..=8192).contains(&i.max_tokens) {
+        return Err(bad("max tokens must be 64 to 8192"));
+    }
+    if !(1..=10_000).contains(&i.user_hourly_limit) {
+        return Err(bad("per-user hourly limit must be 1 to 10000"));
+    }
     let (url, model, env) = (clean(&i.base_url), clean(&i.model), clean(&i.api_key_env));
     if let Some(u) = &url {
         check_base_url(u, i.allow_private_endpoint)?;
@@ -164,14 +192,15 @@ pub async fn put_settings(
             ));
         }
     }
-    if i.enabled && (url.is_none() || model.is_none()) {
+    // The anthropic provider defaults its endpoint to https://api.anthropic.com.
+    if i.enabled && (model.is_none() || (url.is_none() && i.provider != "anthropic")) {
         return Err(bad("endpoint and model are required to switch AI on"));
     }
     sqlx::query(
-        "INSERT INTO ai_settings (tenant_id, enabled, provider, base_url, model, api_key_env, monthly_request_cap, allow_private_endpoint, updated_by, updated_at)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, now())
+        "INSERT INTO ai_settings (tenant_id, enabled, provider, base_url, model, api_key_env, monthly_request_cap, allow_private_endpoint, max_tokens, user_hourly_limit, updated_by, updated_at)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
          ON CONFLICT (tenant_id) DO UPDATE SET enabled = $1, provider = $2, base_url = $3, model = $4, api_key_env = $5,
-           monthly_request_cap = $6, allow_private_endpoint = $7, updated_by = $8, updated_at = now()",
+           monthly_request_cap = $6, allow_private_endpoint = $7, max_tokens = $8, user_hourly_limit = $9, updated_by = $10, updated_at = now()",
     )
     .bind(i.enabled)
     .bind(&i.provider)
@@ -180,6 +209,8 @@ pub async fn put_settings(
     .bind(&env)
     .bind(i.monthly_request_cap)
     .bind(i.allow_private_endpoint)
+    .bind(i.max_tokens)
+    .bind(i.user_hourly_limit)
     .bind(actor.user_id)
     .execute(&mut *c)
     .await?;

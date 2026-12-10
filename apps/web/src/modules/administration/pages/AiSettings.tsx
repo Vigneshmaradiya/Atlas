@@ -16,12 +16,13 @@ type Input = components['schemas']['SettingsInput']
 const PROVIDERS = [
   { id: 'openai_compatible', label: 'OpenAI-compatible service' },
   { id: 'local', label: 'Local model on your network' },
-  { id: 'anthropic', label: 'Anthropic (not available yet)' },
+  { id: 'anthropic', label: 'Anthropic' },
 ]
 
 const toInput = (s: Settings): Input => ({
   enabled: s.enabled, provider: s.provider, base_url: s.base_url ?? '', model: s.model ?? '',
   api_key_env: s.api_key_env ?? '', monthly_request_cap: s.monthly_request_cap, allow_private_endpoint: s.allow_private_endpoint,
+  max_tokens: s.max_tokens, user_hourly_limit: s.user_hourly_limit,
 })
 
 function Form({ settings }: { settings: Settings }) {
@@ -55,7 +56,7 @@ function Form({ settings }: { settings: Settings }) {
           {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
       </Field>
-      <Field label="Endpoint" htmlFor="ai-url" hint="The base address of an OpenAI-compatible chat API, for example https://api.example.com/v1.">
+      <Field label="Endpoint" htmlFor="ai-url" hint="The base address of an OpenAI-compatible chat API, for example https://api.example.com/v1. For Anthropic, leave empty to use https://api.anthropic.com.">
         <Input id="ai-url" value={form.base_url ?? ''} onChange={(e) => set('base_url', e.target.value)} placeholder="https://" />
       </Field>
       <Field label="Model" htmlFor="ai-model">
@@ -67,6 +68,12 @@ function Form({ settings }: { settings: Settings }) {
       </Field>
       <Field label="Requests per month" htmlFor="ai-cap" hint={`Used so far this month: ${settings.used_this_month}.`}>
         <Input id="ai-cap" type="number" min={1} max={1000000} value={form.monthly_request_cap} onChange={(e) => set('monthly_request_cap', Number(e.target.value))} />
+      </Field>
+      <Field label="Requests per user per hour" htmlFor="ai-hourly">
+        <Input id="ai-hourly" type="number" min={1} max={10000} value={form.user_hourly_limit} onChange={(e) => set('user_hourly_limit', Number(e.target.value))} />
+      </Field>
+      <Field label="Answer length limit (tokens)" htmlFor="ai-tokens" hint="The most the model may write per step, 64 to 8192.">
+        <Input id="ai-tokens" type="number" min={64} max={8192} value={form.max_tokens} onChange={(e) => set('max_tokens', Number(e.target.value))} />
       </Field>
       <label className="flex items-center gap-3 text-sm">
         <input type="checkbox" className="size-4" checked={form.allow_private_endpoint} onChange={(e) => set('allow_private_endpoint', e.target.checked)} />

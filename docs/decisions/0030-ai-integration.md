@@ -168,11 +168,23 @@ Delivered (migration 0037, `crates/platform/ai`, `apps/api/src/ai.rs`, the AI se
 - **Endpoints**: `GET/PUT /ai/settings`, `GET /ai/status`, `GET /ai/tools` (catalogue generated from the OpenAPI contract: five read tools, and `create_*`
   operations listed as "proposal only, not implemented"; approve, post, pay, reverse, role, policy and AI settings operations never appear), `POST /ai/ask`.
 - **Provider**: a trait plus one client for OpenAI-compatible chat endpoints, using `reqwest` (already in the workspace; no new dependency) with the webhook
-  SSRF rule (ADR 0019). The `anthropic` kind can be stored but has no client yet. Tests use a fake provider; no real provider has been exercised.
+  SSRF rule (ADR 0019). The `anthropic` kind is implemented too (see "Stage 0 follow-up" below). Tests use a fake provider and loopback mock servers; no real provider has been exercised.
 - **Ask loop**: the model is offered only the read tools the caller may use; each runs through the same domain functions in the caller's tenant transaction;
   tool output is wrapped in a delimited untrusted-data block; at most 5 rounds and 8 calls; every request and tool call is audited with actor kind `ai` and the human's id.
   The monthly cap counts `ai.request` audit rows (the settings row is locked while counting).
 
 Not done: `act=ai` token exchange (tools run in-process with the caller's permissions instead of over HTTP), the `ai_tool_calls` table (stage 1, audit rows are used),
-per-tool and per-role switches, per-user rate limits, token or currency budgets, column-level "never send" fields, and acceptance tests A4 as a contract-level check
+per-tool and per-role switches, currency budgets, column-level "never send" fields, and acceptance tests A4 as a contract-level check
 (A4 is covered by the in-code allowlist), A9 beyond "the key is never stored or returned". Stage 0's exit criteria are therefore only partly met.
+
+## Stage 0 follow-up: Anthropic provider and limits
+
+- **Anthropic provider**: a second implementation of the `Provider` trait using the Messages API (`POST {base_url}/v1/messages`, headers `x-api-key` and
+  `anthropic-version: 2023-06-01`) over `reqwest`, no new dependency. `base_url` defaults to `https://api.anthropic.com`. It shares one `post_json` helper with
+  the OpenAI-compatible client, so the same SSRF rule (https, resolved addresses checked and pinned, no redirects) applies. The model's `tool_use` blocks map to
+  the existing `ToolCall`s and results go back as `tool_result` blocks (consecutive results share one user turn), so the ask loop is unchanged. Provider error
+  bodies are not logged or shown. The key still comes only from the `ATLAS_AI_KEY_*` variable. If it is unset the API answers 503 naming the variable.
+- **Limits** (migration 0039): `max_tokens` (per model call, 64 to 8192, default 1024) is sent to both providers; `user_hourly_limit` (default 30) counts the user's
+  `ai.request` audit rows in the last hour, next to the monthly organisation cap, and answers 409 when reached.
+- **Ask Atlas dialog** lists each tool call with its arguments and marks refused ones.
+- Still not done: the items listed under "Not done" above, except per-user rate limits and a per-call token budget. Input tokens and cost are not metered.

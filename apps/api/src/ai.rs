@@ -4,7 +4,7 @@
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::ApiJson;
 use crate::system::ErrorBody;
-use atlas_ai::{Answer, OpenAiCompatible, Settings, SettingsInput, ToolRunner, ToolSpec};
+use atlas_ai::{Answer, ProviderKind, Settings, SettingsInput, ToolRunner, ToolSpec};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use axum::{extract::State, Extension, Json};
@@ -275,7 +275,7 @@ pub async fn ask(
         &rid.0,
         &body.question,
         &tools,
-        OpenAiCompatible::from_settings,
+        ProviderKind::from_settings,
     )
     .await?;
     Ok(Json(answer))

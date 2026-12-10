@@ -17233,6 +17233,8 @@
           "api_key_set",
           "monthly_request_cap",
           "allow_private_endpoint",
+          "max_tokens",
+          "user_hourly_limit",
           "used_this_month"
         ],
         "properties": {
@@ -17259,6 +17261,10 @@
           "enabled": {
             "type": "boolean"
           },
+          "max_tokens": {
+            "type": "integer",
+            "format": "int32"
+          },
           "model": {
             "type": [
               "string",
@@ -17271,11 +17277,15 @@
           },
           "provider": {
             "type": "string",
-            "description": "`anthropic` (stored, no client yet), `openai_compatible` or `local` (an OpenAI-compatible server you run)."
+            "description": "`anthropic` (Messages API; endpoint defaults to api.anthropic.com), `openai_compatible` or `local` (an OpenAI-compatible server you run)."
           },
           "used_this_month": {
             "type": "integer",
             "format": "int64"
+          },
+          "user_hourly_limit": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -17285,7 +17295,9 @@
           "enabled",
           "provider",
           "monthly_request_cap",
-          "allow_private_endpoint"
+          "allow_private_endpoint",
+          "max_tokens",
+          "user_hourly_limit"
         ],
         "properties": {
           "allow_private_endpoint": {
@@ -17306,6 +17318,11 @@
           "enabled": {
             "type": "boolean"
           },
+          "max_tokens": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Output token budget per model call, 64 to 8192."
+          },
           "model": {
             "type": [
               "string",
@@ -17318,6 +17335,11 @@
           },
           "provider": {
             "type": "string"
+          },
+          "user_hourly_limit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Requests one user may make per hour, 1 to 10000."
           }
         }
       },

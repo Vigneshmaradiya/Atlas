@@ -55,37 +55,27 @@ pub struct OpenAiCompatible {
     model: String,
     key: Option<String>,
     allow_private: bool,
+    max_tokens: i32,
 }
 
 impl OpenAiCompatible {
-    /// Reads the key from the environment variable the settings name. `anthropic` has no client yet.
+    /// Reads the key from the environment variable the settings name.
     pub fn from_settings(r: &Row) -> Result<Self, ApiError> {
-        if r.provider == "anthropic" {
-            return Err(ApiError::Unavailable(
-                "the anthropic provider is not implemented yet; use an OpenAI-compatible endpoint"
-                    .into(),
-            ));
-        }
         let (Some(base_url), Some(model)) = (r.base_url.clone(), r.model.clone()) else {
             return Err(ApiError::Unavailable(
                 "AI endpoint or model is not configured".into(),
             ));
         };
-        let key = r
-            .api_key_env
-            .as_deref()
-            .and_then(|n| std::env::var(n).ok())
-            .filter(|k| !k.is_empty());
+        let key = key_of(r);
         if key.is_none() && r.provider != "local" {
-            return Err(ApiError::Unavailable(
-                "the AI key is not available on the server".into(),
-            ));
+            return Err(key_missing(r));
         }
         Ok(Self {
             base_url,
             model,
             key,
             allow_private: r.allow_private_endpoint,
+            max_tokens: r.max_tokens,
         })
     }
 }
@@ -99,6 +89,7 @@ impl OpenAiCompatible {
             model: model.into(),
             key: None,
             allow_private: true,
+            max_tokens: 256,
         }
     }
 }
@@ -150,47 +141,88 @@ fn parse_reply(v: &Value) -> Result<Assistant, ProviderError> {
     })
 }
 
+fn key_of(r: &Row) -> Option<String> {
+    r.api_key_env
+        .as_deref()
+        .and_then(|n| std::env::var(n).ok())
+        .filter(|k| !k.is_empty())
+}
+
+/// Names the variable so an administrator can see what to set on the server (the value is never shown).
+fn key_missing(r: &Row) -> ApiError {
+    ApiError::Unavailable(match r.api_key_env.as_deref() {
+        Some(n) => format!(
+            "the AI key is not set on the server: set the environment variable {n} and restart the API"
+        ),
+        None => {
+            "no AI key variable is configured: name one (ATLAS_AI_KEY_...) in the AI settings".into()
+        }
+    })
+}
+
+/// POSTs `body` to `{base_url}{path}` under the webhook SSRF rule (ADR 0019): https unless a private endpoint is
+/// allowed, and the connection goes to exactly the addresses checked here. Returns the JSON reply.
+async fn post_json(
+    base_url: &str,
+    path: &str,
+    allow_private: bool,
+    headers: &[(&str, &str)],
+    body: &Value,
+) -> Result<Value, ProviderError> {
+    let fail = |m: String| ProviderError(m);
+    let url = reqwest::Url::parse(&format!("{}{path}", base_url.trim_end_matches('/')))
+        .map_err(|_| fail("endpoint is not a valid address".into()))?;
+    if !(url.scheme() == "https" || (url.scheme() == "http" && allow_private)) {
+        return Err(fail("endpoint scheme is not allowed".into()));
+    }
+    let host = url
+        .host_str()
+        .ok_or_else(|| fail("endpoint has no host".into()))?
+        .to_string();
+    let port = url.port_or_known_default().unwrap_or(443);
+    let addrs: Vec<_> =
+        tokio::time::timeout(TIMEOUT, tokio::net::lookup_host((host.as_str(), port)))
+            .await
+            .map_err(|_| fail("name lookup timed out".into()))?
+            .map_err(|e| fail(format!("name lookup failed: {e}")))?
+            .collect();
+    if addrs.is_empty() {
+        return Err(fail("host has no address".into()));
+    }
+    if !allow_private && addrs.iter().any(|a| !atlas_webhooks::is_public(a.ip())) {
+        return Err(fail("host resolves to a non-public address".into()));
+    }
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(TIMEOUT)
+        .resolve_to_addrs(&host, &addrs)
+        .build()
+        .map_err(|e| fail(e.to_string()))?;
+    let mut req = client.post(url).json(body);
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let res = req
+        .send()
+        .await
+        .map_err(|e| fail(format!("request failed: {}", e.without_url())))?;
+    if !res.status().is_success() {
+        return Err(fail(format!("provider answered {}", res.status())));
+    }
+    res.json()
+        .await
+        .map_err(|e| fail(format!("bad reply: {}", e.without_url())))
+}
+
 impl Provider for OpenAiCompatible {
     async fn chat(
         &self,
         messages: &[Message],
         tools: &[ToolSpec],
     ) -> Result<Assistant, ProviderError> {
-        let fail = |m: String| ProviderError(m);
-        let url = reqwest::Url::parse(&format!(
-            "{}/chat/completions",
-            self.base_url.trim_end_matches('/')
-        ))
-        .map_err(|_| fail("endpoint is not a valid address".into()))?;
-        if !(url.scheme() == "https" || (url.scheme() == "http" && self.allow_private)) {
-            return Err(fail("endpoint scheme is not allowed".into()));
-        }
-        let host = url
-            .host_str()
-            .ok_or_else(|| fail("endpoint has no host".into()))?
-            .to_string();
-        let port = url.port_or_known_default().unwrap_or(443);
-        // Connect to exactly the addresses checked here (same rule as webhooks, ADR 0019).
-        let addrs: Vec<_> =
-            tokio::time::timeout(TIMEOUT, tokio::net::lookup_host((host.as_str(), port)))
-                .await
-                .map_err(|_| fail("name lookup timed out".into()))?
-                .map_err(|e| fail(format!("name lookup failed: {e}")))?
-                .collect();
-        if addrs.is_empty() {
-            return Err(fail("host has no address".into()));
-        }
-        if !self.allow_private && addrs.iter().any(|a| !atlas_webhooks::is_public(a.ip())) {
-            return Err(fail("host resolves to a non-public address".into()));
-        }
-        let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(TIMEOUT)
-            .resolve_to_addrs(&host, &addrs)
-            .build()
-            .map_err(|e| fail(e.to_string()))?;
         let mut body = json!({
             "model": self.model,
+            "max_tokens": self.max_tokens,
             "messages": messages.iter().map(message_json).collect::<Vec<_>>(),
         });
         if !tools.is_empty() {
@@ -199,21 +231,205 @@ impl Provider for OpenAiCompatible {
                 .map(|t| json!({"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.parameters}}))
                 .collect();
         }
-        let mut req = client.post(url).json(&body);
-        if let Some(k) = &self.key {
-            req = req.bearer_auth(k);
-        }
-        let res = req
-            .send()
-            .await
-            .map_err(|e| fail(format!("request failed: {}", e.without_url())))?;
-        if !res.status().is_success() {
-            return Err(fail(format!("provider answered {}", res.status())));
-        }
-        let v: Value = res
-            .json()
-            .await
-            .map_err(|e| fail(format!("bad reply: {}", e.without_url())))?;
+        let auth = self.key.as_ref().map(|k| format!("Bearer {k}"));
+        let headers: Vec<(&str, &str)> =
+            auth.iter().map(|a| ("authorization", a.as_str())).collect();
+        let v = post_json(
+            &self.base_url,
+            "/chat/completions",
+            self.allow_private,
+            &headers,
+            &body,
+        )
+        .await?;
         parse_reply(&v)
+    }
+}
+
+/// Anthropic Messages API (`POST /v1/messages`, tool use). The system prompt is a top-level field, tool results are
+/// `tool_result` blocks in a user turn, and the reply is a list of `text` and `tool_use` blocks.
+pub struct Anthropic {
+    base_url: String,
+    model: String,
+    key: String,
+    allow_private: bool,
+    max_tokens: i32,
+}
+
+pub const ANTHROPIC_URL: &str = "https://api.anthropic.com";
+
+impl Anthropic {
+    pub fn from_settings(r: &Row) -> Result<Self, ApiError> {
+        let model = r
+            .model
+            .clone()
+            .ok_or_else(|| ApiError::Unavailable("AI model is not configured".into()))?;
+        Ok(Self {
+            base_url: r.base_url.clone().unwrap_or_else(|| ANTHROPIC_URL.into()),
+            model,
+            key: key_of(r).ok_or_else(|| key_missing(r))?,
+            allow_private: r.allow_private_endpoint,
+            max_tokens: r.max_tokens,
+        })
+    }
+
+    /// A client for a loopback test server.
+    #[doc(hidden)]
+    pub fn for_test(base_url: String, model: &str) -> Self {
+        Self {
+            base_url,
+            model: model.into(),
+            key: "test-key".into(),
+            allow_private: true,
+            max_tokens: 256,
+        }
+    }
+}
+
+/// Anthropic wants alternating roles: consecutive tool results share one user turn.
+fn anthropic_messages(messages: &[Message]) -> (String, Vec<Value>) {
+    let mut system = String::new();
+    let mut out: Vec<Value> = Vec::new();
+    for m in messages {
+        match m {
+            Message::System(t) => system.push_str(t),
+            Message::User(t) => out.push(json!({"role": "user", "content": t})),
+            Message::Assistant(a) => {
+                let mut blocks = Vec::new();
+                if let Some(t) = a.content.as_deref().filter(|t| !t.is_empty()) {
+                    blocks.push(json!({"type": "text", "text": t}));
+                }
+                for c in &a.tool_calls {
+                    let input = serde_json::from_str(&c.arguments).unwrap_or_else(|_| json!({}));
+                    blocks.push(
+                        json!({"type": "tool_use", "id": c.id, "name": c.name, "input": input}),
+                    );
+                }
+                out.push(json!({"role": "assistant", "content": blocks}));
+            }
+            Message::Tool { call_id, content } => {
+                let block =
+                    json!({"type": "tool_result", "tool_use_id": call_id, "content": content});
+                let prev = out.last_mut().filter(|l| l["role"] == "user");
+                match prev.and_then(|l| l["content"].as_array_mut()) {
+                    Some(b) if b.iter().all(|x| x["type"] == "tool_result") => b.push(block),
+                    _ => out.push(json!({"role": "user", "content": [block]})),
+                }
+            }
+        }
+    }
+    (system, out)
+}
+
+fn parse_anthropic(v: &Value) -> Result<Assistant, ProviderError> {
+    let blocks = v["content"]
+        .as_array()
+        .ok_or_else(|| ProviderError("no content in reply".into()))?;
+    let mut text = String::new();
+    let mut tool_calls = Vec::new();
+    for b in blocks {
+        match b["type"].as_str() {
+            Some("text") => text.push_str(b["text"].as_str().unwrap_or_default()),
+            Some("tool_use") => tool_calls.push(ToolCall {
+                id: b["id"].as_str().unwrap_or_default().into(),
+                name: b["name"].as_str().unwrap_or_default().into(),
+                arguments: b["input"].to_string(),
+            }),
+            _ => {}
+        }
+    }
+    Ok(Assistant {
+        content: (!text.is_empty()).then_some(text),
+        tool_calls,
+    })
+}
+
+impl Provider for Anthropic {
+    async fn chat(
+        &self,
+        messages: &[Message],
+        tools: &[ToolSpec],
+    ) -> Result<Assistant, ProviderError> {
+        let (system, msgs) = anthropic_messages(messages);
+        let mut body = json!({
+            "model": self.model,
+            "max_tokens": self.max_tokens,
+            "system": system,
+            "messages": msgs,
+        });
+        if !tools.is_empty() {
+            body["tools"] = tools
+                .iter()
+                .map(|t| json!({"name": t.name, "description": t.description, "input_schema": t.parameters}))
+                .collect();
+        }
+        let headers = [
+            ("x-api-key", self.key.as_str()),
+            ("anthropic-version", "2023-06-01"),
+        ];
+        let v = post_json(
+            &self.base_url,
+            "/v1/messages",
+            self.allow_private,
+            &headers,
+            &body,
+        )
+        .await?;
+        parse_anthropic(&v)
+    }
+}
+
+/// The provider chosen by the organisation's settings.
+pub enum ProviderKind {
+    OpenAi(OpenAiCompatible),
+    Anthropic(Anthropic),
+}
+
+impl ProviderKind {
+    pub fn from_settings(r: &Row) -> Result<Self, ApiError> {
+        if r.provider == "anthropic" {
+            Anthropic::from_settings(r).map(Self::Anthropic)
+        } else {
+            OpenAiCompatible::from_settings(r).map(Self::OpenAi)
+        }
+    }
+}
+
+impl Provider for ProviderKind {
+    async fn chat(&self, m: &[Message], t: &[ToolSpec]) -> Result<Assistant, ProviderError> {
+        match self {
+            Self::OpenAi(p) => p.chat(m, t).await,
+            Self::Anthropic(p) => p.chat(m, t).await,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(provider: &str, env: Option<&str>) -> Row {
+        Row {
+            enabled: true,
+            provider: provider.into(),
+            base_url: None,
+            model: Some("m".into()),
+            api_key_env: env.map(Into::into),
+            monthly_request_cap: 10,
+            allow_private_endpoint: false,
+            max_tokens: 128,
+            user_hourly_limit: 5,
+        }
+    }
+
+    #[test]
+    fn missing_key_names_the_variable() {
+        let Err(ApiError::Unavailable(m)) =
+            ProviderKind::from_settings(&row("anthropic", Some("ATLAS_AI_KEY_UNSET_FOR_TEST")))
+        else {
+            panic!("expected Unavailable");
+        };
+        assert!(m.contains("ATLAS_AI_KEY_UNSET_FOR_TEST"));
+        assert!(ProviderKind::from_settings(&row("anthropic", None)).is_err());
     }
 }

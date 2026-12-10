@@ -34,7 +34,17 @@ export function AskAtlas() {
               {/* Plain text only: model output is never rendered as HTML or links. */}
               <p className="whitespace-pre-wrap text-sm">{ask.data.answer}</p>
               {ask.data.tool_calls.length > 0 && (
-                <p className="text-xs text-muted-foreground">Looked up: {ask.data.tool_calls.map((c) => c.tool + (c.ok ? '' : ' (refused)')).join(', ')}</p>
+                <div className="text-xs text-muted-foreground">
+                  <p className="font-medium">Looked up</p>
+                  <ul className="list-disc pl-4">
+                    {ask.data.tool_calls.map((c, i) => (
+                      <li key={i}>
+                        <code>{c.tool}</code>{Object.keys(c.arguments ?? {}).length > 0 && <> <code>{JSON.stringify(c.arguments)}</code></>}
+                        {!c.ok && <> (refused{c.error ? `: ${c.error}` : ''})</>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </div>
           )}

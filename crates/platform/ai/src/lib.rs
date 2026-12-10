@@ -6,7 +6,8 @@ mod provider;
 mod settings;
 
 pub use provider::{
-    Assistant, Message, OpenAiCompatible, Provider, ProviderError, ToolCall, ToolSpec,
+    Anthropic, Assistant, Message, OpenAiCompatible, Provider, ProviderError, ProviderKind,
+    ToolCall, ToolSpec,
 };
 pub use settings::{get_settings, put_settings, Settings, SettingsInput};
 
@@ -68,6 +69,11 @@ async fn begin_request(
     if settings::used_this_month(&mut tx).await? >= i64::from(row.monthly_request_cap) {
         return Err(ApiError::Conflict(
             "the monthly AI request limit for this organisation is reached".into(),
+        ));
+    }
+    if settings::used_by_user_last_hour(&mut tx, user).await? >= i64::from(row.user_hourly_limit) {
+        return Err(ApiError::Conflict(
+            "you have reached the hourly AI request limit; try again later".into(),
         ));
     }
     record_as(
