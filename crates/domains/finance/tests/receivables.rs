@@ -1,0 +1,742 @@
+//! Accounts receivable (ADR 0038): partial invoicing, posting, receipts, void by reversal, reports, segregation, isolation.
+use atlas_audit::Actor;
+use atlas_database::begin_tenant;
+use atlas_errors::ApiError;
+use atlas_finance::ar::*;
+use atlas_finance::journal;
+use atlas_finance::payments::{AgingParams, StatementParams};
+use atlas_finance::*;
+use atlas_inventory::{post, Posting};
+use atlas_sales::deliveries::{self, DeliveryInput, DeliveryLineInput};
+use atlas_sales::orders::{self, ConfirmInput, OrderInput};
+use atlas_sales::{ListParams, SalesLineInput};
+use chrono::NaiveDate;
+use rust_decimal::Decimal;
+use sqlx::PgPool;
+use std::str::FromStr;
+use uuid::Uuid;
+
+struct W {
+    tenant: Uuid,
+    company: Uuid,
+    customer: Uuid,
+    order: Uuid,
+    order_line: Uuid,
+    warehouse: Uuid,
+    alice: Uuid,
+    bob: Uuid,
+    carol: Uuid,
+    bank: Uuid,
+    receivable: Uuid,
+    revenue: Uuid,
+}
+
+fn d(s: &str) -> Decimal {
+    Decimal::from_str(s).unwrap()
+}
+fn date(s: &str) -> NaiveDate {
+    s.parse().unwrap()
+}
+fn act(id: Uuid) -> Actor<'static> {
+    Actor {
+        user_id: id,
+        request_id: "t",
+    }
+}
+
+/// Tenant with three users (alice enters, bob posts, carol voids), starter chart, open period 2026-01 and 2026-03, a
+/// customer on 30-day terms and a confirmed order of 10 x 5.00 (USD). The AR account mapping is set when `mapped`.
+async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
+    let tenant: Uuid = sqlx::query_scalar("INSERT INTO tenants (name) VALUES ($1) RETURNING id")
+        .bind(name)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    let mut u = Vec::new();
+    for s in ["alice", "bob", "carol"] {
+        u.push(
+            sqlx::query_scalar::<_, Uuid>("INSERT INTO users (tenant_id, issuer, subject) VALUES ($1, 'iss', $2) RETURNING id")
+                .bind(tenant)
+                .bind(format!("{name}-{s}"))
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+        );
+    }
+    let (alice, bob, carol) = (u[0], u[1], u[2]);
+    let a = act(alice);
+    let mut tx = begin_tenant(pool, tenant).await.unwrap();
+    let co = atlas_organisation::create_company(
+        &mut tx,
+        &a,
+        atlas_organisation::NewCompany { name: "Co".into() },
+    )
+    .await
+    .unwrap();
+    apply_template(&mut tx, &a, co.id).await.unwrap();
+    let mut ids = Vec::new();
+    for code in ["1100", "1200", "4100"] {
+        ids.push(
+            sqlx::query_scalar::<_, Uuid>("SELECT id FROM accounts WHERE code = $1")
+                .bind(code)
+                .fetch_one(&mut *tx)
+                .await
+                .unwrap(),
+        );
+    }
+    for (n, s, e) in [
+        ("2026-01", "2026-01-01", "2026-01-31"),
+        ("2026-03", "2026-03-01", "2026-03-31"),
+    ] {
+        create_period(
+            &mut tx,
+            &a,
+            PeriodInput {
+                company_id: co.id,
+                name: n.into(),
+                start_date: date(s),
+                end_date: date(e),
+            },
+        )
+        .await
+        .unwrap();
+    }
+    if mapped {
+        atlas_finance::ap::put_account_settings(
+            &mut tx,
+            &a,
+            atlas_finance::ap::AccountSettingsInput {
+                company_id: co.id,
+                payable_account_id: None,
+                grni_account_id: None,
+                expense_account_id: None,
+                bank_account_id: Some(ids[0]),
+                receivable_account_id: Some(ids[1]),
+                revenue_account_id: Some(ids[2]),
+            },
+        )
+        .await
+        .unwrap();
+    }
+    let wh = atlas_organisation::create_warehouse(
+        &mut tx,
+        &a,
+        atlas_organisation::NewWarehouse {
+            company_id: co.id,
+            code: "MAIN".into(),
+            name: "Main".into(),
+        },
+    )
+    .await
+    .unwrap();
+    let unit = atlas_master_data::create_unit(
+        &mut tx,
+        &a,
+        atlas_master_data::NewUnit {
+            code: "KG".into(),
+            name: "Kg".into(),
+        },
+    )
+    .await
+    .unwrap();
+    let p1 = atlas_master_data::create_product(
+        &mut tx,
+        &a,
+        atlas_master_data::NewProduct {
+            extensions: None,
+            sku: "P1".into(),
+            name: "P1".into(),
+            unit_id: unit.id,
+        },
+    )
+    .await
+    .unwrap();
+    let cu = atlas_master_data::customers::create(
+        &mut tx,
+        &a,
+        atlas_master_data::customers::NewCustomer {
+            code: "c1".into(),
+            name: "Customer".into(),
+            email: None,
+            phone: None,
+            payment_terms_days: Some(30),
+            credit_limit: None,
+        },
+    )
+    .await
+    .unwrap();
+    post(
+        &mut tx,
+        &Posting {
+            product_id: p1.id,
+            warehouse_id: wh.id,
+            quantity: d("100"),
+            movement_type: "receipt",
+            source_type: "test",
+            source_id: Uuid::new_v4(),
+            created_by: alice,
+        },
+    )
+    .await
+    .unwrap();
+    let o = orders::create(
+        &mut tx,
+        &a,
+        OrderInput {
+            customer_id: cu.id,
+            warehouse_id: wh.id,
+            currency: Some("USD".into()),
+            delivery_date: None,
+            notes: None,
+            reserve_stock: Some(false),
+            lines: vec![SalesLineInput {
+                product_id: p1.id,
+                quantity: d("10"),
+                unit_price: d("5"),
+            }],
+        },
+    )
+    .await
+    .unwrap();
+    orders::confirm(
+        &mut tx,
+        &a,
+        o.header.id,
+        ConfirmInput {
+            override_reason: None,
+        },
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    W {
+        tenant,
+        company: co.id,
+        customer: cu.id,
+        order: o.header.id,
+        order_line: o.lines[0].id,
+        warehouse: wh.id,
+        alice,
+        bob,
+        carol,
+        bank: ids[0],
+        receivable: ids[1],
+        revenue: ids[2],
+    }
+}
+
+/// Delivers `qty` of the order's line and returns the delivery id.
+async fn deliver(pool: &PgPool, w: &W, qty: &str) -> Uuid {
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    let dl = deliveries::create(
+        &mut tx,
+        &act(w.alice),
+        w.order,
+        DeliveryInput {
+            notes: None,
+            lines: vec![DeliveryLineInput {
+                sales_order_line_id: w.order_line,
+                quantity: d(qty),
+            }],
+        },
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    dl.header.id
+}
+
+/// What the API layer does: read the order and its non-reversed deliveries through the sales crate.
+async fn facts(pool: &PgPool, w: &W) -> SoFacts {
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    let o = orders::get(&mut tx, w.order).await.unwrap();
+    let page = deliveries::list(&mut tx, &ListParams::default(), Some(w.order))
+        .await
+        .unwrap();
+    let mut lines = Vec::new();
+    for h in page.items.iter().filter(|h| h.reversal_reason.is_none()) {
+        let dl = deliveries::get(&mut tx, h.id).await.unwrap();
+        for l in dl.lines {
+            let ol = o
+                .lines
+                .iter()
+                .find(|x| x.id == l.sales_order_line_id)
+                .unwrap();
+            lines.push(SoFact {
+                delivery_id: h.id,
+                delivery_number: h.number.clone(),
+                sales_order_line_id: l.sales_order_line_id,
+                line_no: ol.line_no,
+                product_id: l.product_id,
+                sku: l.sku,
+                product_name: l.product_name,
+                delivered: l.quantity,
+                unit_price: ol.unit_price,
+            });
+        }
+    }
+    SoFacts {
+        sales_order_id: w.order,
+        company_id: o.header.company_id,
+        customer_id: o.header.customer_id,
+        currency: o.header.currency,
+        lines,
+    }
+}
+
+fn input(w: &W, dl: Uuid, qty: &str, rate: Option<&str>) -> CustomerInvoiceInput {
+    CustomerInvoiceInput {
+        sales_order_id: w.order,
+        invoice_date: date("2026-01-10"),
+        due_date: None,
+        lines: vec![CustomerInvoiceLineInput {
+            delivery_id: dl,
+            sales_order_line_id: w.order_line,
+            quantity: d(qty),
+            tax_rate: rate.map(d),
+        }],
+    }
+}
+
+async fn invoice(
+    pool: &PgPool,
+    w: &W,
+    dl: Uuid,
+    qty: &str,
+    rate: Option<&str>,
+) -> Result<CustomerInvoice, ApiError> {
+    let f = facts(pool, w).await;
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    let r = create_invoice(&mut tx, &act(w.alice), input(w, dl, qty, rate), &f).await;
+    if r.is_ok() {
+        tx.commit().await.unwrap();
+    }
+    r
+}
+
+async fn post_inv(pool: &PgPool, w: &W, id: Uuid, by: Uuid) -> Result<CustomerInvoice, ApiError> {
+    let f = facts(pool, w).await;
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    let r = post_invoice(&mut tx, &act(by), id, &f).await;
+    if r.is_ok() {
+        tx.commit().await.unwrap();
+    }
+    r
+}
+
+async fn receipt(
+    pool: &PgPool,
+    w: &W,
+    inv: Uuid,
+    amount: &str,
+) -> Result<CustomerReceipt, ApiError> {
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    let r = create_receipt(
+        &mut tx,
+        &act(w.alice),
+        CustomerReceiptInput {
+            customer_id: w.customer,
+            receipt_date: date("2026-01-20"),
+            reference: Some("BANK-1".into()),
+            allocations: vec![ReceiptAllocationInput {
+                invoice_id: inv,
+                amount: d(amount),
+            }],
+        },
+    )
+    .await;
+    if r.is_ok() {
+        tx.commit().await.unwrap();
+    }
+    r
+}
+
+async fn post_rc(pool: &PgPool, w: &W, id: Uuid, by: Uuid) -> Result<CustomerReceipt, ApiError> {
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    let r = post_receipt(&mut tx, &act(by), id).await;
+    if r.is_ok() {
+        tx.commit().await.unwrap();
+    }
+    r
+}
+
+async fn billing_of(pool: &PgPool, w: &W) -> OrderBilling {
+    let f = facts(pool, w).await;
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    billing(&mut tx, &f).await.unwrap()
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn partial_invoicing_never_exceeds_delivered(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    let d1 = deliver(&pool, &w, "6").await;
+    assert_eq!(billing_of(&pool, &w).await.status, "not_invoiced");
+    // Delivered 6: 4 + 2 fit, the next piece does not, and neither does a first invoice above what is delivered.
+    let err = invoice(&pool, &w, d1, "7", None).await.unwrap_err();
+    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+    let i1 = invoice(&pool, &w, d1, "4", None).await.unwrap();
+    assert_eq!(i1.header.number, "CI-000001");
+    assert_eq!(i1.header.total, d("20.00"));
+    // Due date defaults to the invoice date plus the customer's 30 days.
+    assert_eq!(i1.header.due_date, date("2026-02-09"));
+    assert_eq!(billing_of(&pool, &w).await.status, "partly_invoiced");
+    let err = invoice(&pool, &w, d1, "3", None).await.unwrap_err();
+    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+    invoice(&pool, &w, d1, "2", None).await.unwrap();
+    let b = billing_of(&pool, &w).await;
+    assert_eq!(b.status, "invoiced");
+    assert_eq!(
+        (
+            b.lines[0].delivered,
+            b.lines[0].invoiced,
+            b.lines[0].remaining
+        ),
+        (d("6"), d("6"), d("0"))
+    );
+    assert!(matches!(
+        invoice(&pool, &w, d1, "1", None).await,
+        Err(ApiError::Conflict(_))
+    ));
+    // A second delivery opens new room; a delivery line that does not exist is refused.
+    let d2 = deliver(&pool, &w, "4").await;
+    assert!(matches!(
+        invoice(&pool, &w, Uuid::new_v4(), "1", None).await,
+        Err(ApiError::Validation(_))
+    ));
+    invoice(&pool, &w, d2, "4", None).await.unwrap();
+    let b = billing_of(&pool, &w).await;
+    assert_eq!((b.status.as_str(), b.invoices.len()), ("invoiced", 3));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn posting_writes_a_balanced_journal_on_the_mapped_accounts(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    let d1 = deliver(&pool, &w, "6").await;
+    // 4 x 5.00 = 20.00 plus 10% carried as data = 22.00.
+    let inv = invoice(&pool, &w, d1, "4", Some("10")).await.unwrap();
+    let h = &inv.header;
+    assert_eq!(
+        (h.subtotal, h.tax_total, h.total, h.status.as_str()),
+        (d("20.00"), d("2.00"), d("22.00"), "draft")
+    );
+    assert_eq!(inv.lines[0].tax_rate, d("10"));
+    assert_eq!(inv.lines[0].delivery_number, "DL-000001");
+    // The person who entered it cannot post it.
+    let err = post_inv(&pool, &w, h.id, w.alice).await.unwrap_err();
+    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+    let posted = post_inv(&pool, &w, h.id, w.bob).await.unwrap();
+    assert_eq!(
+        (
+            posted.header.status.as_str(),
+            posted.header.payment_status.as_deref()
+        ),
+        ("posted", Some("unpaid"))
+    );
+    assert_eq!(posted.header.open, d("22.00"));
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let je = journal::get(&mut tx, posted.header.journal_entry_id.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(je.header.status, "posted");
+    let debit: Decimal = je.lines.iter().map(|l| l.debit).sum();
+    let credit: Decimal = je.lines.iter().map(|l| l.credit).sum();
+    assert_eq!((debit, credit), (d("22.00"), d("22.00")));
+    let dr = je.lines.iter().find(|l| l.debit > Decimal::ZERO).unwrap();
+    let cr = je.lines.iter().find(|l| l.credit > Decimal::ZERO).unwrap();
+    assert_eq!((dr.account_id, cr.account_id), (w.receivable, w.revenue));
+    let audits: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_logs WHERE action IN ('customer_invoice.created', 'customer_invoice.posted')",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(audits, 2);
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn posting_refuses_while_accounts_are_unmapped_or_a_delivery_was_reversed(pool: PgPool) {
+    let w = world(&pool, "A", false).await;
+    let d1 = deliver(&pool, &w, "6").await;
+    let inv = invoice(&pool, &w, d1, "4", None).await.unwrap();
+    let err = post_inv(&pool, &w, inv.header.id, w.bob).await.unwrap_err();
+    assert!(
+        matches!(&err, ApiError::Conflict(m) if m.contains("receivable")),
+        "{err:?}"
+    );
+    // Map, then reverse the delivery: the draft no longer has delivered goods behind it.
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    atlas_finance::ap::put_account_settings(
+        &mut tx,
+        &act(w.alice),
+        atlas_finance::ap::AccountSettingsInput {
+            company_id: w.company,
+            payable_account_id: None,
+            grni_account_id: None,
+            expense_account_id: None,
+            bank_account_id: Some(w.bank),
+            receivable_account_id: Some(w.receivable),
+            revenue_account_id: Some(w.revenue),
+        },
+    )
+    .await
+    .unwrap();
+    deliveries::reverse(&mut tx, &act(w.alice), d1, "wrong goods")
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let err = post_inv(&pool, &w, inv.header.id, w.bob).await.unwrap_err();
+    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+    // And a reversed delivery cannot be invoiced at all.
+    assert!(invoice(&pool, &w, d1, "1", None).await.is_err());
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn receipts_apply_partially_and_overpayment_is_refused(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    let d1 = deliver(&pool, &w, "6").await;
+    let inv = invoice(&pool, &w, d1, "4", Some("10")).await.unwrap();
+    post_inv(&pool, &w, inv.header.id, w.bob).await.unwrap();
+    // Overpayment and a draft invoice are refused.
+    let err = receipt(&pool, &w, inv.header.id, "22.01")
+        .await
+        .unwrap_err();
+    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+    let draft = invoice(&pool, &w, d1, "2", None).await.unwrap();
+    assert!(matches!(
+        receipt(&pool, &w, draft.header.id, "1").await,
+        Err(ApiError::Conflict(_))
+    ));
+    // A draft receipt collects nothing yet; posting needs a different person.
+    let r1 = receipt(&pool, &w, inv.header.id, "10.00").await.unwrap();
+    assert_eq!(
+        (r1.header.number.as_str(), r1.header.status.as_str()),
+        ("RC-000001", "draft")
+    );
+    assert!(matches!(
+        post_rc(&pool, &w, r1.header.id, w.alice).await,
+        Err(ApiError::Conflict(_))
+    ));
+    let r1 = post_rc(&pool, &w, r1.header.id, w.bob).await.unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let je = journal::get(&mut tx, r1.header.journal_entry_id.unwrap())
+        .await
+        .unwrap();
+    let dr = je.lines.iter().find(|l| l.debit > Decimal::ZERO).unwrap();
+    let cr = je.lines.iter().find(|l| l.credit > Decimal::ZERO).unwrap();
+    assert_eq!(
+        (dr.account_id, cr.account_id, dr.debit),
+        (w.bank, w.receivable, d("10.00"))
+    );
+    let h = get_invoice(&mut tx, inv.header.id).await.unwrap().header;
+    assert_eq!(
+        (h.payment_status.as_deref(), h.paid, h.open),
+        (Some("partially_paid"), d("10.00"), d("12.00"))
+    );
+    drop(tx);
+    // 12.01 would overpay the rest; exactly 12.00 settles it.
+    assert!(matches!(
+        receipt(&pool, &w, inv.header.id, "12.01").await,
+        Err(ApiError::Conflict(_))
+    ));
+    let r2 = receipt(&pool, &w, inv.header.id, "12.00").await.unwrap();
+    // Two drafts racing for the same balance: the second to post is refused.
+    let r3 = receipt(&pool, &w, inv.header.id, "12.00").await.unwrap();
+    post_rc(&pool, &w, r2.header.id, w.bob).await.unwrap();
+    assert!(matches!(
+        post_rc(&pool, &w, r3.header.id, w.bob).await,
+        Err(ApiError::Conflict(_))
+    ));
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let h = get_invoice(&mut tx, inv.header.id).await.unwrap().header;
+    assert_eq!(
+        (h.payment_status.as_deref(), h.open),
+        (Some("paid"), d("0"))
+    );
+    // A paid invoice cannot be voided.
+    let err = void_invoice(
+        &mut tx,
+        &act(w.carol),
+        inv.header.id,
+        VoidInput { entry_date: None },
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn void_reverses_by_linked_entry_and_releases_the_quantity(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    let d1 = deliver(&pool, &w, "6").await;
+    let inv = invoice(&pool, &w, d1, "6", None).await.unwrap();
+    post_inv(&pool, &w, inv.header.id, w.bob).await.unwrap();
+    assert_eq!(billing_of(&pool, &w).await.status, "invoiced");
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    // The poster cannot void their own posting; a draft cannot be voided.
+    let err = void_invoice(
+        &mut tx,
+        &act(w.bob),
+        inv.header.id,
+        VoidInput { entry_date: None },
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+    let v = void_invoice(
+        &mut tx,
+        &act(w.carol),
+        inv.header.id,
+        VoidInput {
+            entry_date: Some(date("2026-01-15")),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (v.header.status.as_str(), v.header.payment_status.clone()),
+        ("void", None)
+    );
+    let rev = journal::get(&mut tx, v.header.void_entry_id.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(rev.header.reverses_id, v.header.journal_entry_id);
+    assert_eq!(rev.header.status, "posted");
+    let orig = journal::get(&mut tx, v.header.journal_entry_id.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(orig.header.reversed_by_id, Some(rev.header.id));
+    // Voiding twice is refused, and the quantity is free to invoice again.
+    assert!(matches!(
+        void_invoice(
+            &mut tx,
+            &act(w.carol),
+            inv.header.id,
+            VoidInput { entry_date: None }
+        )
+        .await,
+        Err(ApiError::Conflict(_))
+    ));
+    tx.commit().await.unwrap();
+    assert_eq!(billing_of(&pool, &w).await.status, "not_invoiced");
+    invoice(&pool, &w, d1, "6", None).await.unwrap();
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn aging_and_statement_follow_invoices_receipts_and_voids(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    let d1 = deliver(&pool, &w, "10").await;
+    let i1 = invoice(&pool, &w, d1, "4", None).await.unwrap(); // 20.00, due 2026-02-09
+    let i2 = invoice(&pool, &w, d1, "6", None).await.unwrap(); // 30.00
+    post_inv(&pool, &w, i1.header.id, w.bob).await.unwrap();
+    post_inv(&pool, &w, i2.header.id, w.bob).await.unwrap();
+    let r = receipt(&pool, &w, i1.header.id, "5.00").await.unwrap();
+    post_rc(&pool, &w, r.header.id, w.bob).await.unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let ag = aging(
+        &mut tx,
+        &AgingParams {
+            company_id: w.company,
+            as_of: Some(date("2026-03-01")),
+        },
+    )
+    .await
+    .unwrap();
+    // Due 2026-02-09, so 20 days overdue on 2026-03-01 (the 1-30 bucket); open = 15.00 + 30.00.
+    assert_eq!(ag.items.len(), 2);
+    assert_eq!(ag.rows.len(), 1);
+    assert_eq!(
+        (ag.rows[0].days_1_30, ag.rows[0].total),
+        (d("45.00"), d("45.00"))
+    );
+    let early = aging(
+        &mut tx,
+        &AgingParams {
+            company_id: w.company,
+            as_of: Some(date("2026-01-15")),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(early.rows[0].current, d("45.00"));
+    let st = statement(
+        &mut tx,
+        w.customer,
+        &StatementParams {
+            company_id: w.company,
+            currency: "USD".into(),
+            from: date("2026-01-01"),
+            to: date("2026-01-31"),
+        },
+    )
+    .await
+    .unwrap();
+    let kinds: Vec<_> = st
+        .lines
+        .iter()
+        .map(|l| (l.kind.as_str(), l.balance))
+        .collect();
+    assert_eq!(
+        kinds,
+        vec![
+            ("invoice", d("20.00")),
+            ("invoice", d("50.00")),
+            ("receipt", d("45.00"))
+        ]
+    );
+    assert_eq!(
+        (st.opening_balance, st.closing_balance),
+        (d("0"), d("45.00"))
+    );
+    // Later range: the opening balance carries what was owed before it.
+    let later = statement(
+        &mut tx,
+        w.customer,
+        &StatementParams {
+            company_id: w.company,
+            currency: "USD".into(),
+            from: date("2026-02-01"),
+            to: date("2026-02-28"),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!((later.opening_balance, later.lines.len()), (d("45.00"), 0));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn another_tenant_sees_and_changes_nothing(pool: PgPool) {
+    let a = world(&pool, "A", true).await;
+    let b = world(&pool, "B", true).await;
+    let d1 = deliver(&pool, &a, "6").await;
+    let inv = invoice(&pool, &a, d1, "4", None).await.unwrap();
+    post_inv(&pool, &a, inv.header.id, a.bob).await.unwrap();
+    let r = receipt(&pool, &a, inv.header.id, "5.00").await.unwrap();
+    let mut tx = begin_tenant(&pool, b.tenant).await.unwrap();
+    assert!(matches!(
+        get_invoice(&mut tx, inv.header.id).await,
+        Err(ApiError::NotFound(_))
+    ));
+    assert!(matches!(
+        get_receipt(&mut tx, r.header.id).await,
+        Err(ApiError::NotFound(_))
+    ));
+    let page = list_invoices(&mut tx, &CustomerInvoiceListParams::default())
+        .await
+        .unwrap();
+    assert_eq!(page.total, 0);
+    assert!(matches!(
+        void_invoice(
+            &mut tx,
+            &act(b.carol),
+            inv.header.id,
+            VoidInput { entry_date: None }
+        )
+        .await,
+        Err(ApiError::NotFound(_))
+    ));
+    // The warehouse of A is not B's: facts built for A's order cannot create an invoice in B.
+    let _ = a.warehouse;
+    let f = facts(&pool, &a).await;
+    let err = create_invoice(&mut tx, &act(b.alice), input(&a, d1, "1", None), &f).await;
+    assert!(err.is_err());
+}

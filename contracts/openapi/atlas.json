@@ -807,6 +807,79 @@
         ]
       }
     },
+    "/ar/aging": {
+      "get": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "Open posted customer invoices with days past due and the buckets current, 1-30, 31-60 and 61+, per customer.\nNeeds `customer_invoice.read`.",
+        "operationId": "get_ar_aging",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "description": "Days past due are counted to this date; default today.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArAgingReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/boms": {
       "get": {
         "tags": [
@@ -1916,6 +1989,721 @@
         ]
       }
     },
+    "/customer-invoices": {
+      "get": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "Customer invoices, newest first, with company, customer, order and status filters. Needs `customer_invoice.read`.",
+        "operationId": "list_customer_invoices",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sales_order_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "draft, posted or void.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1-200, default 25.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerInvoicePage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "Enters a draft invoice for part or all of what a sales order delivered and has not yet invoiced (409 beyond that).\nNeeds `customer_invoice.write`.",
+        "operationId": "create_customer_invoice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerInvoiceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerInvoice"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/customer-invoices/{id}": {
+      "get": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "One customer invoice with its lines. Needs `customer_invoice.read`.",
+        "operationId": "get_customer_invoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Invoice id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerInvoice"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/customer-invoices/{id}/post": {
+      "post": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "Posts a draft invoice and its journal entry (debit receivable, credit revenue) in one transaction. 409 when the\ncaller entered it, the account mapping is incomplete, or a delivery behind it was reversed. Needs `customer_invoice.post`.",
+        "operationId": "post_customer_invoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Invoice id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerInvoice"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/customer-invoices/{id}/void": {
+      "post": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "Voids a posted invoice by a linked reversing journal entry. 409 when it has receipts or the caller posted it.\nNeeds `customer_invoice.post`.",
+        "operationId": "void_customer_invoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Invoice id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerInvoice"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/customer-receipts": {
+      "get": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "Customer receipts, newest first. Needs `customer_invoice.read`.",
+        "operationId": "list_customer_receipts",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "draft or posted.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1-200, default 25.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Default 0.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerReceiptPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "Enters a draft receipt applied, in full or in part, to posted invoices of one customer. 409 when an allocation\nexceeds what the invoice still has open. Needs `receipt.write`.",
+        "operationId": "create_customer_receipt",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerReceiptInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/customer-receipts/{id}": {
+      "get": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "One receipt with its allocations. Needs `customer_invoice.read`.",
+        "operationId": "get_customer_receipt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "CustomerReceipt id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/customer-receipts/{id}/post": {
+      "post": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "Posts a draft receipt and its journal entry (debit bank, credit receivable). 409 when the caller entered it, an\naccount is unmapped, or the open balance changed. Needs `receipt.post`.",
+        "operationId": "post_customer_receipt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "CustomerReceipt id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerReceipt"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/customers": {
       "get": {
         "tags": [
@@ -2174,6 +2962,115 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Customer"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/customers/{id}/statement": {
+      "get": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "A customer's statement for one company and currency: opening balance, posted invoices, voids and receipts in the\nrange with a running balance owed. Needs `customer_invoice.read`.",
+        "operationId": "get_customer_statement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Customer id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "description": "One currency per statement.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArStatement"
                 }
               }
             }
@@ -8217,6 +9114,70 @@
         ]
       }
     },
+    "/sales-orders/{id}/billing": {
+      "get": {
+        "tags": [
+          "receivables"
+        ],
+        "summary": "What a sales order has delivered, invoiced and still has to invoice, per delivery line, with its invoices and an\noverall status (nothing_delivered, not_invoiced, partly_invoiced, invoiced). Also prefills the invoice form.\nNeeds `customer_invoice.read`.",
+        "operationId": "get_order_billing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Sales order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderBilling"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/sales-orders/{id}/cancel": {
       "post": {
         "tags": [
@@ -13042,6 +14003,22 @@
             ],
             "format": "uuid",
             "description": "Credited when an invoice is posted, debited when it is paid. A liability account."
+          },
+          "receivable_account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Receivables (ADR 0038): debited when a customer invoice is posted, credited by a receipt. An asset account."
+          },
+          "revenue_account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Receivables: credited when a customer invoice is posted. An income account."
           }
         }
       },
@@ -13077,6 +14054,20 @@
             "format": "uuid"
           },
           "payable_account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "receivable_account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "revenue_account_id": {
             "type": [
               "string",
               "null"
@@ -13251,6 +14242,216 @@
           }
         }
       },
+      "ArAgingReport": {
+        "type": "object",
+        "required": [
+          "as_of",
+          "items",
+          "rows"
+        ],
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArOpenItem"
+            },
+            "description": "Posted invoices with something still open, by due date."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArAgingRow"
+            },
+            "description": "One row per customer and currency."
+          }
+        }
+      },
+      "ArAgingRow": {
+        "type": "object",
+        "required": [
+          "customer_id",
+          "customer_name",
+          "currency",
+          "current",
+          "days_1_30",
+          "days_31_60",
+          "days_61_plus",
+          "total"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "current": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "days_1_30": {
+            "type": "string"
+          },
+          "days_31_60": {
+            "type": "string"
+          },
+          "days_61_plus": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          }
+        }
+      },
+      "ArOpenItem": {
+        "type": "object",
+        "required": [
+          "invoice_id",
+          "number",
+          "customer_id",
+          "customer_name",
+          "sales_order_number",
+          "due_date",
+          "currency",
+          "open",
+          "days_overdue",
+          "bucket"
+        ],
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "description": "current (not overdue), 1-30, 31-60 or 61+."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "days_overdue": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Positive when overdue, 0 or negative when not yet due."
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "open": {
+            "type": "string"
+          },
+          "sales_order_number": {
+            "type": "string"
+          }
+        }
+      },
+      "ArStatement": {
+        "type": "object",
+        "required": [
+          "customer_id",
+          "customer_name",
+          "currency",
+          "from",
+          "to",
+          "opening_balance",
+          "lines",
+          "closing_balance"
+        ],
+        "properties": {
+          "closing_balance": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArStatementRow"
+            }
+          },
+          "opening_balance": {
+            "type": "string",
+            "description": "Owed before `from`."
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "ArStatementRow": {
+        "type": "object",
+        "required": [
+          "date",
+          "kind",
+          "document_id",
+          "number",
+          "amount",
+          "balance"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Added to what the customer owes (invoices) or taken off it (negative: receipts and voids)."
+          },
+          "balance": {
+            "type": "string",
+            "description": "Owed by the customer after this line."
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "document_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "invoice, void or receipt."
+          },
+          "number": {
+            "type": "string"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The sales order number or the receipt reference."
+          }
+        }
+      },
       "AskInput": {
         "type": "object",
         "required": [
@@ -13346,6 +14547,63 @@
             "type": "integer",
             "format": "int64",
             "description": "Balances matching the search, ignoring paging."
+          }
+        }
+      },
+      "BillingLine": {
+        "type": "object",
+        "required": [
+          "delivery_id",
+          "delivery_number",
+          "sales_order_line_id",
+          "line_no",
+          "product_id",
+          "sku",
+          "product_name",
+          "delivered",
+          "invoiced",
+          "remaining",
+          "unit_price"
+        ],
+        "properties": {
+          "delivered": {
+            "type": "string"
+          },
+          "delivery_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "delivery_number": {
+            "type": "string"
+          },
+          "invoiced": {
+            "type": "string",
+            "description": "On draft and posted invoices (void ones release their quantity)."
+          },
+          "line_no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "remaining": {
+            "type": "string",
+            "description": "Delivered and not yet invoiced."
+          },
+          "sales_order_line_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit_price": {
+            "type": "string"
           }
         }
       },
@@ -14288,6 +15546,332 @@
           }
         }
       },
+      "CustomerInvoice": {
+        "type": "object",
+        "required": [
+          "header",
+          "lines",
+          "receipts"
+        ],
+        "properties": {
+          "header": {
+            "$ref": "#/components/schemas/CustomerInvoiceHeader"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerInvoiceLine"
+            }
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerReceiptRef"
+            },
+            "description": "Receipts applied to this invoice, drafts included."
+          }
+        }
+      },
+      "CustomerInvoiceHeader": {
+        "type": "object",
+        "required": [
+          "id",
+          "company_id",
+          "number",
+          "customer_id",
+          "customer_name",
+          "sales_order_id",
+          "sales_order_number",
+          "invoice_date",
+          "due_date",
+          "currency",
+          "status",
+          "subtotal",
+          "tax_total",
+          "total",
+          "paid",
+          "open",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "journal_entry_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "description": "Internal number, per company."
+          },
+          "open": {
+            "type": "string",
+            "description": "Still to collect: total minus paid for a posted invoice, otherwise 0."
+          },
+          "paid": {
+            "type": "string",
+            "description": "Sum of posted receipts allocated to this invoice."
+          },
+          "payment_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a posted invoice: unpaid, partially_paid or paid, from posted receipts. Empty otherwise."
+          },
+          "posted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "posted_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "sales_order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sales_order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "draft, posted or void."
+          },
+          "subtotal": {
+            "type": "string"
+          },
+          "tax_total": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "void_entry_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The reversing journal entry written when the invoice was voided."
+          },
+          "voided_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "voided_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "CustomerInvoiceInput": {
+        "type": "object",
+        "required": [
+          "sales_order_id",
+          "invoice_date",
+          "lines"
+        ],
+        "properties": {
+          "due_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "On or after the invoice date; default the invoice date plus the customer's payment terms."
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerInvoiceLineInput"
+            }
+          },
+          "sales_order_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CustomerInvoiceLine": {
+        "type": "object",
+        "required": [
+          "line_no",
+          "delivery_id",
+          "delivery_number",
+          "sales_order_line_id",
+          "order_line_no",
+          "product_id",
+          "sku",
+          "product_name",
+          "quantity",
+          "unit_price",
+          "tax_rate",
+          "line_total",
+          "tax_amount"
+        ],
+        "properties": {
+          "delivery_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "delivery_number": {
+            "type": "string"
+          },
+          "line_no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "line_total": {
+            "type": "string"
+          },
+          "order_line_no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "sales_order_line_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "tax_amount": {
+            "type": "string"
+          },
+          "tax_rate": {
+            "type": "string",
+            "description": "Percent, as entered."
+          },
+          "unit_price": {
+            "type": "string"
+          }
+        }
+      },
+      "CustomerInvoiceLineInput": {
+        "type": "object",
+        "required": [
+          "delivery_id",
+          "sales_order_line_id",
+          "quantity"
+        ],
+        "properties": {
+          "delivery_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The delivery this line bills."
+          },
+          "quantity": {
+            "type": "string",
+            "description": "At most 4 decimal places; no more than was delivered and not yet invoiced.",
+            "example": "5"
+          },
+          "sales_order_line_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The order line delivered by it."
+          },
+          "tax_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional tax rate in percent (0-100, at most 2 decimal places), stored as given. Default 0.",
+            "example": "10"
+          }
+        }
+      },
+      "CustomerInvoicePage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerInvoiceHeader"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "CustomerPage": {
         "type": "object",
         "required": [
@@ -14365,6 +15949,196 @@
               "null"
             ],
             "description": "Absent: unchanged. Empty string: cleared."
+          }
+        }
+      },
+      "CustomerReceipt": {
+        "type": "object",
+        "required": [
+          "header",
+          "allocations"
+        ],
+        "properties": {
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptAllocationLine"
+            }
+          },
+          "header": {
+            "$ref": "#/components/schemas/CustomerReceiptHeader"
+          }
+        }
+      },
+      "CustomerReceiptHeader": {
+        "type": "object",
+        "required": [
+          "id",
+          "company_id",
+          "number",
+          "customer_id",
+          "customer_name",
+          "receipt_date",
+          "currency",
+          "amount",
+          "status",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "journal_entry_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "posted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "posted_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "receipt_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "draft or posted."
+          }
+        }
+      },
+      "CustomerReceiptInput": {
+        "type": "object",
+        "required": [
+          "customer_id",
+          "receipt_date",
+          "allocations"
+        ],
+        "properties": {
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptAllocationInput"
+            },
+            "description": "One or more invoices, all in one currency. The receipt amount is their sum; there is no unapplied cash."
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receipt_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 100 characters, e.g. a bank reference."
+          }
+        }
+      },
+      "CustomerReceiptPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerReceiptHeader"
+            }
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CustomerReceiptRef": {
+        "type": "object",
+        "description": "A receipt that is allocated to an invoice (a successor document).",
+        "required": [
+          "id",
+          "number",
+          "status",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "draft or posted."
           }
         }
       },
@@ -15765,6 +17539,49 @@
           }
         }
       },
+      "InvoiceRef": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "status",
+          "invoice_date",
+          "currency",
+          "total",
+          "delivery_ids"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "delivery_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The deliveries its lines bill."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "draft, posted or void."
+          },
+          "total": {
+            "type": "string"
+          }
+        }
+      },
       "Issued": {
         "type": "object",
         "description": "An invitation and its one-time token. The token is not recoverable later: resend makes a new one.",
@@ -16766,6 +18583,37 @@
             }
           }
         ]
+      },
+      "OrderBilling": {
+        "type": "object",
+        "required": [
+          "sales_order_id",
+          "status",
+          "lines",
+          "invoices"
+        ],
+        "properties": {
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceRef"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingLine"
+            }
+          },
+          "sales_order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "nothing_delivered, not_invoiced, partly_invoiced or invoiced (all that was delivered is on an invoice)."
+          }
+        }
       },
       "OrderHeader": {
         "type": "object",
@@ -18036,6 +19884,45 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ReceiptAllocationInput": {
+        "type": "object",
+        "required": [
+          "invoice_id",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "At most 2 decimal places; no more than the invoice still has open (a partial receipt is fine).",
+            "example": "100.00"
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A posted invoice of the same customer and company."
+          }
+        }
+      },
+      "ReceiptAllocationLine": {
+        "type": "object",
+        "required": [
+          "invoice_id",
+          "invoice_number",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoice_number": {
+            "type": "string"
           }
         }
       },
@@ -20447,6 +22334,19 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "VoidInput": {
+        "type": "object",
+        "properties": {
+          "entry_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Date of the reversing entry; default today. It posts into the open period covering this date."
           }
         }
       },

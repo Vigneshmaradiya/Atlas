@@ -16,6 +16,7 @@ mod onboarding;
 mod organisation;
 mod payables;
 mod procurement;
+mod receivables;
 mod requisitions;
 mod reservations;
 mod sales;
@@ -103,6 +104,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         payables::list_invoices, payables::get_invoice, payables::create_invoice, payables::match_invoice, payables::post_invoice,
         payables::cancel_invoice, payables::list_payments, payables::get_payment, payables::create_payment, payables::post_payment,
         payables::aging, payables::statement,
+        receivables::order_billing, receivables::list_invoices, receivables::get_invoice, receivables::create_invoice,
+        receivables::post_invoice, receivables::void_invoice, receivables::list_receipts, receivables::get_receipt,
+        receivables::create_receipt, receivables::post_receipt, receivables::aging, receivables::statement,
         sales::list_quotations, sales::get_quotation, sales::create_quotation, sales::update_quotation, sales::send, sales::accept,
         sales::reject, sales::expire, sales::quotation_to_order,
         sales::list_orders, sales::get_order, sales::create_order, sales::update_order, sales::confirm_order, sales::cancel_order,
@@ -171,6 +175,13 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_finance::payments::PaymentInput, atlas_finance::payments::AllocationInput, atlas_finance::payments::AllocationLine,
         atlas_finance::payments::AgingReport, atlas_finance::payments::AgingRow, atlas_finance::payments::OpenItem,
         atlas_finance::payments::Statement, atlas_finance::payments::StatementRow,
+        atlas_finance::ar::CustomerInvoice, atlas_finance::ar::CustomerInvoiceHeader, atlas_finance::ar::CustomerInvoiceLine,
+        atlas_finance::ar::CustomerInvoicePage, atlas_finance::ar::CustomerInvoiceInput, atlas_finance::ar::CustomerInvoiceLineInput,
+        atlas_finance::ar::VoidInput, atlas_finance::ar::OrderBilling, atlas_finance::ar::BillingLine, atlas_finance::ar::InvoiceRef, atlas_finance::ar::CustomerReceiptRef,
+        atlas_finance::ar::CustomerReceipt, atlas_finance::ar::CustomerReceiptHeader, atlas_finance::ar::CustomerReceiptPage, atlas_finance::ar::CustomerReceiptInput,
+        atlas_finance::ar::ReceiptAllocationInput, atlas_finance::ar::ReceiptAllocationLine,
+        atlas_finance::ar::ArAgingReport, atlas_finance::ar::ArAgingRow, atlas_finance::ar::ArOpenItem,
+        atlas_finance::ar::ArStatement, atlas_finance::ar::ArStatementRow,
         atlas_sales::SalesLineInput, atlas_sales::SalesLine, atlas_sales::quotations::QuotationInput, atlas_sales::quotations::QuotationHeader,
         atlas_sales::quotations::Quotation, atlas_sales::quotations::QuotationPage,
         atlas_sales::orders::OrderInput, atlas_sales::orders::ConfirmInput, atlas_sales::orders::OrderHeader, atlas_sales::orders::Order,
@@ -396,6 +407,34 @@ fn app(state: AppState) -> Router {
             .route("/supplier-payments/{id}/post", post(payables::post_payment))
             .route("/ap/aging", get(payables::aging))
             .route("/suppliers/{id}/statement", get(payables::statement))
+            .route(
+                "/customer-invoices",
+                get(receivables::list_invoices).post(receivables::create_invoice),
+            )
+            .route("/customer-invoices/{id}", get(receivables::get_invoice))
+            .route(
+                "/customer-invoices/{id}/post",
+                post(receivables::post_invoice),
+            )
+            .route(
+                "/customer-invoices/{id}/void",
+                post(receivables::void_invoice),
+            )
+            .route(
+                "/customer-receipts",
+                get(receivables::list_receipts).post(receivables::create_receipt),
+            )
+            .route("/customer-receipts/{id}", get(receivables::get_receipt))
+            .route(
+                "/customer-receipts/{id}/post",
+                post(receivables::post_receipt),
+            )
+            .route("/ar/aging", get(receivables::aging))
+            .route("/customers/{id}/statement", get(receivables::statement))
+            .route(
+                "/sales-orders/{id}/billing",
+                get(receivables::order_billing),
+            )
             .route("/customers", get(customers::list).post(customers::create))
             .route(
                 "/customers/{id}",

@@ -7,8 +7,9 @@ import type { components } from '@/api/schema'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { Field, FormDialog } from '@/components/form'
-import { ErrorState, MessageStrip, Section } from '@/components/page'
+import { ErrorState, MessageStrip, Section, StatusBadge } from '@/components/page'
 import { RecordHeader } from '@/components/record'
+import { RelatedDocuments } from '@/components/related-documents'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
@@ -29,6 +30,11 @@ export default function DeliveryDetail() {
   const [reversing, setReversing] = useState(false)
   const [reason, setReason] = useState('')
   const d = useQuery({ queryKey: ['delivery', id], queryFn: () => ok(api.GET('/deliveries/{id}', { params: { path: { id } } })) })
+  const orderId = d.data?.sales_order_id
+  const billing = useQuery({
+    queryKey: ['order-billing', orderId], enabled: !!orderId && can('customer_invoice.read'),
+    queryFn: () => ok(api.GET('/sales-orders/{id}/billing', { params: { path: { id: orderId ?? '' } } })),
+  })
   const reverse = useMutation({
     mutationFn: () => ok(api.POST('/deliveries/{id}/reverse', { params: { path: { id } }, body: { reason } })),
     onSuccess: async () => {
@@ -39,6 +45,10 @@ export default function DeliveryDetail() {
   if (d.isPending) return <div className="space-y-4" role="status" aria-label="Loading delivery"><Skeleton className="h-10 w-72" /><Skeleton className="h-64 w-full" /></div>
   if (d.error) return <ErrorState error={d.error} onRetry={() => d.refetch()} />
   const r = d.data
+  const mine = billing.data?.lines.filter((l) => l.delivery_id === id) ?? []
+  const delivered = mine.reduce((n, l) => n + Number(l.delivered), 0)
+  const invoiced = mine.reduce((n, l) => n + Number(l.invoiced), 0)
+  const invoicing = !billing.data || r.reversal_reason ? null : invoiced === 0 ? 'not_invoiced' : invoiced >= delivered ? 'invoiced' : 'partly_invoiced'
   return (
     <div className="space-y-6">
       <RecordHeader title={r.number}
@@ -48,12 +58,16 @@ export default function DeliveryDetail() {
           { label: 'Customer', value: r.customer_name },
           { label: 'Warehouse', value: r.warehouse_code },
           { label: 'Delivered', value: formatDateTime(r.delivered_at) },
+          ...(invoicing ? [{ label: 'Invoicing', value: <StatusBadge status={invoicing} /> }] : []),
         ]} />
       {r.reversal_reason && <MessageStrip tone="warning" title={`Reversed ${r.reversed_at ? formatDateTime(r.reversed_at) : ''}`}>{r.reversal_reason}. The stock went back into the warehouse.</MessageStrip>}
       {r.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{r.notes}</p>}
       <Section title="Items" description="What left the warehouse.">
         <DataGrid caption="Delivery items" columns={COLUMNS} rows={r.lines} getRowId={(l) => l.sales_order_line_id} columnPicker={false} />
       </Section>
+      <RelatedDocuments
+        before={[{ kind: 'Sales order', label: r.order_number, to: `/sales-orders/${r.sales_order_id}` }]}
+        after={(billing.data?.invoices ?? []).filter((i) => i.delivery_ids.includes(id)).map((i) => ({ kind: 'Invoice', label: i.number, to: `/customer-invoices/${i.id}`, status: i.status }))} />
       <FormDialog title={`Reverse ${r.number}`} description="The stock goes back by a reversing movement and the order's quantities re-open. This can be done once."
         open={reversing} onOpenChange={setReversing} onSubmit={() => reverse.mutate()} pending={reverse.isPending} error={reverse.error} submitLabel="Reverse delivery">
         <Field label="Reason" htmlFor="reverse-reason" hint="1 to 500 characters.">

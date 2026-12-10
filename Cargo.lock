@@ -151,6 +151,7 @@ dependencies = [
  "atlas-master-data",
  "atlas-organisation",
  "atlas-procurement",
+ "atlas-sales",
  "chrono",
  "rust_decimal",
  "serde",

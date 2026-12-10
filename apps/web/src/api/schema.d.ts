@@ -184,6 +184,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ar/aging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open posted customer invoices with days past due and the buckets current, 1-30, 31-60 and 61+, per customer.
+         *     Needs `customer_invoice.read`.
+         */
+        get: operations["get_ar_aging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/boms": {
         parameters: {
             query?: never;
@@ -382,6 +402,142 @@ export interface paths {
         patch: operations["update_custom_field"];
         trace?: never;
     };
+    "/customer-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer invoices, newest first, with company, customer, order and status filters. Needs `customer_invoice.read`. */
+        get: operations["list_customer_invoices"];
+        put?: never;
+        /**
+         * Enters a draft invoice for part or all of what a sales order delivered and has not yet invoiced (409 beyond that).
+         *     Needs `customer_invoice.write`.
+         */
+        post: operations["create_customer_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer-invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One customer invoice with its lines. Needs `customer_invoice.read`. */
+        get: operations["get_customer_invoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer-invoices/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Posts a draft invoice and its journal entry (debit receivable, credit revenue) in one transaction. 409 when the
+         *     caller entered it, the account mapping is incomplete, or a delivery behind it was reversed. Needs `customer_invoice.post`.
+         */
+        post: operations["post_customer_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer-invoices/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voids a posted invoice by a linked reversing journal entry. 409 when it has receipts or the caller posted it.
+         *     Needs `customer_invoice.post`.
+         */
+        post: operations["void_customer_invoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer receipts, newest first. Needs `customer_invoice.read`. */
+        get: operations["list_customer_receipts"];
+        put?: never;
+        /**
+         * Enters a draft receipt applied, in full or in part, to posted invoices of one customer. 409 when an allocation
+         *     exceeds what the invoice still has open. Needs `receipt.write`.
+         */
+        post: operations["create_customer_receipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer-receipts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One receipt with its allocations. Needs `customer_invoice.read`. */
+        get: operations["get_customer_receipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer-receipts/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Posts a draft receipt and its journal entry (debit bank, credit receivable). 409 when the caller entered it, an
+         *     account is unmapped, or the open balance changed. Needs `receipt.post`.
+         */
+        post: operations["post_customer_receipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customers": {
         parameters: {
             query?: never;
@@ -416,6 +572,26 @@ export interface paths {
         head?: never;
         /** Changes a customer's name, contact, terms, credit limit or active flag. Needs `customer.write`. */
         patch: operations["update_customer"];
+        trace?: never;
+    };
+    "/customers/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's statement for one company and currency: opening balance, posted invoices, voids and receipts in the
+         *     range with a running balance owed. Needs `customer_invoice.read`.
+         */
+        get: operations["get_customer_statement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/deliveries": {
@@ -1561,6 +1737,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sales-orders/{id}/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a sales order has delivered, invoiced and still has to invoice, per delivery line, with its invoices and an
+         *     overall status (nothing_delivered, not_invoiced, partly_invoiced, invoiced). Also prefills the invoice form.
+         *     Needs `customer_invoice.read`.
+         */
+        get: operations["get_order_billing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sales-orders/{id}/cancel": {
         parameters: {
             query?: never;
@@ -2523,6 +2720,16 @@ export interface components {
              * @description Credited when an invoice is posted, debited when it is paid. A liability account.
              */
             payable_account_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Receivables (ADR 0038): debited when a customer invoice is posted, credited by a receipt. An asset account.
+             */
+            receivable_account_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Receivables: credited when a customer invoice is posted. An income account.
+             */
+            revenue_account_id?: string | null;
         };
         AccountSettingsInput: {
             /** Format: uuid */
@@ -2535,6 +2742,10 @@ export interface components {
             grni_account_id?: string | null;
             /** Format: uuid */
             payable_account_id?: string | null;
+            /** Format: uuid */
+            receivable_account_id?: string | null;
+            /** Format: uuid */
+            revenue_account_id?: string | null;
         };
         /** @description Whether the user can sign in to Atlas. */
         ActiveInput: {
@@ -2594,6 +2805,74 @@ export interface components {
              */
             match_tolerance_percent: string;
         };
+        ArAgingReport: {
+            /** Format: date */
+            as_of: string;
+            /** @description Posted invoices with something still open, by due date. */
+            items: components["schemas"]["ArOpenItem"][];
+            /** @description One row per customer and currency. */
+            rows: components["schemas"]["ArAgingRow"][];
+        };
+        ArAgingRow: {
+            currency: string;
+            current: string;
+            /** Format: uuid */
+            customer_id: string;
+            customer_name: string;
+            days_1_30: string;
+            days_31_60: string;
+            days_61_plus: string;
+            total: string;
+        };
+        ArOpenItem: {
+            /** @description current (not overdue), 1-30, 31-60 or 61+. */
+            bucket: string;
+            currency: string;
+            /** Format: uuid */
+            customer_id: string;
+            customer_name: string;
+            /**
+             * Format: int64
+             * @description Positive when overdue, 0 or negative when not yet due.
+             */
+            days_overdue: number;
+            /** Format: date */
+            due_date: string;
+            /** Format: uuid */
+            invoice_id: string;
+            number: string;
+            open: string;
+            sales_order_number: string;
+        };
+        ArStatement: {
+            closing_balance: string;
+            currency: string;
+            /** Format: uuid */
+            customer_id: string;
+            customer_name: string;
+            /** Format: date */
+            from: string;
+            lines: components["schemas"]["ArStatementRow"][];
+            /** @description Owed before `from`. */
+            opening_balance: string;
+            /** Format: date */
+            to: string;
+        };
+        ArStatementRow: {
+            /** @description Added to what the customer owes (invoices) or taken off it (negative: receipts and voids). */
+            amount: string;
+            /** @description Owed by the customer after this line. */
+            balance: string;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            document_id: string;
+            /** @description invoice, void or receipt. */
+            kind: string;
+            number: string;
+            /** @description The sales order number or the receipt reference. */
+            reference?: string | null;
+        };
         AskInput: {
             /** @description The question, 1 to 2000 characters. */
             question: string;
@@ -2627,6 +2906,25 @@ export interface components {
              * @description Balances matching the search, ignoring paging.
              */
             total: number;
+        };
+        BillingLine: {
+            delivered: string;
+            /** Format: uuid */
+            delivery_id: string;
+            delivery_number: string;
+            /** @description On draft and posted invoices (void ones release their quantity). */
+            invoiced: string;
+            /** Format: int32 */
+            line_no: number;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+            /** @description Delivered and not yet invoiced. */
+            remaining: string;
+            /** Format: uuid */
+            sales_order_line_id: string;
+            sku: string;
+            unit_price: string;
         };
         Bom: {
             header: components["schemas"]["BomHeader"];
@@ -2955,6 +3253,125 @@ export interface components {
             payment_terms_days: number;
             phone?: string | null;
         };
+        CustomerInvoice: {
+            header: components["schemas"]["CustomerInvoiceHeader"];
+            lines: components["schemas"]["CustomerInvoiceLine"][];
+            /** @description Receipts applied to this invoice, drafts included. */
+            receipts: components["schemas"]["CustomerReceiptRef"][];
+        };
+        CustomerInvoiceHeader: {
+            /** Format: uuid */
+            company_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            currency: string;
+            /** Format: uuid */
+            customer_id: string;
+            customer_name: string;
+            /** Format: date */
+            due_date: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            invoice_date: string;
+            /** Format: uuid */
+            journal_entry_id?: string | null;
+            /** @description Internal number, per company. */
+            number: string;
+            /** @description Still to collect: total minus paid for a posted invoice, otherwise 0. */
+            open: string;
+            /** @description Sum of posted receipts allocated to this invoice. */
+            paid: string;
+            /** @description For a posted invoice: unpaid, partially_paid or paid, from posted receipts. Empty otherwise. */
+            payment_status?: string | null;
+            /** Format: date-time */
+            posted_at?: string | null;
+            /** Format: uuid */
+            posted_by?: string | null;
+            /** Format: uuid */
+            sales_order_id: string;
+            sales_order_number: string;
+            /** @description draft, posted or void. */
+            status: string;
+            subtotal: string;
+            tax_total: string;
+            total: string;
+            /**
+             * Format: uuid
+             * @description The reversing journal entry written when the invoice was voided.
+             */
+            void_entry_id?: string | null;
+            /** Format: date-time */
+            voided_at?: string | null;
+            /** Format: uuid */
+            voided_by?: string | null;
+        };
+        CustomerInvoiceInput: {
+            /**
+             * Format: date
+             * @description On or after the invoice date; default the invoice date plus the customer's payment terms.
+             */
+            due_date?: string | null;
+            /** Format: date */
+            invoice_date: string;
+            lines: components["schemas"]["CustomerInvoiceLineInput"][];
+            /** Format: uuid */
+            sales_order_id: string;
+        };
+        CustomerInvoiceLine: {
+            /** Format: uuid */
+            delivery_id: string;
+            delivery_number: string;
+            /** Format: int32 */
+            line_no: number;
+            line_total: string;
+            /** Format: int32 */
+            order_line_no: number;
+            /** Format: uuid */
+            product_id: string;
+            product_name: string;
+            quantity: string;
+            /** Format: uuid */
+            sales_order_line_id: string;
+            sku: string;
+            tax_amount: string;
+            /** @description Percent, as entered. */
+            tax_rate: string;
+            unit_price: string;
+        };
+        CustomerInvoiceLineInput: {
+            /**
+             * Format: uuid
+             * @description The delivery this line bills.
+             */
+            delivery_id: string;
+            /**
+             * @description At most 4 decimal places; no more than was delivered and not yet invoiced.
+             * @example 5
+             */
+            quantity: string;
+            /**
+             * Format: uuid
+             * @description The order line delivered by it.
+             */
+            sales_order_line_id: string;
+            /**
+             * @description Optional tax rate in percent (0-100, at most 2 decimal places), stored as given. Default 0.
+             * @example 10
+             */
+            tax_rate?: string | null;
+        };
+        CustomerInvoicePage: {
+            items: components["schemas"]["CustomerInvoiceHeader"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /** Format: int64 */
+            total: number;
+        };
         CustomerPage: {
             items: components["schemas"]["Customer"][];
             /** Format: int64 */
@@ -2976,6 +3393,65 @@ export interface components {
             payment_terms_days?: number | null;
             /** @description Absent: unchanged. Empty string: cleared. */
             phone?: string | null;
+        };
+        CustomerReceipt: {
+            allocations: components["schemas"]["ReceiptAllocationLine"][];
+            header: components["schemas"]["CustomerReceiptHeader"];
+        };
+        CustomerReceiptHeader: {
+            amount: string;
+            /** Format: uuid */
+            company_id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            currency: string;
+            /** Format: uuid */
+            customer_id: string;
+            customer_name: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            journal_entry_id?: string | null;
+            number: string;
+            /** Format: date-time */
+            posted_at?: string | null;
+            /** Format: uuid */
+            posted_by?: string | null;
+            /** Format: date */
+            receipt_date: string;
+            reference?: string | null;
+            /** @description draft or posted. */
+            status: string;
+        };
+        CustomerReceiptInput: {
+            /** @description One or more invoices, all in one currency. The receipt amount is their sum; there is no unapplied cash. */
+            allocations: components["schemas"]["ReceiptAllocationInput"][];
+            /** Format: uuid */
+            customer_id: string;
+            /** Format: date */
+            receipt_date: string;
+            /** @description Up to 100 characters, e.g. a bank reference. */
+            reference?: string | null;
+        };
+        CustomerReceiptPage: {
+            items: components["schemas"]["CustomerReceiptHeader"][];
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            offset: number;
+            /** Format: int64 */
+            total: number;
+        };
+        /** @description A receipt that is allocated to an invoice (a successor document). */
+        CustomerReceiptRef: {
+            amount: string;
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** @description draft or posted. */
+            status: string;
         };
         Delivery: {
             /** Format: int32 */
@@ -3442,6 +3918,19 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        InvoiceRef: {
+            currency: string;
+            /** @description The deliveries its lines bill. */
+            delivery_ids: string[];
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            invoice_date: string;
+            number: string;
+            /** @description draft, posted or void. */
+            status: string;
+            total: string;
+        };
         /** @description An invitation and its one-time token. The token is not recoverable later: resend makes a new one. */
         Issued: {
             invitation: components["schemas"]["Invitation"];
@@ -3784,6 +4273,14 @@ export interface components {
         };
         Order: components["schemas"]["OrderHeader"] & {
             lines: components["schemas"]["SalesLine"][];
+        };
+        OrderBilling: {
+            invoices: components["schemas"]["InvoiceRef"][];
+            lines: components["schemas"]["BillingLine"][];
+            /** Format: uuid */
+            sales_order_id: string;
+            /** @description nothing_delivered, not_invoiced, partly_invoiced or invoiced (all that was delivered is on an invoice). */
+            status: string;
         };
         OrderHeader: {
             /** Format: uuid */
@@ -4209,6 +4706,24 @@ export interface components {
             offset: number;
             /** Format: int64 */
             total: number;
+        };
+        ReceiptAllocationInput: {
+            /**
+             * @description At most 2 decimal places; no more than the invoice still has open (a partial receipt is fine).
+             * @example 100.00
+             */
+            amount: string;
+            /**
+             * Format: uuid
+             * @description A posted invoice of the same customer and company.
+             */
+            invoice_id: string;
+        };
+        ReceiptAllocationLine: {
+            amount: string;
+            /** Format: uuid */
+            invoice_id: string;
+            invoice_number: string;
         };
         ReceiptHeader: {
             /** Format: uuid */
@@ -5017,6 +5532,13 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        VoidInput: {
+            /**
+             * Format: date
+             * @description Date of the reversing entry; default today. It posts into the open period covering this date.
+             */
+            entry_date?: string | null;
+        };
         Warehouse: {
             active: boolean;
             code: string;
@@ -5630,6 +6152,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InboxPage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_ar_aging: {
+        parameters: {
+            query: {
+                company_id: string;
+                /** @description Days past due are counted to this date; default today. */
+                as_of?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArAgingReport"];
                 };
             };
             401: {
@@ -6433,6 +7002,487 @@ export interface operations {
             };
         };
     };
+    list_customer_invoices: {
+        parameters: {
+            query?: {
+                company_id?: string;
+                customer_id?: string;
+                sales_order_id?: string;
+                /** @description draft, posted or void. */
+                status?: string;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInvoicePage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_customer_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerInvoiceInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInvoice"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_customer_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invoice id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInvoice"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_customer_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invoice id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInvoice"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    void_customer_invoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invoice id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerInvoice"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_customer_receipts: {
+        parameters: {
+            query?: {
+                company_id?: string;
+                customer_id?: string;
+                /** @description draft or posted. */
+                status?: string;
+                /** @description 1-200, default 25. */
+                limit?: number;
+                /** @description Default 0. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceiptPage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_customer_receipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerReceiptInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceipt"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_customer_receipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description CustomerReceipt id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceipt"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_customer_receipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description CustomerReceipt id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerReceipt"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_customers: {
         parameters: {
             query?: {
@@ -6608,6 +7658,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Customer"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_customer_statement: {
+        parameters: {
+            query: {
+                company_id: string;
+                /** @description One currency per statement. */
+                currency: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                /** @description Customer id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArStatement"];
                 };
             };
             401: {
@@ -10925,6 +12035,52 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_order_billing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sales order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderBilling"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -126,6 +126,8 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
                 grni_account_id: Some(grni),
                 expense_account_id: Some(ids[1]),
                 bank_account_id: Some(ids[2]),
+                receivable_account_id: None,
+                revenue_account_id: None,
             },
         )
         .await
@@ -507,6 +509,8 @@ async fn entering_user_cannot_post_and_unset_settings_refuse(pool: PgPool) {
             grni_account_id: None,
             expense_account_id: None,
             bank_account_id: None,
+            receivable_account_id: None,
+            revenue_account_id: None,
         },
     )
     .await

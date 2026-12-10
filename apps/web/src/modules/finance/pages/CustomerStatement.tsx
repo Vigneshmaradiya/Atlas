@@ -1,0 +1,57 @@
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { api } from '@/api/client'
+import { ok } from '@/api/call'
+import { allPages } from '@/api/all-pages'
+import type { components } from '@/api/schema'
+import { OptionSelect } from '@/components/controls'
+import { DataGrid } from '@/components/data-grid/DataGrid'
+import type { GridColumn } from '@/components/data-grid/types'
+import { EmptyState, PageHeader } from '@/components/page'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useCompany } from '../CompanyPicker'
+
+type Row = components['schemas']['ArStatementRow']
+
+const COLUMNS: GridColumn<Row>[] = [
+  { id: 'date', header: 'Date', kind: 'date', value: (r) => r.date },
+  { id: 'kind', header: 'Type', value: (r) => r.kind },
+  { id: 'number', header: 'Document', kind: 'mono', value: (r) => r.number },
+  { id: 'ref', header: 'Reference', value: (r) => r.reference ?? '' },
+  { id: 'amount', header: 'Amount', kind: 'number', value: (r) => r.amount },
+  { id: 'balance', header: 'Balance owed', kind: 'number', value: (r) => r.balance },
+]
+
+const today = () => new Date().toISOString().slice(0, 10)
+
+/** A customer's account for one currency: what they owed at the start, then invoices, voids and receipts with a running balance. */
+export default function CustomerStatement() {
+  const { companyId, picker } = useCompany()
+  const customers = useQuery({ queryKey: ['customers', 'options'], queryFn: () => allPages((o) => ok(api.GET('/customers', { params: { query: { limit: 200, offset: o } } }))) })
+  const options = (customers.data ?? []).map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))
+  const [picked, setPicked] = useState('')
+  const customerId = picked || options[0]?.value || ''
+  const [currency, setCurrency] = useState('INR')
+  const [from, setFrom] = useState(() => `${new Date().getFullYear()}-01-01`)
+  const [to, setTo] = useState(today)
+  const valid = /^[A-Z]{3}$/.test(currency) && from <= to
+  const q = useQuery({
+    queryKey: ['customer-statement', customerId, companyId, currency, from, to], enabled: !!customerId && !!companyId && valid,
+    queryFn: () => ok(api.GET('/customers/{id}/statement', { params: { path: { id: customerId }, query: { company_id: companyId, currency, from, to } } })),
+  })
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Customer statement" description="Posted invoices add to what the customer owes; receipts and voids take it off. One currency at a time." actions={picker} />
+      <div className="flex flex-wrap items-end gap-4">
+        <OptionSelect label="Customer" className="w-64" value={customerId} onChange={setPicked} options={options} />
+        <div className="space-y-1.5"><Label htmlFor="st-cur">Currency</Label><Input id="st-cur" className="w-24" maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} /></div>
+        <div className="space-y-1.5"><Label htmlFor="st-from">From</Label><Input id="st-from" type="date" className="w-44" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label htmlFor="st-to">To</Label><Input id="st-to" type="date" className="w-44" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+      </div>
+      {q.data && <p className="text-sm">Opening balance <span className="font-semibold tabular-nums">{q.data.opening_balance}</span>, closing balance <span className="font-semibold tabular-nums">{q.data.closing_balance}</span> {q.data.currency}</p>}
+      <DataGrid caption="Customer statement" columns={COLUMNS} rows={q.data?.lines} getRowId={(r) => `${r.kind}-${r.document_id}`} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()}
+        columnPicker={false} empty={<EmptyState title="No activity in this range" />} />
+    </div>
+  )
+}

@@ -9,6 +9,7 @@ import type { GridColumn } from '@/components/data-grid/types'
 import { Field, FormDialog } from '@/components/form'
 import { EmptyState, ErrorState, MessageStrip, Section, StatusBadge } from '@/components/page'
 import { RecordHeader } from '@/components/record'
+import { RelatedDocuments, type RelatedDoc } from '@/components/related-documents'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -52,7 +53,12 @@ export default function SalesOrderDetail() {
     queryKey: ['sales-order', id, 'deliveries'], enabled: can('delivery.read'),
     queryFn: () => ok(api.GET('/sales-orders/{id}/deliveries', { params: { path: { id }, query: { limit: 100 } } })),
   })
+  const billing = useQuery({
+    queryKey: ['order-billing', id], enabled: can('customer_invoice.read'),
+    queryFn: () => ok(api.GET('/sales-orders/{id}/billing', { params: { path: { id } } })),
+  })
   const invalidate = async () => {
+    await qc.invalidateQueries({ queryKey: ['order-billing', id] })
     await qc.invalidateQueries({ queryKey: ['sales-order', id] })
     await qc.invalidateQueries({ queryKey: ['sales-orders'] })
     await qc.invalidateQueries({ queryKey: ['deliveries'] })
@@ -89,6 +95,7 @@ export default function SalesOrderDetail() {
           {o.status === 'draft' && can('sales_order.write') && <Button variant="outline" render={<Link to={`/sales-orders/${id}/edit`} />}>Edit</Button>}
           {o.status === 'draft' && can('sales_order.confirm') && <Button disabled={busy} onClick={() => confirm.mutate(null)}>Confirm order</Button>}
           {o.status === 'draft' && overLimit && can('sales_order.credit_override') && <Button variant="outline" onClick={() => setOverriding(true)}>Confirm over the credit limit</Button>}
+          {can('customer_invoice.write') && billing.data && billing.data.lines.some((l) => Number(l.remaining) > 0) && <Button variant="outline" render={<Link to={`/customer-invoices/new?order=${id}`} />}>Create invoice</Button>}
           {canDeliver && <Button onClick={() => { deliver.reset(); setQty({}); setDelivering(true) }}>Deliver</Button>}
           {(o.status === 'draft' || o.status === 'confirmed') && can('sales_order.write') && <Button variant="outline" disabled={busy} onClick={() => setCancelling(true)}>Cancel order</Button>}
         </>}
@@ -99,6 +106,7 @@ export default function SalesOrderDetail() {
           { label: 'Order date', value: formatDate(o.order_date) },
           { label: 'Delivery date', value: o.delivery_date ? formatDate(o.delivery_date) : 'Not set' },
           { label: 'Stock', value: o.reserve_stock ? 'Reserved on confirm' : 'Not reserved' },
+          ...(billing.data ? [{ label: 'Invoicing', value: <StatusBadge status={billing.data.status} /> }] : []),
           ...(o.quotation_id ? [{ label: 'From', value: <Link className="underline-offset-4 hover:underline" to={`/quotations/${o.quotation_id}`}>Quotation</Link> }] : []),
         ]} />
       {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
@@ -113,6 +121,13 @@ export default function SalesOrderDetail() {
             empty={<EmptyState title="Nothing delivered yet" />} />
         </Section>
       )}
+
+      <RelatedDocuments
+        before={o.quotation_id ? [{ kind: 'Quotation', label: 'Quotation', to: `/quotations/${o.quotation_id}` }] : []}
+        after={[
+          ...(deliveries.data?.items ?? []).map((d): RelatedDoc => ({ kind: 'Delivery', label: d.reversal_reason ? `${d.number} (reversed)` : d.number, to: `/deliveries/${d.id}` })),
+          ...(billing.data?.invoices ?? []).map((i): RelatedDoc => ({ kind: 'Invoice', label: i.number, to: `/customer-invoices/${i.id}`, status: i.status })),
+        ]} />
 
       <FormDialog title={`Deliver ${o.number}`} description="Enter what is leaving the warehouse now. Leave a line empty to deliver none of it. Part-deliveries are fine." open={delivering} onOpenChange={setDelivering}
         onSubmit={() => deliver.mutate()} pending={deliver.isPending} error={deliver.error} submitLabel="Post delivery" wide

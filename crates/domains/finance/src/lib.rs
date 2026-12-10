@@ -11,6 +11,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 pub mod ap;
+pub mod ar;
 pub mod journal;
 pub mod payments;
 

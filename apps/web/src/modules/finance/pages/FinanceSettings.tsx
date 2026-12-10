@@ -17,7 +17,9 @@ const SLOTS = [
   { key: 'payable_account_id', label: 'Payable account', type: 'liability', hint: 'Credited when an invoice is posted.' },
   { key: 'grni_account_id', label: 'GRNI account', type: 'liability', hint: 'Goods received not invoiced (clearing).' },
   { key: 'expense_account_id', label: 'Purchase expense account', type: 'expense', hint: 'Debited for the part of an invoice not yet received.' },
-  { key: 'bank_account_id', label: 'Bank account', type: 'asset', hint: 'Credited when a payment is posted.' },
+  { key: 'bank_account_id', label: 'Bank account', type: 'asset', hint: 'Credited when a payment is posted, debited when a customer receipt is posted.' },
+  { key: 'receivable_account_id', label: 'Receivable account', type: 'asset', hint: 'Debited when a customer invoice is posted, credited by a receipt.' },
+  { key: 'revenue_account_id', label: 'Revenue account', type: 'income', hint: 'Credited when a customer invoice is posted (tax is not booked separately yet).' },
 ] as const
 type Key = (typeof SLOTS)[number]['key']
 
@@ -48,6 +50,8 @@ export default function FinanceSettings() {
         grni_account_id: value('grni_account_id') === NONE ? null : value('grni_account_id'),
         expense_account_id: value('expense_account_id') === NONE ? null : value('expense_account_id'),
         bank_account_id: value('bank_account_id') === NONE ? null : value('bank_account_id'),
+        receivable_account_id: value('receivable_account_id') === NONE ? null : value('receivable_account_id'),
+        revenue_account_id: value('revenue_account_id') === NONE ? null : value('revenue_account_id'),
       } }))
       if (tolerance !== null) await ok(api.PUT('/finance/ap-settings', { body: { match_tolerance_percent: tolerance } }))
     },
@@ -62,7 +66,7 @@ export default function FinanceSettings() {
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      <PageHeader title="Finance settings" description="Which accounts supplier invoices and payments post to, and how far an invoice may differ from the order and receipts."
+      <PageHeader title="Finance settings" description="Which accounts supplier and customer invoices, payments and receipts post to, and how far a supplier invoice may differ from the order and receipts."
         actions={picker} />
       <section aria-labelledby="fs-accounts" className="space-y-4 rounded-xl border bg-card p-4">
         <h2 id="fs-accounts" className="text-base font-semibold">Account mapping</h2>

@@ -59,6 +59,10 @@ pub struct AccountSettings {
     pub expense_account_id: Option<Uuid>,
     /// Credited when a payment is posted. An asset account.
     pub bank_account_id: Option<Uuid>,
+    /// Receivables (ADR 0038): debited when a customer invoice is posted, credited by a receipt. An asset account.
+    pub receivable_account_id: Option<Uuid>,
+    /// Receivables: credited when a customer invoice is posted. An income account.
+    pub revenue_account_id: Option<Uuid>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -68,6 +72,8 @@ pub struct AccountSettingsInput {
     pub grni_account_id: Option<Uuid>,
     pub expense_account_id: Option<Uuid>,
     pub bank_account_id: Option<Uuid>,
+    pub receivable_account_id: Option<Uuid>,
+    pub revenue_account_id: Option<Uuid>,
 }
 
 pub async fn get_account_settings(
@@ -75,8 +81,8 @@ pub async fn get_account_settings(
     company_id: Uuid,
 ) -> Result<AccountSettings, ApiError> {
     let s: Option<AccountSettings> = sqlx::query_as(
-        "SELECT company_id, payable_account_id, grni_account_id, expense_account_id, bank_account_id
-           FROM finance_account_settings WHERE company_id = $1",
+        "SELECT company_id, payable_account_id, grni_account_id, expense_account_id, bank_account_id,
+                receivable_account_id, revenue_account_id FROM finance_account_settings WHERE company_id = $1",
     )
     .bind(company_id)
     .fetch_optional(&mut *c)
@@ -87,6 +93,8 @@ pub async fn get_account_settings(
         grni_account_id: None,
         expense_account_id: None,
         bank_account_id: None,
+        receivable_account_id: None,
+        revenue_account_id: None,
     }))
 }
 
@@ -150,11 +158,29 @@ pub async fn put_account_settings(
     )
     .await?;
     check_account(c, i.company_id, i.bank_account_id, "bank account", "asset").await?;
+    check_account(
+        c,
+        i.company_id,
+        i.receivable_account_id,
+        "receivable account",
+        "asset",
+    )
+    .await?;
+    check_account(
+        c,
+        i.company_id,
+        i.revenue_account_id,
+        "revenue account",
+        "income",
+    )
+    .await?;
     sqlx::query(
-        "INSERT INTO finance_account_settings (tenant_id, company_id, payable_account_id, grni_account_id, expense_account_id, bank_account_id, updated_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6)
+        "INSERT INTO finance_account_settings (tenant_id, company_id, payable_account_id, grni_account_id, expense_account_id, bank_account_id, updated_by,
+           receivable_account_id, revenue_account_id)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (tenant_id, company_id) DO UPDATE SET payable_account_id = $2, grni_account_id = $3,
-           expense_account_id = $4, bank_account_id = $5, updated_by = $6, updated_at = now()",
+           expense_account_id = $4, bank_account_id = $5, updated_by = $6, updated_at = now(),
+           receivable_account_id = $7, revenue_account_id = $8",
     )
     .bind(i.company_id)
     .bind(i.payable_account_id)
@@ -162,6 +188,8 @@ pub async fn put_account_settings(
     .bind(i.expense_account_id)
     .bind(i.bank_account_id)
     .bind(actor.user_id)
+    .bind(i.receivable_account_id)
+    .bind(i.revenue_account_id)
     .execute(&mut *c)
     .await?;
     actor
@@ -171,7 +199,8 @@ pub async fn put_account_settings(
             "company",
             i.company_id,
             json!({ "payable": i.payable_account_id, "grni": i.grni_account_id,
-                    "expense": i.expense_account_id, "bank": i.bank_account_id }),
+                    "expense": i.expense_account_id, "bank": i.bank_account_id,
+                    "receivable": i.receivable_account_id, "revenue": i.revenue_account_id }),
         )
         .await?;
     get_account_settings(c, i.company_id).await
