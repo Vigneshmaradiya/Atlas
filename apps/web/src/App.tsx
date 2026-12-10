@@ -4,6 +4,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { useAuth } from '@/auth-context'
 import { AuthProvider } from '@/auth'
+import AcceptInvite from '@/screens/AcceptInvite'
 import Callback from '@/screens/Callback'
 import Dashboard from '@/screens/Dashboard'
 import { MODULES } from '@/modules'
@@ -51,6 +52,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/callback" element={<Callback />} />
+          <Route path="/accept-invite" element={<AcceptInvite />} />
           <Route path="*" element={<AuthProvider><Authenticated /></AuthProvider>} />
         </Routes>
       </BrowserRouter>

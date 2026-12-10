@@ -73,6 +73,7 @@ dependencies = [
  "atlas-inventory",
  "atlas-manufacturing",
  "atlas-master-data",
+ "atlas-onboarding",
  "atlas-organisation",
  "atlas-procurement",
  "atlas-sales",
@@ -223,6 +224,26 @@ dependencies = [
  "atlas-database",
  "atlas-errors",
  "rust_decimal",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
+name = "atlas-onboarding"
+version = "0.1.0"
+dependencies = [
+ "atlas-administration",
+ "atlas-audit",
+ "atlas-database",
+ "atlas-errors",
+ "atlas-finance",
+ "atlas-master-data",
+ "atlas-organisation",
+ "chrono",
  "serde",
  "serde_json",
  "sqlx",

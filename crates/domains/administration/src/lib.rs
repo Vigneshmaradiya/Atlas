@@ -423,7 +423,7 @@ pub async fn provider_account(
 
 /// Serialises user-administration changes within the tenant, so two administrators cannot each remove
 /// the other at the same moment and leave nobody in charge.
-async fn lock_tenant(c: &mut PgConnection) -> Result<(), ApiError> {
+pub async fn lock_tenant(c: &mut PgConnection) -> Result<(), ApiError> {
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext(current_setting('app.tenant_id', true)))")
         .execute(c)
         .await?;
@@ -431,7 +431,7 @@ async fn lock_tenant(c: &mut PgConnection) -> Result<(), ApiError> {
 }
 
 /// Roles must exist in this tenant, and the caller must hold every permission in them.
-async fn check_assignable(
+pub async fn check_assignable(
     c: &mut PgConnection,
     caller: Uuid,
     role_ids: &[Uuid],

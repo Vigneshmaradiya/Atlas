@@ -1,8 +1,8 @@
 #!/bin/sh
 # Creates the first organisation and its administrator in a running production stack.
 # Usage: ./scripts/create-first-admin.sh "Organisation name" admin@example.com
-# Makes the user in Keycloak (temporary password, changed at first sign-in), then the tenant, a company, the
-# standard roles and the admin link in Postgres. Run once per organisation; the admin then adds everyone else in the UI.
+# Makes the user in Keycloak (temporary password, changed at first sign-in), then the tenant, the standard roles and
+# the admin link in Postgres. The company, chart, units and warehouse come from the setup wizard in the app (ADR 0037). Run once per organisation; the admin then adds everyone else in the UI.
 set -eu
 cd "$(dirname "$0")/.."
 [ $# -eq 2 ] || { echo 'usage: create-first-admin.sh "Organisation name" admin@example.com' >&2; exit 1; }
@@ -22,10 +22,7 @@ $KC set-password -r atlas --userid "$SUBJECT" --new-password "$PASSWORD" --tempo
 docker compose exec -T postgres psql -U atlas -d atlas -v ON_ERROR_STOP=1 -q \
   -v "org=$ORG" -v "email=$EMAIL" -v "subject=$SUBJECT" -v "issuer=$ATLAS_KEYCLOAK_URL/realms/atlas" <<'SQL'
 BEGIN;
-WITH t AS (INSERT INTO tenants (name) VALUES (:'org') RETURNING id),
-     c AS (INSERT INTO companies (tenant_id, name) SELECT id, :'org' FROM t),
-     u AS (INSERT INTO units_of_measure (tenant_id, code, name)
-           SELECT t.id, v.code, v.name FROM t, (VALUES ('PCS', 'Pieces'), ('KG', 'Kilogram'), ('M', 'Metre')) AS v(code, name))
+WITH t AS (INSERT INTO tenants (name) VALUES (:'org') RETURNING id)
 INSERT INTO users (tenant_id, issuer, subject, email, display_name) SELECT id, :'issuer', :'subject', :'email', 'Administrator' FROM t;
 SELECT atlas_seed_standard_roles(id) FROM tenants WHERE name = :'org';
 INSERT INTO user_roles (tenant_id, user_id, role_id)

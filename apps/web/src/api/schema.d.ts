@@ -656,6 +656,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invitations of the organisation, newest first. Needs `invitation.write`. */
+        get: operations["list_invitations"];
+        put?: never;
+        /**
+         * Invites an email address with a role. The one-time token is returned once; the link is
+         *     `/accept-invite?token=...` on the web app. No email is sent by Atlas: give the link to the person. Needs
+         *     `invitation.write`; 409 when the email is already a user or has an open invitation.
+         */
+        post: operations["create_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Public. Accepts an invitation: creates the account in the identity provider and adds the person to the
+         *     organisation with the invited role. 404 for an unknown, expired, revoked or used token; 503 when account creation
+         *     is not configured.
+         */
+        post: operations["accept_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public. Shows who an invitation is for, so the invitee can confirm before accepting. 404 when the token is
+         *     unknown, expired, revoked or used.
+         */
+        get: operations["lookup_invitation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Makes a new token and expiry for an invitation that is pending or expired; the old link stops working. Needs
+         *     `invitation.write`; 409 when it was accepted or revoked.
+         */
+        post: operations["resend_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invitations/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels an invitation that has not been accepted. Needs `invitation.write`. */
+        post: operations["revoke_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/journal-entries": {
         parameters: {
             query?: never;
@@ -1554,6 +1654,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/setup/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sets up a new organisation from an industry pack in one transaction. Repeating it changes nothing and returns the
+         *     first result (`applied: false`); 409 when the organisation already has a company. Needs `setup.run`.
+         */
+        post: operations["apply_setup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/setup/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The industry packs the wizard offers. Needs `setup.run`. */
+        get: operations["list_setup_packs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/setup/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The setup checklist, computed now from the organisation's data. Needs `setup.run`. */
+        get: operations["setup_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stock-counts": {
         parameters: {
             query?: never;
@@ -2296,6 +2450,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptInput: {
+            display_name: string;
+            token: string;
+        };
+        /** @description The new account's one-time password. */
+        Accepted: {
+            email: string;
+            /** @description Shown once. The person must change it at first sign-in. Never stored, logged or audited. */
+            temporary_password: string;
+        };
         Account: {
             /** @description asset, liability, equity, income or expense. */
             account_type: string;
@@ -3139,6 +3303,33 @@ export interface components {
              */
             total: number;
         };
+        Invitation: {
+            /** Format: date-time */
+            created_at: string;
+            email: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            role_id: string;
+            role_name: string;
+            /** @description `pending`, `expired`, `accepted` or `revoked`. */
+            status: string;
+        };
+        /** @description What an invitation link is for. */
+        InvitationPreview: {
+            email: string;
+            organisation: string;
+        };
+        InviteInput: {
+            email: string;
+            /**
+             * Format: uuid
+             * @description The role the person gets; one you may hand out yourself.
+             */
+            role_id: string;
+        };
         Invoice: {
             header: components["schemas"]["InvoiceHeader"];
             lines: components["schemas"]["InvoiceLine"][];
@@ -3250,6 +3441,11 @@ export interface components {
             offset: number;
             /** Format: int64 */
             total: number;
+        };
+        /** @description An invitation and its one-time token. The token is not recoverable later: resend makes a new one. */
+        Issued: {
+            invitation: components["schemas"]["Invitation"];
+            token: string;
         };
         LedgerPage: {
             /** @description Oldest first. */
@@ -3644,6 +3840,21 @@ export interface components {
             offset: number;
             /** Format: int64 */
             total: number;
+        };
+        PackInfo: {
+            about: string;
+            id: string;
+            label: string;
+            /** @description Switchable modules that stay on. */
+            modules: string[];
+            /** @description Standard roles to hand out first. */
+            roles: string[];
+            /** @description Unit codes created. */
+            units: string[];
+            /** Format: int32 */
+            version: number;
+            /** @description The warehouse created (code and name), if any. */
+            warehouse?: string | null;
         };
         /** @description A fresh one-time password. */
         PasswordReset: {
@@ -4437,6 +4648,56 @@ export interface components {
              * @description Requests one user may make per hour, 1 to 10000.
              */
             user_hourly_limit: number;
+        };
+        SetupInput: {
+            /** @description Two letters (ISO 3166), e.g. `GB`. */
+            country: string;
+            /** @description Three letters (ISO 4217), e.g. `GBP`. */
+            currency: string;
+            /**
+             * Format: int32
+             * @description 1 (January) to 12. The 12 monthly periods are those of the fiscal year that contains today.
+             */
+            fiscal_year_start_month: number;
+            /** @description One of `GET /setup/packs`. */
+            industry_pack: string;
+            /** @description 1-200 characters. Becomes the name of the first company. */
+            organisation_name: string;
+        };
+        SetupItem: {
+            done: boolean;
+            /** @description Where in the app to do it. */
+            href: string;
+            key: string;
+            label: string;
+        };
+        SetupRecord: {
+            /** Format: date-time */
+            applied_at: string;
+            /** Format: uuid */
+            company_id: string;
+            country: string;
+            currency: string;
+            /** Format: int32 */
+            fiscal_year_start_month: number;
+            industry_pack: string;
+            organisation_name: string;
+            /** Format: int32 */
+            pack_version: number;
+        };
+        SetupResult: {
+            /** @description False when the organisation had already been set up: nothing was changed and `setup` is what was applied before. */
+            applied: boolean;
+            setup: components["schemas"]["SetupRecord"];
+        };
+        SetupStatus: {
+            /** @description The wizard has been run. */
+            applied: boolean;
+            /** @description Every item that applies to the modules switched on is done. */
+            complete: boolean;
+            items: components["schemas"]["SetupItem"][];
+            /** @description No company exists yet: the wizard is the way forward. */
+            needs_company: boolean;
         };
         ShortageRow: {
             /** @description On hand minus other reservations (not this order's own). */
@@ -7160,6 +7421,288 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_invitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issued"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    accept_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Accepted"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    lookup_invitation: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationPreview"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    resend_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invitation id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issued"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    revoke_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invitation id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invitation"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10728,6 +11271,131 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    apply_setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupResult"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_setup_packs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackInfo"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    setup_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

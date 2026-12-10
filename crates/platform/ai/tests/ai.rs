@@ -388,7 +388,9 @@ async fn per_user_hourly_limit_and_token_budget_are_enforced(pool: PgPool) {
     };
     save(&pool, t, u, one).await.unwrap();
     let f = Fake::new();
-    ask(&pool, t, u, "r", "hi", &Echo, |_| Ok(&f)).await.unwrap();
+    ask(&pool, t, u, "r", "hi", &Echo, |_| Ok(&f))
+        .await
+        .unwrap();
     let r = ask(&pool, t, u, "r", "hi", &Echo, |_| Ok(&f)).await;
     assert!(matches!(r, Err(ApiError::Conflict(m)) if m.contains("hourly")));
 }

@@ -41,6 +41,24 @@ function Panel({ title, to, link, children }: { title: string; to: string; link:
   )
 }
 
+/** Shown to administrators until the setup checklist is complete: what is left, and where to do it. */
+function SetupCard() {
+  const status = useQuery({ queryKey: ['setup', 'status'], queryFn: () => ok(api.GET('/setup/status')), staleTime: 30_000 })
+  if (!status.data || status.data.complete) return null
+  const left = status.data.items.filter((i) => !i.done)
+  const done = status.data.items.length - left.length
+  return (
+    <section aria-label="Setup checklist" className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-sm font-semibold">Finish setting up Atlas ({done} of {status.data.items.length} done)</h2>
+        <p className="text-sm text-muted-foreground">Next: {left[0].label}{left.length > 1 ? `, and ${left.length - 1} more` : ''}.</p>
+      </div>
+      <Button render={<Link to={status.data.needs_company ? '/setup' : left[0].href} />}>{status.data.needs_company ? 'Start setup' : 'Continue'}</Button>
+      <Button variant="outline" render={<Link to="/setup" />}>See checklist</Button>
+    </section>
+  )
+}
+
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }
 const today = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
 
@@ -156,6 +174,8 @@ export default function Dashboard() {
           {can('requisition.write') && <Button variant="outline" render={<Link to="/purchase-requisitions/new" />}>New requisition</Button>}
           {can('purchase_order.write') && <Button render={<Link to="/purchase-orders/new" />}><Plus className="size-4" aria-hidden />New purchase order</Button>}
         </>} />
+
+      {can('setup.run') && <SetupCard />}
 
       {kpis.length > 0 && <div className={cn('grid divide-y overflow-hidden rounded-xl border bg-card sm:divide-x sm:divide-y-0', kpis.length >= 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : kpis.length === 3 ? 'sm:grid-cols-3' : kpis.length === 2 ? 'sm:grid-cols-2' : '')}>{kpis}</div>}
 

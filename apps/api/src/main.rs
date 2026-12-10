@@ -12,6 +12,7 @@ mod inventory;
 mod manufacturing;
 mod master_data;
 mod modules;
+mod onboarding;
 mod organisation;
 mod payables;
 mod procurement;
@@ -109,6 +110,8 @@ async fn request_id(req: Request, next: Next) -> Response {
         customers::list, customers::get, customers::create, customers::update,
         webhooks::events, webhooks::list, webhooks::create, webhooks::update, webhooks::deliveries, webhooks::retry,
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
+        onboarding::packs, onboarding::status, onboarding::apply, onboarding::list, onboarding::create, onboarding::resend,
+        onboarding::revoke, onboarding::lookup, onboarding::accept,
         organisation::list_companies, organisation::create_company,
         organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
         master_data::list_suppliers, master_data::get_supplier, master_data::create_supplier, master_data::update_supplier,
@@ -120,6 +123,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         ai::AiStatus, ai::ToolInfo, ai::AskInput, atlas_ai::Settings, atlas_ai::SettingsInput, atlas_ai::Answer, atlas_ai::ToolCallLog,
         system::Me, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::UserPage, atlas_administration::RoleRow, atlas_administration::NewUser,
         users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, system::ErrorBody, system::ErrorDetail,
+        atlas_onboarding::setup::PackInfo, atlas_onboarding::setup::SetupInput, atlas_onboarding::setup::SetupRecord, atlas_onboarding::setup::SetupResult,
+        atlas_onboarding::setup::SetupItem, atlas_onboarding::setup::SetupStatus, atlas_onboarding::invitations::Invitation, atlas_onboarding::invitations::Issued,
+        onboarding::InviteInput, onboarding::InvitationPreview, onboarding::AcceptInput, onboarding::Accepted,
         atlas_organisation::Company, atlas_organisation::NewCompany, atlas_organisation::Warehouse,
         atlas_organisation::NewWarehouse, atlas_organisation::WarehousePatch,
         atlas_procurement::PurchaseOrder, atlas_procurement::PurchaseOrderInput, atlas_procurement::NewLine,
@@ -214,6 +220,17 @@ fn app(state: AppState) -> Router {
             .route("/ai/status", get(ai::status))
             .route("/ai/tools", get(ai::tools))
             .route("/ai/ask", post(ai::ask))
+            .route("/setup/packs", get(onboarding::packs))
+            .route("/setup/status", get(onboarding::status))
+            .route("/setup/apply", post(onboarding::apply))
+            .route(
+                "/invitations",
+                get(onboarding::list).post(onboarding::create),
+            )
+            .route("/invitations/lookup", get(onboarding::lookup))
+            .route("/invitations/accept", post(onboarding::accept))
+            .route("/invitations/{id}/resend", post(onboarding::resend))
+            .route("/invitations/{id}/revoke", post(onboarding::revoke))
             .route("/users", get(users::list).post(users::create))
             .route("/roles", get(users::list_roles).post(users::create_role))
             .route(

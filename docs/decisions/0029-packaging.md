@@ -21,7 +21,7 @@ Status: accepted. Organisations install Atlas with Docker Compose from published
 - **No default secrets.** `scripts/install.sh` generates every secret; Compose refuses to start if one is unset.
   Ports bind to 127.0.0.1 by default; TLS is the operator's reverse proxy.
 - First organisation: `scripts/create-first-admin.sh` (Keycloak user plus SQL using `atlas_seed_standard_roles`), because tenants are
-  created by an owner connection, not by the app role ([0001](0001-tenant-isolation-rls.md)). A guided in-app setup is future work.
+  created by an owner connection, not by the app role ([0001](0001-tenant-isolation-rls.md)). The guided in-app setup is [0037](0037-onboarding.md).
 
 ## Consequences and limits
 

@@ -1,4 +1,4 @@
-import { Blocks, Building2, FileUp, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook } from 'lucide-react'
+import { Blocks, Building2, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -7,8 +7,10 @@ export const administration: ModuleManifest = {
   nav: {
     label: 'Administration',
     items: [
+      { to: '/setup', label: 'Setup', icon: ListChecks, permission: 'setup.run', keywords: 'wizard first run checklist onboarding organisation' },
       { to: '/companies', label: 'Companies', icon: Building2, permission: 'company.read', keywords: 'legal entity' },
       { to: '/users', label: 'Users', icon: UsersIcon, permission: 'user.read', keywords: 'people accounts roles access admin invite' },
+      { to: '/invitations', label: 'Invitations', icon: MailPlus, permission: 'invitation.write', keywords: 'invite email link join team' },
       { to: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'role.read', keywords: 'permissions access custom' },
       { to: '/custom-fields', label: 'Custom fields', icon: SlidersHorizontal, permission: 'custom_field.write', keywords: 'extra attributes extensions' },
       { to: '/webhooks', label: 'Webhooks', icon: Webhook, permission: 'webhook.manage', keywords: 'integration events notify callback api signed' },
@@ -18,6 +20,8 @@ export const administration: ModuleManifest = {
     ],
   },
   routes: [
+    { path: 'setup', page: lazy(() => import('./pages/Setup')) },
+    { path: 'invitations', page: lazy(() => import('./pages/Invitations')) },
     { path: 'companies', page: lazy(() => import('./pages/Companies')) },
     { path: 'roles', page: lazy(() => import('./pages/Roles')) },
     { path: 'custom-fields', page: lazy(() => import('./pages/CustomFields')) },

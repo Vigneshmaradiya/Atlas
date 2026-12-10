@@ -3299,6 +3299,372 @@
         ]
       }
     },
+    "/invitations": {
+      "get": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Invitations of the organisation, newest first. Needs `invitation.write`.",
+        "operationId": "list_invitations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Invitation"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Invites an email address with a role. The one-time token is returned once; the link is\n`/accept-invite?token=...` on the web app. No email is sent by Atlas: give the link to the person. Needs\n`invitation.write`; 409 when the email is already a user or has an open invitation.",
+        "operationId": "create_invitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issued"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/invitations/accept": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Public. Accepts an invitation: creates the account in the identity provider and adds the person to the\norganisation with the invited role. 404 for an unknown, expired, revoked or used token; 503 when account creation\nis not configured.",
+        "operationId": "accept_invitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Accepted"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invitations/lookup": {
+      "get": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Public. Shows who an invitation is for, so the invitee can confirm before accepting. 404 when the token is\nunknown, expired, revoked or used.",
+        "operationId": "lookup_invitation",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationPreview"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invitations/{id}/resend": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Makes a new token and expiry for an invitation that is pending or expired; the old link stops working. Needs\n`invitation.write`; 409 when it was accepted or revoked.",
+        "operationId": "resend_invitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Invitation id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issued"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/invitations/{id}/revoke": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Cancels an invitation that has not been accepted. Needs `invitation.write`.",
+        "operationId": "revoke_invitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Invitation id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invitation"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/journal-entries": {
       "get": {
         "tags": [
@@ -8354,6 +8720,166 @@
         ]
       }
     },
+    "/setup/apply": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Sets up a new organisation from an industry pack in one transaction. Repeating it changes nothing and returns the\nfirst result (`applied: false`); 409 when the organisation already has a company. Needs `setup.run`.",
+        "operationId": "apply_setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/setup/packs": {
+      "get": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "The industry packs the wizard offers. Needs `setup.run`.",
+        "operationId": "list_setup_packs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackInfo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/setup/status": {
+      "get": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "The setup checklist, computed now from the organisation's data. Needs `setup.run`.",
+        "operationId": "setup_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/stock-counts": {
       "get": {
         "tags": [
@@ -12326,6 +12852,38 @@
   },
   "components": {
     "schemas": {
+      "AcceptInput": {
+        "type": "object",
+        "required": [
+          "token",
+          "display_name"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "Accepted": {
+        "type": "object",
+        "description": "The new account's one-time password.",
+        "required": [
+          "email",
+          "temporary_password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "temporary_password": {
+            "type": "string",
+            "description": "Shown once. The person must change it at first sign-in. Never stored, logged or audited."
+          }
+        }
+      },
       "Account": {
         "type": "object",
         "required": [
@@ -14835,6 +15393,79 @@
           }
         }
       },
+      "Invitation": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "role_id",
+          "role_name",
+          "status",
+          "expires_at",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "`pending`, `expired`, `accepted` or `revoked`."
+          }
+        }
+      },
+      "InvitationPreview": {
+        "type": "object",
+        "description": "What an invitation link is for.",
+        "required": [
+          "email",
+          "organisation"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "organisation": {
+            "type": "string"
+          }
+        }
+      },
+      "InviteInput": {
+        "type": "object",
+        "required": [
+          "email",
+          "role_id"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "role_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The role the person gets; one you may hand out yourself."
+          }
+        }
+      },
       "Invoice": {
         "type": "object",
         "required": [
@@ -15131,6 +15762,22 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Issued": {
+        "type": "object",
+        "description": "An invitation and its one-time token. The token is not recoverable later: resend makes a new one.",
+        "required": [
+          "invitation",
+          "token"
+        ],
+        "properties": {
+          "invitation": {
+            "$ref": "#/components/schemas/Invitation"
+          },
+          "token": {
+            "type": "string"
           }
         }
       },
@@ -16297,6 +16944,61 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "PackInfo": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "about",
+          "version",
+          "modules",
+          "units",
+          "roles"
+        ],
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Switchable modules that stay on."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Standard roles to hand out first."
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Unit codes created."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warehouse": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The warehouse created (code and name), if any."
           }
         }
       },
@@ -18617,6 +19319,151 @@
             "type": "integer",
             "format": "int32",
             "description": "Requests one user may make per hour, 1 to 10000."
+          }
+        }
+      },
+      "SetupInput": {
+        "type": "object",
+        "required": [
+          "organisation_name",
+          "country",
+          "currency",
+          "fiscal_year_start_month",
+          "industry_pack"
+        ],
+        "properties": {
+          "country": {
+            "type": "string",
+            "description": "Two letters (ISO 3166), e.g. `GB`."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Three letters (ISO 4217), e.g. `GBP`."
+          },
+          "fiscal_year_start_month": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 (January) to 12. The 12 monthly periods are those of the fiscal year that contains today."
+          },
+          "industry_pack": {
+            "type": "string",
+            "description": "One of `GET /setup/packs`."
+          },
+          "organisation_name": {
+            "type": "string",
+            "description": "1-200 characters. Becomes the name of the first company."
+          }
+        }
+      },
+      "SetupItem": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "done",
+          "href"
+        ],
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "href": {
+            "type": "string",
+            "description": "Where in the app to do it."
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "SetupRecord": {
+        "type": "object",
+        "required": [
+          "organisation_name",
+          "company_id",
+          "country",
+          "currency",
+          "fiscal_year_start_month",
+          "industry_pack",
+          "pack_version",
+          "applied_at"
+        ],
+        "properties": {
+          "applied_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "country": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fiscal_year_start_month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "industry_pack": {
+            "type": "string"
+          },
+          "organisation_name": {
+            "type": "string"
+          },
+          "pack_version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SetupResult": {
+        "type": "object",
+        "required": [
+          "applied",
+          "setup"
+        ],
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "False when the organisation had already been set up: nothing was changed and `setup` is what was applied before."
+          },
+          "setup": {
+            "$ref": "#/components/schemas/SetupRecord"
+          }
+        }
+      },
+      "SetupStatus": {
+        "type": "object",
+        "required": [
+          "applied",
+          "needs_company",
+          "complete",
+          "items"
+        ],
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "The wizard has been run."
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "Every item that applies to the modules switched on is done."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetupItem"
+            }
+          },
+          "needs_company": {
+            "type": "boolean",
+            "description": "No company exists yet: the wizard is the way forward."
           }
         }
       },

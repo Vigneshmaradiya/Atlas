@@ -25,9 +25,11 @@ Building from a source checkout instead of pulling: `COMPOSE_FILE=docker-compose
 
 ## First login and the first organisation
 
-`create-first-admin.sh` creates the user in Keycloak, then the organisation (tenant), a company, units of measure, the standard
+`create-first-admin.sh` creates the user in Keycloak, then the organisation (tenant), the standard
 roles and links the user as `admin`. It prints a temporary password. Open the web URL (default http://localhost:8081), sign in,
-and set a new password when asked. From there the administrator adds colleagues in the app. Run the script again for each
+and set a new password when asked. The setup wizard (Administration > Setup) then asks for the organisation name, country,
+currency, fiscal year start and an industry pack, and creates the company, chart of accounts, periods, units and warehouse.
+From there the administrator invites colleagues in the app (Administration > Invitations). Run the script again for each
 further, separate organisation.
 
 The Keycloak admin console is at the Keycloak URL (default http://localhost:8180); the login is printed by `install.sh` and kept
