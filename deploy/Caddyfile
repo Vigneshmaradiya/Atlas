@@ -1,0 +1,14 @@
+# One public origin for the app (web + /api) and one for sign-in (Keycloak). Addresses come from deploy/.env:
+#   local trial:   ATLAS_WEB_SITE=:80                 ATLAS_ID_SITE=:8180            (plain http)
+#   with a domain: ATLAS_WEB_SITE=atlas.example.com   ATLAS_ID_SITE=id.example.com   (Caddy gets and renews certificates itself)
+{$ATLAS_WEB_SITE} {
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	# The Next server serves the pages and forwards /api/* to the Rust API on the private network.
+	reverse_proxy web:3000
+}
+
+{$ATLAS_ID_SITE} {
+	header X-Content-Type-Options nosniff
+	reverse_proxy keycloak:8080
+}

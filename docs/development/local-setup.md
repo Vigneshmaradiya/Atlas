@@ -50,3 +50,5 @@ runs. Failures leave a screenshot and trace in `apps/web/test-results/`.
 ## Webhooks (ADR 0019)
 
 The worker sends signed webhooks to https endpoints and refuses addresses that resolve to private, loopback or link-local networks. To try one against a receiver on your own machine, start the worker with `ATLAS_WEBHOOKS_ALLOW_HTTP=1`, which allows plain http and loopback addresses. Never set it in production.
+
+To run the production-style stack instead of developing (self-host, HTTPS, backups): see [install guide](../operations/install.md) and [free hosting](../deploy/free-hosting.md).

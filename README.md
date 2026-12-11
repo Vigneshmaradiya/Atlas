@@ -52,13 +52,13 @@ Read in this order: [PROJECT_BLUEPRINT.md](PROJECT_BLUEPRINT.md) (vision and wor
 Needs Docker Engine 24+ with the Compose plugin, `openssl`, and 2 GB RAM free. From a source checkout or a release bundle:
 
 ```sh
-./scripts/install.sh                                   # writes .env with random secrets
-docker compose up -d                                   # Postgres, Keycloak, API, worker, web
-./scripts/create-first-admin.sh "Acme Ltd" you@example.com
+./scripts/install.sh --admin "Acme Ltd" you@example.com   # secrets, build or pull, start, first administrator
+# public host with automatic HTTPS: add --domain atlas.example.com (DNS for it and id.atlas.example.com first)
 ```
 
-Open http://localhost:8081 and sign in with the temporary password the script prints. For anything beyond a trial, put TLS in
-front and follow the security checklist, backup, restore and upgrade notes in the [install guide](docs/operations/install.md).
+Open http://localhost:8081 and sign in with the temporary password the script prints. Safe to re-run. Backups:
+`scripts/backup.sh` and `scripts/restore.sh`. See the [install guide](docs/operations/install.md), the
+[free public hosting guide](docs/deploy/free-hosting.md) and [ADR 0048](docs/decisions/0048-deployment.md).
 
 ## Local development
 

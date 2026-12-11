@@ -10,6 +10,11 @@ app. Read the status note in the README first: Atlas is not yet declared ready f
 - For anything beyond a trial: two DNS names (for example `atlas.example.com` and `id.example.com`) and a reverse proxy that
   terminates TLS in front of ports 8081 (web) and 8180 (Keycloak).
 
+> **Preferred kit (ADR 0048):** `./scripts/install.sh [--domain atlas.example.com] [--admin "Org" email]` uses `deploy/docker-compose.yml`
+> (adds Caddy with automatic HTTPS), and `scripts/backup.sh` / `scripts/restore.sh`. The steps below describe the older root
+> `docker-compose.prod.yml` stack (bring your own reverse proxy); its `.env` is no longer written by `install.sh`
+> (copy `.env.production.example` and replace the `CHANGE_ME_*` values yourself).
+
 ## Quickstart
 
 Get the code or a release bundle (`atlas-compose-<version>.tar.gz` from the GitHub release), then in that directory:
