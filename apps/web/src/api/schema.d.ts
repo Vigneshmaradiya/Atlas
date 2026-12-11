@@ -239,6 +239,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's branding (empty defaults when none is set). Any signed-in user. */
+        get: operations["get_branding"];
+        /** Replaces the identity fields and sets or clears the legal text of the listed document types. Needs `branding.write`. */
+        put: operations["put_branding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branding/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The logo image. Any signed-in user. 404 when none is set. */
+        get: operations["get_logo"];
+        /**
+         * Sets the logo from the raw request body (at most 512 KB). The type is read from the bytes, not the header.
+         *     422 for a wrong type, an empty or oversized file, or an SVG with scripts. Needs `branding.write`.
+         */
+        put: operations["put_logo"];
+        post?: never;
+        /** Removes the logo. 404 when there is none. Needs `branding.write`. */
+        delete: operations["delete_logo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/budget-variance": {
         parameters: {
             query?: never;
@@ -3326,6 +3366,42 @@ export interface components {
              * @example 5
              */
             scrap_percent?: string | null;
+        };
+        Branding: {
+            /** @description `#rrggbb`. */
+            accent_colour: string;
+            /** @description Up to 6 lines. */
+            address_lines: string[];
+            /** @description Legal text per document type; a type with none is absent. */
+            doc_texts: {
+                [key: string]: string;
+            };
+            footer_text: string;
+            has_logo: boolean;
+            legal_name: string;
+            logo_content_type?: string | null;
+            show_logo_in_shell: boolean;
+            tax_number: string;
+        };
+        BrandingInput: {
+            /** @description `#rrggbb`. */
+            accent_colour: string;
+            /** @description Up to 6 lines of 120 characters; blank lines are dropped. */
+            address_lines: string[];
+            /**
+             * @description Legal text by document type (up to 2000 characters). A blank value removes that type's text; types not
+             *     listed are left as they are.
+             */
+            doc_texts: {
+                [key: string]: string;
+            };
+            /** @description Up to 500 characters, printed at the foot of every document. */
+            footer_text: string;
+            /** @description Up to 200 characters; empty means "use the organisation name". */
+            legal_name: string;
+            show_logo_in_shell: boolean;
+            /** @description Up to 100 characters (GSTIN, VAT number, company registration). */
+            tax_number: string;
         };
         Budget: {
             header: components["schemas"]["BudgetHeader"];
@@ -6998,6 +7074,206 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Bom"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_branding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_branding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_logo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PNG, JPEG, WebP or SVG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": number[];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_logo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_logo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
                 };
             };
             401: {

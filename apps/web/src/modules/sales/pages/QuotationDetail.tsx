@@ -9,6 +9,7 @@ import { ErrorState, Section, StatusBadge } from '@/components/page'
 import { RecordHeader } from '@/components/record'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PrintButton, PrintSheet } from '@/components/print'
 import { formatDate, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 
@@ -51,7 +52,7 @@ export default function QuotationDetail() {
   return (
     <div className="space-y-6">
       <RecordHeader title={<>{r.number} <StatusBadge status={r.status} /></>}
-        actions={write && <>
+        actions={<><PrintButton label={`Quotation ${r.number}`} />{write && <>
           {r.status === 'draft' && <><Button variant="outline" render={<Link to={`/quotations/${id}/edit`} />}>Edit</Button>
             <Button disabled={busy} onClick={() => step.mutate('send')}>Mark as sent</Button></>}
           {r.status === 'sent' && <>
@@ -60,7 +61,7 @@ export default function QuotationDetail() {
             <Button variant="outline" disabled={busy} onClick={() => step.mutate('expire')}>Mark expired</Button></>}
           {r.status === 'accepted' && !r.sales_order_id && can('sales_order.write') && <Button disabled={busy} onClick={() => makeOrder.mutate()}>Make sales order</Button>}
           {r.sales_order_id && can('sales_order.read') && <Button variant="outline" render={<Link to={`/sales-orders/${r.sales_order_id}`} />}>Open sales order</Button>}
-        </>}
+        </>}</>}
         facts={[
           { label: `Total, ${r.currency}`, value: <span className="text-lg tabular-nums">{formatMoney(r.total, r.currency)}</span> },
           { label: 'Customer', value: r.customer_name },
@@ -73,6 +74,13 @@ export default function QuotationDetail() {
       <Section title="Items" description={`${r.lines.length} ${r.lines.length === 1 ? 'line' : 'lines'}. No tax is added.`}>
         <DataGrid caption="Quotation items" columns={lineColumns(r.currency)} rows={r.lines} getRowId={(l) => l.id} columnPicker={false} />
       </Section>
+      <PrintSheet docType="quotation" title="Quotation" number={r.number} date={formatDate(r.quote_date)}
+        parties={[{ label: 'Customer', lines: [r.customer_name] }]}
+        facts={[['Currency', r.currency], ['Valid until', r.valid_until ? formatDate(r.valid_until) : null], ['Ship from', r.warehouse_code]]}
+        columns={[{ header: '#' }, { header: 'Product' }, { header: 'Quantity', align: 'right' }, { header: 'Unit price', align: 'right' }, { header: 'Line total', align: 'right' }]}
+        rows={r.lines.map((l) => [l.line_no, `${l.product_name} (${l.sku})`, `${l.quantity} ${l.unit_code}`, formatMoney(l.unit_price, r.currency), formatMoney(l.line_total, r.currency)])}
+        totals={[['Total', formatMoney(r.total, r.currency)]]}
+        notes={r.notes} signatures={['Authorised by', 'Customer acceptance']} />
     </div>
   )
 }

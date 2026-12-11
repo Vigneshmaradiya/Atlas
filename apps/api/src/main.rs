@@ -1,6 +1,7 @@
 mod ai;
 mod approvals;
 mod auth;
+mod branding;
 mod controlling;
 mod counts;
 mod custom_fields;
@@ -126,6 +127,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
         onboarding::packs, onboarding::status, onboarding::apply, onboarding::list, onboarding::create, onboarding::resend,
         onboarding::revoke, onboarding::lookup, onboarding::accept,
+        branding::get, branding::put, branding::get_logo, branding::put_logo, branding::delete_logo,
         organisation::list_companies, organisation::create_company,
         organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
         master_data::list_suppliers, master_data::get_supplier, master_data::create_supplier, master_data::update_supplier,
@@ -142,6 +144,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_onboarding::setup::PackInfo, atlas_onboarding::setup::SetupInput, atlas_onboarding::setup::SetupRecord, atlas_onboarding::setup::SetupResult,
         atlas_onboarding::setup::SetupItem, atlas_onboarding::setup::SetupStatus, atlas_onboarding::invitations::Invitation, atlas_onboarding::invitations::Issued,
         onboarding::InviteInput, onboarding::InvitationPreview, onboarding::AcceptInput, onboarding::Accepted,
+        atlas_organisation::branding::Branding, atlas_organisation::branding::BrandingInput,
         atlas_organisation::Company, atlas_organisation::NewCompany, atlas_organisation::Warehouse,
         atlas_organisation::NewWarehouse, atlas_organisation::WarehousePatch,
         atlas_procurement::PurchaseOrder, atlas_procurement::PurchaseOrderInput, atlas_procurement::NewLine,
@@ -566,6 +569,13 @@ fn app(state: AppState) -> Router {
                 get(requisitions::get_policy).put(requisitions::put_policy),
             )
             .route("/approvals/inbox", get(approvals::inbox))
+            .route("/branding", get(branding::get).put(branding::put))
+            .route(
+                "/branding/logo",
+                get(branding::get_logo)
+                    .put(branding::put_logo)
+                    .delete(branding::delete_logo),
+            )
             .route("/workflows", get(workflows::list))
             .route(
                 "/workflows/{doc_type}",

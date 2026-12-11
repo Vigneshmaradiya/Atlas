@@ -1070,6 +1070,264 @@
         ]
       }
     },
+    "/branding": {
+      "get": {
+        "tags": [
+          "branding"
+        ],
+        "summary": "The organisation's branding (empty defaults when none is set). Any signed-in user.",
+        "operationId": "get_branding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "branding"
+        ],
+        "summary": "Replaces the identity fields and sets or clears the legal text of the listed document types. Needs `branding.write`.",
+        "operationId": "put_branding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/branding/logo": {
+      "get": {
+        "tags": [
+          "branding"
+        ],
+        "summary": "The logo image. Any signed-in user. 404 when none is set.",
+        "operationId": "get_logo",
+        "responses": {
+          "200": {
+            "description": "PNG, JPEG, WebP or SVG",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "branding"
+        ],
+        "summary": "Sets the logo from the raw request body (at most 512 KB). The type is read from the bytes, not the header.\n422 for a wrong type, an empty or oversized file, or an SVG with scripts. Needs `branding.write`.",
+        "operationId": "put_logo",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "branding"
+        ],
+        "summary": "Removes the logo. 404 when there is none. Needs `branding.write`.",
+        "operationId": "delete_logo",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Branding"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/budget-variance": {
       "get": {
         "tags": [
@@ -15958,6 +16216,113 @@
             ],
             "description": "0 up to (not including) 100, at most 4 decimal places. Default 0.",
             "example": "5"
+          }
+        }
+      },
+      "Branding": {
+        "type": "object",
+        "required": [
+          "legal_name",
+          "address_lines",
+          "tax_number",
+          "footer_text",
+          "accent_colour",
+          "show_logo_in_shell",
+          "has_logo",
+          "doc_texts"
+        ],
+        "properties": {
+          "accent_colour": {
+            "type": "string",
+            "description": "`#rrggbb`."
+          },
+          "address_lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 6 lines."
+          },
+          "doc_texts": {
+            "type": "object",
+            "description": "Legal text per document type; a type with none is absent.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "footer_text": {
+            "type": "string"
+          },
+          "has_logo": {
+            "type": "boolean"
+          },
+          "legal_name": {
+            "type": "string"
+          },
+          "logo_content_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "show_logo_in_shell": {
+            "type": "boolean"
+          },
+          "tax_number": {
+            "type": "string"
+          }
+        }
+      },
+      "BrandingInput": {
+        "type": "object",
+        "required": [
+          "legal_name",
+          "address_lines",
+          "tax_number",
+          "footer_text",
+          "accent_colour",
+          "show_logo_in_shell",
+          "doc_texts"
+        ],
+        "properties": {
+          "accent_colour": {
+            "type": "string",
+            "description": "`#rrggbb`."
+          },
+          "address_lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 6 lines of 120 characters; blank lines are dropped."
+          },
+          "doc_texts": {
+            "type": "object",
+            "description": "Legal text by document type (up to 2000 characters). A blank value removes that type's text; types not\nlisted are left as they are.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "footer_text": {
+            "type": "string",
+            "description": "Up to 500 characters, printed at the foot of every document."
+          },
+          "legal_name": {
+            "type": "string",
+            "description": "Up to 200 characters; empty means \"use the organisation name\"."
+          },
+          "show_logo_in_shell": {
+            "type": "boolean"
+          },
+          "tax_number": {
+            "type": "string",
+            "description": "Up to 100 characters (GSTIN, VAT number, company registration)."
           }
         }
       },

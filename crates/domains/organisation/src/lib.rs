@@ -1,5 +1,7 @@
 //! Organisation structure: legal companies and their warehouses. Callers pass a connection that is
 //! already inside a tenant transaction (`atlas_database::begin_tenant`), so RLS scopes every query.
+pub mod branding;
+
 use atlas_audit::Actor;
 use atlas_errors::{validate, ApiError};
 use serde::{Deserialize, Serialize};

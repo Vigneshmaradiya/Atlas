@@ -1,0 +1,42 @@
+/* Printed documents (ADR 0044). <PrintSheet> puts #print-root beside the app only while printing; here the app is hidden and
+ * the sheet is laid out as A4. Page numbers use CSS counters in the page margin box (Chrome, Edge, Safari 18+; Firefox shows none). */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm 18mm;
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Arial, sans-serif; color: #555; }
+  }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  body > *:not(#print-root) { display: none !important; }
+  #print-root { display: block; color: #111; background: #fff; font: 9.5pt/1.4 Arial, Helvetica, sans-serif; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #print-root h1 { margin: 0; font-size: 18pt; font-weight: 700; color: var(--print-accent); text-transform: uppercase; letter-spacing: .02em; }
+  #print-root h2 { margin: 0 0 2pt; font-size: 8pt; font-weight: 700; color: #555; text-transform: uppercase; letter-spacing: .06em; }
+  #print-root p { margin: 0; white-space: pre-line; }
+  .ps-head { display: flex; justify-content: space-between; gap: 16pt; padding-bottom: 8pt; border-bottom: 2pt solid var(--print-accent); }
+  .ps-org { display: flex; gap: 10pt; align-items: flex-start; }
+  .ps-logo { max-width: 40mm; max-height: 18mm; object-fit: contain; }
+  .ps-org-name { font-size: 12pt; font-weight: 700; }
+  .ps-doc { text-align: right; }
+  .ps-number { font-size: 12pt; font-weight: 700; }
+  .ps-parties { display: flex; gap: 24pt; margin-top: 12pt; }
+  .ps-parties > div { flex: 1; min-width: 0; }
+  .ps-facts { display: flex; flex-wrap: wrap; gap: 4pt 24pt; margin: 10pt 0 0; }
+  .ps-facts dt { font-size: 7.5pt; color: #555; text-transform: uppercase; }
+  .ps-facts dd { margin: 0; font-weight: 600; }
+  .ps-table { width: 100%; margin-top: 12pt; border-collapse: collapse; }
+  .ps-table thead { display: table-header-group; }
+  .ps-table th { padding: 4pt 5pt; text-align: left; font-size: 8pt; color: #fff; background: var(--print-accent); }
+  .ps-table td { padding: 4pt 5pt; border-bottom: .5pt solid #ccc; vertical-align: top; }
+  .ps-table tr { break-inside: avoid; }
+  .ps-table .r { text-align: right; font-variant-numeric: tabular-nums; }
+  .ps-totals { width: 60mm; margin: 8pt 0 0 auto; break-inside: avoid; }
+  .ps-totals > div { display: flex; justify-content: space-between; padding: 2pt 0; }
+  .ps-totals dt { color: #555; }
+  .ps-totals dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .ps-totals .grand { margin-top: 2pt; border-top: 1pt solid var(--print-accent); font-weight: 700; }
+  .ps-totals .grand dt { color: #111; }
+  .ps-block { margin-top: 14pt; break-inside: avoid; }
+  .ps-signs { display: flex; gap: 32pt; margin-top: 36pt; break-inside: avoid; }
+  .ps-signs > div { flex: 1; padding-top: 4pt; border-top: .75pt solid #111; font-size: 8pt; color: #555; }
+  .ps-foot { position: fixed; bottom: -12mm; left: 0; right: 40mm; font-size: 8pt; color: #555; }
+}

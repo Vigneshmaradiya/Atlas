@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import ReceiveGoods from './ReceiveGoods'
+import { PrintButton, PrintSheet } from '@/components/print'
 
 type Order = components['schemas']['PurchaseOrder']
 type Line = Order['lines'][number]
@@ -120,6 +121,7 @@ export default function PurchaseOrderDetail() {
       <RecordHeader
         title={<>{o.number} <StatusBadge status={o.status} /></>}
         actions={<>
+          <PrintButton label={`Purchase order ${o.number}`} />
           {o.status === 'draft' && (
             <>
               <Button variant="outline" render={<Link to={`/purchase-orders/${id}/edit`} />}>Edit</Button>
@@ -191,6 +193,14 @@ export default function PurchaseOrderDetail() {
       </div>
 
       <div id="receiving" className="scroll-mt-14"><ReceiveGoods order={o} /></div>
+
+      <PrintSheet docType="purchase_order" title="Purchase order" number={o.number} date={formatDate(o.order_date)}
+        parties={[{ label: 'Supplier', lines: [o.supplier_name] }, { label: 'Deliver to', lines: [o.company_name, o.warehouse_code] }]}
+        facts={[['Currency', o.currency], ['Expected by', o.expected_date ? formatDate(o.expected_date) : null]]}
+        columns={[{ header: '#' }, { header: 'Product' }, { header: 'Quantity', align: 'right' }, { header: 'Unit price', align: 'right' }, { header: 'Tax', align: 'right' }, { header: 'Line total', align: 'right' }]}
+        rows={o.lines.map((l) => [l.line_no, `${l.product_name} (${l.sku})`, `${l.quantity} ${l.unit_code}`, money(l.unit_price), `${money(l.tax_amount)} (${l.tax_rate}%)`, money(l.line_total)])}
+        totals={[['Subtotal', money(o.subtotal)], ['Tax', money(o.tax_total)], ['Total', money(o.total)]]}
+        notes={o.notes} signatures={['Prepared by', 'Authorised by']} />
 
       <FormDialog title={`Send back ${o.number}`} description="The creator sees your reason on the order. Decisions recorded so far are cleared, and the order returns to the approvers once it is edited."
         open={sendingBack} onOpenChange={setSendingBack} onSubmit={() => sendBack.mutate()} pending={sendBack.isPending} error={sendBack.error} submitLabel="Send back">

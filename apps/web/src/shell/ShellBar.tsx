@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { useBranding, useLogoUrl } from '@/lib/branding'
 import { AskAtlas } from '@/shell/AskAtlas'
 import { Brand } from '@/shell/Brand'
 import { useMe } from '@/shell/me'
@@ -35,6 +36,8 @@ function InboxLink() {
  */
 export function ShellBar({ collapsed, onToggle, onMenu, onSearch }: { collapsed: boolean; onToggle: () => void; onMenu: () => void; onSearch: () => void }) {
   const { me } = useMe()
+  const showLogo = useBranding().data?.show_logo_in_shell
+  const logo = useLogoUrl()
   return (
     <header className="z-30 flex h-[3.25rem] shrink-0 items-center gap-2 bg-card px-3 shadow-[inset_0_-1px_0_var(--border)] sm:px-4">
       <Button variant="ghost" size="icon" className="md:hidden" onClick={onMenu} aria-label="Open navigation"><Menu className="size-5" aria-hidden /></Button>
@@ -43,6 +46,7 @@ export function ShellBar({ collapsed, onToggle, onMenu, onSearch }: { collapsed:
       </Button>
       <Link to="/" aria-label="Atlas home" className="rounded-md outline-offset-4"><Brand /></Link>
       {me && <span className="ml-1 hidden h-5 items-center border-l pl-3 text-sm text-muted-foreground lg:flex"><span className="sr-only">Organisation </span>{me.tenant_name}</span>}
+      {showLogo && logo && <img src={logo} alt="" className="hidden h-7 max-w-28 object-contain sm:block" />}
       <button
         type="button"
         onClick={onSearch}

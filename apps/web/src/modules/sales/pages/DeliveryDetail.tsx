@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
+import { PrintButton, PrintSheet } from '@/components/print'
 
 type Line = components['schemas']['DeliveryLine']
 
@@ -54,7 +55,7 @@ export default function DeliveryDetail() {
   return (
     <div className="space-y-6">
       <RecordHeader title={r.number}
-        actions={can('delivery.reverse') && !r.reversal_reason && <Button variant="outline" onClick={() => { reverse.reset(); setReversing(true) }}>Reverse delivery</Button>}
+        actions={<><PrintButton label={`Delivery note ${r.number}`} />{can('delivery.reverse') && !r.reversal_reason && <Button variant="outline" onClick={() => { reverse.reset(); setReversing(true) }}>Reverse delivery</Button>}</>}
         facts={[
           { label: 'Sales order', value: <Link className="underline-offset-4 hover:underline" to={`/sales-orders/${r.sales_order_id}`}>{r.order_number}</Link> },
           { label: 'Customer', value: r.customer_name },
@@ -70,6 +71,12 @@ export default function DeliveryDetail() {
       <RelatedDocuments
         before={[{ kind: 'Sales order', label: r.order_number, to: `/sales-orders/${r.sales_order_id}` }]}
         after={[...(billing.data?.invoices ?? []).filter((i) => i.delivery_ids.includes(id)).map((i) => ({ kind: 'Invoice', label: i.number, to: `/customer-invoices/${i.id}`, status: i.status })), ...journals]} />
+      <PrintSheet docType="delivery" title="Delivery note" number={r.number} date={formatDateTime(r.delivered_at)}
+        parties={[{ label: 'Deliver to', lines: [r.customer_name] }, { label: 'Order', lines: [r.order_number] }]}
+        facts={[['Ship from', r.warehouse_code], ['Status', r.reversal_reason ? `Reversed: ${r.reversal_reason}` : null]]}
+        columns={[{ header: 'Product' }, { header: 'Quantity', align: 'right' }]}
+        rows={r.lines.map((l) => [`${l.product_name} (${l.sku})`, l.quantity])}
+        notes={r.notes} signatures={['Dispatched by', 'Received by (name, date)']} />
       <FormDialog title={`Reverse ${r.number}`} description="The stock goes back by a reversing movement and the order's quantities re-open. This can be done once."
         open={reversing} onOpenChange={setReversing} onSubmit={() => reverse.mutate()} pending={reverse.isPending} error={reverse.error} submitLabel="Reverse delivery">
         <Field label="Reason" htmlFor="reverse-reason" hint="1 to 500 characters.">

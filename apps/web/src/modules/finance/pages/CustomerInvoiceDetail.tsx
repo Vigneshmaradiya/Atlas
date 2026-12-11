@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
+import { PrintButton, PrintSheet } from '@/components/print'
 
 type Line = components['schemas']['CustomerInvoiceLine']
 
@@ -55,6 +56,7 @@ export default function CustomerInvoiceDetail() {
     <div className="space-y-6">
       <RecordHeader title={h.number} meta={<StatusBadge status={h.payment_status ?? h.status} />}
         actions={<>
+          <PrintButton label={`Invoice ${h.number}`} />
           {h.status === 'draft' && can('customer_invoice.post') && <Button disabled={post.isPending} onClick={() => post.mutate()}>Post</Button>}
           {h.status === 'posted' && can('customer_invoice.post') && <Button variant="outline" disabled={voidIt.isPending} onClick={() => voidIt.mutate()}>Void invoice</Button>}
         </>}
@@ -78,6 +80,13 @@ export default function CustomerInvoiceDetail() {
         <DataGrid caption="Invoice lines" columns={LINES} rows={lines} getRowId={(l) => String(l.line_no)} columnPicker={false} />
       </Section>
       <RelatedDocuments before={before} after={after} />
+      <PrintSheet docType="customer_invoice" title="Invoice" number={h.number} date={h.invoice_date}
+        parties={[{ label: 'Bill to', lines: [h.customer_name] }, { label: 'Order', lines: [h.sales_order_number] }]}
+        facts={[['Due', h.due_date], ['Currency', h.currency]]}
+        columns={[{ header: '#' }, { header: 'Product' }, { header: 'Delivery' }, { header: 'Quantity', align: 'right' }, { header: 'Unit price', align: 'right' }, { header: 'Amount', align: 'right' }, { header: 'Tax', align: 'right' }]}
+        rows={lines.map((l) => [l.line_no, `${l.product_name} (${l.sku})`, l.delivery_number, l.quantity, l.unit_price, l.line_total, `${l.tax_amount} (${l.tax_rate}%)`])}
+        totals={[['Subtotal', h.subtotal], ['Tax', h.tax_total], [`Total ${h.currency}`, h.total], ...(Number(h.paid) > 0 ? [['Paid', h.paid], ['Balance due', h.open]] as [string, string][] : [])]}
+        signatures={['Authorised signatory']} />
     </div>
   )
 }

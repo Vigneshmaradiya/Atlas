@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
+import { PrintButton, PrintSheet } from '@/components/print'
 
 type Line = components['schemas']['EntryLine']
 
@@ -45,6 +46,7 @@ export default function JournalDetail() {
     <div className="space-y-6">
       <RecordHeader title={h.number} meta={<StatusBadge status={h.status} />}
         actions={<>
+          <PrintButton label={`Journal entry ${h.number}`} />
           {!posted && can('journal.post') && <Button disabled={post.isPending} onClick={() => post.mutate()}>Post</Button>}
           {posted && !h.reversed_by_id && !h.reverses_id && can('journal.write') && <Button variant="outline" disabled={reverse.isPending} onClick={() => reverse.mutate()}>Reverse</Button>}
         </>}
@@ -62,6 +64,12 @@ export default function JournalDetail() {
       <Section title="Lines" description={`${lines.length} lines, ${debit.toFixed(2)} ${h.currency} each side`}>
         <DataGrid caption="Journal lines" columns={COLUMNS} rows={lines} getRowId={(l) => String(l.line_no)} columnPicker={false} />
       </Section>
+      <PrintSheet docType="journal_entry" title="Journal entry" number={h.number} date={h.entry_date}
+        facts={[['Currency', h.currency], ['Status', h.status], ['Posted', h.posted_at ? formatDateTime(h.posted_at) : null]]}
+        columns={[{ header: '#' }, { header: 'Account' }, { header: 'Description' }, { header: 'Debit', align: 'right' }, { header: 'Credit', align: 'right' }]}
+        rows={lines.map((l) => [l.line_no, `${l.account_code} ${l.account_name}`, l.description, Number(l.debit) > 0 ? l.debit : '', Number(l.credit) > 0 ? l.credit : ''])}
+        totals={[[`Total ${h.currency}`, debit.toFixed(2)]]}
+        notes={h.memo} signatures={['Prepared by', 'Approved by']} />
     </div>
   )
 }

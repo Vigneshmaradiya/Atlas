@@ -11,6 +11,7 @@ import { EmptyState, PageHeader } from '@/components/page'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useCompany } from '../CompanyPicker'
+import { PrintButton, PrintSheet } from '@/components/print'
 
 type Row = components['schemas']['ArStatementRow']
 
@@ -36,13 +37,14 @@ export default function CustomerStatement() {
   const [from, setFrom] = useState(() => `${new Date().getFullYear()}-01-01`)
   const [to, setTo] = useState(today)
   const valid = /^[A-Z]{3}$/.test(currency) && from <= to
+  const customerName = options.find((o) => o.value === customerId)?.label ?? ''
   const q = useQuery({
     queryKey: ['customer-statement', customerId, companyId, currency, from, to], enabled: !!customerId && !!companyId && valid,
     queryFn: () => ok(api.GET('/customers/{id}/statement', { params: { path: { id: customerId }, query: { company_id: companyId, currency, from, to } } })),
   })
   return (
     <div className="space-y-6">
-      <PageHeader title="Customer statement" description="Posted invoices add to what the customer owes; receipts and voids take it off. One currency at a time." actions={picker} />
+      <PageHeader title="Customer statement" description="Posted invoices add to what the customer owes; receipts and voids take it off. One currency at a time." actions={<>{picker}{q.data && <PrintButton label={`Statement ${customerName}`} />}</>} />
       <div className="flex flex-wrap items-end gap-4">
         <OptionSelect label="Customer" className="w-64" value={customerId} onChange={setPicked} options={options} />
         <div className="space-y-1.5"><Label htmlFor="st-cur">Currency</Label><Input id="st-cur" className="w-24" maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} /></div>
@@ -52,6 +54,14 @@ export default function CustomerStatement() {
       {q.data && <p className="text-sm">Opening balance <span className="font-semibold tabular-nums">{q.data.opening_balance}</span>, closing balance <span className="font-semibold tabular-nums">{q.data.closing_balance}</span> {q.data.currency}</p>}
       <DataGrid caption="Customer statement" columns={COLUMNS} rows={q.data?.lines} getRowId={(r) => `${r.kind}-${r.document_id}`} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()}
         columnPicker={false} empty={<EmptyState title="No activity in this range" />} />
+      {q.data && (
+        <PrintSheet docType="customer_statement" title="Statement of account" date={`${from} to ${to}`}
+          parties={[{ label: 'Customer', lines: [customerName] }]}
+          facts={[['Currency', q.data.currency], ['Opening balance', q.data.opening_balance], ['Closing balance', q.data.closing_balance]]}
+          columns={[{ header: 'Date' }, { header: 'Type' }, { header: 'Document' }, { header: 'Reference' }, { header: 'Amount', align: 'right' }, { header: 'Balance owed', align: 'right' }]}
+          rows={q.data.lines.map((r) => [r.date, r.kind, r.number, r.reference, r.amount, r.balance])}
+          totals={[[`Closing balance ${q.data.currency}`, q.data.closing_balance]]} />
+      )}
     </div>
   )
 }

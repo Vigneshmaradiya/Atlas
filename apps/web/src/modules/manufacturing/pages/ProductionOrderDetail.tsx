@@ -17,6 +17,7 @@ import { formatDateTime } from '@/lib/format'
 import { RelatedDocuments } from '@/components/related-documents'
 import { useStockJournalDocs } from '@/components/stock-journals'
 import { useMe } from '@/shell/me'
+import { PrintButton, PrintSheet } from '@/components/print'
 
 type Component = components['schemas']['ProductionOrderComponent']
 type Completion = components['schemas']['Completion']
@@ -92,6 +93,7 @@ export default function ProductionOrderDetail() {
     <div className="space-y-6">
       <RecordHeader title={o.number} meta={<StatusBadge status={o.status} />}
         actions={<>
+          <PrintButton label={`Production order ${o.number}`} />
           {o.status === 'draft' && can('production_order.release') && <Button disabled={act.isPending} onClick={() => act.mutate('release')}>Release</Button>}
           {canComplete && <Button onClick={() => { complete.reset(); setOpen(true) }}>Complete</Button>}
           {['draft', 'released'].includes(o.status) && can('production_order.write') && <Button variant="outline" disabled={act.isPending} onClick={() => act.mutate('cancel')}>Cancel order</Button>}
@@ -118,6 +120,12 @@ export default function ProductionOrderDetail() {
         <DataGrid caption="Completions" columns={completionColumns} rows={completions} getRowId={(c) => c.id} columnPicker={false} />
       </Section>
       <RelatedDocuments after={journals} />
+      <PrintSheet docType="production_order" title="Production order" number={o.number} date={o.due_date ? `Due ${o.due_date}` : undefined}
+        parties={[{ label: 'Product', lines: [`${o.product_name} (${o.sku})`, `Planned ${o.quantity_planned} ${o.unit_code}`] }]}
+        facts={[['Status', o.status], ['Bill of materials', `Version ${o.bom_version}`], ['Component warehouse', o.warehouse_code], ['Produced', `${o.quantity_produced} ${o.unit_code}`]]}
+        columns={[{ header: 'Component' }, { header: 'Per unit', align: 'right' }, { header: 'Scrap %', align: 'right' }, { header: 'Required', align: 'right' }, { header: 'Consumed', align: 'right' }]}
+        rows={components.map((c) => [`${c.product_name} (${c.sku})`, `${c.quantity_per} ${c.unit_code}`, c.scrap_percent, `${c.required} ${c.unit_code}`, `${c.consumed} ${c.unit_code}`])}
+        signatures={['Planner', 'Supervisor']} />
       <FormDialog title="Complete production" description="Takes the components out of the component warehouse and receives the finished product, all or nothing. Partial quantities are allowed."
         open={open} onOpenChange={setOpen} onSubmit={() => complete.mutate()} pending={complete.isPending} error={complete.error} submitLabel="Complete" disabled={!warehouseOptions.length}>
         <Field label="Quantity produced" htmlFor="pc-qty" hint={`At most ${(Number(o.quantity_planned) - Number(o.quantity_produced)).toString()} ${o.unit_code} are left.`}><Input id="pc-qty" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>

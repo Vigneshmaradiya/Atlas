@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
+import { PrintButton, PrintSheet } from '@/components/print'
 
 type Line = components['schemas']['InvoiceLine']
 type MatchLine = components['schemas']['MatchLine']
@@ -63,6 +64,7 @@ export default function SupplierInvoiceDetail() {
     <div className="space-y-6">
       <RecordHeader title={h.number} meta={<StatusBadge status={h.status} />}
         actions={<>
+          <PrintButton label={`Supplier invoice ${h.number}`} />
           {draft && can('supplier_invoice.post') && <Button disabled={post.isPending || (!!mismatch && !reason.trim())} onClick={() => post.mutate()}>Post</Button>}
           {h.status === 'posted' && can('supplier_invoice.post') && <Button variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate()}>Cancel invoice</Button>}
         </>}
@@ -88,8 +90,16 @@ export default function SupplierInvoiceDetail() {
       <Section title="Lines" description={`${lines.length} lines`}>
         <DataGrid caption="Invoice lines" columns={LINES} rows={lines} getRowId={(l) => String(l.line_no)} columnPicker={false} />
       </Section>
+      <PrintSheet docType="supplier_invoice" title="Supplier invoice" number={h.number} date={h.invoice_date}
+        parties={[{ label: 'Supplier', lines: [h.supplier_name, `Their invoice no. ${h.supplier_invoice_number}`] }, { label: 'Order', lines: [h.purchase_order_number] }]}
+        facts={[['Due', h.due_date], ['Currency', h.currency], ['Status', h.status]]}
+        columns={[{ header: '#' }, { header: 'Order line' }, { header: 'Quantity', align: 'right' }, { header: 'Unit price', align: 'right' }, { header: 'Amount', align: 'right' }, { header: 'Tax', align: 'right' }]}
+        rows={lines.map((l) => [l.line_no, l.po_line_no, l.quantity, l.unit_price, l.line_total, l.tax_amount])}
+        totals={[['Subtotal', h.subtotal], ['Tax', h.tax_total], [`Total ${h.currency}`, h.total]]}
+        notes={h.match_override_reason ? `Match overridden: ${h.match_override_reason}` : null} signatures={['Checked by', 'Approved by']} />
       {draft && match.data && (
-        <Section title="Three-way match" description={`Ordered, received and invoiced. Tolerance ${match.data.tolerance_percent}%. ${match.data.matched ? 'The invoice matches.' : 'The invoice does not match.'}`}>
+        <Section title="Three-way match"
+ description={`Ordered, received and invoiced. Tolerance ${match.data.tolerance_percent}%. ${match.data.matched ? 'The invoice matches.' : 'The invoice does not match.'}`}>
           <DataGrid caption="Three-way match" columns={MATCH} rows={match.data.lines} getRowId={(l) => String(l.line_no)} columnPicker={false} />
           {mismatch && can('supplier_invoice.override_match') && can('supplier_invoice.post') && (
             <div className="mt-3 max-w-xl space-y-1.5">
