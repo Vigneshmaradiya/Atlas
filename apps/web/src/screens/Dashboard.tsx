@@ -11,16 +11,21 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { useMarkRead } from '@/lib/notifications'
+import { useSummary, type Summary } from '@/lib/home-summary'
 import { QUICK_ACTIONS } from '@/lib/quick-actions'
 import { readRecent } from '@/lib/recent'
 import { cn } from '@/lib/utils'
+import SpaceHome from '@/screens/SpaceHome'
 import { NotificationRow } from '@/screens/Notifications'
 import { PinnedReports } from '@/modules/reports/PinnedReports'
+import type { SpaceId } from '@/modules/types'
 import { useMe } from '@/shell/me'
+import { useSpace } from '@/shell/space'
+import { spaceById } from '@/shell/spaces'
 import { visibleNav } from '@/shell/nav'
 
 /** One figure of the strip: a label, the number, and what it counts. The whole cell opens the list behind it. */
-function Kpi({ to, icon, label, value, note, attention }: { to: string; icon: ReactNode; label: string; value?: number | null; note: string; attention?: boolean }) {
+export function Kpi({ to, icon, label, value, note, attention }: { to: string; icon: ReactNode; label: string; value?: number | null; note: string; attention?: boolean }) {
   return (
     <Link to={to} className="group flex flex-col gap-3 p-5 transition-colors hover:bg-accent/50">
       <span className="flex items-center justify-between text-sm font-medium">
@@ -34,7 +39,7 @@ function Kpi({ to, icon, label, value, note, attention }: { to: string; icon: Re
 }
 
 /** A titled list on one surface: the header row carries the title and the link to the full list. */
-function Panel({ title, to, link, children }: { title: string; to: string; link: string; children: ReactNode }) {
+export function Panel({ title, to, link, children }: { title: string; to: string; link: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="overflow-hidden rounded-xl border bg-card">
       <header className="flex min-h-12 items-center justify-between border-b px-4">
@@ -47,7 +52,7 @@ function Panel({ title, to, link, children }: { title: string; to: string; link:
 }
 
 /** Shown to administrators until the setup checklist is complete: what is left, and where to do it. */
-function SetupCard() {
+export function SetupCard() {
   const status = useQuery({ queryKey: ['setup', 'status'], queryFn: () => ok(api.GET('/setup/status')), staleTime: 30_000 })
   if (!status.data || status.data.complete) return null
   const left = status.data.items.filter((i) => !i.done)
@@ -92,6 +97,31 @@ const APP_BLURB: Record<string, string> = {
   Administration: 'Users, roles, modules, imports and settings.',
 }
 
+/** The spaces the user works in, as tiles. A person in several spaces starts here and picks one; one space opens straight into it. */
+function SpaceTiles() {
+  const { access, setActive } = useSpace()
+  if (access.spaces.length < 2) return null
+  return (
+    <section aria-label="Spaces" className="space-y-2">
+      <h2 className="text-sm font-semibold">Your spaces</h2>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {access.spaces.map((id) => {
+          const sp = spaceById(id)
+          if (!sp) return null
+          return (
+            <li key={id}>
+              <button type="button" onClick={() => setActive(id)} className="flex h-full w-full items-start gap-3 rounded-xl border bg-card p-4 text-left transition-colors hover:border-ring hover:bg-accent/50">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><sp.icon className="size-[1.125rem]" aria-hidden /></span>
+                <span className="min-w-0"><span className="block text-sm font-semibold">{sp.label}</span><span className="block text-xs text-muted-foreground">{sp.blurb}</span></span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 /** The modules the user can open, as tiles. Shown from three modules up; fewer are already one glance in the sidebar. */
 function Apps() {
   const { can } = useMe()
@@ -121,9 +151,9 @@ function Apps() {
 }
 
 /** Quick create: one button per document the user may start. */
-function QuickCreate() {
+export function QuickCreate({ space }: { space?: SpaceId }) {
   const { can } = useMe()
-  const actions = QUICK_ACTIONS.filter((a) => can(a.permission))
+  const actions = QUICK_ACTIONS.filter((a) => can(a.permission) && (!space || a.space === space))
   if (actions.length === 0) return null
   return (
     <section aria-label="Quick create" className="space-y-2">
@@ -135,22 +165,20 @@ function QuickCreate() {
   )
 }
 
-type Summary = NonNullable<ReturnType<typeof useSummary>['data']>
-const useSummary = () => useQuery({ queryKey: ['home', 'summary'], queryFn: () => ok(api.GET('/home/summary')), staleTime: 30_000 })
 
 /** My work: what is waiting for this person, most urgent first, then their latest unread notifications. */
-function MyWork({ s }: { s?: Summary }) {
+export function MyWork({ s, space }: { s?: Summary; space?: SpaceId }) {
   const { can } = useMe()
   const { one, all } = useMarkRead()
   const unread = useQuery({ queryKey: ['notifications', 'home'], staleTime: 30_000,
     queryFn: () => ok(api.GET('/notifications', { params: { query: { unread: true, limit: 5 } } })) })
   const queue = s ? ([
-    [s.approvals_waiting, '/approvals', ClipboardCheck, 'purchase orders waiting for your decision'],
-    [can('requisition.approve') ? s.requisitions_submitted : null, '/requisitions?status=submitted', ClipboardCheck, 'requisitions to approve'],
-    [s.production_shortages, '/production-shortages', PackageX, 'production components in short supply'],
-    [s.low_stock, '/stock', AlertTriangle, 'items at or below their reorder level'],
-    [s.invoices_overdue, '/supplier-invoices', Receipt, 'supplier invoices past their due date'],
-  ] as const).filter(([n]) => (n ?? 0) > 0) : []
+    ['buying', s.approvals_waiting, '/approvals', ClipboardCheck, 'purchase orders waiting for your decision'],
+    ['buying', can('requisition.approve') ? s.requisitions_submitted : null, '/requisitions?status=submitted', ClipboardCheck, 'requisitions to approve'],
+    ['production', s.production_shortages, '/production-shortages', PackageX, 'production components in short supply'],
+    ['warehouse', s.low_stock, '/stock', AlertTriangle, 'items at or below their reorder level'],
+    ['accounting', s.invoices_overdue, '/supplier-invoices', Receipt, 'supplier invoices past their due date'],
+  ] as const).filter(([sp, n]) => (n ?? 0) > 0 && (!space || sp === space)) : []
   return (
     <section aria-label="My work" className="overflow-hidden rounded-xl border bg-card">
       <header className="flex min-h-12 items-center justify-between border-b px-4">
@@ -161,7 +189,7 @@ function MyWork({ s }: { s?: Summary }) {
         <>
           {queue.length > 0 && (
             <ul className="divide-y border-b">
-              {queue.map(([n, to, Icon, text]) => (
+              {queue.map(([, n, to, Icon, text]) => (
                 <li key={to}>
                   <Link to={to} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent/50">
                     <Icon className="size-4 shrink-0 text-warning" aria-hidden />
@@ -190,11 +218,66 @@ function MyWork({ s }: { s?: Summary }) {
 const num = (s: string) => Number(s) || 0
 const dayKey = (iso: string) => iso.slice(0, 10)
 
+/** Purchase orders by status, as one donut. Shared by Home and the Buying space. */
+export function OrdersPanel({ s }: { s?: Summary }) {
+  const orderStatus: Datum[] = [
+    { label: 'Draft', value: s?.po_draft ?? 0, tone: 'muted', to: '/purchase-orders?status=draft' },
+    { label: 'Approved', value: s?.po_approved ?? 0, tone: 'primary' },
+    { label: 'Partly received', value: s?.po_partially_received ?? 0, tone: 'warning' },
+    { label: 'Received', value: s?.po_received ?? 0, tone: 'success' },
+    { label: 'Cancelled', value: s?.po_cancelled ?? 0, tone: 'destructive' },
+  ]
+  return (
+    <Panel title="Purchase orders by status" to="/purchase-orders" link="All orders">
+      <div className="p-4"><Donut data={orderStatus} total={orderStatus.reduce((t, d) => t + d.value, 0)} caption="orders" /></div>
+    </Panel>
+  )
+}
+
+/** Available stock per warehouse and the last fortnight of movements. Shared by Home and the Warehouse space. */
+export function StockPanel() {
+  const overview = useQuery({ queryKey: ['home', 'overview'], queryFn: () => ok(api.GET('/stock/overview')), staleTime: 30_000 })
+  const moves = useQuery({ queryKey: ['home', 'moves'], queryFn: () => ok(api.GET('/stock/movements', { params: { query: { limit: 200 } } })), staleTime: 30_000 })
+  const byWarehouse: Datum[] = (overview.data ?? []).map((w) => ({ label: w.warehouse_name, value: num(w.available), tone: num(w.available) < 0 ? 'destructive' : 'primary' }))
+  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (13 - i)); return d.toISOString().slice(0, 10) })
+  const perDay = days.map((d) => (moves.data?.items ?? []).filter((m) => dayKey(m.created_at) === d).length)
+  return (
+    <Panel title="Available stock by warehouse" to="/stock-overview" link="Warehouse overview">
+      <div className="space-y-5 p-4">
+        {byWarehouse.length === 0 ? <EmptyState title="No stock yet" hint="Receive goods against an approved order." className="border-0" /> : <BarList data={byWarehouse} />}
+        {moves.data && <div><p className="mb-1 text-xs text-muted-foreground">Stock movements per day, last 14 days</p><Sparkline values={perDay} labels={[days[0].slice(5), days[13].slice(5)]} caption="Movements per day" /></div>}
+      </div>
+    </Panel>
+  )
+}
+
+/** What the company owes suppliers, by age. Shared by Home and the Accounting space. */
+export function PayablesPanel() {
+  const companies = useQuery({ queryKey: ['companies'], queryFn: () => ok(api.GET('/companies')), staleTime: 60_000 })
+  const companyId = companies.data?.[0]?.id ?? ''
+  const aging = useQuery({ queryKey: ['home', 'aging', companyId], enabled: !!companyId,
+    queryFn: () => ok(api.GET('/ap/aging', { params: { query: { company_id: companyId } } })), staleTime: 30_000 })
+  const cur = aging.data?.rows[0]?.currency
+  const rows = (aging.data?.rows ?? []).filter((r) => r.currency === cur)
+  const sum = (f: (r: (typeof rows)[number]) => string) => rows.reduce((t, r) => t + num(f(r)), 0)
+  const agingData: Datum[] = [
+    { label: 'Not yet due', value: sum((r) => r.current), tone: 'success' },
+    { label: '1-30 days', value: sum((r) => r.days_1_30), tone: 'primary' },
+    { label: '31-60 days', value: sum((r) => r.days_31_60), tone: 'warning' },
+    { label: '61+ days', value: sum((r) => r.days_61_plus), tone: 'destructive' },
+  ]
+  return (
+    <Panel title={`Payables by age${cur ? ` (${cur})` : ''}`} to="/payables-aging" link="Open aging report">
+      <div className="p-4">{aging.data && rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nothing owed: posted supplier invoices with an open balance appear here.</p> : <StackedBar data={agingData} format={(n) => n.toLocaleString('en-GB', { maximumFractionDigits: 0 })} />}</div>
+    </Panel>
+  )
+}
+
 /**
  * Home, composed from the user's own permissions: what is waiting for them, how to start work, how things stand, and how work
  * flows between modules. Every figure comes from one summary call; the rest are charts and lists, each cached for 30 seconds.
  */
-export default function Dashboard() {
+function Overview() {
   const { user } = useAuth()
   const { me, can } = useMe()
   const orders = can('purchase_order.read')
@@ -207,12 +290,7 @@ export default function Dashboard() {
 
   const summary = useSummary()
   const s = summary.data
-  const overview = useQuery({ queryKey: ['home', 'overview'], enabled: stock, queryFn: () => ok(api.GET('/stock/overview')), staleTime: 30_000 })
   const moves = useQuery({ queryKey: ['home', 'moves'], enabled: stock, queryFn: () => ok(api.GET('/stock/movements', { params: { query: { limit: 200 } } })), staleTime: 30_000 })
-  const companies = useQuery({ queryKey: ['companies'], enabled: can('finance.read'), queryFn: () => ok(api.GET('/companies')), staleTime: 60_000 })
-  const companyId = companies.data?.[0]?.id ?? ''
-  const aging = useQuery({ queryKey: ['home', 'aging', companyId], enabled: !!companyId && can('finance.read'),
-    queryFn: () => ok(api.GET('/ap/aging', { params: { query: { company_id: companyId } } })), staleTime: 30_000 })
   const waiting = useQuery({
     queryKey: ['home', 'waiting', approver], enabled: orders, staleTime: 30_000,
     queryFn: async () => approver
@@ -235,29 +313,6 @@ export default function Dashboard() {
       note="confirmed or partly delivered" />,
   ].filter(Boolean)
 
-  const orderStatus: Datum[] = [
-    { label: 'Draft', value: s?.po_draft ?? 0, tone: 'muted', to: '/purchase-orders?status=draft' },
-    { label: 'Approved', value: s?.po_approved ?? 0, tone: 'primary' },
-    { label: 'Partly received', value: s?.po_partially_received ?? 0, tone: 'warning' },
-    { label: 'Received', value: s?.po_received ?? 0, tone: 'success' },
-    { label: 'Cancelled', value: s?.po_cancelled ?? 0, tone: 'destructive' },
-  ]
-  const orderTotal = orderStatus.reduce((t, d) => t + d.value, 0)
-
-  const byWarehouse: Datum[] = (overview.data ?? []).map((w) => ({ label: w.warehouse_name, value: num(w.available), tone: num(w.available) < 0 ? 'destructive' : 'primary' }))
-  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (13 - i)); return d.toISOString().slice(0, 10) })
-  const perDay = days.map((d) => (moves.data?.items ?? []).filter((m) => dayKey(m.created_at) === d).length)
-
-  const cur = aging.data?.rows[0]?.currency
-  const rows = (aging.data?.rows ?? []).filter((r) => r.currency === cur)
-  const sum = (f: (r: (typeof rows)[number]) => string) => rows.reduce((t, r) => t + num(f(r)), 0)
-  const agingData: Datum[] = [
-    { label: 'Not yet due', value: sum((r) => r.current), tone: 'success' },
-    { label: '1-30 days', value: sum((r) => r.days_1_30), tone: 'primary' },
-    { label: '31-60 days', value: sum((r) => r.days_31_60), tone: 'warning' },
-    { label: '61+ days', value: sum((r) => r.days_61_plus), tone: 'destructive' },
-  ]
-
   const flow = [
     reqs && <Step key="1" to="/requisitions" label="Requisitions to approve" count={s?.requisitions_submitted} />,
     orders && <Step key="2" to="/purchase-orders" label="Orders to approve" count={s?.po_draft} />,
@@ -277,6 +332,7 @@ export default function Dashboard() {
 
       {can('setup.run') && <SetupCard />}
 
+      <SpaceTiles />
       <Apps />
 
       <div className="grid items-start gap-6 lg:grid-cols-3">
@@ -299,24 +355,9 @@ export default function Dashboard() {
       <PinnedReports />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {orders && (
-          <Panel title="Purchase orders by status" to="/purchase-orders" link="All orders">
-            <div className="p-4"><Donut data={orderStatus} total={orderTotal} caption="orders" /></div>
-          </Panel>
-        )}
-        {stock && (
-          <Panel title="Available stock by warehouse" to="/stock-overview" link="Warehouse overview">
-            <div className="space-y-5 p-4">
-              {byWarehouse.length === 0 ? <EmptyState title="No stock yet" hint="Receive goods against an approved order." className="border-0" /> : <BarList data={byWarehouse} />}
-              {moves.data && <div><p className="mb-1 text-xs text-muted-foreground">Stock movements per day, last 14 days</p><Sparkline values={perDay} labels={[days[0].slice(5), days[13].slice(5)]} caption="Movements per day" /></div>}
-            </div>
-          </Panel>
-        )}
-        {can('finance.read') && (
-          <Panel title={`Payables by age${cur ? ` (${cur})` : ''}`} to="/payables-aging" link="Open aging report">
-            <div className="p-4">{aging.data && rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nothing owed: posted supplier invoices with an open balance appear here.</p> : <StackedBar data={agingData} format={(n) => n.toLocaleString('en-GB', { maximumFractionDigits: 0 })} />}</div>
-          </Panel>
-        )}
+        {orders && <OrdersPanel s={s} />}
+        {stock && <StockPanel />}
+        {can('finance.read') && <PayablesPanel />}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
@@ -378,4 +419,10 @@ export default function Dashboard() {
       )}
     </div>
   )
+}
+
+/** Home: the Overview, or the landing page of the space the person works in. */
+export default function Dashboard() {
+  const { active } = useSpace()
+  return active === 'all' ? <Overview /> : <SpaceHome space={active} />
 }

@@ -6,10 +6,11 @@ export const sales: ModuleManifest = {
   id: 'sales',
   nav: {
     label: 'Sales',
+    space: 'selling',
     items: [
       { to: '/quotations', label: 'Quotations', icon: FileSignature, permission: 'quotation.read', keywords: 'quote offer customer' },
       { to: '/sales-orders', label: 'Sales orders', icon: ShoppingCart, permission: 'sales_order.read', keywords: 'so customer order confirm credit' },
-      { to: '/deliveries', label: 'Deliveries', icon: PackageCheck, permission: 'delivery.read', keywords: 'goods issue ship dispatch' },
+      { to: '/deliveries', space: ['selling', 'warehouse'], label: 'Deliveries', icon: PackageCheck, permission: 'delivery.read', keywords: 'goods issue ship dispatch' },
     ],
   },
   routes: [

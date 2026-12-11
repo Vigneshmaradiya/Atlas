@@ -6,6 +6,7 @@ export const inventory: ModuleManifest = {
   id: 'inventory',
   nav: {
     label: 'Inventory',
+    space: 'warehouse',
     items: [
       { to: '/stock', label: 'Stock', icon: Boxes, permission: 'stock.read', keywords: 'balance movement ledger reorder low' },
       { to: '/stock-transfers', label: 'Transfers', icon: ArrowLeftRight, permission: 'stock.read', keywords: 'move stock between warehouses' },
@@ -13,7 +14,7 @@ export const inventory: ModuleManifest = {
       { to: '/stock-reservations', label: 'Reservations', icon: Lock, permission: 'stock.read', keywords: 'reserve set aside issue allocate' },
       { to: '/stock-overview', label: 'Warehouse overview', icon: LayoutDashboard, permission: 'stock.read', keywords: 'warehouse summary on hand reserved available reorder' },
       { to: '/stock-ledger', label: 'Movement ledger', icon: BookOpen, permission: 'stock.read', keywords: 'movement history running balance export csv' },
-      { to: '/stock-valuation', label: 'Valuation', icon: Coins, permission: 'valuation.read', keywords: 'inventory value average cost moving average reconcile ledger' },
+      { to: '/stock-valuation', space: ['warehouse', 'accounting'], label: 'Valuation', icon: Coins, permission: 'valuation.read', keywords: 'inventory value average cost moving average reconcile ledger' },
       { to: '/warehouses', label: 'Warehouses', icon: Warehouse, permission: 'warehouse.read', keywords: 'location' },
     ],
   },

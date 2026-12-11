@@ -1,19 +1,21 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, LayoutGrid } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { bumpUsage, mostUsed } from '@/lib/usage'
 import { cn } from '@/lib/utils'
-import { useMe } from '@/shell/me'
-import { visibleNav } from '@/shell/nav'
+import { NAV } from '@/shell/nav'
+import { useSpace } from '@/shell/space'
+import { sectionsOf } from '@/shell/spaces'
 
 /** Grouped navigation. Collapsed, it shows icons only; names stay available to screen readers and as tooltips. */
 export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
-  const { can } = useMe()
+  const { active, access, setActive } = useSpace()
   const { pathname } = useLocation()
   // Sections fold to keep a long menu short: the one holding the current page is always open, the rest remember the user's choice.
   const [open, setOpen] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('atlas.nav') ?? '{}') } catch { return {} } })
   const toggle = (label: string, now: boolean) => setOpen((o) => { const n = { ...o, [label]: !now }; localStorage.setItem('atlas.nav', JSON.stringify(n)); return n })
-  const groups = visibleNav(can)
+  // Home first, then only the sections of the active space (every section in the Overview).
+  const groups = [NAV[0], ...sectionsOf(active, access.apps)]
   // The section the user opens most stays open by default; chosen once per page load so the menu does not jump while browsing.
   const [favourite] = useState(() => mostUsed(groups.map((g) => g.label).filter((l) => l !== 'Overview')))
   useEffect(() => {
@@ -25,7 +27,7 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
     <nav aria-label="Main" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
       {groups.map((group, gi) => {
         const here = group.items.some((i) => (i.to === '/' ? pathname === '/' : pathname === i.to || pathname.startsWith(`${i.to}/`)))
-        const expanded = collapsed || here || open['*'] === true || (open[group.label] ?? (gi === 0 || group.label === favourite))
+        const expanded = collapsed || here || open['*'] === true || (open[group.label] ?? (gi === 0 || group.label === favourite || active !== 'all'))
         return (
         <div key={group.label} className="space-y-0.5">
           <button type="button" aria-expanded={expanded} onClick={() => toggle(group.label, expanded)} disabled={collapsed || here}
@@ -60,6 +62,11 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
         </div>
         )
       })}
+      {active !== 'all' && !collapsed && (
+        <button type="button" onClick={() => setActive('all')} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+          <LayoutGrid className="size-[1.125rem] shrink-0" strokeWidth={1.6} aria-hidden />All apps
+        </button>
+      )}
     </nav>
   )
 }

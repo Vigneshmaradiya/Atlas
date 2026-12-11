@@ -1,6 +1,7 @@
+import { OptionSelect } from '@/components/controls'
 import { useQuery } from '@tanstack/react-query'
 import { Inbox, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { Button } from '@/components/ui/button'
@@ -9,6 +10,8 @@ import { AskAtlas } from '@/shell/AskAtlas'
 import { Brand } from '@/shell/Brand'
 import { useMe } from '@/shell/me'
 import { NotificationBell } from '@/shell/NotificationBell'
+import { useSpace } from '@/shell/space'
+import { spaceById } from '@/shell/spaces'
 import { ThemeToggle } from '@/shell/ThemeToggle'
 import { UserMenu } from '@/shell/UserMenu'
 
@@ -30,6 +33,18 @@ function InboxLink() {
   )
 }
 
+/** Switches the work area. Overview is Home with everything. Options only exist in the page while the list is open. */
+function SpaceSwitcher() {
+  const { access, active, setActive } = useSpace()
+  const navigate = useNavigate()
+  if (access.spaces.length < 2) return null
+  const options = [{ value: 'all', label: 'Overview' }, ...access.spaces.map((id) => ({ value: id, label: spaceById(id)?.label ?? id }))]
+  return (
+    <OptionSelect label="Space" className="h-8 min-w-32" value={active} options={options}
+      onChange={(v) => { setActive(v as typeof active); void navigate('/') }} />
+  )
+}
+
 /**
  * The top bar, across the whole window as in SAP Fiori: the navigation toggle, the product and the organisation on the
  * left, search in the middle, the inbox, theme and account on the right.
@@ -46,6 +61,7 @@ export function ShellBar({ collapsed, onToggle, onMenu, onSearch }: { collapsed:
       </Button>
       <Link to="/" aria-label="Atlas home" className="rounded-md outline-offset-4"><Brand /></Link>
       {me && <span className="ml-1 hidden h-5 items-center border-l pl-3 text-sm text-muted-foreground lg:flex"><span className="sr-only">Organisation </span>{me.tenant_name}</span>}
+      <SpaceSwitcher />
       {showLogo && logo && <img src={logo} alt="" className="hidden h-7 max-w-28 object-contain sm:block" />}
       <button
         type="button"

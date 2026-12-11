@@ -6,6 +6,7 @@ export const controlling: ModuleManifest = {
   id: 'controlling',
   nav: {
     label: 'Controlling',
+    space: 'controlling',
     items: [
       { to: '/cost-centres', label: 'Cost centres', icon: FolderTree, permission: 'cost_centre.read', keywords: 'cost center hierarchy responsible' },
       { to: '/budgets', label: 'Budgets', icon: PiggyBank, permission: 'budget.read', keywords: 'plan annual version' },

@@ -6,6 +6,7 @@ export const administration: ModuleManifest = {
   id: 'administration',
   nav: {
     label: 'Administration',
+    space: 'administration',
     items: [
       { to: '/setup', label: 'Setup', icon: ListChecks, permission: 'setup.run', keywords: 'wizard first run checklist onboarding organisation' },
       { to: '/companies', label: 'Companies', icon: Building2, permission: 'company.read', keywords: 'legal entity' },

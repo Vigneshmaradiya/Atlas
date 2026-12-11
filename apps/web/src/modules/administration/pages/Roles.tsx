@@ -16,6 +16,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
+import { AccessSummary } from './AccessSummary'
 
 type Role = components['schemas']['RoleRow']
 type Draft = { id?: string; name: string; permissions: string[] }
@@ -59,6 +60,7 @@ export default function Roles() {
   const canWrite = can('role.write')
   const [draft, setDraft] = useState<Draft>()
   const [deleting, setDeleting] = useState<Role>()
+  const [seen, setSeen] = useState('')
   const roles = useQuery({ queryKey: ['roles'], queryFn: () => ok(api.GET('/roles')) })
   const catalogue = useQuery({ queryKey: ['permissions'], queryFn: () => ok(api.GET('/permissions')), enabled: canWrite })
   const held = useMemo(() => new Set(me?.permissions ?? []), [me])
@@ -97,6 +99,22 @@ export default function Roles() {
         actions={canWrite && <Button onClick={() => { save.reset(); setDraft({ name: '', permissions: [] }) }}>New role</Button>} />
       <DataGrid caption="Roles" columns={columns} rows={roles.data} getRowId={(r) => r.id} loading={roles.isFetching} error={roles.error} onRetry={() => roles.refetch()}
         columnPicker={false} empty={<EmptyState title="No roles" />} />
+      {roles.data && roles.data.length > 0 && (() => {
+        const role = roles.data.find((r) => r.id === seen) ?? roles.data[0]
+        return (
+          <section aria-label="What this role sees" className="space-y-3 rounded-xl border bg-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold">What this role sees</h2>
+              <Label className="flex items-center gap-2 font-normal">Role
+                <select value={role.id} onChange={(e) => setSeen(e.target.value)} className="h-8 rounded-md border bg-background px-2 text-sm capitalize">
+                  {roles.data.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </select>
+              </Label>
+            </div>
+            <AccessSummary permissions={role.permissions} modules={me?.modules ?? []} />
+          </section>
+        )
+      })()}
       <FormDialog title={draft?.id ? 'Edit role' : 'New role'} description="A role is a set of permissions you can give to people on the Users page." open={!!draft} onOpenChange={(o) => !o && setDraft(undefined)}
         onSubmit={() => draft && save.mutate(draft)} pending={save.isPending} error={save.error} submitLabel="Save role" disabled={!draft?.name.trim() || draft?.permissions.length === 0} wide>
         {draft && (<>

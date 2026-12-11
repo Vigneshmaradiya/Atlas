@@ -178,7 +178,7 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 | K3 | Customer portal: quotes, orders, invoices, payments to a customer's own org | todo |
 | L1 | One-command self-host (compose + installer + backup) | todo |
 | L2 | Free public deployment guide and demo instance | todo |
-| M1 | Role spaces: landing home per role, "why hidden" hints | todo |
+| M1 | Role spaces: landing home per role, "why hidden" hints (ADR 0049) | done |
 
 ## 6. Suggested order (each step leaves a sellable increment)
 

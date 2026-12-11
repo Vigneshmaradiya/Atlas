@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
+import { AccessSummary } from './AccessSummary'
 
 type User = components['schemas']['UserRow']
 type Role = components['schemas']['RoleRow']
@@ -71,6 +72,7 @@ export default function Users() {
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<User>()
   const [toggling, setToggling] = useState<User>()
+  const [viewing, setViewing] = useState<User>()
   const [password, setPassword] = useState<{ who: string; value: string }>()
 
   const [tab, setTab] = useState('') // '', 'active' or 'inactive'
@@ -88,7 +90,7 @@ export default function Users() {
   const counts = users.data
   const tabs = [{ value: '', label: 'All', count: (counts?.active_count ?? 0) + (counts?.inactive_count ?? 0) },
     { value: 'active', label: 'Active', count: counts?.active_count ?? 0 }, { value: 'inactive', label: 'Deactivated', count: counts?.inactive_count ?? 0 }]
-  const roles = useQuery({ queryKey: ['roles'], queryFn: () => ok(api.GET('/roles')), enabled: canWrite })
+  const roles = useQuery({ queryKey: ['roles'], queryFn: () => ok(api.GET('/roles')), enabled: canWrite || can('role.read') })
   const refresh = () => qc.invalidateQueries({ queryKey: ['users'] })
 
   const reset = useMutation({
@@ -103,6 +105,9 @@ export default function Users() {
     { id: 'roles', header: 'Roles', value: (u) => u.roles.join(', '), render: (u) => <span className="flex flex-wrap gap-1">{u.roles.length ? u.roles.map((r) => <Badge key={r} variant="neutral" className="capitalize">{r}</Badge>) : <span className="text-muted-foreground">None</span>}</span> },
     { id: 'status', header: 'Status', sortable: true, value: (u) => (u.active ? 'Active' : 'Deactivated'), render: (u) => <Badge variant={u.active ? 'success' : 'neutral'}>{u.active ? 'Active' : 'Deactivated'}</Badge> },
     { id: 'created', header: 'Added', kind: 'date', sortable: true, value: (u) => u.created_at },
+    ...(can('role.read') ? [{
+      id: 'access', header: 'Access', value: () => '', render: (u: User) => <Button variant="ghost" size="sm" aria-label={`View effective access for ${u.display_name ?? u.email}`} onClick={() => setViewing(u)}>View</Button>,
+    } satisfies GridColumn<User>] : []),
     ...(canWrite ? [{
       id: 'actions', header: 'Actions', value: () => '', render: (u: User) => u.id === me?.user_id ? null : (
         <RowActions label={`Actions for ${u.display_name ?? u.email}`} actions={[
@@ -112,7 +117,7 @@ export default function Users() {
         ]} />
       ),
     } satisfies GridColumn<User>] : []),
-  ], [me?.user_id, canWrite, reset])
+  ], [me?.user_id, canWrite, reset, can])
 
   return (
     <div className="space-y-6">
@@ -127,6 +132,7 @@ export default function Users() {
       {creating && roles.data && <CreateUser roles={roles.data} onClose={() => setCreating(false)}
         onCreated={(u, pw) => { setCreating(false); setPassword({ who: u.display_name ?? u.email ?? 'user', value: pw }); void refresh() }} />}
       {editing && roles.data && <EditRoles user={editing} roles={roles.data} onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); toast.success('Roles updated'); void refresh() }} />}
+      {viewing && roles.data && <EffectiveAccess user={viewing} roles={roles.data} onClose={() => setViewing(undefined)} />}
       {toggling && <Toggle user={toggling} onClose={() => setToggling(undefined)} onDone={() => { setToggling(undefined); void refresh() }} />}
       {password && <PasswordDialog who={password.who} password={password.value} onClose={() => setPassword(undefined)} />}
     </div>
@@ -183,6 +189,24 @@ function EditRoles({ user, roles, onClose, onSaved }: { user: User; roles: Role[
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button disabled={save.isPending || ids.length === 0} onClick={() => save.mutate()}>Save roles</Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** What this person sees, worked out from their roles' permissions and the modules switched on, and why anything is missing. */
+function EffectiveAccess({ user, roles, onClose }: { user: User; roles: Role[]; onClose: () => void }) {
+  const { me } = useMe()
+  const permissions = [...new Set(roles.filter((r) => user.roles.includes(r.name)).flatMap((r) => r.permissions))]
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Effective access for {user.display_name ?? user.email}</DialogTitle>
+          <DialogDescription>Roles: {user.roles.join(', ') || 'none'}. Worked out from the roles' permissions; nothing here can be changed.</DialogDescription>
+        </DialogHeader>
+        <AccessSummary permissions={permissions} modules={me?.modules ?? []} showWhy />
+        <DialogFooter><Button onClick={onClose}>Close</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   )

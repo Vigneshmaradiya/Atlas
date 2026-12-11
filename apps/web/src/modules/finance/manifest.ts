@@ -6,6 +6,7 @@ export const finance: ModuleManifest = {
   id: 'finance',
   nav: {
     label: 'Finance',
+    space: 'accounting',
     items: [
       { to: '/journal-entries', label: 'Journal entries', icon: BookOpen, permission: 'finance.read', keywords: 'ledger post debit credit reversal' },
       { to: '/accounts', label: 'Accounts', icon: ListTree, permission: 'finance.read', keywords: 'chart of accounts gl' },

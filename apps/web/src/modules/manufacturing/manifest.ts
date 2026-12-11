@@ -6,6 +6,7 @@ export const manufacturing: ModuleManifest = {
   id: 'manufacturing',
   nav: {
     label: 'Manufacturing',
+    space: 'production',
     items: [
       { to: '/production-orders', label: 'Production orders', icon: Factory, permission: 'production_order.read', keywords: 'manufacture make release complete backflush work order' },
       { to: '/boms', label: 'Bills of materials', icon: Layers, permission: 'bom.read', keywords: 'bom recipe components scrap version' },

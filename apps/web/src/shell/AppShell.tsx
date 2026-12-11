@@ -7,6 +7,7 @@ import { Breadcrumbs } from '@/shell/Breadcrumbs'
 import { CommandPalette } from '@/shell/CommandPalette'
 import { ShellBar } from '@/shell/ShellBar'
 import { NavList, Sidebar } from '@/shell/Sidebar'
+import { SpaceProvider } from '@/shell/SpaceProvider'
 
 const KEY = 'atlas-nav-collapsed'
 
@@ -30,6 +31,7 @@ export function AppShell() {
 
   const toggle = () => setCollapsed((c) => { localStorage.setItem(KEY, c ? '0' : '1'); return !c })
   return (
+    <SpaceProvider>
     <div className="flex h-dvh flex-col bg-background">
       <a href="#main" className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
       <ShellBar collapsed={collapsed} onToggle={toggle} onMenu={() => setMobile(true)} onSearch={() => setPalette(true)} />
@@ -51,5 +53,6 @@ export function AppShell() {
       <CommandPalette open={palette} onOpenChange={setPalette} />
       <Toaster position="bottom-right" />
     </div>
+    </SpaceProvider>
   )
 }

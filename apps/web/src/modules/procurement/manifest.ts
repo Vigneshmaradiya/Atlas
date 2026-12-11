@@ -6,6 +6,7 @@ export const procurement: ModuleManifest = {
   id: 'procurement',
   nav: {
     label: 'Purchasing',
+    space: 'buying',
     items: [
       { to: '/approvals', label: 'My inbox', icon: InboxIcon, permission: 'purchase_order.approve', keywords: 'approve approvals waiting review tasks' },
       { to: '/requisitions', label: 'Requisitions', icon: FileText, permission: 'requisition.read', keywords: 'purchase request pr need buy' },
