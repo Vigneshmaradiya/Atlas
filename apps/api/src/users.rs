@@ -1,11 +1,13 @@
 //! HTTP layer for user administration (ADR 0015). The identity provider holds credentials; Atlas holds membership, roles and
 //! active status. A provider account is only ever touched through a `users` row of the caller's own tenant.
-use crate::auth::{AppState, AuthUser, RequestId, Scope};
+use crate::auth::{AppState, AuthUser, NativeState, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
+use crate::native_auth;
 use crate::system::ErrorBody;
 use atlas_administration::{NewUser, RoleInput, RoleRow, UserListParams, UserPage, UserRow};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
+use atlas_identity::native;
 use atlas_identity::{temporary_password, ProvisionError, Provisioner};
 use axum::{extract::State, http::StatusCode, Extension, Json};
 use serde::{Deserialize, Serialize};
@@ -162,11 +164,14 @@ pub async fn create(
 ) -> Result<(StatusCode, Json<CreatedUser>), ApiError> {
     user.authorize(&s, &rid.0, "user.write", Scope::Tenant, "user.create")
         .await?;
-    let provider = provisioner(&s)?;
     let actor = Actor {
         user_id: user.user_id,
         request_id: &rid.0,
     };
+    if let Some(n) = s.native.as_deref() {
+        return create_native(&s, n, &user, &actor, body).await;
+    }
+    let provider = provisioner(&s)?;
 
     // Validate and check roles first, in a transaction that is then rolled back: nothing is created in the provider
     // for a request that Atlas would refuse. The same checks run again for real below.
@@ -228,6 +233,87 @@ pub async fn create(
             Err(e)
         }
     }
+}
+
+/// Native sign-in (ADR 0046): the account and its temporary credential are one tenant transaction, so there is no
+/// provider-side orphan to clean up. The person must choose their own password at first sign-in.
+async fn create_native(
+    s: &AppState,
+    n: &NativeState,
+    user: &AuthUser,
+    actor: &Actor<'_>,
+    body: NewUser,
+) -> Result<(StatusCode, Json<CreatedUser>), ApiError> {
+    let password = temporary_password();
+    let hash = native::hash_password(&password)
+        .await
+        .map_err(native_auth::map)?;
+    let mut tx = s.tenant_tx(user).await?;
+    let subject = Uuid::new_v4().to_string();
+    let created =
+        atlas_administration::create_user(&mut tx, actor, n.signer.issuer(), &subject, body)
+            .await?;
+    native::store_credential(&mut tx, created.id, &hash, true)
+        .await
+        .map_err(native_auth::map)?;
+    tx.commit().await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(CreatedUser {
+            user: created,
+            temporary_password: password,
+        }),
+    ))
+}
+
+/// A one-time link that lets the person choose a new password.
+#[derive(Serialize, ToSchema)]
+pub struct ResetLink {
+    /// Shown once; only its hash is stored. Valid for 30 minutes and usable once.
+    pub link: String,
+    pub expires_at: String,
+}
+
+/// Makes a password reset link for a user of your organisation (not yourself) to hand over, since Atlas has no email
+/// service. Replaces any earlier unused link. 503 when Atlas is not using its own sign-in. Needs `user.write`.
+#[utoipa::path(post, path = "/users/{id}/reset-link", operation_id = "user_reset_link", security(("bearer" = [])),
+    params(("id" = Uuid, Path, description = "User id")), responses(
+    (status = 200, body = ResetLink), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
+    (status = 404, body = ErrorBody), (status = 503, body = ErrorBody)))]
+pub async fn reset_link(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<ResetLink>, ApiError> {
+    user.authorize(&s, &rid.0, "user.write", Scope::Tenant, "user.reset_link")
+        .await?;
+    let n = s.native.as_deref().ok_or_else(|| {
+        ApiError::Unavailable("reset links are only available with Atlas's own sign-in".into())
+    })?;
+    if id == user.user_id {
+        return Err(ApiError::Forbidden);
+    }
+    let mut tx = s.tenant_tx(&user).await?;
+    let (issuer, _) = atlas_administration::provider_account(&mut tx, id).await?;
+    if *issuer != *n.signer.issuer() {
+        return Err(ApiError::Unavailable(
+            "this account is managed by another identity provider".into(),
+        ));
+    }
+    let (token, expires) = native::issue_reset(&mut tx, id, Some(user.user_id))
+        .await
+        .map_err(native_auth::map)?;
+    let actor = Actor {
+        user_id: user.user_id,
+        request_id: &rid.0,
+    };
+    atlas_administration::record_event(&mut tx, &actor, "user.reset_link_issued", id).await?;
+    tx.commit().await?;
+    Ok(Json(ResetLink {
+        link: format!("{}/reset-password?token={token}", n.public_url),
+        expires_at: expires.to_rfc3339(),
+    }))
 }
 
 /// The roles to give a user (replaces the current ones).
@@ -330,10 +416,38 @@ pub async fn reset_password(
         "user.reset_password",
     )
     .await?;
-    let provider = provisioner(&s)?;
     if id == user.user_id {
         return Err(ApiError::Forbidden);
     }
+    if let Some(n) = s.native.as_deref() {
+        let password = temporary_password();
+        let hash = native::hash_password(&password)
+            .await
+            .map_err(native_auth::map)?;
+        let mut tx = s.tenant_tx(&user).await?;
+        let (issuer, _) = atlas_administration::provider_account(&mut tx, id).await?;
+        if *issuer != *n.signer.issuer() {
+            return Err(ApiError::Unavailable(
+                "this account is managed by another identity provider".into(),
+            ));
+        }
+        native::store_credential(&mut tx, id, &hash, true)
+            .await
+            .map_err(native_auth::map)?;
+        native::revoke_sessions(&mut tx, id, None, "password_reset")
+            .await
+            .map_err(native_auth::map)?;
+        let actor = Actor {
+            user_id: user.user_id,
+            request_id: &rid.0,
+        };
+        atlas_administration::record_event(&mut tx, &actor, "user.password_reset", id).await?;
+        tx.commit().await?;
+        return Ok(Json(PasswordReset {
+            temporary_password: password,
+        }));
+    }
+    let provider = provisioner(&s)?;
     let mut tx = s.tenant_tx(&user).await?;
     let (issuer, subject) = atlas_administration::provider_account(&mut tx, id).await?;
     if *issuer != *s.issuer {

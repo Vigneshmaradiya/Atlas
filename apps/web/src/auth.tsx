@@ -1,16 +1,8 @@
-import type { User } from 'oidc-client-ts'
-import { useEffect, useState, type ReactNode } from 'react'
-import { userManager } from '@/auth-client'
-import { Ctx, type AuthState } from '@/auth-context'
+import { useEffect, type ReactNode } from 'react'
+import { init } from '@/auth-client'
 
+/** Starts the session check for everything below it. The state itself lives in auth-client (shared by every screen). */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({ user: null, loading: true })
-  useEffect(() => {
-    const set = (user: User | null) => setState({ user: user && !user.expired ? user : null, loading: false })
-    userManager.getUser().then(set)
-    userManager.events.addUserLoaded(set)
-    userManager.events.addUserUnloaded(() => set(null))
-    userManager.events.addAccessTokenExpired(() => set(null))
-  }, [])
-  return <Ctx.Provider value={state}>{children}</Ctx.Provider>
+  useEffect(() => { void init() }, [])
+  return children
 }

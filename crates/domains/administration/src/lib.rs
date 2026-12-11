@@ -614,6 +614,13 @@ pub async fn set_active(
         .execute(&mut *c)
         .await?;
     ensure_an_administrator_remains(&mut *c).await?;
+    if !active {
+        // Native sign-in (ADR 0046): a deactivated person's refresh sessions end with the deactivation.
+        sqlx::query("UPDATE auth_sessions SET revoked_at = now(), revoked_reason = 'deactivated' WHERE user_id = $1 AND revoked_at IS NULL")
+            .bind(user_id)
+            .execute(&mut *c)
+            .await?;
+    }
     let action = if active {
         "user.activated"
     } else {

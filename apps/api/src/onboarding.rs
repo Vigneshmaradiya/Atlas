@@ -219,14 +219,65 @@ pub async fn lookup(
 pub struct AcceptInput {
     pub token: String,
     pub display_name: String,
+    /// The password the person chooses (native sign-in only; 10 to 128 characters, not containing their email or name).
+    /// Without it a one-time password is made and returned instead.
+    pub password: Option<String>,
 }
 
-/// The new account's one-time password.
+/// The new account.
 #[derive(Serialize, ToSchema)]
 pub struct Accepted {
     pub email: String,
-    /// Shown once. The person must change it at first sign-in. Never stored, logged or audited.
-    pub temporary_password: String,
+    /// A one-time password, when the person did not choose one. Shown once. They must change it at first sign-in.
+    /// Never stored, logged or audited.
+    pub temporary_password: Option<String>,
+}
+
+/// Native sign-in (ADR 0046): the account, the invited role and the credential are saved in one tenant transaction.
+/// The invitee chooses a password (checked against the policy) or, when none is sent, gets a one-time password that
+/// must be changed at first sign-in.
+async fn accept_native(
+    s: &AppState,
+    n: &crate::auth::NativeState,
+    rid: &RequestId,
+    body: AcceptInput,
+) -> Result<Json<Accepted>, ApiError> {
+    use atlas_identity::native;
+    let open = invitations::find_open(&s.pool, &body.token)
+        .await?
+        .ok_or_else(not_open)?;
+    let name = body.display_name.trim();
+    if name.is_empty() || name.chars().count() > 100 {
+        return Err(ApiError::Validation(
+            "name must be 1 to 100 characters".into(),
+        ));
+    }
+    let (password, temporary) = match body.password {
+        Some(p) => {
+            native::password::check_policy(&p, &open.email, Some(name))
+                .map_err(ApiError::Validation)?;
+            (p, None)
+        }
+        None => {
+            let t = temporary_password();
+            (t.clone(), Some(t))
+        }
+    };
+    let hash = native::hash_password(&password)
+        .await
+        .map_err(crate::native_auth::map)?;
+    let mut tx = atlas_database::begin_tenant(&s.pool, open.tenant_id).await?;
+    let subject = Uuid::new_v4().to_string();
+    let user =
+        invitations::accept(&mut tx, &open, &rid.0, n.signer.issuer(), &subject, name).await?;
+    native::store_credential(&mut tx, user.id, &hash, temporary.is_some())
+        .await
+        .map_err(crate::native_auth::map)?;
+    tx.commit().await?;
+    Ok(Json(Accepted {
+        email: open.email,
+        temporary_password: temporary,
+    }))
 }
 
 /// Public. Accepts an invitation: creates the account in the identity provider and adds the person to the
@@ -240,6 +291,9 @@ pub async fn accept(
     Extension(rid): Extension<RequestId>,
     ApiJson(body): ApiJson<AcceptInput>,
 ) -> Result<Json<Accepted>, ApiError> {
+    if let Some(n) = s.native.as_deref() {
+        return accept_native(&s, n, &rid, body).await;
+    }
     let provider = s.provisioner.as_deref().ok_or_else(|| {
         ApiError::Unavailable("creating accounts is not configured for this installation".into())
     })?;
@@ -277,7 +331,7 @@ pub async fn accept(
     match saved {
         Ok(()) => Ok(Json(Accepted {
             email: open.email,
-            temporary_password: password,
+            temporary_password: Some(password),
         })),
         Err(e) => {
             // Atlas could not save: remove the account made a moment ago so it does not block the email.

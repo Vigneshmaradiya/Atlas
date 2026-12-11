@@ -7,3 +7,15 @@ edition = "2021"
 version = "0.1.0"
 publish = false
 license = "Apache-2.0"
+
+# Password hashing and RSA signing are far too slow unoptimised; optimise only those crates so debug builds stay quick (ADR 0046).
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.rsa]
+opt-level = 3
+[profile.dev.package.crypto-bigint]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3

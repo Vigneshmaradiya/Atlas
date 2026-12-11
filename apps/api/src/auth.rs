@@ -19,6 +19,20 @@ pub struct AppState {
     pub provisioner: Option<Arc<Provisioner>>,
     /// The identity provider's issuer, recorded on the users this API creates.
     pub issuer: Arc<str>,
+    /// Atlas's own sign-in (ADR 0046). `None` when running with `ATLAS_IDENTITY=keycloak`.
+    pub native: Option<Arc<NativeState>>,
+}
+
+/// Everything native sign-in needs beyond the pool.
+pub struct NativeState {
+    pub signer: atlas_identity::native::Signer,
+    pub mailer: Arc<dyn atlas_identity::native::Mailer>,
+    /// The address people use for Atlas, no trailing slash: the token issuer and the base of reset links.
+    pub public_url: String,
+    pub secure_cookie: bool,
+    pub cookie_path: String,
+    /// How many proxies in front of the API append to X-Forwarded-For (0: none, so the header is not believed).
+    pub trusted_proxies: usize,
 }
 
 /// The caller, from a verified bearer token. The tenant comes from the `users` row, never the token.

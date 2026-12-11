@@ -1,0 +1,85 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { AuthFailure, beginSignIn, signIn } from '@/auth-client'
+import { useAuth } from '@/auth-context'
+import { Splash } from '@/shell/Gate'
+import { AuthShell, Field, PasswordField, POLICY_HINT } from './parts'
+
+/** What to tell the person. The server answers the same for every sign-in failure, and so does this. */
+function words(e: unknown): string {
+  if (e instanceof AuthFailure) {
+    if (e.code === 'invalid_credentials') return 'The email or password is not right. Check them and try again.'
+    if (e.code === 'rate_limited') return 'Too many attempts. Wait a few minutes, then try again.'
+    return e.message
+  }
+  return 'Atlas could not reach the server. Check your connection and try again.'
+}
+
+/** Atlas's own sign-in page (ADR 0046): email and password, with "keep me signed in", and a first-sign-in step for people who
+ * were given a temporary password. */
+export default function SignInPage() {
+  const { user, mode, loading, error: startup } = useAuth()
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [remember, setRemember] = useState(false)
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [step, setStep] = useState<'sign-in' | 'choose'>('sign-in')
+  const [error, setError] = useState<string>()
+  const [pending, setPending] = useState(false)
+
+  // With the redirect flow (Keycloak) there is no page of ours to show: hand over.
+  useEffect(() => { if (mode === 'keycloak' && !user) beginSignIn(navigate) }, [mode, user, navigate])
+
+  if (loading || mode === 'keycloak') return <Splash />
+  if (user) return <Navigate to="/" replace />
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (pending) return
+    if (step === 'choose' && next !== confirm) { setError('The two new passwords are not the same.'); return }
+    setPending(true)
+    setError(undefined)
+    try {
+      await signIn(email, password, remember, step === 'choose' ? next : undefined)
+      navigate('/', { replace: true })
+    } catch (err) {
+      if (err instanceof AuthFailure && err.code === 'password_change_required') { setStep('choose'); setError(undefined) } else setError(words(err))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const choosing = step === 'choose'
+  return (
+    <AuthShell title={choosing ? 'Choose your password' : 'Sign in'}>
+      {startup && <p role="alert" className="auth-error">{startup}</p>}
+      <form onSubmit={submit} aria-describedby={error ? 'signin-error' : undefined}>
+        {choosing
+          ? <p>You signed in with a temporary password. Choose your own to continue.</p>
+          : <>
+              <Field label="Email" type="email" name="username" autoComplete="username" inputMode="email" autoFocus required
+                value={email} onChange={(e) => setEmail(e.target.value)} invalid={!!error} describedBy={error ? 'signin-error' : undefined} />
+              <PasswordField label="Password" name="password" autoComplete="current-password" required
+                value={password} onChange={(e) => setPassword(e.target.value)} invalid={!!error} describedBy={error ? 'signin-error' : undefined} />
+            </>}
+        {choosing && <>
+          <PasswordField label="New password" name="new-password" autoComplete="new-password" required autoFocus minLength={10} maxLength={128}
+            value={next} onChange={(e) => setNext(e.target.value)} describedBy="signin-hint" />
+          <PasswordField label="Confirm new password" name="confirm-password" autoComplete="new-password" required minLength={10} maxLength={128}
+            value={confirm} onChange={(e) => setConfirm(e.target.value)} describedBy="signin-hint" />
+          <p id="signin-hint" className="auth-hint">{POLICY_HINT}</p>
+        </>}
+        {error && <p id="signin-error" role="alert" className="auth-error">{error}</p>}
+        {!choosing && (
+          <div className="auth-row">
+            <label className="auth-check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Keep me signed in</label>
+            <Link to="/forgot-password" className="auth-foot">Forgot your password?</Link>
+          </div>
+        )}
+        <button type="submit" className="btn" disabled={pending} aria-busy={pending}>{pending ? 'Signing in…' : choosing ? 'Set password and sign in' : 'Sign in'}</button>
+      </form>
+    </AuthShell>
+  )
+}

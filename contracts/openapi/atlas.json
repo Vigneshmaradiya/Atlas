@@ -880,6 +880,412 @@
         ]
       }
     },
+    "/auth/change-password": {
+      "post": {
+        "tags": [
+          "native_auth"
+        ],
+        "summary": "Changes the caller's password (10 to 128 characters, not containing their email or name) and ends their other sessions.\n401 when the current password is wrong. Needs the `X-Requested-With` header.",
+        "operationId": "auth_change_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Changed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/auth/config": {
+      "get": {
+        "tags": [
+          "native_auth"
+        ],
+        "summary": "How this installation signs people in. Public.",
+        "operationId": "auth_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "tags": [
+          "native_auth"
+        ],
+        "summary": "Asks for a password reset link. Always 202, whether or not the email has an account (nothing is revealed). Rate limited.\nWithout an email service the link goes to the outbox; an administrator can also copy one from Administration > Users.",
+        "operationId": "auth_forgot_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "native_auth"
+        ],
+        "summary": "Signs in with email and password. 401 with one message for every failure; 429 after repeated failures; 403\n`password_change_required` when the password is a temporary one (send `new_password` too).",
+        "operationId": "auth_login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "native_auth"
+        ],
+        "summary": "Ends the current session and clears the cookie. Always 204, even when already signed out.",
+        "operationId": "auth_logout",
+        "responses": {
+          "204": {
+            "description": "Signed out"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout-all": {
+      "post": {
+        "tags": [
+          "native_auth"
+        ],
+        "summary": "Ends every session of the caller, on every device. The access tokens already issued stay valid until they expire (at most 15\nminutes). Needs the `X-Requested-With` header.",
+        "operationId": "auth_logout_all",
+        "responses": {
+          "204": {
+            "description": "All sessions ended"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "native_auth"
+        ],
+        "summary": "Trades the refresh cookie for a new access token and a new cookie (the old token stops working; presenting it again\nends the session). 401 when the cookie is missing, expired or revoked. Needs the `X-Requested-With` header.",
+        "operationId": "auth_refresh",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "tags": [
+          "native_auth"
+        ],
+        "summary": "Sets a new password with a reset link's token: once only, within 30 minutes. Ends every session of the person.\n422 when the link is not valid or the password is refused.",
+        "operationId": "auth_reset_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Password set"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sessions": {
+      "get": {
+        "tags": [
+          "native_auth"
+        ],
+        "summary": "The caller's live sessions, most recently used first.",
+        "operationId": "auth_sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/boms": {
       "get": {
         "tags": [
@@ -15756,6 +16162,79 @@
         ]
       }
     },
+    "/users/{id}/reset-link": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Makes a password reset link for a user of your organisation (not yourself) to hand over, since Atlas has no email\nservice. Replaces any earlier unused link. 503 when Atlas is not using its own sign-in. Needs `user.write`.",
+        "operationId": "user_reset_link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/users/{id}/reset-password": {
       "post": {
         "tags": [
@@ -16920,6 +17399,13 @@
           "display_name": {
             "type": "string"
           },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The password the person chooses (native sign-in only; 10 to 128 characters, not containing their email or name).\nWithout it a one-time password is made and returned instead."
+          },
           "token": {
             "type": "string"
           }
@@ -16927,18 +17413,20 @@
       },
       "Accepted": {
         "type": "object",
-        "description": "The new account's one-time password.",
+        "description": "The new account.",
         "required": [
-          "email",
-          "temporary_password"
+          "email"
         ],
         "properties": {
           "email": {
             "type": "string"
           },
           "temporary_password": {
-            "type": "string",
-            "description": "Shown once. The person must change it at first sign-in. Never stored, logged or audited."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A one-time password, when the person did not choose one. Shown once. They must change it at first sign-in.\nNever stored, logged or audited."
           }
         }
       },
@@ -17561,6 +18049,24 @@
           }
         }
       },
+      "AuthConfig": {
+        "type": "object",
+        "description": "Who the API is signing in against, so the web app picks the right sign-in screen. Public.",
+        "required": [
+          "mode",
+          "sso"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "description": "`native` (Atlas's own sign-in) or `keycloak` (redirect to the identity provider)."
+          },
+          "sso": {
+            "type": "boolean",
+            "description": "Whether \"Sign in with SSO\" is offered. Always false for now (ADR 0046)."
+          }
+        }
+      },
       "Balance": {
         "type": "object",
         "required": [
@@ -18164,6 +18670,21 @@
               "$ref": "#/components/schemas/ExampleReport"
             },
             "description": "Prebuilt reports over those datasets."
+          }
+        }
+      },
+      "ChangePasswordBody": {
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "properties": {
+          "current_password": {
+            "type": "string"
+          },
+          "new_password": {
+            "type": "string"
           }
         }
       },
@@ -20576,6 +21097,17 @@
           }
         }
       },
+      "ForgotBody": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        }
+      },
       "GoodsReceipt": {
         "allOf": [
           {
@@ -21831,6 +22363,33 @@
               "null"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "LoginBody": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The email address of the account."
+          },
+          "new_password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only for a temporary password: the password to set instead."
+          },
+          "password": {
+            "type": "string"
+          },
+          "remember": {
+            "type": "boolean",
+            "description": "Keep the sign-in for 30 days (otherwise it ends when the browser closes, at most 12 hours)."
           }
         }
       },
@@ -25099,6 +25658,38 @@
           }
         }
       },
+      "ResetBody": {
+        "type": "object",
+        "required": [
+          "token",
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "ResetLink": {
+        "type": "object",
+        "description": "A one-time link that lets the person choose a new password.",
+        "required": [
+          "link",
+          "expires_at"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string",
+            "description": "Shown once; only its hash is stored. Valid for 30 minutes and usable once."
+          }
+        }
+      },
       "Results": {
         "type": "object",
         "required": [
@@ -25640,6 +26231,99 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "description": "A fresh access token. The refresh token travels only in the `atlas_refresh` cookie.",
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in",
+          "user"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until the access token expires.",
+            "minimum": 0
+          },
+          "token_type": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/SessionUser"
+          }
+        }
+      },
+      "SessionUser": {
+        "type": "object",
+        "required": [
+          "subject"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "description": "The token's `sub` claim."
+          }
+        }
+      },
+      "SessionView": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "last_used_at",
+          "remember",
+          "current"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "The session making this request."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_used_at": {
+            "type": "string"
+          },
+          "remember": {
+            "type": "boolean",
+            "description": "Signed in with \"remember me\"."
+          },
+          "user_agent": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

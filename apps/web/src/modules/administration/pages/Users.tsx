@@ -18,6 +18,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useAuth } from '@/auth-context'
 import { useMe } from '@/shell/me'
 import { AccessSummary } from './AccessSummary'
 
@@ -43,6 +44,28 @@ function RolePicker({ roles, value, onChange }: { roles: Role[]; value: string[]
 }
 
 /** Shows a one-time password. It is not kept anywhere, so closing this is the last chance to copy it. */
+/** A one-time reset link (native sign-in): there is no email service, so the administrator hands it over. */
+function LinkDialog({ who, link, onClose }: { who: string; link: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Reset link for {who}</DialogTitle>
+          <DialogDescription>Send this link to them now. It works once, for 30 minutes, and replaces any earlier link. They choose their own password with it.</DialogDescription>
+        </DialogHeader>
+        <div className="flex items-center gap-2">
+          <code aria-label="Reset link" className="flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-xs break-all select-all">{link}</code>
+          <Button variant="outline" onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true))}>
+            {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}{copied ? 'Copied' : 'Copy'}
+          </Button>
+        </div>
+        <DialogFooter><Button onClick={onClose}>Done</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function PasswordDialog({ who, password, onClose }: { who: string; password: string; onClose: () => void }) {
   const [copied, setCopied] = useState(false)
   return (
@@ -74,6 +97,8 @@ export default function Users() {
   const [toggling, setToggling] = useState<User>()
   const [viewing, setViewing] = useState<User>()
   const [password, setPassword] = useState<{ who: string; value: string }>()
+  const [linkFor, setLinkFor] = useState<{ who: string; value: string }>()
+  const native = useAuth().mode === 'native'
 
   const [tab, setTab] = useState('') // '', 'active' or 'inactive'
   const [offset, setOffset] = useState(0)
@@ -99,6 +124,12 @@ export default function Users() {
     onError: (e) => toast.error(e.message),
   })
 
+  const resetLink = useMutation({
+    mutationFn: (u: User) => ok(api.POST('/users/{id}/reset-link', { params: { path: { id: u.id } } })),
+    onSuccess: (r, u) => setLinkFor({ who: u.display_name ?? u.email ?? 'user', value: r.link }),
+    onError: (e) => toast.error(e.message),
+  })
+
   const columns = useMemo<GridColumn<User>[]>(() => [
     { id: 'name', header: 'Name', sortable: true, value: (u) => u.display_name ?? u.email, render: (u) => <span className="font-medium">{u.display_name ?? u.email}{u.id === me?.user_id && <span className="ml-2 text-xs font-normal text-muted-foreground">you</span>}</span> },
     { id: 'email', header: 'Email', sortable: true, value: (u) => u.email },
@@ -113,11 +144,12 @@ export default function Users() {
         <RowActions label={`Actions for ${u.display_name ?? u.email}`} actions={[
           { label: 'Change roles', onSelect: () => setEditing(u) },
           { label: 'Reset password', onSelect: () => reset.mutate(u), disabled: reset.isPending },
+          ...(native ? [{ label: 'Copy reset link', onSelect: () => resetLink.mutate(u), disabled: resetLink.isPending }] : []),
           { label: u.active ? 'Deactivate' : 'Reactivate', onSelect: () => setToggling(u) },
         ]} />
       ),
     } satisfies GridColumn<User>] : []),
-  ], [me?.user_id, canWrite, reset, can])
+  ], [me?.user_id, canWrite, reset, resetLink, native, can])
 
   return (
     <div className="space-y-6">
@@ -135,6 +167,7 @@ export default function Users() {
       {viewing && roles.data && <EffectiveAccess user={viewing} roles={roles.data} onClose={() => setViewing(undefined)} />}
       {toggling && <Toggle user={toggling} onClose={() => setToggling(undefined)} onDone={() => { setToggling(undefined); void refresh() }} />}
       {password && <PasswordDialog who={password.who} password={password.value} onClose={() => setPassword(undefined)} />}
+      {linkFor && <LinkDialog who={linkFor.who} link={linkFor.value} onClose={() => setLinkFor(undefined)} />}
     </div>
   )
 }

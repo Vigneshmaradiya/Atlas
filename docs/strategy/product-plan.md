@@ -169,7 +169,7 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 
 | ID | Package | Status |
 |---|---|---|
-| I1 | Own identity: native sign-in, password reset, sessions, invitation accept; Keycloak optional (ADR 0046) | todo |
+| I1 | Own identity: native sign-in, password reset, sessions, invitation accept; Keycloak optional (ADR 0046) | foundation done (no MFA, SMTP or SSO yet) |
 | I2 | Optional OIDC SSO per organisation | todo |
 | J1 | Self-service organisation sign-up, one tenant per organisation, first admin (ADR 0047) | todo |
 | J2 | Per-organisation address (subdomain), custom domain mapping, host-based tenant resolution | todo |

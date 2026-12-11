@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs } from './auth.js'
+import { chooseOwnPassword, loginAs, submitSignIn } from './auth.js'
 
 test('an administrator adds a person, who signs in with the temporary password and sees only what the role allows', async ({ browser }) => {
   const admin = await loginAs(browser, 'carol', 'carol-dev')
@@ -32,12 +32,8 @@ test('an administrator adds a person, who signs in with the temporary password a
   const dana = await danaContext.newPage()
   await dana.goto('/')
   await dana.getByRole('button', { name: 'Sign in' }).click()
-  await dana.getByLabel('Username or email').fill(email)
-  await dana.getByLabel('Password', { exact: true }).fill(password)
-  await dana.getByRole('button', { name: 'Sign In' }).click()
-  await dana.getByLabel('New Password', { exact: true }).fill('Dana-new-pass-1!')
-  await dana.getByLabel('Confirm password').fill('Dana-new-pass-1!')
-  await dana.getByRole('button', { name: 'Submit' }).click()
+  await submitSignIn(dana, email, password)
+  await chooseOwnPassword(dana, 'Dana-new-pass-1!')
   await expect(dana.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Purchase orders' })).toBeVisible()
   await expect(dana.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' })).toHaveCount(0) // a viewer cannot manage people
   await dana.getByRole('button', { name: /Account menu/ }).click()

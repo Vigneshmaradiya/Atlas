@@ -14,6 +14,7 @@ mod inventory;
 mod manufacturing;
 mod master_data;
 mod modules;
+mod native_auth;
 mod notifications;
 mod onboarding;
 mod organisation;
@@ -93,6 +94,8 @@ async fn request_id(req: Request, next: Next) -> Response {
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, stock_reports::ledger, stock_reports::overview, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
+        native_auth::config, native_auth::login, native_auth::refresh, native_auth::logout, native_auth::logout_all,
+        native_auth::sessions, native_auth::change_password, native_auth::forgot_password, native_auth::reset_password,
         notifications::list, notifications::unread_count, notifications::mark_read, notifications::mark_all_read,
         workspace::search, workspace::home_summary,
         ai::get_settings, ai::put_settings, ai::status, ai::tools, ai::ask,
@@ -130,7 +133,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         sales::list_deliveries, sales::list_order_deliveries, sales::get_delivery, sales::create_delivery, sales::reverse_delivery,
         customers::list, customers::get, customers::create, customers::update,
         webhooks::events, webhooks::list, webhooks::create, webhooks::update, webhooks::deliveries, webhooks::retry,
-        users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password,
+        users::list, users::list_roles, users::list_permissions, users::create_role, users::update_role, users::delete_role, users::create, users::set_roles, users::set_active, users::reset_password, users::reset_link,
         onboarding::packs, onboarding::status, onboarding::apply, onboarding::list, onboarding::create, onboarding::resend,
         onboarding::revoke, onboarding::lookup, onboarding::accept,
         branding::get, branding::put, branding::get_logo, branding::put_logo, branding::delete_logo,
@@ -146,7 +149,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_notifications::Notification, atlas_notifications::Page, notifications::UnreadCount,
         atlas_search::Results, atlas_search::Group, atlas_search::Hit, workspace::HomeSummary,
         system::Me, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::UserPage, atlas_administration::RoleRow, atlas_administration::NewUser,
-        users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, system::ErrorBody, system::ErrorDetail,
+        users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, users::ResetLink, system::ErrorBody, system::ErrorDetail,
+        native_auth::AuthConfig, native_auth::LoginBody, native_auth::Session, native_auth::SessionUser, native_auth::SessionView,
+        native_auth::ChangePasswordBody, native_auth::ForgotBody, native_auth::ResetBody,
         atlas_onboarding::setup::PackInfo, atlas_onboarding::setup::SetupInput, atlas_onboarding::setup::SetupRecord, atlas_onboarding::setup::SetupResult,
         atlas_onboarding::setup::SetupItem, atlas_onboarding::setup::SetupStatus, atlas_onboarding::invitations::Invitation, atlas_onboarding::invitations::Issued,
         onboarding::InviteInput, onboarding::InvitationPreview, onboarding::AcceptInput, onboarding::Accepted,
@@ -259,6 +264,16 @@ fn app(state: AppState) -> Router {
         Router::new()
             .route("/openapi.json", get(|| async { Json(ApiDoc::openapi()) }))
             .route("/health", get(system::health))
+            .route("/.well-known/jwks.json", get(native_auth::jwks))
+            .route("/auth/config", get(native_auth::config))
+            .route("/auth/login", post(native_auth::login))
+            .route("/auth/refresh", post(native_auth::refresh))
+            .route("/auth/logout", post(native_auth::logout))
+            .route("/auth/logout-all", post(native_auth::logout_all))
+            .route("/auth/sessions", get(native_auth::sessions))
+            .route("/auth/change-password", post(native_auth::change_password))
+            .route("/auth/forgot-password", post(native_auth::forgot_password))
+            .route("/auth/reset-password", post(native_auth::reset_password))
             .route("/me", get(system::me))
             .route("/notifications", get(notifications::list))
             .route(
@@ -557,6 +572,7 @@ fn app(state: AppState) -> Router {
             .route("/users/{id}/roles", put(users::set_roles))
             .route("/users/{id}/active", post(users::set_active))
             .route("/users/{id}/reset-password", post(users::reset_password))
+            .route("/users/{id}/reset-link", post(users::reset_link))
             .route(
                 "/companies",
                 get(organisation::list_companies).post(organisation::create_company),
@@ -693,31 +709,88 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt().init();
     let url = std::env::var("DATABASE_URL")?;
     let pool = atlas_database::connect(&url).await?;
-    // Required: no default, so there is no way to start the API without authentication configured.
-    let (issuer, audience, jwks_url) = (
-        std::env::var("OIDC_ISSUER")?,
-        std::env::var("OIDC_AUDIENCE")?,
-        std::env::var("OIDC_JWKS_URL")?,
-    );
-    let provisioner = Provisioner::from_env(&issuer).map(Arc::new);
-    if provisioner.is_none() {
-        tracing::warn!("ATLAS_PROVISION_CLIENT_ID/SECRET not set: creating users is disabled");
-    }
-    let issuer_name: Arc<str> = Arc::from(issuer.as_str());
-    let verifier = Arc::new(Verifier::from_url(issuer, audience, jwks_url));
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await?;
-    tracing::info!("listening on :3000");
+    let state = identity_state(pool)?;
+    let addr = std::env::var("ATLAS_API_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".into());
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    tracing::info!("listening on {addr}");
+    // Connect info gives native sign-in the client address for its rate limits.
     axum::serve(
         listener,
-        app(AppState {
-            pool,
-            verifier,
-            provisioner,
-            issuer: issuer_name,
-        }),
+        app(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
     .await?;
     Ok(())
+}
+
+/// Chooses the identity mode (ADR 0046). `ATLAS_IDENTITY=native|keycloak`; unset means keycloak when `OIDC_ISSUER` is set
+/// (an existing install keeps working) and native otherwise.
+fn identity_state(pool: sqlx::PgPool) -> Result<AppState, Box<dyn std::error::Error>> {
+    let native = match std::env::var("ATLAS_IDENTITY").ok().as_deref() {
+        Some("native") => true,
+        Some("keycloak") => false,
+        None | Some("") => std::env::var("OIDC_ISSUER").is_err(),
+        Some(other) => {
+            return Err(format!("ATLAS_IDENTITY must be native or keycloak, not {other:?}").into())
+        }
+    };
+    if !native {
+        // Required: no default, so there is no way to start the API without authentication configured.
+        let (issuer, audience, jwks_url) = (
+            std::env::var("OIDC_ISSUER")?,
+            std::env::var("OIDC_AUDIENCE")?,
+            std::env::var("OIDC_JWKS_URL")?,
+        );
+        let provisioner = Provisioner::from_env(&issuer).map(Arc::new);
+        if provisioner.is_none() {
+            tracing::warn!("ATLAS_PROVISION_CLIENT_ID/SECRET not set: creating users is disabled");
+        }
+        let issuer_name: Arc<str> = Arc::from(issuer.as_str());
+        tracing::info!("identity: keycloak");
+        return Ok(AppState {
+            pool,
+            verifier: Arc::new(Verifier::from_url(issuer, audience, jwks_url)),
+            provisioner,
+            issuer: issuer_name,
+            native: None,
+        });
+    }
+    let public_url = std::env::var("ATLAS_PUBLIC_URL")
+        .map_err(|_| "ATLAS_PUBLIC_URL is required for native sign-in (the address people use, e.g. https://atlas.example.com)")?
+        .trim_end_matches('/')
+        .to_owned();
+    let pem = match (
+        std::env::var("ATLAS_SIGNING_KEY"),
+        std::env::var("ATLAS_SIGNING_KEY_FILE"),
+    ) {
+        (Ok(k), _) if !k.trim().is_empty() => k.into_bytes(),
+        (_, Ok(path)) => std::fs::read(&path)
+            .map_err(|e| format!("cannot read ATLAS_SIGNING_KEY_FILE {path}: {e}"))?,
+        _ => {
+            return Err("native sign-in needs ATLAS_SIGNING_KEY (PEM) or ATLAS_SIGNING_KEY_FILE; make one with: openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072".into())
+        }
+    };
+    let signer = atlas_identity::native::Signer::from_pem(&pem, &public_url)?;
+    tracing::info!(issuer = %signer.issuer(), "identity: native");
+    atlas_identity::native::password::dummy_hash(); // computed now, so the first unknown-email sign-in is not slower than the rest
+    Ok(AppState {
+        pool,
+        verifier: Arc::new(signer.verifier()),
+        provisioner: None,
+        issuer: Arc::from(signer.issuer()),
+        native: Some(Arc::new(auth::NativeState {
+            signer,
+            mailer: Arc::new(atlas_identity::native::OutboxMailer),
+            secure_cookie: public_url.starts_with("https://"),
+            public_url,
+            cookie_path: std::env::var("ATLAS_AUTH_COOKIE_PATH")
+                .unwrap_or_else(|_| "/api/auth".into()),
+            trusted_proxies: match std::env::var("ATLAS_TRUST_PROXY").as_deref() {
+                Ok("true") => 1,
+                Ok(n) => n.parse().unwrap_or(0),
+                Err(_) => 0,
+            },
+        })),
+    })
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ApiFailure, ok } from '@/api/call'
 import { api } from '@/api/client'
-import { userManager } from '@/auth-client'
+import { getAccessToken } from '@/auth-client'
 
 /** The organisation's branding. Cached for the session; the Branding page invalidates it on save. */
 export function useBranding() {
@@ -10,9 +10,9 @@ export function useBranding() {
 
 /** A fetch with the bearer token, for the logo bytes (an <img> tag cannot send the header, and openapi-fetch parses JSON). */
 export async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const user = await userManager.getUser()
+  const token = await getAccessToken()
   const headers = new Headers(init.headers)
-  if (user && !user.expired) headers.set('Authorization', `Bearer ${user.access_token}`)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
   return fetch(`/api${path}`, { ...init, headers })
 }
 

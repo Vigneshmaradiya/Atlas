@@ -2,3 +2,4 @@ target/
 .env
 .DS_Store
 node_modules/
+.atlas-signing-key.pem

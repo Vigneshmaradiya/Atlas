@@ -13,7 +13,25 @@ cargo run -p atlas-worker               # separate terminal: delivers outbox eve
 cd apps/web && npm install && npm run dev   # Next.js on http://localhost:5173, rewrites /api to :3000
 ```
 
-Dev logins (Keycloak): `alice` / `alice-dev` (tenant Acme, role admin), `bob` / `bob-dev` (tenant Globex, role viewer), `carol` / `carol-dev` (tenant Acme, role admin; exists so someone other than alice can approve alice's purchase orders). An already-running Keycloak only reads the realm file on first start, so add carol through its admin API or run `./scripts/reset-dev-db.sh` and recreate the Keycloak volume.
+## Signing in (ADR 0046)
+
+Atlas has its own sign-in page and its own accounts; Keycloak is optional. `ATLAS_IDENTITY=native|keycloak` picks the mode. Unset, the API
+uses Keycloak when `OIDC_ISSUER` is set (this dev `.env`) and native otherwise. To develop against native sign-in without Keycloak:
+
+```sh
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out .atlas-signing-key.pem   # gitignored; the API never makes keys itself
+export ATLAS_IDENTITY=native ATLAS_PUBLIC_URL=http://localhost:5173 ATLAS_SIGNING_KEY_FILE=.atlas-signing-key.pem
+cargo run -p atlas-api
+ATLAS_PUBLIC_URL=http://localhost:5173 ./scripts/seed-dev.sh   # alice, bob and carol become native users (one way for that database)
+```
+
+Then open http://localhost:5173 and use Sign in with the emails below. There is no email service: "Forgot password" prepares a link in
+the `mail_outbox` table, and an administrator can copy a one-time link from Administration > Users > Actions > Copy reset link.
+A new organisation's first administrator comes from `./scripts/create-first-admin.sh "Name" admin@example.com`, which prints such a link (30 minutes, once).
+Rotating the signing key: replace the file and restart the API; people stay signed in (refresh tokens do not depend on the key) and the new `kid` is
+published at `/.well-known/jwks.json`. `ATLAS_PUBLIC_URL` is the token issuer: do not change it once users exist.
+
+Dev logins (Keycloak username, or in native mode the email `alice@acme.test`, `bob@globex.test`, `carol@acme.test`): `alice` / `alice-dev` (tenant Acme, role admin), `bob` / `bob-dev` (tenant Globex, role viewer), `carol` / `carol-dev` (tenant Acme, role admin; exists so someone other than alice can approve alice's purchase orders). An already-running Keycloak only reads the realm file on first start, so add carol through its admin API or run `./scripts/reset-dev-db.sh` and recreate the Keycloak volume.
 Keycloak admin console: http://localhost:8080 (`admin` / `admin_dev`). All of these are throwaway dev values.
 
 ## Checks
@@ -43,7 +61,7 @@ Those runs write into your dev database (new orders, and a custom field per run,
 points the API on :3000 at it for the run, runs Playwright, and puts the dev API back afterwards (extra arguments go to
 Playwright). The first run after editing the web app can show sign-in timeouts while Next compiles each page; run it again.
 
-They drive the installed Google Chrome through the real Keycloak login (alice creates an order, carol approves and
+They drive the installed Google Chrome through the real login page (the script runs native sign-in by default, with a throwaway signing key and the dev users seeded from `database/seeds/dev-native.sql`; `E2E_IDENTITY=keycloak` keeps the old Keycloak flow, and `E2E_BASE_URL` is the address the browser uses, which is also the token issuer) (alice creates an order, carol approves and
 receives it in two deliveries, stock history is checked). Each run creates new orders, so no reset is needed between
 runs. Failures leave a screenshot and trace in `apps/web/test-results/`.
 

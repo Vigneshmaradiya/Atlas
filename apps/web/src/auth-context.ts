@@ -1,6 +1,8 @@
-import type { User } from 'oidc-client-ts'
-import { createContext, useContext } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
+import { getState, init, subscribe } from '@/auth-client'
 
-export type AuthState = { user: User | null; loading: boolean }
-export const Ctx = createContext<AuthState>({ user: null, loading: true })
-export const useAuth = () => useContext(Ctx)
+/** Who is signed in (and how this installation signs people in). Starts the session check on first use. */
+export function useAuth() {
+  useEffect(() => { void init() }, [])
+  return useSyncExternalStore(subscribe, getState, getState)
+}

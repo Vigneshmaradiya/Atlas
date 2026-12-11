@@ -1,4 +1,5 @@
-import { userManager } from '@/auth-client'
+import { useNavigate } from 'react-router'
+import { beginSignIn } from '@/auth-client'
 import '@/landing.css'
 import { LogoMark } from '@/shell/Logo'
 
@@ -35,6 +36,7 @@ const SHOTS = [
 const PLANNED = ['Workflow designer', 'Localisation packs, one country at a time', 'Tax engine and banking', 'HR and payroll', 'Maintenance', 'Industry packs']
 
 export default function Landing() {
+  const navigate = useNavigate()
   return (
     <div className="landing">
       <header className="container nav">
@@ -54,7 +56,7 @@ export default function Landing() {
             <h1>One record for buying, stock, selling and the books.</h1>
             <p className="lead">Atlas is an open-source ERP you run yourself, built to cover the same ground as the large suites over time.</p>
             <div className="actions">
-              <button type="button" className="btn" onClick={() => void userManager.signinRedirect()}>Sign in</button>
+              <button type="button" className="btn" onClick={() => beginSignIn(navigate)}>Sign in</button>
               <a className="btn btn-ghost" href={`${REPO}/blob/main/docs/operations/install.md`}>Run it yourself</a>
             </div>
             <p className="note">Early stage. Not yet declared ready for production use.</p>

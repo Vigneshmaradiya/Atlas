@@ -13,6 +13,15 @@ pub enum ApiError {
     Validation(String),
     #[error("authentication required")]
     Unauthorized,
+    /// Sign-in failed. One message for every cause (unknown email, wrong password, disabled account), so it reveals nothing.
+    #[error("invalid email or password")]
+    InvalidCredentials,
+    /// The password is right but is a temporary one: the caller must send a new password too (ADR 0046).
+    #[error("choose a new password to continue")]
+    PasswordChangeRequired,
+    /// Too many recent attempts (429).
+    #[error("too many attempts, try again later")]
+    TooManyRequests,
     #[error("not permitted")]
     Forbidden,
     #[error("{0} not found")]
@@ -40,6 +49,21 @@ impl ApiError {
                 m.clone(),
             ),
             Self::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized", self.to_string()),
+            Self::InvalidCredentials => (
+                StatusCode::UNAUTHORIZED,
+                "invalid_credentials",
+                self.to_string(),
+            ),
+            Self::PasswordChangeRequired => (
+                StatusCode::FORBIDDEN,
+                "password_change_required",
+                self.to_string(),
+            ),
+            Self::TooManyRequests => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "rate_limited",
+                self.to_string(),
+            ),
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden", self.to_string()),
             Self::NotFound(_) => (StatusCode::NOT_FOUND, "not_found", self.to_string()),
             Self::Conflict(m) => (StatusCode::CONFLICT, "conflict", m.clone()),
