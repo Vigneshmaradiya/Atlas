@@ -13987,6 +13987,1183 @@
         ]
       }
     },
+    "/tax/code-accounts": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "The account each code posts to, per company. Needs `tax_code.read`.",
+        "operationId": "list_tax_code_accounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxCodeAccount"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/codes": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "Every tax code. Needs `tax_code.read`.",
+        "operationId": "list_tax_codes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxCode"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "Creates a tax code. Needs `tax_code.write`.",
+        "operationId": "create_tax_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxCodeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxCode"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/codes/{id}": {
+      "patch": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "Edits a tax code. Posted documents keep the rate they used. Needs `tax_code.write`.",
+        "operationId": "update_tax_code",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tax code id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxCodePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxCode"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/codes/{id}/account": {
+      "put": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "Maps a code to a tax account of one company: a liability account for an output code, an asset account for an input\ncode. Needs `tax_code.write`.",
+        "operationId": "set_tax_code_account",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tax code id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxCodeAccountInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxCodeAccount"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/exemptions/{party}/{id}": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "A customer's or supplier's tax exemption. `party` is `customer` or `supplier`. Needs `tax_code.read`.",
+        "operationId": "get_tax_exemption",
+        "parameters": [
+          {
+            "name": "party",
+            "in": "path",
+            "description": "customer or supplier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Party id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exemption"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "Flags a customer or supplier as tax exempt (with a reason) or clears it; their documents then carry no tax.\nNeeds `tax_code.write`.",
+        "operationId": "set_tax_exemption",
+        "parameters": [
+          {
+            "name": "party",
+            "in": "path",
+            "description": "customer or supplier",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Party id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExemptionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/groups": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "Every tax group with its codes. Needs `tax_code.read`.",
+        "operationId": "list_tax_groups",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxGroup"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "Creates a group of codes, additive or compounding. Needs `tax_code.write`.",
+        "operationId": "create_tax_group",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxGroupInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxGroup"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/groups/{id}": {
+      "patch": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "Renames or deactivates a group. Needs `tax_code.write`.",
+        "operationId": "update_tax_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tax group id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxGroupPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxGroup"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/presets": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "The illustrative presets (not legal advice). Needs `tax_code.read`.",
+        "operationId": "list_tax_presets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Preset"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/presets/load": {
+      "post": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "Loads the illustrative presets as ordinary codes (one output and one input each). Nothing existing is changed.\nNeeds `tax_code.write`.",
+        "operationId": "load_tax_presets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresetLoad"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/product-defaults/{id}": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "A product's default tax codes. Needs `tax_code.read`.",
+        "operationId": "get_tax_product_defaults",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDefaults"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "Sets a product's default output and input tax codes (used by lines that name no tax). Needs `tax_code.write`.",
+        "operationId": "set_tax_product_defaults",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductDefaultsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/settings": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "The tax settings (rounding mode; default `line`). Needs `tax_code.read`.",
+        "operationId": "get_tax_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "Sets the rounding mode for tax on every document (`line` or `document`, always half-up). Needs `tax_code.write`.",
+        "operationId": "put_tax_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxSettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/summary": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "The tax summary for a date range: output tax, input tax and net payable per code, from posted invoices (a reversed\ninvoice also counts negatively at its reversal date). Needs `tax_report.read`.",
+        "operationId": "tax_summary",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First date counted (inclusive); default no lower bound.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last date counted (inclusive); default no upper bound.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/tax/summary/documents": {
+      "get": {
+        "tags": [
+          "tax"
+        ],
+        "summary": "The documents behind a summary line (at most 500). Needs `tax_report.read`.",
+        "operationId": "tax_summary_documents",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "tax_code_id",
+            "in": "query",
+            "description": "Only this code. Without it (and without `adhoc`) every code.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "adhoc",
+            "in": "query",
+            "description": "Only ad-hoc rates.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxDocumentRow"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/trial-balance": {
       "get": {
         "tags": [
@@ -17621,6 +18798,7 @@
         "required": [
           "header",
           "lines",
+          "taxes",
           "receipts"
         ],
         "properties": {
@@ -17639,6 +18817,13 @@
               "$ref": "#/components/schemas/CustomerReceiptRef"
             },
             "description": "Receipts applied to this invoice, drafts included."
+          },
+          "taxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineTaxRow"
+            },
+            "description": "What each line was taxed with, per code (the snapshot taken when the invoice was entered)."
           }
         }
       },
@@ -17829,6 +19014,7 @@
           "quantity",
           "unit_price",
           "tax_rate",
+          "tax_inclusive",
           "line_total",
           "tax_amount"
         ],
@@ -17871,9 +19057,27 @@
           "tax_amount": {
             "type": "string"
           },
+          "tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "tax_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "tax_inclusive": {
+            "type": "boolean",
+            "description": "The price contains the tax: the line total is gross."
+          },
           "tax_rate": {
             "type": "string",
-            "description": "Percent, as entered."
+            "description": "The ad-hoc rate in percent, as entered (0 when a tax code or group was used)."
           },
           "unit_price": {
             "type": "string"
@@ -17902,6 +19106,22 @@
             "type": "string",
             "format": "uuid",
             "description": "The order line delivered by it."
+          },
+          "tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An output tax code instead of `tax_rate`. Default: the order line's code or group."
+          },
+          "tax_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An output tax group instead of a code."
           },
           "tax_rate": {
             "type": [
@@ -19034,6 +20254,46 @@
           }
         }
       },
+      "Exemption": {
+        "type": "object",
+        "required": [
+          "party_id",
+          "exempt"
+        ],
+        "properties": {
+          "exempt": {
+            "type": "boolean"
+          },
+          "party_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ExemptionInput": {
+        "type": "object",
+        "required": [
+          "exempt"
+        ],
+        "properties": {
+          "exempt": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Required when exempt; at most 200 characters."
+          }
+        }
+      },
       "Explain": {
         "type": "object",
         "required": [
@@ -19358,6 +20618,31 @@
           "kind": {
             "type": "string",
             "description": "Stable id of the record kind, e.g. `purchase_order`."
+          }
+        }
+      },
+      "GroupMember": {
+        "type": "object",
+        "required": [
+          "position",
+          "tax_code_id",
+          "code",
+          "rate"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rate": {
+            "type": "string"
+          },
+          "tax_code_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -19876,7 +21161,8 @@
         "type": "object",
         "required": [
           "header",
-          "lines"
+          "lines",
+          "taxes"
         ],
         "properties": {
           "header": {
@@ -19887,6 +21173,13 @@
             "items": {
               "$ref": "#/components/schemas/InvoiceLine"
             }
+          },
+          "taxes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineTaxRow"
+            },
+            "description": "What each line was taxed with, per code (the snapshot taken when the invoice was entered)."
           }
         }
       },
@@ -20112,6 +21405,20 @@
           "tax_amount": {
             "type": "string"
           },
+          "tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "tax_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "unit_price": {
             "type": "string"
           }
@@ -20134,6 +21441,22 @@
             "type": "string",
             "description": "At most 4 decimal places, in the order line's unit.",
             "example": "10"
+          },
+          "tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An input tax code instead of the order line's tax (ADR 0043)."
+          },
+          "tax_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An input tax group instead of the order line's tax."
           },
           "unit_price": {
             "type": "string",
@@ -20401,6 +21724,20 @@
           "tax_amount": {
             "type": "string"
           },
+          "tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "tax_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "tax_rate": {
             "type": "string"
           },
@@ -20456,6 +21793,44 @@
               "null"
             ],
             "description": "Up to 200 characters."
+          }
+        }
+      },
+      "LineTaxRow": {
+        "type": "object",
+        "description": "The invoice lines' coded tax rows, for display (`code` is `None` for an ad-hoc rate).",
+        "required": [
+          "line_no",
+          "rate",
+          "base",
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "base": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line_no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rate": {
+            "type": "string"
+          },
+          "tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -20965,6 +22340,22 @@
             "type": "string",
             "description": "Greater than 0, at most 4 decimal places. A string, e.g. `\"12.5\"`.",
             "example": "12.5"
+          },
+          "tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An input tax code (ADR 0043) instead of `tax_rate`. With neither, the product's default input code applies."
+          },
+          "tax_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An input tax group instead of a code or a rate."
           },
           "tax_rate": {
             "type": [
@@ -21980,6 +23371,40 @@
           }
         }
       },
+      "Preset": {
+        "type": "object",
+        "description": "An illustrative sample, not legal advice.",
+        "required": [
+          "key",
+          "name",
+          "rate"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "string"
+          }
+        }
+      },
+      "PresetLoad": {
+        "type": "object",
+        "required": [
+          "created"
+        ],
+        "properties": {
+          "created": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many codes were created; codes that already existed are left alone.",
+            "minimum": 0
+          }
+        }
+      },
       "PriceInput": {
         "type": "object",
         "required": [
@@ -22055,6 +23480,53 @@
           "unit_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "ProductDefaults": {
+        "type": "object",
+        "required": [
+          "product_id"
+        ],
+        "properties": {
+          "input_tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "output_tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "product_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ProductDefaultsInput": {
+        "type": "object",
+        "properties": {
+          "input_tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An input code used on purchase lines that name no tax. `null` clears it."
+          },
+          "output_tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An output code used on sales lines that name no tax. `null` clears it."
           }
         }
       },
@@ -23907,6 +25379,8 @@
           "quantity",
           "unit_price",
           "line_total",
+          "tax_inclusive",
+          "tax_amount",
           "delivered_quantity"
         ],
         "properties": {
@@ -23939,6 +25413,28 @@
           "sku": {
             "type": "string"
           },
+          "tax_amount": {
+            "type": "string",
+            "description": "Tax of the line, computed in Rust; 0 for an exempt customer."
+          },
+          "tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "tax_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "tax_inclusive": {
+            "type": "boolean",
+            "description": "The entered price contains the tax: the line total is gross."
+          },
           "unit_code": {
             "type": "string"
           },
@@ -23964,6 +25460,22 @@
             "type": "string",
             "description": "Greater than 0, at most 4 decimal places, as a string.",
             "example": "2"
+          },
+          "tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An output tax code (ADR 0043). With neither code nor group, the product's default output code applies."
+          },
+          "tax_group_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "An output tax group instead of a code."
           },
           "unit_price": {
             "type": "string",
@@ -24931,6 +26443,415 @@
               "null"
             ],
             "description": "Absent: unchanged. Empty string: cleared."
+          }
+        }
+      },
+      "TaxCode": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "rate",
+          "kind",
+          "price_inclusive",
+          "active",
+          "illustrative",
+          "created_at"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "illustrative": {
+            "type": "boolean",
+            "description": "Loaded from an illustrative preset; not legal advice."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`output` (sales) or `input` (purchases)."
+          },
+          "name": {
+            "type": "string"
+          },
+          "price_inclusive": {
+            "type": "boolean",
+            "description": "The entered price contains the tax (sales documents only in this slice)."
+          },
+          "rate": {
+            "type": "string",
+            "description": "Percent, at most 4 decimal places."
+          },
+          "valid_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "valid_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "TaxCodeAccount": {
+        "type": "object",
+        "required": [
+          "tax_code_id",
+          "company_id",
+          "account_id"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tax_code_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "TaxCodeAccountInput": {
+        "type": "object",
+        "required": [
+          "company_id",
+          "account_id"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "TaxCodeInput": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "rate",
+          "kind"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "1-20 characters, unique per organisation."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`output` or `input`."
+          },
+          "name": {
+            "type": "string",
+            "description": "1-100 characters."
+          },
+          "price_inclusive": {
+            "type": "boolean"
+          },
+          "rate": {
+            "type": "string",
+            "description": "Percent 0-100, at most 4 decimal places.",
+            "example": "20"
+          },
+          "valid_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "valid_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "TaxCodePatch": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_inclusive": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "rate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valid_from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "valid_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "TaxDocumentRow": {
+        "type": "object",
+        "required": [
+          "doc_type",
+          "doc_id",
+          "number",
+          "date",
+          "sign",
+          "base",
+          "tax"
+        ],
+        "properties": {
+          "base": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "Date of the entry that counts it."
+          },
+          "doc_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_type": {
+            "type": "string",
+            "description": "`customer_invoice` or `supplier_invoice`."
+          },
+          "number": {
+            "type": "string"
+          },
+          "sign": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 for the document, -1 for its reversal."
+          },
+          "tax": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxGroup": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "kind",
+          "compounding",
+          "active",
+          "price_inclusive",
+          "members"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "compounding": {
+            "type": "boolean",
+            "description": "Each member's base includes the tax of the members before it."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupMember"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "price_inclusive": {
+            "type": "boolean",
+            "description": "The members' shared pricing flag."
+          }
+        }
+      },
+      "TaxGroupInput": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "tax_code_ids"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "compounding": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tax_code_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "1-10 codes of one kind with the same pricing flag, in the order they apply."
+          }
+        }
+      },
+      "TaxGroupPatch": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "TaxSettings": {
+        "type": "object",
+        "required": [
+          "rounding_mode"
+        ],
+        "properties": {
+          "rounding_mode": {
+            "type": "string",
+            "description": "`line` (default) or `document`; always half-up."
+          }
+        }
+      },
+      "TaxSettingsInput": {
+        "type": "object",
+        "required": [
+          "rounding_mode"
+        ],
+        "properties": {
+          "rounding_mode": {
+            "type": "string",
+            "description": "`line` or `document`."
+          }
+        }
+      },
+      "TaxSummary": {
+        "type": "object",
+        "required": [
+          "rows",
+          "output_tax",
+          "input_tax",
+          "net_payable"
+        ],
+        "properties": {
+          "input_tax": {
+            "type": "string"
+          },
+          "net_payable": {
+            "type": "string",
+            "description": "Output minus input: positive is owed, negative is recoverable."
+          },
+          "output_tax": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxSummaryRow"
+            }
+          }
+        }
+      },
+      "TaxSummaryRow": {
+        "type": "object",
+        "required": [
+          "code",
+          "kind",
+          "rate",
+          "base",
+          "tax"
+        ],
+        "properties": {
+          "base": {
+            "type": "string",
+            "description": "Amount the tax was charged on."
+          },
+          "code": {
+            "type": "string",
+            "description": "The code at the time of the document; `Ad-hoc` for an ad-hoc rate."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`output` or `input`."
+          },
+          "rate": {
+            "type": "string"
+          },
+          "tax": {
+            "type": "string"
+          },
+          "tax_code_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "`None` for an ad-hoc rate (an old per-line rate with no code)."
           }
         }
       },
