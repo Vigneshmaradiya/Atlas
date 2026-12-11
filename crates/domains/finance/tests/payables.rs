@@ -904,3 +904,80 @@ async fn tenants_cannot_see_each_others_payables(pool: PgPool) {
         .await
         .unwrap();
 }
+
+/// With an active workflow (ADR 0042) posting waits for its approval; with none, the other tests show it is unchanged.
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn posting_waits_for_the_workflow_approval(pool: PgPool) {
+    let w = world(&pool, "WF", true).await;
+    let role: Uuid = sqlx::query_scalar(
+        "INSERT INTO roles (tenant_id, name) VALUES ($1, 'ap-approver') RETURNING id",
+    )
+    .bind(w.tenant)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO role_permissions (tenant_id, role_id, permission_code) VALUES ($1, $2, 'supplier_invoice.post')")
+        .bind(w.tenant)
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)")
+        .bind(w.tenant)
+        .bind(w.carol)
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let step = atlas_workflow::WorkflowStepInput {
+        name: None,
+        min_amount: None,
+        currency: None,
+        company_id: None,
+        warehouse_id: None,
+        approver_kind: "role".into(),
+        role_id: Some(role),
+        user_id: None,
+        mode: None,
+    };
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    atlas_workflow::publish(
+        &mut tx,
+        &act(w.bob),
+        "supplier_invoice",
+        atlas_workflow::DefinitionInput { steps: vec![step] },
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    let id = enter(&pool, &w, "INV-WF", "60", "2", "2026-01-10", "2026-02-10")
+        .await
+        .unwrap();
+    let err = post_inv(&pool, &w, w.bob, id, None, false)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&err, ApiError::Conflict(m) if m.contains("workflow")),
+        "{err}"
+    );
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let doc = atlas_finance::ap::workflow_doc(&mut tx, id).await.unwrap();
+    assert!(
+        atlas_workflow::decide(&mut tx, &act(w.alice), &doc, true, None)
+            .await
+            .is_err(),
+        "the enterer never approves"
+    );
+    atlas_workflow::decide(&mut tx, &act(w.carol), &doc, true, Some("matches the PO"))
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(
+        post_inv(&pool, &w, w.bob, id, None, false)
+            .await
+            .unwrap()
+            .header
+            .status,
+        "posted"
+    );
+}

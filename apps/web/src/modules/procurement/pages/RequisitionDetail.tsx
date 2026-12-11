@@ -16,6 +16,7 @@ import { AnchorBar, RecordHeader } from '@/components/record'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ApprovalTimeline } from '@/components/approval-timeline'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
@@ -139,6 +140,7 @@ export default function RequisitionDetail() {
           </ol>
         </section>
       )}
+      {r.status !== 'draft' && <ApprovalTimeline docType="requisition" id={id} />}
       {act.error && <p role="alert" className="text-sm text-destructive">{act.error.message}</p>}
       <AnchorBar items={[{ id: 'items', label: 'Items' }]} title={<>{r.number} <StatusBadge status={r.status} /></>} />
       {r.reason && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Reason </span>{r.reason}</p>}

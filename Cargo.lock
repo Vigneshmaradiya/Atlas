@@ -81,6 +81,7 @@ dependencies = [
  "atlas-sales",
  "atlas-search",
  "atlas-webhooks",
+ "atlas-workflow",
  "axum",
  "rust_decimal",
  "serde",
@@ -179,6 +180,7 @@ dependencies = [
  "atlas-organisation",
  "atlas-procurement",
  "atlas-sales",
+ "atlas-workflow",
  "chrono",
  "rust_decimal",
  "serde",
@@ -323,6 +325,7 @@ dependencies = [
  "atlas-notifications",
  "atlas-organisation",
  "atlas-reliability",
+ "atlas-workflow",
  "chrono",
  "futures-util",
  "rust_decimal",
@@ -418,6 +421,23 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
+name = "atlas-workflow"
+version = "0.1.0"
+dependencies = [
+ "atlas-audit",
+ "atlas-database",
+ "atlas-errors",
+ "chrono",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "utoipa",
  "uuid",
 ]
 

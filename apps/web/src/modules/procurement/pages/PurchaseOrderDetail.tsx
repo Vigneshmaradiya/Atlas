@@ -14,6 +14,7 @@ import { customColumns, useCustomFields, type FieldDef } from '@/components/cust
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ApprovalTimeline } from '@/components/approval-timeline'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -167,6 +168,8 @@ export default function PurchaseOrderDetail() {
           </ol>
         </RecordSection>
       )}
+
+      <ApprovalTimeline docType="purchase_order" id={id} />
 
       {((defs.data ?? []).some((f) => f.active) || Object.keys(o.extensions).length > 0) && (
         <RecordSection title="Custom fields"><CustomFieldDetails defs={defs.data} extensions={o.extensions} /></RecordSection>

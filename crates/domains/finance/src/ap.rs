@@ -743,6 +743,28 @@ pub(crate) async fn require_mapping(
     })
 }
 
+fn workflow_doc_of(h: &InvoiceHeader) -> atlas_workflow::Doc<'static> {
+    atlas_workflow::Doc {
+        doc_type: "supplier_invoice",
+        id: h.id,
+        creator: h.created_by,
+        ctx: atlas_workflow::Ctx {
+            amount: Some(h.total),
+            currency: Some(h.currency.clone()),
+            company_id: Some(h.company_id),
+            warehouse_id: None,
+        },
+    }
+}
+
+/// The invoice as the workflow engine sees it (ADR 0042).
+pub async fn workflow_doc(
+    c: &mut PgConnection,
+    id: Uuid,
+) -> Result<atlas_workflow::Doc<'static>, ApiError> {
+    Ok(workflow_doc_of(&get_invoice(c, id).await?.header))
+}
+
 /// Posts a draft invoice: runs the match, writes and posts the journal entry (debit GRNI for the received part,
 /// debit expense for the rest and the tax, credit payable) in this transaction. A failed match is refused (409)
 /// unless `override_reason` is given and `may_override` is true (the API checks the dedicated permission); the
@@ -777,6 +799,14 @@ pub async fn post_invoice(
     if h.created_by == actor.user_id {
         return Err(ApiError::Conflict(
             "the person who entered an invoice cannot post it".into(),
+        ));
+    }
+    let doc = workflow_doc_of(h);
+    if atlas_workflow::governs(c, &doc).await?
+        && !atlas_workflow::is_approved(c, doc.doc_type, id).await?
+    {
+        return Err(ApiError::Conflict(
+            "this invoice needs its workflow approval before it can be posted".into(),
         ));
     }
     let map = require_mapping(c, h.company_id, true).await?;

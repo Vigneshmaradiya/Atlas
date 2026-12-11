@@ -309,12 +309,49 @@ pub(crate) async fn is_sent_back(c: &mut PgConnection, id: Uuid) -> Result<bool,
     Ok(current_return(c, id).await?.is_some())
 }
 
+/// The order as the workflow engine sees it (ADR 0042): creator, total with tax, currency, company and warehouse.
+pub async fn workflow_doc(
+    c: &mut PgConnection,
+    id: Uuid,
+) -> Result<atlas_workflow::Doc<'static>, ApiError> {
+    let (creator, currency, company, warehouse, total): (Uuid, String, Uuid, Uuid, Decimal) = sqlx::query_as(
+        "SELECT po.created_by, po.currency, po.company_id, po.warehouse_id,
+                COALESCE((SELECT SUM(l.line_total + l.tax_amount) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id), 0)
+         FROM purchase_orders po WHERE po.id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&mut *c)
+    .await?
+    .ok_or(ApiError::NotFound("purchase order"))?;
+    Ok(atlas_workflow::Doc {
+        doc_type: "purchase_order",
+        id,
+        creator,
+        ctx: atlas_workflow::Ctx {
+            amount: Some(total),
+            currency: Some(currency),
+            company_id: Some(company),
+            warehouse_id: Some(warehouse),
+        },
+    })
+}
+
 /// Records the caller's decision on the next step; the order becomes `approved` once no step is left.
 /// The caller has already checked `purchase_order.approve`.
 pub async fn decide(
     c: &mut PgConnection,
     actor: &Actor<'_>,
     id: Uuid,
+) -> Result<PurchaseOrder, ApiError> {
+    decide_with(c, actor, id, None).await
+}
+
+/// [`decide`] with a comment, which only an active workflow (ADR 0042) records.
+pub async fn decide_with(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    id: Uuid,
+    comment: Option<&str>,
 ) -> Result<PurchaseOrder, ApiError> {
     let status = lock_status(c, id).await?;
     if status != "draft" {
@@ -325,9 +362,16 @@ pub async fn decide(
     if current_return(c, id).await?.is_some() {
         return Err(ApiError::Conflict(SENT_BACK_MSG.into()));
     }
+    let doc = workflow_doc(c, id).await?;
+    let engine = atlas_workflow::governs(c, &doc).await?;
     let policy = load_policy(c).await?;
-    let ev = evaluate(c, id, &policy).await?;
-    ev.check(c, actor.user_id).await?;
+    let legacy = if engine {
+        None
+    } else {
+        let ev = evaluate(c, id, &policy).await?;
+        ev.check(c, actor.user_id).await?;
+        Some(ev)
+    };
     let lines: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM purchase_order_lines WHERE purchase_order_id = $1",
     )
@@ -337,27 +381,34 @@ pub async fn decide(
     if lines == 0 {
         return Err(bad("an order without lines cannot be approved"));
     }
-    if let Some(step) = &ev.next {
-        sqlx::query(
-            "INSERT INTO purchase_order_approvals (tenant_id, purchase_order_id, step_no, decided_by)
-             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3)",
-        )
-        .bind(id)
-        .bind(step.step_no)
-        .bind(actor.user_id)
-        .execute(&mut *c)
-        .await?;
-        actor
-            .record(
-                c,
-                "purchase_order.approval_decided",
-                "purchase_order",
-                id,
-                serde_json::json!({ "step": step.step_no }),
+    let finished = if let Some(ev) = legacy {
+        if let Some(step) = &ev.next {
+            sqlx::query(
+                "INSERT INTO purchase_order_approvals (tenant_id, purchase_order_id, step_no, decided_by)
+                 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3)",
             )
+            .bind(id)
+            .bind(step.step_no)
+            .bind(actor.user_id)
+            .execute(&mut *c)
             .await?;
-    }
-    if evaluate(c, id, &policy).await?.next.is_none() {
+            actor
+                .record(
+                    c,
+                    "purchase_order.approval_decided",
+                    "purchase_order",
+                    id,
+                    serde_json::json!({ "step": step.step_no }),
+                )
+                .await?;
+        }
+        evaluate(c, id, &policy).await?.next.is_none()
+    } else {
+        // An active workflow replaces the policy tables for this order; the engine audits each decision.
+        atlas_workflow::decide(c, actor, &doc, true, comment).await?
+            == atlas_workflow::Outcome::Approved
+    };
+    if finished {
         sqlx::query("UPDATE purchase_orders SET status = 'approved', approved_by = $2, approved_at = now(), updated_at = now() WHERE id = $1")
             .bind(id)
             .bind(actor.user_id)
@@ -415,9 +466,14 @@ pub async fn send_back(
             "this order was already sent back and is waiting for changes".into(),
         ));
     }
-    let policy = load_policy(c).await?;
-    let ev = evaluate(c, id, &policy).await?;
-    ev.check(c, actor.user_id).await?;
+    let doc = workflow_doc(c, id).await?;
+    if let Some(ev) = atlas_workflow::evaluate(c, &doc).await? {
+        ev.check(c, actor.user_id).await?;
+    } else {
+        let policy = load_policy(c).await?;
+        let ev = evaluate(c, id, &policy).await?;
+        ev.check(c, actor.user_id).await?;
+    }
     clear_decisions(c, actor, id).await?;
     sqlx::query(
         "INSERT INTO purchase_order_returns (tenant_id, purchase_order_id, returned_by, reason)
@@ -447,6 +503,7 @@ pub(crate) async fn clear_decisions(
     actor: &Actor<'_>,
     id: Uuid,
 ) -> Result<(), ApiError> {
+    atlas_workflow::void(c, actor, "purchase_order", id).await?;
     let n = sqlx::query("DELETE FROM purchase_order_approvals WHERE purchase_order_id = $1")
         .bind(id)
         .execute(&mut *c)
@@ -478,6 +535,54 @@ pub async fn progress(
         .fetch_optional(&mut *c)
         .await?
         .ok_or(ApiError::NotFound("purchase order"))?;
+    // An active workflow (ADR 0042) answers instead of the policy tables, in the same shape.
+    let doc = workflow_doc(c, id).await?;
+    if let Some(ev) = atlas_workflow::evaluate(c, &doc).await? {
+        let sent_back = if status == "draft" {
+            current_return(c, id).await?
+        } else {
+            None
+        };
+        let (can_act, reason) = if status != "draft" {
+            (false, None)
+        } else if sent_back.is_some() {
+            (false, Some(SENT_BACK_MSG.to_string()))
+        } else if !holds_approve {
+            (
+                false,
+                Some("You are not allowed to approve orders".to_string()),
+            )
+        } else {
+            match ev.check(c, user).await {
+                Ok(()) => (true, None),
+                Err(ApiError::Conflict(m)) => (false, Some(m)),
+                Err(e) => return Err(e),
+            }
+        };
+        let steps = ev
+            .steps
+            .iter()
+            .map(|s| {
+                let d = ev
+                    .decisions
+                    .iter()
+                    .find(|d| d.step_no == s.step_no && d.decision == "approved");
+                StepProgress {
+                    step_no: s.step_no,
+                    role_name: s.role_name.clone().or_else(|| s.user_name.clone()),
+                    decided_by: d.map(|d| d.decided_by),
+                    decided_by_name: d.and_then(|d| d.decided_by_name.clone()),
+                    decided_at: d.map(|d| d.decided_at),
+                }
+            })
+            .collect();
+        return Ok(Progress {
+            steps,
+            can_act,
+            reason,
+            sent_back,
+        });
+    }
     let policy = load_policy(c).await?;
     let ev = evaluate(c, id, &policy).await?;
     let mut steps = Vec::new();
@@ -575,6 +680,17 @@ pub async fn inbox(
     let policy = load_policy(c).await?;
     let mut eligible = Vec::new();
     for mut item in candidates {
+        let doc = workflow_doc(c, item.id).await?;
+        if let Some(ev) = atlas_workflow::evaluate(c, &doc).await? {
+            if ev.check(c, user).await.is_ok() {
+                let next = ev.next();
+                item.step_no = next.map(|s| s.step_no);
+                item.step_role =
+                    next.and_then(|s| s.role_name.clone().or_else(|| s.user_name.clone()));
+                eligible.push(item);
+            }
+            continue;
+        }
         let ev = evaluate(c, item.id, &policy).await?;
         if ev.check(c, user).await.is_ok() {
             item.step_no = ev.next.as_ref().map(|s| s.step_no);

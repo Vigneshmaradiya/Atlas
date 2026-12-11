@@ -2874,6 +2874,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every version of every workflow, newest first within a document type. Needs `workflow.read`. */
+        get: operations["list_workflows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{doc_type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Publishes a new version for the document type and retires the active one; running documents keep their version.
+         *     Needs `workflow.write`.
+         */
+        put: operations["publish_workflow"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{doc_type}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Switches the document type back to its old approval behaviour. Needs `workflow.write`. */
+        delete: operations["deactivate_workflow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{doc_type}/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry run: which steps and how many possible approvers a document of this size would need under the active version.
+         *     Needs `workflow.read`.
+         */
+        post: operations["explain_workflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{doc_type}/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approves (or rejects, with a comment) the document's next workflow step. Purchase orders and requisitions finish
+         *     through their own approve logic; a supplier invoice is then ready to post. Needs the type's approve permission.
+         */
+        post: operations["workflow_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{doc_type}/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A document's approval timeline: steps, who decided each with when and the comment, and whether the caller may act.
+         *     Needs the document type's read permission.
+         */
+        get: operations["workflow_timeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3684,6 +3798,24 @@ export interface components {
             /** @description draft or posted. */
             status: string;
         };
+        DecideInput: {
+            /** @description Up to 500 characters; required to reject. */
+            comment?: string | null;
+            /** @description `approve` or `reject`. */
+            decision: string;
+        };
+        DecisionView: {
+            comment?: string | null;
+            /** Format: date-time */
+            decided_at: string;
+            /** Format: uuid */
+            decided_by: string;
+            decided_by_name?: string | null;
+            /** @description `approved` or `rejected`. */
+            decision: string;
+            /** Format: int32 */
+            step_no: number;
+        };
         DefaultRule: {
             /** Format: uuid */
             credit_account_id?: string | null;
@@ -3693,6 +3825,22 @@ export interface components {
              */
             debit_account_id?: string | null;
             event_kind: string;
+        };
+        DefinitionInput: {
+            /** @description In order; numbered 1..n. Step 1 must have no condition. */
+            steps: components["schemas"]["WorkflowStepInput"][];
+        };
+        DefinitionView: {
+            /** Format: date-time */
+            created_at: string;
+            doc_type: string;
+            /** Format: uuid */
+            id: string;
+            /** @description `active` or `retired`. */
+            status: string;
+            steps: components["schemas"]["StepView"][];
+            /** Format: int32 */
+            version: number;
         };
         Delivery: {
             /** Format: int32 */
@@ -3892,6 +4040,31 @@ export interface components {
             /** @description Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, unavailable, internal. */
             code: string;
             message: string;
+        };
+        Explain: {
+            /** @description False when no workflow is active: the old behaviour applies. */
+            active: boolean;
+            steps: components["schemas"]["ExplainStep"][];
+            /** Format: int32 */
+            version?: number | null;
+        };
+        ExplainInput: {
+            amount?: string | null;
+            /** Format: uuid */
+            company_id?: string | null;
+            currency?: string | null;
+            /** Format: uuid */
+            warehouse_id?: string | null;
+        };
+        ExplainStep: {
+            /** @description Whether the document would need this step. */
+            applies: boolean;
+            /**
+             * Format: int64
+             * @description People who could decide it (the role's holders, or 1 for a named user).
+             */
+            eligible: number;
+            step: components["schemas"]["StepView"];
         };
         ExportInfo: {
             /** @description What the `from` and `to` filters apply to. */
@@ -5685,6 +5858,27 @@ export interface components {
             /** Format: int32 */
             step_no: number;
         };
+        StepView: {
+            /** @description `role` or `user`. */
+            approver_kind: string;
+            /** Format: uuid */
+            company_id?: string | null;
+            currency?: string | null;
+            min_amount?: string | null;
+            /** @description `any` one holder of the role, or `all` holders (the creator excepted). */
+            mode: string;
+            name: string;
+            /** Format: uuid */
+            role_id?: string | null;
+            role_name?: string | null;
+            /** Format: int32 */
+            step_no: number;
+            /** Format: uuid */
+            user_id?: string | null;
+            user_name?: string | null;
+            /** Format: uuid */
+            warehouse_id?: string | null;
+        };
         Summary: {
             company_name: string;
             currency: string;
@@ -5758,6 +5952,27 @@ export interface components {
         TemplateInput: {
             /** Format: uuid */
             company_id: string;
+        };
+        Timeline: {
+            /** @description True when the caller may decide the next step now. */
+            can_act: boolean;
+            /** @description Every decision, oldest first (rejections included). */
+            history: components["schemas"]["DecisionView"][];
+            reason?: string | null;
+            /** @description `not_started`, `pending`, `approved`, `rejected`. */
+            status: string;
+            steps: components["schemas"]["TimelineStep"][];
+            /** Format: int32 */
+            version: number;
+        };
+        TimelineReply: {
+            timeline?: components["schemas"]["Timeline"] | null;
+        };
+        TimelineStep: {
+            decisions: components["schemas"]["DecisionView"][];
+            /** @description `done`, `current` or `waiting`. */
+            state: string;
+            step: components["schemas"]["StepView"];
         };
         ToolCallLog: {
             arguments: unknown;
@@ -6009,6 +6224,23 @@ export interface components {
             endpoint: components["schemas"]["Endpoint"];
             /** @description Shown only now (creation or rotation). Store it; it cannot be read again. */
             secret?: string | null;
+        };
+        WorkflowStepInput: {
+            /** @description `role` or `user`. */
+            approver_kind: string;
+            /** Format: uuid */
+            company_id?: string | null;
+            currency?: string | null;
+            min_amount?: string | null;
+            /** @description `any` (default) or `all`; `all` needs a role. */
+            mode?: string | null;
+            name?: string | null;
+            /** Format: uuid */
+            role_id?: string | null;
+            /** Format: uuid */
+            user_id?: string | null;
+            /** Format: uuid */
+            warehouse_id?: string | null;
         };
     };
     responses: never;
@@ -16219,6 +16451,317 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_workflows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionView"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    publish_workflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description purchase_order, requisition, supplier_invoice, sales_order, customer_invoice or journal_entry */
+                doc_type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinitionInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionView"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    deactivate_workflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document type */
+                doc_type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    explain_workflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document type */
+                doc_type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Explain"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    workflow_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description purchase_order, requisition or supplier_invoice */
+                doc_type: string;
+                /** @description Document id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineReply"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    workflow_timeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description purchase_order, requisition or supplier_invoice */
+                doc_type: string;
+                /** @description Document id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineReply"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

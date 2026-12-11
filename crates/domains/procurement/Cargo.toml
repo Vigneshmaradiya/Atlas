@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 atlas-audit = { version = "0.1.0", path = "../../platform/audit" }
 atlas-errors = { version = "0.1.0", path = "../../platform/errors" }
+atlas-workflow = { version = "0.1.0", path = "../../platform/workflow" }
 atlas-inventory = { version = "0.1.0", path = "../inventory" }
 atlas-notifications = { version = "0.1.0", path = "../../platform/notifications" }
 atlas-master-data ={ version = "0.1.0", path = "../master-data" }

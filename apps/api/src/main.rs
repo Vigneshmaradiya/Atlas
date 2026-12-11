@@ -29,6 +29,7 @@ mod system;
 mod transfers;
 mod users;
 mod webhooks;
+mod workflows;
 mod workspace;
 
 use atlas_identity::{Provisioner, Verifier};
@@ -82,6 +83,7 @@ async fn request_id(req: Request, next: Next) -> Response {
     paths(
         procurement::list, procurement::counts, procurement::get, procurement::create, procurement::update,
         approvals::inbox, approvals::send_back, approvals::progress, approvals::get_policy, approvals::put_policy,
+        workflows::list, workflows::publish, workflows::deactivate, workflows::explain, workflows::timeline, workflows::decide,
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, stock_reports::ledger, stock_reports::overview, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
@@ -564,6 +566,21 @@ fn app(state: AppState) -> Router {
                 get(requisitions::get_policy).put(requisitions::put_policy),
             )
             .route("/approvals/inbox", get(approvals::inbox))
+            .route("/workflows", get(workflows::list))
+            .route(
+                "/workflows/{doc_type}",
+                axum::routing::put(workflows::publish),
+            )
+            .route(
+                "/workflows/{doc_type}/active",
+                axum::routing::delete(workflows::deactivate),
+            )
+            .route("/workflows/{doc_type}/explain", post(workflows::explain))
+            .route(
+                "/workflows/{doc_type}/{id}/timeline",
+                get(workflows::timeline),
+            )
+            .route("/workflows/{doc_type}/{id}/decide", post(workflows::decide))
             .route(
                 "/approval-policy",
                 get(approvals::get_policy).put(approvals::put_policy),

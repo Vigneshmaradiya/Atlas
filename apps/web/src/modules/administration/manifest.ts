@@ -1,4 +1,4 @@
-import { Blocks, Building2, Download, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook } from 'lucide-react'
+import { Blocks, Building2, Download, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook, Workflow } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -13,6 +13,7 @@ export const administration: ModuleManifest = {
       { to: '/invitations', label: 'Invitations', icon: MailPlus, permission: 'invitation.write', keywords: 'invite email link join team' },
       { to: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'role.read', keywords: 'permissions access custom' },
       { to: '/custom-fields', label: 'Custom fields', icon: SlidersHorizontal, permission: 'custom_field.write', keywords: 'extra attributes extensions' },
+      { to: '/workflows', label: 'Workflows', icon: Workflow, permission: 'workflow.read', keywords: 'approval approvers steps conditions rules sign-off segregation' },
       { to: '/webhooks', label: 'Webhooks', icon: Webhook, permission: 'webhook.manage', keywords: 'integration events notify callback api signed' },
       { to: '/data', label: 'Data export', icon: Download, keywords: 'csv download export backup extract' },
       { to: '/imports', label: 'Data import', icon: FileUp, permission: 'import.run', keywords: 'csv upload migrate load suppliers products customers accounts opening stock balances bom' },
@@ -26,6 +27,7 @@ export const administration: ModuleManifest = {
     { path: 'companies', page: lazy(() => import('./pages/Companies')) },
     { path: 'roles', page: lazy(() => import('./pages/Roles')) },
     { path: 'custom-fields', page: lazy(() => import('./pages/CustomFields')) },
+    { path: 'workflows', page: lazy(() => import('./pages/Workflows')) },
     { path: 'webhooks', page: lazy(() => import('./pages/Webhooks')) },
     { path: 'imports', page: lazy(() => import('./pages/Imports')) },
     { path: 'data', page: lazy(() => import('./pages/Data')) },

@@ -619,10 +619,46 @@ pub async fn put_policy(
 /// Gives one approval. With one required it moves submitted -> approved; with two, the first leaves it submitted and the
 /// second (a different person) approves it. The creator cannot approve their own (segregation of duties). The caller has
 /// already checked `requisition.approve`.
+/// The requisition as the workflow engine sees it (ADR 0042). Its estimate has no currency of its own.
+pub async fn workflow_doc(
+    c: &mut PgConnection,
+    id: Uuid,
+) -> Result<atlas_workflow::Doc<'static>, ApiError> {
+    let (creator, amount, company, warehouse): (Uuid, Option<Decimal>, Uuid, Uuid) = sqlx::query_as(
+        "SELECT created_by, estimated_amount, company_id, warehouse_id FROM purchase_requisitions WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&mut *c)
+    .await?
+    .ok_or(ApiError::NotFound("purchase requisition"))?;
+    Ok(atlas_workflow::Doc {
+        doc_type: "requisition",
+        id,
+        creator,
+        ctx: atlas_workflow::Ctx {
+            amount,
+            currency: None,
+            company_id: Some(company),
+            warehouse_id: Some(warehouse),
+        },
+    })
+}
+
 pub async fn approve(
     c: &mut PgConnection,
     actor: &Actor<'_>,
     id: Uuid,
+) -> Result<Requisition, ApiError> {
+    approve_with(c, actor, id, None).await
+}
+
+/// [`approve`] with a comment, which only an active workflow (ADR 0042) records. With one, the engine's steps replace
+/// `approvals_required` and the approvals table for this requisition.
+pub async fn approve_with(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    id: Uuid,
+    comment: Option<&str>,
 ) -> Result<Requisition, ApiError> {
     let (status, creator) = lock(c, id).await?;
     if status != "submitted" {
@@ -632,6 +668,20 @@ pub async fn approve(
         return Err(ApiError::Conflict(
             "segregation of duties: you cannot approve your own requisition".into(),
         ));
+    }
+    let doc = workflow_doc(c, id).await?;
+    if atlas_workflow::governs(c, &doc).await? {
+        return match atlas_workflow::decide(c, actor, &doc, true, comment).await? {
+            atlas_workflow::Outcome::Approved => {
+                move_to(c, actor, id, "UPDATE purchase_requisitions SET status = 'approved', decided_by = $2, decided_at = now(), updated_at = now() WHERE id = $1", "purchase_requisition.approved", json!({ "workflow": true })).await
+            }
+            _ => {
+                actor
+                    .record(c, "purchase_requisition.approval_given", "purchase_requisition", id, json!({ "workflow": true }))
+                    .await?;
+                get(c, id).await
+            }
+        };
     }
     let required: i16 =
         sqlx::query_scalar("SELECT approvals_required FROM purchase_requisitions WHERE id = $1")
@@ -696,6 +746,11 @@ pub async fn reject(
         return Err(ApiError::Conflict(
             "segregation of duties: you cannot reject your own requisition".into(),
         ));
+    }
+    let doc = workflow_doc(c, id).await?;
+    if atlas_workflow::governs(c, &doc).await? {
+        // The engine checks that the caller may decide the current step, and records the rejection in its history.
+        atlas_workflow::decide(c, actor, &doc, false, Some(&reason)).await?;
     }
     sqlx::query("UPDATE purchase_requisitions SET status = 'rejected', decided_by = $2, decided_at = now(), decision_reason = $3, updated_at = now() WHERE id = $1")
         .bind(id)

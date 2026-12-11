@@ -14565,6 +14565,445 @@
           }
         ]
       }
+    },
+    "/workflows": {
+      "get": {
+        "tags": [
+          "workflows"
+        ],
+        "summary": "Every version of every workflow, newest first within a document type. Needs `workflow.read`.",
+        "operationId": "list_workflows",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DefinitionView"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/workflows/{doc_type}": {
+      "put": {
+        "tags": [
+          "workflows"
+        ],
+        "summary": "Publishes a new version for the document type and retires the active one; running documents keep their version.\nNeeds `workflow.write`.",
+        "operationId": "publish_workflow",
+        "parameters": [
+          {
+            "name": "doc_type",
+            "in": "path",
+            "description": "purchase_order, requisition, supplier_invoice, sales_order, customer_invoice or journal_entry",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefinitionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinitionView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/workflows/{doc_type}/active": {
+      "delete": {
+        "tags": [
+          "workflows"
+        ],
+        "summary": "Switches the document type back to its old approval behaviour. Needs `workflow.write`.",
+        "operationId": "deactivate_workflow",
+        "parameters": [
+          {
+            "name": "doc_type",
+            "in": "path",
+            "description": "Document type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/workflows/{doc_type}/explain": {
+      "post": {
+        "tags": [
+          "workflows"
+        ],
+        "summary": "Dry run: which steps and how many possible approvers a document of this size would need under the active version.\nNeeds `workflow.read`.",
+        "operationId": "explain_workflow",
+        "parameters": [
+          {
+            "name": "doc_type",
+            "in": "path",
+            "description": "Document type",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplainInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Explain"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/workflows/{doc_type}/{id}/decide": {
+      "post": {
+        "tags": [
+          "workflows"
+        ],
+        "summary": "Approves (or rejects, with a comment) the document's next workflow step. Purchase orders and requisitions finish\nthrough their own approve logic; a supplier invoice is then ready to post. Needs the type's approve permission.",
+        "operationId": "workflow_decide",
+        "parameters": [
+          {
+            "name": "doc_type",
+            "in": "path",
+            "description": "purchase_order, requisition or supplier_invoice",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineReply"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/workflows/{doc_type}/{id}/timeline": {
+      "get": {
+        "tags": [
+          "workflows"
+        ],
+        "summary": "A document's approval timeline: steps, who decided each with when and the comment, and whether the caller may act.\nNeeds the document type's read permission.",
+        "operationId": "workflow_timeline",
+        "parameters": [
+          {
+            "name": "doc_type",
+            "in": "path",
+            "description": "purchase_order, requisition or supplier_invoice",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineReply"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -16898,6 +17337,64 @@
           }
         }
       },
+      "DecideInput": {
+        "type": "object",
+        "required": [
+          "decision"
+        ],
+        "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 500 characters; required to reject."
+          },
+          "decision": {
+            "type": "string",
+            "description": "`approve` or `reject`."
+          }
+        }
+      },
+      "DecisionView": {
+        "type": "object",
+        "required": [
+          "step_no",
+          "decided_by",
+          "decision",
+          "decided_at"
+        ],
+        "properties": {
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decided_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decided_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "description": "`approved` or `rejected`."
+          },
+          "step_no": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "DefaultRule": {
         "type": "object",
         "required": [
@@ -16921,6 +17418,59 @@
           },
           "event_kind": {
             "type": "string"
+          }
+        }
+      },
+      "DefinitionInput": {
+        "type": "object",
+        "required": [
+          "steps"
+        ],
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStepInput"
+            },
+            "description": "In order; numbered 1..n. Step 1 must have no condition."
+          }
+        }
+      },
+      "DefinitionView": {
+        "type": "object",
+        "required": [
+          "id",
+          "doc_type",
+          "version",
+          "status",
+          "created_at",
+          "steps"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "doc_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "`active` or `retired`."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepView"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -17547,6 +18097,85 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "Explain": {
+        "type": "object",
+        "required": [
+          "active",
+          "steps"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "description": "False when no workflow is active: the old behaviour applies."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExplainStep"
+            }
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ExplainInput": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "company_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warehouse_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "ExplainStep": {
+        "type": "object",
+        "required": [
+          "step",
+          "applies",
+          "eligible"
+        ],
+        "properties": {
+          "applies": {
+            "type": "boolean",
+            "description": "Whether the document would need this step."
+          },
+          "eligible": {
+            "type": "integer",
+            "format": "int64",
+            "description": "People who could decide it (the role's holders, or 1 for a named user)."
+          },
+          "step": {
+            "$ref": "#/components/schemas/StepView"
           }
         }
       },
@@ -22839,6 +23468,84 @@
           }
         }
       },
+      "StepView": {
+        "type": "object",
+        "required": [
+          "step_no",
+          "name",
+          "approver_kind",
+          "mode"
+        ],
+        "properties": {
+          "approver_kind": {
+            "type": "string",
+            "description": "`role` or `user`."
+          },
+          "company_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "min_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "description": "`any` one holder of the role, or `all` holders (the creator excepted)."
+          },
+          "name": {
+            "type": "string"
+          },
+          "role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "role_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step_no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "user_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warehouse_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "Summary": {
         "type": "object",
         "required": [
@@ -23052,6 +23759,88 @@
           "company_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "Timeline": {
+        "type": "object",
+        "required": [
+          "version",
+          "status",
+          "steps",
+          "history",
+          "can_act"
+        ],
+        "properties": {
+          "can_act": {
+            "type": "boolean",
+            "description": "True when the caller may decide the next step now."
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionView"
+            },
+            "description": "Every decision, oldest first (rejections included)."
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "`not_started`, `pending`, `approved`, `rejected`."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineStep"
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TimelineReply": {
+        "type": "object",
+        "properties": {
+          "timeline": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timeline",
+                "description": "None when no workflow governs the document."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TimelineStep": {
+        "type": "object",
+        "required": [
+          "step",
+          "state",
+          "decisions"
+        ],
+        "properties": {
+          "decisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionView"
+            }
+          },
+          "state": {
+            "type": "string",
+            "description": "`done`, `current` or `waiting`."
+          },
+          "step": {
+            "$ref": "#/components/schemas/StepView"
           }
         }
       },
@@ -23822,6 +24611,71 @@
               "null"
             ],
             "description": "Shown only now (creation or rotation). Store it; it cannot be read again."
+          }
+        }
+      },
+      "WorkflowStepInput": {
+        "type": "object",
+        "required": [
+          "approver_kind"
+        ],
+        "properties": {
+          "approver_kind": {
+            "type": "string",
+            "description": "`role` or `user`."
+          },
+          "company_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "min_amount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`any` (default) or `all`; `all` needs a role."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "user_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "warehouse_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           }
         }
       }

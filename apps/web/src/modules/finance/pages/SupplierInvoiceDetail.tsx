@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router'
 import { api } from '@/api/client'
 import { ok } from '@/api/call'
 import type { components } from '@/api/schema'
+import { ApprovalTimeline } from '@/components/approval-timeline'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { ErrorState, Section, StatusBadge } from '@/components/page'
@@ -82,6 +83,7 @@ export default function SupplierInvoiceDetail() {
           ...(h.cancel_entry_id ? [{ label: 'Cancelled by', value: entry(h.cancel_entry_id, 'reversing entry') }] : []),
         ]} />
       {(post.error || cancel.error) && <p role="alert" className="text-sm text-destructive">{(post.error ?? cancel.error)?.message}</p>}
+      <ApprovalTimeline docType="supplier_invoice" id={id} actions={draft && can('supplier_invoice.post')} />
       {h.match_override_reason && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Match overridden: </span>{h.match_override_reason}</p>}
       <Section title="Lines" description={`${lines.length} lines`}>
         <DataGrid caption="Invoice lines" columns={LINES} rows={lines} getRowId={(l) => String(l.line_no)} columnPicker={false} />
