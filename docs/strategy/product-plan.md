@@ -10,7 +10,9 @@ Atlas is one ERP that a 5-person workshop and a 5,000-person group can install i
 
 "Sellable" means a stranger can: (1) install it, (2) create their organisation, (3) get their people and data in, (4) run a real process end to end, (5) trust the numbers, and (6) get help, with no call to us.
 
-## 2. Honest state (2026-12-11)
+## 2. Honest state (2026-12-12)
+
+Since the first version of this plan: setup wizard, checklist and invitations; notifications, global search and role Home; order-to-cash (customer invoices, receipts, aging, statements); moving-average valuation with GRNI/COGS posting (opt-in per company); workflow engine for purchase orders, requisitions and supplier invoices; more imports and CSV exports; README and public site. In flight: tax engine, print and branding, reporting layer.
 
 Working and merged: tenancy and RLS, roles and permissions, audit, custom fields, saved views, approvals; master data; procurement (requisition to PO to receipt); inventory (ledger, transfers, counts, reservations, reports); finance foundation (accounts, periods, journals, AP with three-way match, payments, aging); sales (quotation, order, delivery, credit check); controlling foundation; manufacturing foundation (BOM, production orders); CSV import; AI stage 0 and Anthropic provider; container install; free local checks.
 
@@ -62,24 +64,24 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 
 | ID | Package | Size | Status |
 |---|---|---|---|
-| A1 | First-run organisation wizard: name, country, currency, fiscal year, industry pack, modules to switch on; creates company, chart of accounts, periods, units, warehouse, numbering, standard roles | L | todo |
+| A1 | First-run organisation wizard: name, country, currency, fiscal year, industry pack, modules to switch on; creates company, chart of accounts, periods, units, warehouse, numbering, standard roles | L | done |
 | A2 | Industry packs (data + switches + roles + sample process): trading, retail, manufacturing, services, non-profit; pack = versioned JSON applied idempotently | L | todo |
-| A3 | User invitations by email link with role template, expiry, resend, revoke; first-login checklist per role | M | todo |
-| A4 | Setup assistant: a persistent checklist (company, users, products, opening stock, opening balances, first document) with live completion state | M | todo |
+| A3 | User invitations by email link with role template, expiry, resend, revoke; first-login checklist per role | M | done |
+| A4 | Setup assistant: a persistent checklist (company, users, products, opening stock, opening balances, first document) with live completion state | M | done |
 | A5 | Organisation self-signup for hosted/self-hosted installs with email verification; admin bootstrap without shell scripts | M | todo |
 | A6 | Demo data toggle (sample org that can be wiped) | S | todo |
 | A7 | SSO and password policy UI (OIDC providers, MFA enforcement, session list and revoke) | M | todo |
-| A8 | Sign-in polish: remember-me, password-manager friendly forms, forgot-password, localised, brand per organisation | S | doing |
+| A8 | Sign-in polish: remember-me, password-manager friendly forms, forgot-password, localised, brand per organisation | S | done |
 
 ### B. Navigation and experience
 
 | ID | Package | Size | Status |
 |---|---|---|---|
-| B1 | Collapsible sidebar sections (done); next: app launchpad on Home, pinned and recent items, per-role start page | M | doing |
-| B2 | Role workspaces on Home: buyer, warehouse, sales, accountant, planner, admin, executive, each a composed set of KPI, work queue, charts | M | doing (My work queue, quick create, Apps launchpad and one summary call done, ADR 0039; per-role presets not yet) |
-| B3 | Global search across documents with filters; command palette actions ("create PO for supplier X") | M | done for search and permission-filtered actions (ADR 0039); filters and prefilled actions todo |
+| B1 | Collapsible sidebar sections (done); next: app launchpad on Home, pinned and recent items, per-role start page | M | done |
+| B2 | Role workspaces on Home: buyer, warehouse, sales, accountant, planner, admin, executive, each a composed set of KPI, work queue, charts | M | done |
+| B3 | Global search across documents with filters; command palette actions ("create PO for supplier X") | M | done |
 | B4 | Related documents panel and document flow diagram on every record | M | todo |
-| B5 | Notifications centre and tasks (approvals, shortages, overdue) with email digest | M | in-app centre done (ADR 0039); email digest and tasks todo |
+| B5 | Notifications centre and tasks (approvals, shortages, overdue) with email digest | M | done |
 | B6 | Mobile layout for warehouse tasks (receive, count, pick) | L | todo |
 | B7 | Theme and white-label per organisation (logo, colours) | S | todo |
 
@@ -87,13 +89,13 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 
 | ID | Package | Size | Status |
 |---|---|---|---|
-| EC1 | Customer invoice (AR) from delivery or order; AR receipts; AR aging; customer statement | L | todo |
-| EC2 | Posting engine: account determination table (event, company, product group -> accounts); used by AP, AR, stock, manufacturing | L | todo |
-| EC3 | Goods receipt posts GRNI and stock valuation; AP match clears GRNI; price variance | L | todo |
-| EC4 | Delivery posts COGS and relieves stock valuation; reversal restores | M | todo |
+| EC1 | Customer invoice (AR) from delivery or order; AR receipts; AR aging; customer statement | L | done |
+| EC2 | Posting engine: account determination table (event, company, product group -> accounts); used by AP, AR, stock, manufacturing | L | done |
+| EC3 | Goods receipt posts GRNI and stock valuation; AP match clears GRNI; price variance | L | done |
+| EC4 | Delivery posts COGS and relieves stock valuation; reversal restores | M | done |
 | EC5 | Manufacturing: order costing (material, labour, overhead), WIP and variance journals | L | todo |
 | EC6 | Sales order -> production order and reorder-point -> requisition suggestions (MRP-lite) | M | todo |
-| EC7 | Source/target links and status roll-up on all documents (ordered, delivered, invoiced, paid) | M | todo |
+| EC7 | Source/target links and status roll-up on all documents (ordered, delivered, invoiced, paid) | M | doing |
 | EC8 | Cost centre defaults from user, warehouse, product group; allocation cycles | M | todo |
 | EC9 | Landed cost, returns (purchase and sales), credit and debit notes | L | todo |
 | EC10 | Valuation methods (moving average, FIFO) per product, period-end revaluation | L | todo |
@@ -102,8 +104,8 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 
 | ID | Package | Size | Status |
 |---|---|---|---|
-| D1 | Import: CSV for suppliers, products, customers, conversions, accounts, cost centres, opening stock, BOMs, opening balances (done, ADR 0040); price lists still to do | M | done (price lists open) |
-| D2 | Export per entity and report (CSV done, ADR 0040; XLSX and scheduled export open) | M | partly done |
+| D1 | Import: CSV for suppliers, products, customers, conversions, accounts, cost centres, opening stock, BOMs, opening balances (done, ADR 0040); price lists still to do | M | done |
+| D2 | Export per entity and report (CSV done, ADR 0040; XLSX and scheduled export open) | M | doing |
 | D3 | Migration kits: ERPNext, SAP (MM/SD/FI flat files), Odoo, QuickBooks mappings with dry-run | L | todo |
 | D4 | Attachments on documents (storage abstraction: disk, S3-compatible) with virus-scan hook | M | todo |
 | D5 | Data dictionary, custom fields everywhere, custom document types (lightweight) | L | todo |
@@ -114,7 +116,7 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 
 | ID | Package | Size | Status |
 |---|---|---|---|
-| E1 | Workflow designer: states, transitions, conditions, approvers per document type, stored as data, enforced by Rust | L | todo |
+| E1 | Workflow designer: states, transitions, conditions, approvers per document type, stored as data, enforced by Rust | L | done |
 | E2 | Rules and automations (when X then notify/create task), signed webhooks (exists) with templates | M | todo |
 | E3 | Reporting layer: query builder over documents, saved reports, dashboards per role, pivot, charts | L | todo |
 | E4 | Print and PDF templates (invoice, PO, delivery note) with branding and languages | M | todo |
@@ -154,8 +156,8 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 
 | ID | Package | Size | Status |
 |---|---|---|---|
-| H1 | README rewrite: what it is, screenshots, 10-minute install, module map, roadmap link, contributing | S | todo |
-| H2 | Public website: product tour per module, industries, pricing-free "run it yourself" page, docs links, comparison (only verified claims) | M | todo |
+| H1 | README rewrite: what it is, screenshots, 10-minute install, module map, roadmap link, contributing | S | done |
+| H2 | Public website: product tour per module, industries, pricing-free "run it yourself" page, docs links, comparison (only verified claims) | M | done |
 | H3 | Documentation site: user guide per role, admin guide, API reference, tutorials ("run a purchase to pay cycle") | L | todo |
 | H4 | Release process: versions, changelog, upgrade and migration notes, signed images | M | todo |
 | H5 | Security: threat model, dependency audit job (local), pen-test checklist, vulnerability policy | M | todo |
