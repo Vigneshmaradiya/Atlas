@@ -9245,6 +9245,111 @@
         ]
       }
     },
+    "/reports/datasets": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "The datasets the caller may report on, with their dimensions, measures and filters, and prebuilt example reports. Needs `report.read`.",
+        "operationId": "report_datasets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalogue"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/run": {
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Runs a report over one dataset. Needs `report.read` and the dataset's own read permission. Nothing is written.",
+        "operationId": "run_report",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/requisition-approval-policy": {
       "get": {
         "tags": [
@@ -10331,6 +10436,368 @@
             }
           },
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/saved-reports": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "The caller's own saved reports and everyone's shared ones. Needs `report.read`.",
+        "operationId": "list_saved_reports",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SavedReport"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Saves a new report. Needs `report.write` and the dataset's read permission. A name is unique per owner (409).",
+        "operationId": "create_saved_report",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedReportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/saved-reports/{id}": {
+      "put": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Replaces one of the caller's own reports (name, definition, chart, sharing). 404 for anyone else's.",
+        "operationId": "update_saved_report",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Saved report id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedReportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Deletes one of the caller's own reports. 404 for anyone else's.",
+        "operationId": "delete_saved_report",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Saved report id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/saved-reports/{id}/pin": {
+      "put": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Pins a report to the caller's Home (their own or a shared one). Needs `report.read`.",
+        "operationId": "pin_saved_report",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Saved report id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Removes the report from the caller's Home.",
+        "operationId": "unpin_saved_report",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Saved report id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -16500,6 +16967,49 @@
           }
         }
       },
+      "Catalogue": {
+        "type": "object",
+        "required": [
+          "datasets",
+          "examples"
+        ],
+        "properties": {
+          "datasets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatasetInfo"
+            },
+            "description": "Only the datasets the caller may run."
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExampleReport"
+            },
+            "description": "Prebuilt reports over those datasets."
+          }
+        }
+      },
+      "Column": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "kind"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`dimension`, `count`, `amount` or `quantity`."
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
       "Company": {
         "type": "object",
         "required": [
@@ -17702,6 +18212,46 @@
           }
         }
       },
+      "DatasetInfo": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "description",
+          "dimensions",
+          "measures",
+          "filters"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeyLabel"
+            }
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FilterInfo"
+            }
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "measures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeasureInfo"
+            }
+          }
+        }
+      },
       "DecideInput": {
         "type": "object",
         "required": [
@@ -18465,6 +19015,25 @@
           }
         }
       },
+      "ExampleReport": {
+        "type": "object",
+        "required": [
+          "name",
+          "chart_type",
+          "definition"
+        ],
+        "properties": {
+          "chart_type": {
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/ReportRequest"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "Explain": {
         "type": "object",
         "required": [
@@ -18691,6 +19260,59 @@
               "null"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "FilterInfo": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "kind",
+          "options"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`date`, `text` or `uuid`."
+          },
+          "label": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The allowed values, when the filter has a fixed list."
+          }
+        }
+      },
+      "FilterSpec": {
+        "type": "object",
+        "required": [
+          "key",
+          "op",
+          "values"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "A filter key of the dataset, such as `order_date` or `status`."
+          },
+          "op": {
+            "type": "string",
+            "description": "`eq` or `in` (text and id filters); `eq`, `gte` or `lte` (date filters)."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "One value for `eq`, `gte`, `lte`; any number (up to 50) for `in`. Dates are `YYYY-MM-DD`."
           }
         }
       },
@@ -19608,6 +20230,21 @@
           }
         }
       },
+      "KeyLabel": {
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
       "LedgerPage": {
         "type": "object",
         "required": [
@@ -20004,6 +20641,25 @@
           "user_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "MeasureInfo": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "kind"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
           }
         }
       },
@@ -22295,6 +22951,83 @@
           }
         }
       },
+      "ReportRequest": {
+        "type": "object",
+        "required": [
+          "dataset",
+          "measures"
+        ],
+        "properties": {
+          "dataset": {
+            "type": "string"
+          },
+          "dimensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "filters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FilterSpec"
+            }
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "1-1000, default 200."
+          },
+          "measures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sort": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SortSpec"
+            }
+          }
+        }
+      },
+      "ReportResult": {
+        "type": "object",
+        "required": [
+          "columns",
+          "rows",
+          "truncated"
+        ],
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Column"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "description": "One array per row, in column order. Every value is text (numbers are exact decimals); null is no value."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when more rows exist than the limit allowed."
+          }
+        }
+      },
       "ReportRow": {
         "type": "object",
         "required": [
@@ -23239,6 +23972,77 @@
           }
         }
       },
+      "SavedReport": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "dataset",
+          "definition",
+          "chart_type",
+          "shared",
+          "mine",
+          "pinned",
+          "updated_at"
+        ],
+        "properties": {
+          "chart_type": {
+            "type": "string",
+            "description": "table, bar, line or donut."
+          },
+          "dataset": {
+            "type": "string"
+          },
+          "definition": {
+            "description": "A `ReportRequest`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mine": {
+            "type": "boolean",
+            "description": "True when the caller owns it."
+          },
+          "name": {
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "True when the caller pinned it to their Home."
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SavedReportInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "definition",
+          "chart_type",
+          "shared"
+        ],
+        "properties": {
+          "chart_type": {
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/ReportRequest"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shared": {
+            "type": "boolean"
+          }
+        }
+      },
       "SavedView": {
         "type": "object",
         "required": [
@@ -23668,6 +24472,21 @@
           },
           "warehouse_code": {
             "type": "string"
+          }
+        }
+      },
+      "SortSpec": {
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "desc": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string",
+            "description": "A dimension or measure key that is also selected."
           }
         }
       },

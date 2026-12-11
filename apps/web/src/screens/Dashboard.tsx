@@ -15,6 +15,7 @@ import { QUICK_ACTIONS } from '@/lib/quick-actions'
 import { readRecent } from '@/lib/recent'
 import { cn } from '@/lib/utils'
 import { NotificationRow } from '@/screens/Notifications'
+import { PinnedReports } from '@/modules/reports/PinnedReports'
 import { useMe } from '@/shell/me'
 import { visibleNav } from '@/shell/nav'
 
@@ -294,6 +295,8 @@ export default function Dashboard() {
           {salesFlow.length > 0 && <div className="space-y-1.5"><p className="text-xs text-muted-foreground">Quote to deliver</p><ol className="flex flex-wrap items-center gap-2">{salesFlow}</ol></div>}
         </section>
       )}
+
+      <PinnedReports />
 
       <div className="grid gap-6 lg:grid-cols-2">
         {orders && (

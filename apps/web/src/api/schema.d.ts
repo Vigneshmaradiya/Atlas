@@ -1855,6 +1855,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The datasets the caller may report on, with their dimensions, measures and filters, and prebuilt example reports. Needs `report.read`. */
+        get: operations["report_datasets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runs a report over one dataset. Needs `report.read` and the dataset's own read permission. Nothing is written. */
+        post: operations["run_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/requisition-approval-policy": {
         parameters: {
             query?: never;
@@ -2022,6 +2056,60 @@ export interface paths {
          */
         post: operations["create_delivery"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own saved reports and everyone's shared ones. Needs `report.read`. */
+        get: operations["list_saved_reports"];
+        put?: never;
+        /** Saves a new report. Needs `report.write` and the dataset's read permission. A name is unique per owner (409). */
+        post: operations["create_saved_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces one of the caller's own reports (name, definition, chart, sharing). 404 for anyone else's. */
+        put: operations["update_saved_report"];
+        post?: never;
+        /** Deletes one of the caller's own reports. 404 for anyone else's. */
+        delete: operations["delete_saved_report"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/saved-reports/{id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Pins a report to the caller's Home (their own or a shared one). Needs `report.read`. */
+        put: operations["pin_saved_report"];
+        post?: never;
+        /** Removes the report from the caller's Home. */
+        delete: operations["unpin_saved_report"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3472,6 +3560,18 @@ export interface components {
              */
             entry_date?: string | null;
         };
+        Catalogue: {
+            /** @description Only the datasets the caller may run. */
+            datasets: components["schemas"]["DatasetInfo"][];
+            /** @description Prebuilt reports over those datasets. */
+            examples: components["schemas"]["ExampleReport"][];
+        };
+        Column: {
+            key: string;
+            /** @description `dimension`, `count`, `amount` or `quantity`. */
+            kind: string;
+            label: string;
+        };
         Company: {
             /** Format: uuid */
             id: string;
@@ -3874,6 +3974,14 @@ export interface components {
             /** @description draft or posted. */
             status: string;
         };
+        DatasetInfo: {
+            description: string;
+            dimensions: components["schemas"]["KeyLabel"][];
+            filters: components["schemas"]["FilterInfo"][];
+            key: string;
+            label: string;
+            measures: components["schemas"]["MeasureInfo"][];
+        };
         DecideInput: {
             /** @description Up to 500 characters; required to reject. */
             comment?: string | null;
@@ -4117,6 +4225,11 @@ export interface components {
             code: string;
             message: string;
         };
+        ExampleReport: {
+            chart_type: string;
+            definition: components["schemas"]["ReportRequest"];
+            name: string;
+        };
         Explain: {
             /** @description False when no workflow is active: the old behaviour applies. */
             active: boolean;
@@ -4192,6 +4305,22 @@ export interface components {
             required?: boolean | null;
             /** Format: int32 */
             scale?: number | null;
+        };
+        FilterInfo: {
+            key: string;
+            /** @description `date`, `text` or `uuid`. */
+            kind: string;
+            label: string;
+            /** @description The allowed values, when the filter has a fixed list. */
+            options: string[];
+        };
+        FilterSpec: {
+            /** @description A filter key of the dataset, such as `order_date` or `status`. */
+            key: string;
+            /** @description `eq` or `in` (text and id filters); `eq`, `gte` or `lte` (date filters). */
+            op: string;
+            /** @description One value for `eq`, `gte`, `lte`; any number (up to 50) for `in`. Dates are `YYYY-MM-DD`. */
+            values: string[];
         };
         GoodsReceipt: components["schemas"]["ReceiptHeader"] & {
             lines: components["schemas"]["ReceiptLine"][];
@@ -4507,6 +4636,10 @@ export interface components {
             invitation: components["schemas"]["Invitation"];
             token: string;
         };
+        KeyLabel: {
+            key: string;
+            label: string;
+        };
         LedgerPage: {
             /** @description Oldest first. */
             items: components["schemas"]["LedgerRow"][];
@@ -4642,6 +4775,11 @@ export interface components {
             tenant_name: string;
             /** Format: uuid */
             user_id: string;
+        };
+        MeasureInfo: {
+            key: string;
+            kind: string;
+            label: string;
         };
         ModuleInput: {
             enabled: boolean;
@@ -5420,6 +5558,25 @@ export interface components {
             /** Format: uuid */
             warehouse_id: string;
         };
+        ReportRequest: {
+            dataset: string;
+            dimensions?: string[];
+            filters?: components["schemas"]["FilterSpec"][];
+            /**
+             * Format: int64
+             * @description 1-1000, default 200.
+             */
+            limit?: number | null;
+            measures: string[];
+            sort?: components["schemas"]["SortSpec"][];
+        };
+        ReportResult: {
+            columns: components["schemas"]["Column"][];
+            /** @description One array per row, in column order. Every value is text (numbers are exact decimals); null is no value. */
+            rows: (string | null)[][];
+            /** @description True when more rows exist than the limit allowed. */
+            truncated: boolean;
+        };
         ReportRow: {
             account_code: string;
             /** Format: uuid */
@@ -5738,6 +5895,29 @@ export interface components {
              */
             unit_price: string;
         };
+        SavedReport: {
+            /** @description table, bar, line or donut. */
+            chart_type: string;
+            dataset: string;
+            /** @description A `ReportRequest`. */
+            definition: unknown;
+            /** Format: uuid */
+            id: string;
+            /** @description True when the caller owns it. */
+            mine: boolean;
+            name: string;
+            /** @description True when the caller pinned it to their Home. */
+            pinned: boolean;
+            shared: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SavedReportInput: {
+            chart_type: string;
+            definition: components["schemas"]["ReportRequest"];
+            name: string;
+            shared: boolean;
+        };
         SavedView: {
             grid_key: string;
             /** Format: uuid */
@@ -5883,6 +6063,11 @@ export interface components {
             sku: string;
             unit_code: string;
             warehouse_code: string;
+        };
+        SortSpec: {
+            desc?: boolean;
+            /** @description A dimension or measure key that is also selected. */
+            key: string;
         };
         Statement: {
             closing_balance: string;
@@ -12875,6 +13060,88 @@ export interface operations {
             };
         };
     };
+    report_datasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalogue"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    run_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResult"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_requisition_approval_policy: {
         parameters: {
             query?: never;
@@ -13655,6 +13922,286 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_saved_reports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_saved_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedReportInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_saved_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Saved report id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedReportInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_saved_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Saved report id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    pin_saved_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Saved report id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unpin_saved_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Saved report id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

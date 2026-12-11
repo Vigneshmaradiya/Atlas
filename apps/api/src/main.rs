@@ -20,6 +20,7 @@ mod organisation;
 mod payables;
 mod procurement;
 mod receivables;
+mod reports;
 mod requisitions;
 mod reservations;
 mod sales;
@@ -94,6 +95,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         modules::list, modules::set,
         custom_fields::list, custom_fields::create, custom_fields::update,
         saved_views::list, saved_views::save, saved_views::delete,
+        reports::datasets, reports::run, reports::list, reports::create, reports::update, reports::delete, reports::pin, reports::unpin,
         imports::list, imports::validate, imports::run,
         exports::list, exports::run,
         requisitions::list, requisitions::get, requisitions::create, requisitions::update, requisitions::submit, requisitions::approve,
@@ -170,6 +172,10 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_inventory::reservations::Reservation, atlas_inventory::reservations::ReservationPage, atlas_inventory::reservations::ReservationInput,
         atlas_webhooks::Endpoint, atlas_webhooks::WithSecret, atlas_webhooks::NewEndpoint, atlas_webhooks::EndpointPatch, atlas_webhooks::Delivery,
         atlas_administration::saved_views::SavedView, atlas_administration::saved_views::SavedViewInput,
+        atlas_administration::reports::Catalogue, atlas_administration::reports::DatasetInfo, atlas_administration::reports::KeyLabel, atlas_administration::reports::MeasureInfo,
+        atlas_administration::reports::FilterInfo, atlas_administration::reports::ExampleReport, atlas_administration::reports::ReportRequest, atlas_administration::reports::FilterSpec,
+        atlas_administration::reports::SortSpec, atlas_administration::reports::ReportResult, atlas_administration::reports::Column,
+        atlas_administration::saved_reports::SavedReport, atlas_administration::saved_reports::SavedReportInput,
         atlas_master_data::custom_fields::FieldDef,atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         finance::TemplateInput, atlas_finance::Account, atlas_finance::AccountInput, atlas_finance::AccountPatch,
         atlas_finance::Period, atlas_finance::PeriodInput, atlas_finance::TrialBalance, atlas_finance::TrialBalanceRow, atlas_finance::CurrencyTotal,
@@ -287,6 +293,17 @@ fn app(state: AppState) -> Router {
             .route(
                 "/saved-views",
                 get(saved_views::list).put(saved_views::save),
+            )
+            .route("/reports/datasets", get(reports::datasets))
+            .route("/reports/run", post(reports::run))
+            .route("/saved-reports", get(reports::list).post(reports::create))
+            .route(
+                "/saved-reports/{id}",
+                put(reports::update).delete(reports::delete),
+            )
+            .route(
+                "/saved-reports/{id}/pin",
+                put(reports::pin).delete(reports::unpin),
             )
             .route("/exports", get(exports::list))
             .route("/exports/{entity}", get(exports::run))

@@ -28,6 +28,13 @@ pub const MODULES: &[Module] = &[
         prefixes: &[],
     },
     Module {
+        id: "reports",
+        label: "Reports",
+        core: true,
+        requires: &[],
+        prefixes: &[],
+    },
+    Module {
         id: "inventory",
         label: "Inventory",
         core: false,
