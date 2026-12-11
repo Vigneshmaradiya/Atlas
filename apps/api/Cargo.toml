@@ -26,6 +26,7 @@ atlas-workflow = { version = "0.1.0", path = "../../crates/platform/workflow" }
 atlas-organisation = { version = "0.1.0", path = "../../crates/domains/organisation" }
 atlas-procurement = { version = "0.1.0", path = "../../crates/domains/procurement" }
 atlas-sales = { version = "0.1.0", path = "../../crates/domains/sales" }
+atlas-tax = { version = "0.1.0", path = "../../crates/domains/tax" }
 axum = "0.8.9"
 rust_decimal = "1.43.0"
 serde = { version = "1.0.229", features = ["derive"] }

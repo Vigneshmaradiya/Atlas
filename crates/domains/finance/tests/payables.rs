@@ -196,6 +196,8 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
                 tax_rate: Some(d("10")),
                 unit_id: None,
                 extensions: None,
+                tax_code_id: None,
+                tax_group_id: None,
             }],
         },
     )
@@ -255,6 +257,8 @@ async fn facts(pool: &PgPool, w: &W) -> PoFacts {
                 received: l.received_quantity / l.uom_factor,
                 unit_price: l.unit_price,
                 tax_rate: l.tax_rate,
+                tax_code_id: None,
+                tax_group_id: None,
             })
             .collect(),
     }
@@ -277,6 +281,8 @@ fn inv_input(
             po_line_no: 1,
             quantity: d(qty),
             unit_price: d(price),
+            tax_code_id: None,
+            tax_group_id: None,
         }],
     }
 }
@@ -980,4 +986,111 @@ async fn posting_waits_for_the_workflow_approval(pool: PgPool) {
             .status,
         "posted"
     );
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn supplier_invoice_tax_code_debits_input_tax_and_cancel_mirrors(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    // An input code of 10% posting to an asset account (the test reuses the bank account as the tax receivable).
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let a = act(w.alice);
+    let code = atlas_tax::create_code(
+        &mut tx,
+        &a,
+        atlas_tax::TaxCodeInput {
+            code: "PIN".into(),
+            name: "Input 10".into(),
+            rate: d("10"),
+            kind: "input".into(),
+            price_inclusive: false,
+            valid_from: None,
+            valid_to: None,
+        },
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    let f = facts(&pool, &w).await;
+    let mut input = inv_input(&w, "INV-T", "60", "2", "2026-01-10", "2026-02-10");
+    input.lines[0].tax_code_id = Some(code.id);
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let i = create_invoice(&mut tx, &a, input, &f).await.unwrap();
+    tx.commit().await.unwrap();
+    // The code replaces the order line's ad-hoc 10%: 60 x 2 = 120, tax 12, total 132.
+    assert_eq!(
+        (i.header.subtotal, i.header.tax_total, i.header.total),
+        (d("120"), d("12"), d("132"))
+    );
+    assert_eq!(i.taxes.len(), 1);
+    // Before the account is mapped, posting is refused.
+    let err = post_inv(&pool, &w, w.bob, i.header.id, None, false)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, ApiError::Conflict(ref m) if m.contains("PIN")),
+        "{err:?}"
+    );
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    atlas_tax::set_code_account(
+        &mut tx,
+        &a,
+        code.id,
+        atlas_tax::TaxCodeAccountInput {
+            company_id: w.company,
+            account_id: w.bank,
+        },
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    let p = post_inv(&pool, &w, w.bob, i.header.id, None, false)
+        .await
+        .unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let e = journal::get(&mut tx, p.header.journal_entry_id.unwrap())
+        .await
+        .unwrap();
+    let of = |acct: Uuid| {
+        e.lines
+            .iter()
+            .find(|l| l.account_id == acct)
+            .map(|l| (l.debit, l.credit))
+    };
+    // GRNI 120, input tax 12, payable 132; nothing left for expense.
+    assert_eq!(of(w.grni), Some((d("120"), d("0"))));
+    assert_eq!(of(w.bank), Some((d("12"), d("0"))));
+    assert_eq!(of(w.payable), Some((d("0"), d("132"))));
+    assert_eq!(of(w.expense), None);
+    let s = atlas_tax::report::summary(
+        &mut tx,
+        &atlas_tax::report::ReportParams {
+            from: Some(date("2026-01-01")),
+            to: Some(date("2026-01-31")),
+            company_id: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (s.input_tax, s.output_tax, s.net_payable),
+        (d("12"), d("0"), d("-12"))
+    );
+    drop(tx);
+    // Cancelling reverses the whole entry, so the input tax line is mirrored.
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let c = cancel_invoice(
+        &mut tx,
+        &act(w.carol),
+        i.header.id,
+        CancelInput {
+            entry_date: Some(date("2026-03-05")),
+        },
+    )
+    .await
+    .unwrap();
+    let r = journal::get(&mut tx, c.header.cancel_entry_id.unwrap())
+        .await
+        .unwrap();
+    let rl = r.lines.iter().find(|l| l.account_id == w.bank).unwrap();
+    assert_eq!((rl.debit, rl.credit), (d("0"), d("12")));
 }

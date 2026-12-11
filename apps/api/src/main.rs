@@ -28,6 +28,7 @@ mod saved_views;
 mod stock_posting;
 mod stock_reports;
 mod system;
+mod tax;
 mod transfers;
 mod users;
 mod webhooks;
@@ -86,6 +87,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         procurement::list, procurement::counts, procurement::get, procurement::create, procurement::update,
         approvals::inbox, approvals::send_back, approvals::progress, approvals::get_policy, approvals::put_policy,
         workflows::list, workflows::publish, workflows::deactivate, workflows::explain, workflows::timeline, workflows::decide,
+        tax::get_settings, tax::put_settings, tax::list_codes, tax::create_code, tax::update_code, tax::list_code_accounts, tax::set_code_account,
+        tax::list_groups, tax::create_group, tax::update_group, tax::list_presets, tax::load_presets, tax::get_exemption, tax::set_exemption,
+        tax::get_product_defaults, tax::set_product_defaults, tax::summary, tax::summary_documents,
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, stock_reports::ledger, stock_reports::overview, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::me,
@@ -220,7 +224,12 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_master_data::Unit, atlas_master_data::NewUnit, atlas_master_data::Product, atlas_master_data::ProductPage,
         atlas_master_data::NewProduct, atlas_master_data::ProductPatch,
         atlas_master_data::imports::ImportRequest, atlas_master_data::imports::ImportReport, atlas_master_data::imports::RowIssue,
-        atlas_master_data::imports::ImportRecord, atlas_data_exchange::exports::ExportInfo
+        atlas_master_data::imports::ImportRecord, atlas_data_exchange::exports::ExportInfo,
+        atlas_tax::TaxSettings, atlas_tax::TaxSettingsInput, atlas_tax::TaxCode, atlas_tax::TaxCodeInput, atlas_tax::TaxCodePatch,
+        atlas_tax::TaxCodeAccount, atlas_tax::TaxCodeAccountInput, atlas_tax::TaxGroup, atlas_tax::TaxGroupInput, atlas_tax::TaxGroupPatch,
+        atlas_tax::GroupMember, atlas_tax::Preset, atlas_tax::ExemptionInput, atlas_tax::Exemption, atlas_tax::ProductDefaults,
+        atlas_tax::ProductDefaultsInput, atlas_tax::LineTaxRow, atlas_tax::report::TaxSummary, atlas_tax::report::TaxSummaryRow,
+        atlas_tax::report::TaxDocumentRow, tax::PresetLoad
     )),
     modifiers(&BearerAuth)
 )]
@@ -593,6 +602,31 @@ fn app(state: AppState) -> Router {
                     .put(branding::put_logo)
                     .delete(branding::delete_logo),
             )
+            .route(
+                "/tax/settings",
+                get(tax::get_settings).put(tax::put_settings),
+            )
+            .route("/tax/codes", get(tax::list_codes).post(tax::create_code))
+            .route("/tax/codes/{id}", patch(tax::update_code))
+            .route(
+                "/tax/codes/{id}/account",
+                axum::routing::put(tax::set_code_account),
+            )
+            .route("/tax/code-accounts", get(tax::list_code_accounts))
+            .route("/tax/groups", get(tax::list_groups).post(tax::create_group))
+            .route("/tax/groups/{id}", patch(tax::update_group))
+            .route("/tax/presets", get(tax::list_presets))
+            .route("/tax/presets/load", post(tax::load_presets))
+            .route(
+                "/tax/exemptions/{party}/{id}",
+                get(tax::get_exemption).put(tax::set_exemption),
+            )
+            .route(
+                "/tax/product-defaults/{id}",
+                get(tax::get_product_defaults).put(tax::set_product_defaults),
+            )
+            .route("/tax/summary", get(tax::summary))
+            .route("/tax/summary/documents", get(tax::summary_documents))
             .route("/workflows", get(workflows::list))
             .route(
                 "/workflows/{doc_type}",

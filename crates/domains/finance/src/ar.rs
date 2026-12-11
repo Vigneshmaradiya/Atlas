@@ -1,6 +1,7 @@
 //! Accounts receivable (ADR 0038): customer invoices created from a sales order's deliveries, posting to the ledger, void by
 //! reversal, customer receipts, the aging report and the customer statement. Atlas makes no compliance claim for any
-//! country's accounting or tax rules; tax is one optional rate per line, carried as data.
+//! country's accounting or tax rules. Tax is computed by `atlas_tax` (ADR 0043): coded tax is booked per code, an old ad-hoc
+//! per-line rate stays inside revenue.
 //!
 //! Finance never reads sales logic (ADR 0020). The caller passes what the order and its non-reversed deliveries say as
 //! [`SoFacts`]; the API layer builds it from the sales crate. Finance only stores foreign keys to those documents.
@@ -33,6 +34,9 @@ pub struct SoFact {
     pub product_name: String,
     pub delivered: Decimal,
     pub unit_price: Decimal,
+    /// The order line's tax selection (ADR 0043); an invoice line starts from it.
+    pub tax_code_id: Option<Uuid>,
+    pub tax_group_id: Option<Uuid>,
 }
 
 /// What the order and its deliveries say, passed in by the API layer.
@@ -191,6 +195,10 @@ pub struct CustomerInvoiceLineInput {
     #[serde(default, with = "rust_decimal::serde::str_option")]
     #[schema(value_type = Option<String>, example = "10")]
     pub tax_rate: Option<Decimal>,
+    /// An output tax code instead of `tax_rate`. Default: the order line's code or group.
+    pub tax_code_id: Option<Uuid>,
+    /// An output tax group instead of a code.
+    pub tax_group_id: Option<Uuid>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -263,10 +271,14 @@ pub struct CustomerInvoiceLine {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub unit_price: Decimal,
-    /// Percent, as entered.
+    /// The ad-hoc rate in percent, as entered (0 when a tax code or group was used).
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub tax_rate: Decimal,
+    pub tax_code_id: Option<Uuid>,
+    pub tax_group_id: Option<Uuid>,
+    /// The price contains the tax: the line total is gross.
+    pub tax_inclusive: bool,
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub line_total: Decimal,
@@ -291,6 +303,8 @@ pub struct CustomerReceiptRef {
 pub struct CustomerInvoice {
     pub header: CustomerInvoiceHeader,
     pub lines: Vec<CustomerInvoiceLine>,
+    /// What each line was taxed with, per code (the snapshot taken when the invoice was entered).
+    pub taxes: Vec<atlas_tax::LineTaxRow>,
     /// Receipts applied to this invoice, drafts included.
     pub receipts: Vec<CustomerReceiptRef>,
 }
@@ -361,7 +375,7 @@ pub async fn create_invoice(
     lock_order(c, facts.sales_order_id).await?;
     let inv = invoiced_by_line(c, facts.sales_order_id, false, None).await?;
     let limit = Decimal::from(1_000_000_000_000_i64);
-    // (delivery, order line, product, unit price, quantity, rate, total, tax)
+    // (fact, ad-hoc rate, line total)
     let mut rows = Vec::new();
     for (i, l) in input.lines.iter().enumerate() {
         let n = i + 1;
@@ -401,11 +415,41 @@ pub async fn create_invoice(
                 left.max(Decimal::ZERO)
             )));
         }
-        let total = r2(l.quantity * f.unit_price);
-        rows.push((f, rate, total, r2(total * rate / Decimal::from(100))));
+        rows.push((f, rate, r2(l.quantity * f.unit_price)));
     }
-    let subtotal: Decimal = rows.iter().map(|r| r.2).sum();
-    let tax: Decimal = rows.iter().map(|r| r.3).sum();
+    // Tax per line in Rust (ADR 0043). A line's own rate is ad-hoc; else its code or group; else the order line's.
+    let ins: Vec<atlas_tax::LineIn> = rows
+        .iter()
+        .zip(&input.lines)
+        .map(|((f, _, total), l)| {
+            let own = l.tax_code_id.is_some() || l.tax_group_id.is_some() || l.tax_rate.is_some();
+            atlas_tax::LineIn {
+                product_id: f.product_id,
+                amount: *total,
+                sel: atlas_tax::Selection {
+                    tax_code_id: if own { l.tax_code_id } else { f.tax_code_id },
+                    tax_group_id: if own { l.tax_group_id } else { f.tax_group_id },
+                    tax_rate: l.tax_rate,
+                },
+            }
+        })
+        .collect();
+    let taxes = atlas_tax::compute_lines(
+        c,
+        atlas_tax::Side::Output,
+        facts.customer_id,
+        input.invoice_date,
+        &ins,
+        true,
+    )
+    .await?;
+    // An inclusive line's total is gross: its net is the total less its tax.
+    let subtotal: Decimal = rows
+        .iter()
+        .zip(&taxes)
+        .map(|(r, t)| if t.inclusive { r.2 - t.tax } else { r.2 })
+        .sum();
+    let tax: Decimal = taxes.iter().map(|t| t.tax).sum();
     if subtotal + tax <= Decimal::ZERO {
         return Err(bad("the invoice total must be greater than 0"));
     }
@@ -443,11 +487,12 @@ pub async fn create_invoice(
     .bind(actor.user_id)
     .fetch_one(&mut *c)
     .await?;
-    for (i, (f, rate, _, tax_amount)) in rows.iter().enumerate() {
+    for (i, (f, rate, _)) in rows.iter().enumerate() {
+        let t = &taxes[i];
         sqlx::query(
             "INSERT INTO customer_invoice_lines (tenant_id, invoice_id, line_no, delivery_id, sales_order_line_id, product_id,
-               quantity, unit_price, tax_rate, tax_amount)
-             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9)",
+               quantity, unit_price, tax_rate, tax_amount, tax_code_id, tax_group_id, tax_inclusive)
+             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
         )
         .bind(id)
         .bind(i as i32 + 1)
@@ -457,8 +502,19 @@ pub async fn create_invoice(
         .bind(input.lines[i].quantity)
         .bind(f.unit_price)
         .bind(rate)
-        .bind(tax_amount)
+        .bind(t.tax)
+        .bind(t.tax_code_id)
+        .bind(t.tax_group_id)
+        .bind(t.inclusive)
         .execute(&mut *c)
+        .await?;
+        atlas_tax::write_parts(
+            c,
+            atlas_tax::Doc::CustomerInvoice,
+            id,
+            i as i32 + 1,
+            &t.parts,
+        )
         .await?;
     }
     actor
@@ -481,7 +537,7 @@ pub async fn get_invoice(c: &mut PgConnection, id: Uuid) -> Result<CustomerInvoi
         .ok_or(ApiError::NotFound("customer invoice"))?;
     let lines = sqlx::query_as(
         "SELECT l.line_no, l.delivery_id, d.number AS delivery_number, l.sales_order_line_id, sl.line_no AS order_line_no,
-                l.product_id, p.sku, p.name AS product_name, l.quantity, l.unit_price, l.tax_rate, l.line_total, l.tax_amount
+                l.product_id, p.sku, p.name AS product_name, l.quantity, l.unit_price, l.tax_rate, l.tax_code_id, l.tax_group_id, l.tax_inclusive, l.line_total, l.tax_amount
            FROM customer_invoice_lines l
            JOIN deliveries d ON d.tenant_id = l.tenant_id AND d.id = l.delivery_id
            JOIN sales_order_lines sl ON sl.tenant_id = l.tenant_id AND sl.id = l.sales_order_line_id
@@ -499,9 +555,11 @@ pub async fn get_invoice(c: &mut PgConnection, id: Uuid) -> Result<CustomerInvoi
     .bind(id)
     .fetch_all(&mut *c)
     .await?;
+    let taxes = atlas_tax::line_taxes(c, atlas_tax::Doc::CustomerInvoice, id).await?;
     Ok(CustomerInvoice {
         header,
         lines,
+        taxes,
         receipts,
     })
 }
@@ -638,27 +696,42 @@ pub async fn post_invoice(
             )));
         }
     }
+    // Revenue is the net; coded tax goes to its tax payable account, one line per code (ADR 0043). An ad-hoc rate has no
+    // account and stays in revenue, as before.
+    let tax_lines =
+        atlas_tax::postings(c, atlas_tax::Doc::CustomerInvoice, id, h.company_id).await?;
+    let coded: Decimal = tax_lines.iter().map(|t| t.amount).sum();
+    let mut lines = vec![LineInput {
+        account_id: map.receivable,
+        debit: h.total,
+        credit: Decimal::ZERO,
+        description: Some(format!("customer invoice {}", h.number)),
+        cost_centre_id: None,
+    }];
+    if h.total - coded > Decimal::ZERO {
+        lines.push(LineInput {
+            account_id: map.revenue,
+            debit: Decimal::ZERO,
+            credit: h.total - coded,
+            description: Some("revenue".into()),
+            cost_centre_id: None,
+        });
+    }
+    for t in &tax_lines {
+        lines.push(LineInput {
+            account_id: t.account_id,
+            debit: Decimal::ZERO,
+            credit: t.amount,
+            description: Some(format!("output tax {}", t.code)),
+            cost_centre_id: None,
+        });
+    }
     let entry = EntryInput {
         company_id: h.company_id,
         entry_date: h.invoice_date,
         currency: h.currency.clone(),
         memo: Some(format!("Customer invoice {}", h.number)),
-        lines: vec![
-            LineInput {
-                account_id: map.receivable,
-                debit: h.total,
-                credit: Decimal::ZERO,
-                description: Some(format!("customer invoice {}", h.number)),
-                cost_centre_id: None,
-            },
-            LineInput {
-                account_id: map.revenue,
-                debit: Decimal::ZERO,
-                credit: h.total,
-                description: Some("revenue".into()),
-                cost_centre_id: None,
-            },
-        ],
+        lines,
     };
     let je = journal::insert_entry(c, actor, &entry, None, h.created_by).await?;
     journal::post(c, actor, je).await?;

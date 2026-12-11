@@ -56,6 +56,8 @@ async fn facts(c: &mut PgConnection, order_id: Uuid) -> Result<SoFacts, ApiError
                     product_name: l.product_name,
                     delivered: l.quantity,
                     unit_price: ol.unit_price,
+                    tax_code_id: ol.tax_code_id,
+                    tax_group_id: ol.tax_group_id,
                 });
             }
         }

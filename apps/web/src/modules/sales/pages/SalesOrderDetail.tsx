@@ -31,6 +31,7 @@ const lineColumns = (currency: string): GridColumn<Line>[] => [
   { id: 'delivered', header: 'Delivered', kind: 'number', value: (l) => `${l.delivered_quantity} ${l.unit_code}` },
   { id: 'price', header: 'Unit price', kind: 'money', value: (l) => l.unit_price, currency: () => currency },
   { id: 'total', header: 'Line total', kind: 'money', value: (l) => l.line_total, currency: () => currency },
+  { id: 'tax', header: 'Tax', kind: 'money', value: (l) => l.tax_amount, currency: () => currency, render: (l) => <span>{l.tax_amount}{l.tax_inclusive ? ' (incl.)' : ''}</span> },
 ]
 
 const deliveryColumns: GridColumn<Delivery>[] = [
@@ -114,7 +115,7 @@ export default function SalesOrderDetail() {
       {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
       {o.credit_override_reason && <MessageStrip tone="warning" title="Confirmed over the credit limit">{o.credit_override_reason}</MessageStrip>}
       {o.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{o.notes}</p>}
-      <Section title="Items" description={`${o.lines.length} ${o.lines.length === 1 ? 'line' : 'lines'}. No tax is added.`}>
+      <Section title="Items" description={`${o.lines.length} ${o.lines.length === 1 ? 'line' : 'lines'}. Tax per line is computed by the server; an inclusive price is gross.`}>
         <DataGrid caption="Order items" columns={lineColumns(o.currency)} rows={o.lines} getRowId={(l) => l.id} columnPicker={false} />
       </Section>
       {can('delivery.read') && (

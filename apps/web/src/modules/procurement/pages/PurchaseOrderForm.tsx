@@ -13,11 +13,13 @@ import { ErrorState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { noTax, pickOf, taxBody, type TaxPick } from '@/components/tax-pick'
+import { TaxSelect } from '@/components/tax-select'
 import { message } from '@/lib/errors'
 
 type Input_ = components['schemas']['PurchaseOrderInput']
-type Row = { product_id: string; unit_id: string; quantity: string; unit_price: string; tax_rate: string; ext: CustomValues; extOriginal?: unknown }
-const blankRow: Row = { product_id: '', unit_id: '', quantity: '', unit_price: '', tax_rate: '', ext: {} }
+type Row = { product_id: string; unit_id: string; quantity: string; unit_price: string; tax_rate: string; tax: TaxPick; ext: CustomValues; extOriginal?: unknown }
+const blankRow: Row = { product_id: '', unit_id: '', quantity: '', unit_price: '', tax_rate: '', tax: noTax, ext: {} }
 
 function useList<T>(key: string, load: () => Promise<{ data?: T[]; error?: { error: { message: string } }; response: Response }>) {
   return useQuery({
@@ -83,7 +85,7 @@ export default function PurchaseOrderForm() {
     setCurrency(o.currency)
     setExpected(o.expected_date ?? '')
     setNotes(o.notes ?? '')
-    setRows(o.lines.map((l) => ({ product_id: l.product_id, unit_id: l.unit_id, quantity: l.quantity, unit_price: l.unit_price, tax_rate: l.tax_rate === '0' || l.tax_rate === '0.00' ? '' : l.tax_rate, ext: {}, extOriginal: l.extensions })))
+    setRows(o.lines.map((l) => ({ product_id: l.product_id, unit_id: l.unit_id, quantity: l.quantity, unit_price: l.unit_price, tax_rate: l.tax_rate === '0' || l.tax_rate === '0.00' ? '' : l.tax_rate, tax: pickOf(l), ext: {}, extOriginal: l.extensions })))
   }
 
   // The custom field values wait for both the draft and the definitions (same render-time copy as above).
@@ -113,7 +115,8 @@ export default function PurchaseOrderForm() {
           unit_id: r.unit_id || null,
           quantity: r.quantity,
           unit_price: r.unit_price,
-          tax_rate: r.tax_rate || null,
+          tax_rate: r.tax.code || r.tax.group ? null : r.tax_rate || null,
+          ...taxBody(r.tax),
           extensions: extensionsBody(lineDefs.data, r.ext, r.extOriginal),
         })),
       }
@@ -202,11 +205,12 @@ export default function PurchaseOrderForm() {
             <Input aria-label={`Tax % ${i + 1}`} placeholder="Tax %" inputMode="decimal" pattern="[0-9]{1,3}(\.[0-9]{1,2})?" value={r.tax_rate} onChange={(e) => setRow(i, { tax_rate: e.target.value })} />
             <Button type="button" variant="ghost" size="icon" aria-label={`Remove line ${i + 1}`} disabled={rows.length === 1} onClick={() => { setTouched(true); setRows((rs) => rs.filter((_, j) => j !== i)) }}><Trash2 className="size-4" aria-hidden /></Button>
             <div className="col-span-2 grid gap-3 sm:grid-cols-2 lg:col-span-full lg:col-start-2">
+              <TaxSelect side="input" label={`Tax code ${i + 1}`} value={r.tax} onChange={(t) => setRow(i, { tax: t, tax_rate: '' })} />
               <CustomFieldInputs defs={lineDefs.data} idPrefix={`line${i + 1}`} values={r.ext} onChange={(v) => setRow(i, { ext: v })} />
             </div>
           </div>
         ))}
-        <p className="text-xs text-muted-foreground">Prices and tax are calculated exactly by the server when you save.</p>
+        <p className="text-xs text-muted-foreground">Prices and tax are calculated exactly by the server when you save. Pick a tax code or group per line, or type an ad-hoc Tax %. Purchase prices exclude tax.</p>
       </section>
 
       {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}

@@ -159,7 +159,7 @@ export default function RequisitionDetail() {
       </FormDialog>
 
       <FormDialog title={`Convert ${r.number} to a purchase order`} description="Creates one draft order from every line. Give the supplier and a price for each line."
-        open={converting} onOpenChange={setConverting} onSubmit={() => convert.mutate()} pending={convert.isPending} error={convert.error} submitLabel="Create draft order">
+        open={converting} onOpenChange={setConverting} onSubmit={() => convert.mutate()} pending={convert.isPending} error={convert.error} submitLabel="Create draft order" disabled={supplierOptions.length === 0}>
         <Field label="Supplier" htmlFor="convert-supplier">
           <OptionSelect label="Supplier" className="w-full" value={supplierId || supplierOptions[0]?.value || ''} onChange={setSupplierId} options={supplierOptions} />
         </Field>

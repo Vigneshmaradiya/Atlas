@@ -2739,6 +2739,244 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tax/code-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The account each code posts to, per company. Needs `tax_code.read`. */
+        get: operations["list_tax_code_accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax/codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every tax code. Needs `tax_code.read`. */
+        get: operations["list_tax_codes"];
+        put?: never;
+        /** Creates a tax code. Needs `tax_code.write`. */
+        post: operations["create_tax_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax/codes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edits a tax code. Posted documents keep the rate they used. Needs `tax_code.write`. */
+        patch: operations["update_tax_code"];
+        trace?: never;
+    };
+    "/tax/codes/{id}/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Maps a code to a tax account of one company: a liability account for an output code, an asset account for an input
+         *     code. Needs `tax_code.write`.
+         */
+        put: operations["set_tax_code_account"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax/exemptions/{party}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A customer's or supplier's tax exemption. `party` is `customer` or `supplier`. Needs `tax_code.read`. */
+        get: operations["get_tax_exemption"];
+        /**
+         * Flags a customer or supplier as tax exempt (with a reason) or clears it; their documents then carry no tax.
+         *     Needs `tax_code.write`.
+         */
+        put: operations["set_tax_exemption"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every tax group with its codes. Needs `tax_code.read`. */
+        get: operations["list_tax_groups"];
+        put?: never;
+        /** Creates a group of codes, additive or compounding. Needs `tax_code.write`. */
+        post: operations["create_tax_group"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax/groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Renames or deactivates a group. Needs `tax_code.write`. */
+        patch: operations["update_tax_group"];
+        trace?: never;
+    };
+    "/tax/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The illustrative presets (not legal advice). Needs `tax_code.read`. */
+        get: operations["list_tax_presets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax/presets/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Loads the illustrative presets as ordinary codes (one output and one input each). Nothing existing is changed.
+         *     Needs `tax_code.write`.
+         */
+        post: operations["load_tax_presets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax/product-defaults/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A product's default tax codes. Needs `tax_code.read`. */
+        get: operations["get_tax_product_defaults"];
+        /** Sets a product's default output and input tax codes (used by lines that name no tax). Needs `tax_code.write`. */
+        put: operations["set_tax_product_defaults"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tax settings (rounding mode; default `line`). Needs `tax_code.read`. */
+        get: operations["get_tax_settings"];
+        /** Sets the rounding mode for tax on every document (`line` or `document`, always half-up). Needs `tax_code.write`. */
+        put: operations["put_tax_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The tax summary for a date range: output tax, input tax and net payable per code, from posted invoices (a reversed
+         *     invoice also counts negatively at its reversal date). Needs `tax_report.read`.
+         */
+        get: operations["tax_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tax/summary/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The documents behind a summary line (at most 500). Needs `tax_report.read`. */
+        get: operations["tax_summary_documents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trial-balance": {
         parameters: {
             query?: never;
@@ -3779,6 +4017,8 @@ export interface components {
             lines: components["schemas"]["CustomerInvoiceLine"][];
             /** @description Receipts applied to this invoice, drafts included. */
             receipts: components["schemas"]["CustomerReceiptRef"][];
+            /** @description What each line was taxed with, per code (the snapshot taken when the invoice was entered). */
+            taxes: components["schemas"]["LineTaxRow"][];
         };
         CustomerInvoiceHeader: {
             /** Format: uuid */
@@ -3858,7 +4098,13 @@ export interface components {
             sales_order_line_id: string;
             sku: string;
             tax_amount: string;
-            /** @description Percent, as entered. */
+            /** Format: uuid */
+            tax_code_id?: string | null;
+            /** Format: uuid */
+            tax_group_id?: string | null;
+            /** @description The price contains the tax: the line total is gross. */
+            tax_inclusive: boolean;
+            /** @description The ad-hoc rate in percent, as entered (0 when a tax code or group was used). */
             tax_rate: string;
             unit_price: string;
         };
@@ -3878,6 +4124,16 @@ export interface components {
              * @description The order line delivered by it.
              */
             sales_order_line_id: string;
+            /**
+             * Format: uuid
+             * @description An output tax code instead of `tax_rate`. Default: the order line's code or group.
+             */
+            tax_code_id?: string | null;
+            /**
+             * Format: uuid
+             * @description An output tax group instead of a code.
+             */
+            tax_group_id?: string | null;
             /**
              * @description Optional tax rate in percent (0-100, at most 2 decimal places), stored as given. Default 0.
              * @example 10
@@ -4230,6 +4486,17 @@ export interface components {
             definition: components["schemas"]["ReportRequest"];
             name: string;
         };
+        Exemption: {
+            exempt: boolean;
+            /** Format: uuid */
+            party_id: string;
+            reason?: string | null;
+        };
+        ExemptionInput: {
+            exempt: boolean;
+            /** @description Required when exempt; at most 200 characters. */
+            reason?: string | null;
+        };
         Explain: {
             /** @description False when no workflow is active: the old behaviour applies. */
             active: boolean;
@@ -4331,6 +4598,14 @@ export interface components {
             hits: components["schemas"]["Hit"][];
             /** @description Stable id of the record kind, e.g. `purchase_order`. */
             kind: string;
+        };
+        GroupMember: {
+            code: string;
+            /** Format: int32 */
+            position: number;
+            rate: string;
+            /** Format: uuid */
+            tax_code_id: string;
         };
         Header: {
             /** Format: uuid */
@@ -4509,6 +4784,8 @@ export interface components {
         Invoice: {
             header: components["schemas"]["InvoiceHeader"];
             lines: components["schemas"]["InvoiceLine"][];
+            /** @description What each line was taxed with, per code (the snapshot taken when the invoice was entered). */
+            taxes: components["schemas"]["LineTaxRow"][];
         };
         InvoiceHeader: {
             /**
@@ -4590,6 +4867,10 @@ export interface components {
             product_id: string;
             quantity: string;
             tax_amount: string;
+            /** Format: uuid */
+            tax_code_id?: string | null;
+            /** Format: uuid */
+            tax_group_id?: string | null;
             unit_price: string;
         };
         InvoiceLineInput: {
@@ -4603,6 +4884,16 @@ export interface components {
              * @example 10
              */
             quantity: string;
+            /**
+             * Format: uuid
+             * @description An input tax code instead of the order line's tax (ADR 0043).
+             */
+            tax_code_id?: string | null;
+            /**
+             * Format: uuid
+             * @description An input tax group instead of the order line's tax.
+             */
+            tax_group_id?: string | null;
             /**
              * @description Invoiced unit price, at most 4 decimal places.
              * @example 2.50
@@ -4691,6 +4982,10 @@ export interface components {
             received_quantity: string;
             sku: string;
             tax_amount: string;
+            /** Format: uuid */
+            tax_code_id?: string | null;
+            /** Format: uuid */
+            tax_group_id?: string | null;
             tax_rate: string;
             unit_code: string;
             /**
@@ -4719,6 +5014,17 @@ export interface components {
             debit: string;
             /** @description Up to 200 characters. */
             description?: string | null;
+        };
+        /** @description The invoice lines' coded tax rows, for display (`code` is `None` for an ad-hoc rate). */
+        LineTaxRow: {
+            amount: string;
+            base: string;
+            code?: string | null;
+            /** Format: int32 */
+            line_no: number;
+            rate: string;
+            /** Format: uuid */
+            tax_code_id?: string | null;
         };
         /**
          * @description A (warehouse, product) at or below its reorder level right now. Computed from balances and levels, so it is
@@ -4878,6 +5184,16 @@ export interface components {
              * @example 12.5
              */
             quantity: string;
+            /**
+             * Format: uuid
+             * @description An input tax code (ADR 0043) instead of `tax_rate`. With neither, the product's default input code applies.
+             */
+            tax_code_id?: string | null;
+            /**
+             * Format: uuid
+             * @description An input tax group instead of a code or a rate.
+             */
+            tax_group_id?: string | null;
             /**
              * @description Tax percent, 0-100 with at most 2 decimals, e.g. `"18"`. Default 0.
              * @example 18
@@ -5220,6 +5536,19 @@ export interface components {
             /** @description goods_receipt, goods_issue_sale, goods_issue_production (reserved), production_receipt or stock_adjustment. */
             event_kind: string;
         };
+        /** @description An illustrative sample, not legal advice. */
+        Preset: {
+            key: string;
+            name: string;
+            rate: string;
+        };
+        PresetLoad: {
+            /**
+             * Format: int32
+             * @description How many codes were created; codes that already existed are left alone.
+             */
+            created: number;
+        };
         PriceInput: {
             /** @description Values of the order line's custom fields; a required field must be given here. */
             extensions?: {
@@ -5248,6 +5577,26 @@ export interface components {
             unit_code: string;
             /** Format: uuid */
             unit_id: string;
+        };
+        ProductDefaults: {
+            /** Format: uuid */
+            input_tax_code_id?: string | null;
+            /** Format: uuid */
+            output_tax_code_id?: string | null;
+            /** Format: uuid */
+            product_id: string;
+        };
+        ProductDefaultsInput: {
+            /**
+             * Format: uuid
+             * @description An input code used on purchase lines that name no tax. `null` clears it.
+             */
+            input_tax_code_id?: string | null;
+            /**
+             * Format: uuid
+             * @description An output code used on sales lines that name no tax. `null` clears it.
+             */
+            output_tax_code_id?: string | null;
         };
         ProductPage: {
             /**
@@ -5877,6 +6226,14 @@ export interface components {
             product_name: string;
             quantity: string;
             sku: string;
+            /** @description Tax of the line, computed in Rust; 0 for an exempt customer. */
+            tax_amount: string;
+            /** Format: uuid */
+            tax_code_id?: string | null;
+            /** Format: uuid */
+            tax_group_id?: string | null;
+            /** @description The entered price contains the tax: the line total is gross. */
+            tax_inclusive: boolean;
             unit_code: string;
             unit_price: string;
         };
@@ -5889,6 +6246,16 @@ export interface components {
              * @example 2
              */
             quantity: string;
+            /**
+             * Format: uuid
+             * @description An output tax code (ADR 0043). With neither code nor group, the product's default output code applies.
+             */
+            tax_code_id?: string | null;
+            /**
+             * Format: uuid
+             * @description An output tax group instead of a code.
+             */
+            tax_group_id?: string | null;
             /**
              * @description 0 or more, at most 4 decimal places, as a string.
              * @example 9.99
@@ -6209,6 +6576,142 @@ export interface components {
             name?: string | null;
             /** @description Absent: unchanged. Empty string: cleared. */
             phone?: string | null;
+        };
+        TaxCode: {
+            active: boolean;
+            code: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** @description Loaded from an illustrative preset; not legal advice. */
+            illustrative: boolean;
+            /** @description `output` (sales) or `input` (purchases). */
+            kind: string;
+            name: string;
+            /** @description The entered price contains the tax (sales documents only in this slice). */
+            price_inclusive: boolean;
+            /** @description Percent, at most 4 decimal places. */
+            rate: string;
+            /** Format: date */
+            valid_from?: string | null;
+            /** Format: date */
+            valid_to?: string | null;
+        };
+        TaxCodeAccount: {
+            /** Format: uuid */
+            account_id: string;
+            /** Format: uuid */
+            company_id: string;
+            /** Format: uuid */
+            tax_code_id: string;
+        };
+        TaxCodeAccountInput: {
+            /** Format: uuid */
+            account_id: string;
+            /** Format: uuid */
+            company_id: string;
+        };
+        TaxCodeInput: {
+            /** @description 1-20 characters, unique per organisation. */
+            code: string;
+            /** @description `output` or `input`. */
+            kind: string;
+            /** @description 1-100 characters. */
+            name: string;
+            price_inclusive?: boolean;
+            /**
+             * @description Percent 0-100, at most 4 decimal places.
+             * @example 20
+             */
+            rate: string;
+            /** Format: date */
+            valid_from?: string | null;
+            /** Format: date */
+            valid_to?: string | null;
+        };
+        TaxCodePatch: {
+            active?: boolean | null;
+            name?: string | null;
+            price_inclusive?: boolean | null;
+            rate?: string | null;
+            /** Format: date */
+            valid_from?: string | null;
+            /** Format: date */
+            valid_to?: string | null;
+        };
+        TaxDocumentRow: {
+            base: string;
+            /**
+             * Format: date
+             * @description Date of the entry that counts it.
+             */
+            date: string;
+            /** Format: uuid */
+            doc_id: string;
+            /** @description `customer_invoice` or `supplier_invoice`. */
+            doc_type: string;
+            number: string;
+            /**
+             * Format: int32
+             * @description 1 for the document, -1 for its reversal.
+             */
+            sign: number;
+            tax: string;
+        };
+        TaxGroup: {
+            active: boolean;
+            code: string;
+            /** @description Each member's base includes the tax of the members before it. */
+            compounding: boolean;
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            members: components["schemas"]["GroupMember"][];
+            name: string;
+            /** @description The members' shared pricing flag. */
+            price_inclusive: boolean;
+        };
+        TaxGroupInput: {
+            code: string;
+            compounding?: boolean;
+            name: string;
+            /** @description 1-10 codes of one kind with the same pricing flag, in the order they apply. */
+            tax_code_ids: string[];
+        };
+        TaxGroupPatch: {
+            active?: boolean | null;
+            name?: string | null;
+        };
+        TaxSettings: {
+            /** @description `line` (default) or `document`; always half-up. */
+            rounding_mode: string;
+        };
+        TaxSettingsInput: {
+            /** @description `line` or `document`. */
+            rounding_mode: string;
+        };
+        TaxSummary: {
+            input_tax: string;
+            /** @description Output minus input: positive is owed, negative is recoverable. */
+            net_payable: string;
+            output_tax: string;
+            rows: components["schemas"]["TaxSummaryRow"][];
+        };
+        TaxSummaryRow: {
+            /** @description Amount the tax was charged on. */
+            base: string;
+            /** @description The code at the time of the document; `Ad-hoc` for an ad-hoc rate. */
+            code: string;
+            /** @description `output` or `input`. */
+            kind: string;
+            rate: string;
+            tax: string;
+            /**
+             * Format: uuid
+             * @description `None` for an ad-hoc rate (an old per-line rate with no code).
+             */
+            tax_code_id?: string | null;
         };
         TemplateInput: {
             /** Format: uuid */
@@ -16336,6 +16839,839 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_tax_code_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxCodeAccount"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_tax_codes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxCode"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_tax_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxCodeInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxCode"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_tax_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax code id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxCodePatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxCode"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_tax_code_account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax code id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxCodeAccountInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxCodeAccount"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_tax_exemption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description customer or supplier */
+                party: string;
+                /** @description Party id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exemption"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_tax_exemption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description customer or supplier */
+                party: string;
+                /** @description Party id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExemptionInput"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_tax_groups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxGroup"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_tax_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxGroupInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxGroup"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_tax_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tax group id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxGroupPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxGroup"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_tax_presets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preset"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    load_tax_presets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetLoad"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_tax_product_defaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDefaults"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_tax_product_defaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductDefaultsInput"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_tax_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxSettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_tax_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxSettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxSettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    tax_summary: {
+        parameters: {
+            query?: {
+                /** @description First date counted (inclusive); default no lower bound. */
+                from?: string;
+                /** @description Last date counted (inclusive); default no upper bound. */
+                to?: string;
+                company_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxSummary"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    tax_summary_documents: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                company_id?: string;
+                /** @description Only this code. Without it (and without `adhoc`) every code. */
+                tax_code_id?: string;
+                /** @description Only ad-hoc rates. */
+                adhoc?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxDocumentRow"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

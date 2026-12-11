@@ -193,6 +193,8 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
                 product_id: p1.id,
                 quantity: d("10"),
                 unit_price: d("5"),
+                tax_code_id: None,
+                tax_group_id: None,
             }],
         },
     )
@@ -272,6 +274,8 @@ async fn facts(pool: &PgPool, w: &W) -> SoFacts {
                 product_name: l.product_name,
                 delivered: l.quantity,
                 unit_price: ol.unit_price,
+                tax_code_id: None,
+                tax_group_id: None,
             });
         }
     }
@@ -294,6 +298,8 @@ fn input(w: &W, dl: Uuid, qty: &str, rate: Option<&str>) -> CustomerInvoiceInput
             sales_order_line_id: w.order_line,
             quantity: d(qty),
             tax_rate: rate.map(d),
+            tax_code_id: None,
+            tax_group_id: None,
         }],
     }
 }

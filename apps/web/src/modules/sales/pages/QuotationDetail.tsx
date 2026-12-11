@@ -22,6 +22,7 @@ const lineColumns = (currency: string): GridColumn<Line>[] => [
   { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => `${l.quantity} ${l.unit_code}` },
   { id: 'price', header: 'Unit price', kind: 'money', value: (l) => l.unit_price, currency: () => currency },
   { id: 'total', header: 'Line total', kind: 'money', value: (l) => l.line_total, currency: () => currency },
+  { id: 'tax', header: 'Tax', kind: 'money', value: (l) => l.tax_amount, currency: () => currency, render: (l) => <span>{l.tax_amount}{l.tax_inclusive ? ' (incl.)' : ''}</span> },
 ]
 
 export default function QuotationDetail() {
@@ -71,7 +72,7 @@ export default function QuotationDetail() {
         ]} />
       {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
       {r.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{r.notes}</p>}
-      <Section title="Items" description={`${r.lines.length} ${r.lines.length === 1 ? 'line' : 'lines'}. No tax is added.`}>
+      <Section title="Items" description={`${r.lines.length} ${r.lines.length === 1 ? 'line' : 'lines'}. Tax per line is computed by the server; an inclusive price is gross.`}>
         <DataGrid caption="Quotation items" columns={lineColumns(r.currency)} rows={r.lines} getRowId={(l) => l.id} columnPicker={false} />
       </Section>
       <PrintSheet docType="quotation" title="Quotation" number={r.number} date={formatDate(r.quote_date)}

@@ -258,6 +258,8 @@ async fn receive(pool: &PgPool, w: &W, qty: &str, price: &str) -> (Uuid, Uuid) {
                 tax_rate: None,
                 unit_id: None,
                 extensions: None,
+                tax_code_id: None,
+                tax_group_id: None,
             }],
         },
     )
@@ -326,6 +328,8 @@ async fn deliver(pool: &PgPool, w: &W, qty: &str) -> Uuid {
                 product_id: w.product,
                 quantity: d(qty),
                 unit_price: d("9"),
+                tax_code_id: None,
+                tax_group_id: None,
             }],
         },
     )
@@ -647,6 +651,8 @@ async fn supplier_invoice_clears_what_the_receipt_credited(pool: PgPool) {
                 received: l.received_quantity / l.uom_factor,
                 unit_price: l.unit_price,
                 tax_rate: l.tax_rate,
+                tax_code_id: None,
+                tax_group_id: None,
             })
             .collect(),
     };
@@ -662,6 +668,8 @@ async fn supplier_invoice_clears_what_the_receipt_credited(pool: PgPool) {
                 po_line_no: 1,
                 quantity: d("60"),
                 unit_price: d("2"),
+                tax_code_id: None,
+                tax_group_id: None,
             }],
         },
         &facts,

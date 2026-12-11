@@ -20,7 +20,7 @@ const SLOTS = [
   { key: 'expense_account_id', label: 'Purchase expense account', type: 'expense', hint: 'Debited for the part of an invoice not yet received.' },
   { key: 'bank_account_id', label: 'Bank account', type: 'asset', hint: 'Credited when a payment is posted, debited when a customer receipt is posted.' },
   { key: 'receivable_account_id', label: 'Receivable account', type: 'asset', hint: 'Debited when a customer invoice is posted, credited by a receipt.' },
-  { key: 'revenue_account_id', label: 'Revenue account', type: 'income', hint: 'Credited when a customer invoice is posted (tax is not booked separately yet).' },
+  { key: 'revenue_account_id', label: 'Revenue account', type: 'income', hint: 'Credited when a customer invoice is posted (net of any tax booked to the tax code accounts).' },
 ] as const
 type Key = (typeof SLOTS)[number]['key']
 

@@ -47,6 +47,8 @@ async fn facts(c: &mut PgConnection, po_id: Uuid) -> Result<PoFacts, ApiError> {
                 received: l.received_quantity / l.uom_factor,
                 unit_price: l.unit_price,
                 tax_rate: l.tax_rate,
+                tax_code_id: l.tax_code_id,
+                tax_group_id: l.tax_group_id,
             })
             .collect(),
     })

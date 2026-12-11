@@ -26,7 +26,16 @@ const LINES: GridColumn<Line>[] = [
   { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => l.quantity },
   { id: 'price', header: 'Unit price', kind: 'number', value: (l) => l.unit_price },
   { id: 'total', header: 'Amount', kind: 'number', value: (l) => l.line_total },
-  { id: 'tax', header: 'Tax (from order)', kind: 'number', value: (l) => l.tax_amount },
+  { id: 'tax', header: 'Tax', kind: 'number', value: (l) => l.tax_amount },
+]
+
+type Tax = components['schemas']['LineTaxRow']
+const TAXES: GridColumn<Tax>[] = [
+  { id: 'line', header: 'Line', kind: 'number', value: (t) => t.line_no },
+  { id: 'code', header: 'Code', kind: 'mono', value: (t) => t.code ?? 'Ad-hoc' },
+  { id: 'rate', header: 'Rate %', kind: 'number', value: (t) => t.rate },
+  { id: 'base', header: 'Base', kind: 'number', value: (t) => t.base },
+  { id: 'amount', header: 'Tax', kind: 'number', value: (t) => t.amount },
 ]
 
 const MATCH: GridColumn<MatchLine>[] = [
@@ -90,6 +99,11 @@ export default function SupplierInvoiceDetail() {
       <Section title="Lines" description={`${lines.length} lines`}>
         <DataGrid caption="Invoice lines" columns={LINES} rows={lines} getRowId={(l) => String(l.line_no)} columnPicker={false} />
       </Section>
+      {q.data.taxes.length > 0 && (
+        <Section title="Tax by code" description="What each line was taxed with when the invoice was entered. Coded tax is debited to its input tax account when posted.">
+          <DataGrid caption="Tax by code" columns={TAXES} rows={q.data.taxes} getRowId={(t) => `${t.line_no}:${t.code ?? 'adhoc'}`} columnPicker={false} />
+        </Section>
+      )}
       <PrintSheet docType="supplier_invoice" title="Supplier invoice" number={h.number} date={h.invoice_date}
         parties={[{ label: 'Supplier', lines: [h.supplier_name, `Their invoice no. ${h.supplier_invoice_number}`] }, { label: 'Order', lines: [h.purchase_order_number] }]}
         facts={[['Due', h.due_date], ['Currency', h.currency], ['Status', h.status]]}

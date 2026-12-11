@@ -27,6 +27,15 @@ const LINES: GridColumn<Line>[] = [
   { id: 'tax', header: 'Tax', kind: 'number', value: (l) => l.tax_amount },
 ]
 
+type Tax = components['schemas']['LineTaxRow']
+const TAXES: GridColumn<Tax>[] = [
+  { id: 'line', header: 'Line', kind: 'number', value: (t) => t.line_no },
+  { id: 'code', header: 'Code', kind: 'mono', value: (t) => t.code ?? 'Ad-hoc' },
+  { id: 'rate', header: 'Rate %', kind: 'number', value: (t) => t.rate },
+  { id: 'base', header: 'Base', kind: 'number', value: (t) => t.base },
+  { id: 'amount', header: 'Tax', kind: 'number', value: (t) => t.amount },
+]
+
 export default function CustomerInvoiceDetail() {
   const { id = '' } = useParams()
   const qc = useQueryClient()
@@ -76,9 +85,14 @@ export default function CustomerInvoiceDetail() {
           ...(h.void_entry_id ? [{ label: 'Voided by', value: entry(h.void_entry_id, 'reversing entry') }] : []),
         ]} />
       {(post.error || voidIt.error) && <p role="alert" className="text-sm text-destructive">{(post.error ?? voidIt.error)?.message}</p>}
-      <Section title="Lines" description={`${lines.length} lines. Tax is carried as data; revenue is credited for the total.`}>
+      <Section title="Lines" description={`${lines.length} lines. Posting credits revenue for the net and each tax code to its tax account; an ad-hoc rate stays inside revenue.`}>
         <DataGrid caption="Invoice lines" columns={LINES} rows={lines} getRowId={(l) => String(l.line_no)} columnPicker={false} />
       </Section>
+      {q.data.taxes.length > 0 && (
+        <Section title="Tax by code" description="What each line was taxed with when the invoice was entered.">
+          <DataGrid caption="Tax by code" columns={TAXES} rows={q.data.taxes} getRowId={(t) => `${t.line_no}:${t.code ?? 'adhoc'}`} columnPicker={false} />
+        </Section>
+      )}
       <RelatedDocuments before={before} after={after} />
       <PrintSheet docType="customer_invoice" title="Invoice" number={h.number} date={h.invoice_date}
         parties={[{ label: 'Bill to', lines: [h.customer_name] }, { label: 'Order', lines: [h.sales_order_number] }]}

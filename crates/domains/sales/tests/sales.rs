@@ -153,6 +153,8 @@ fn order_input(w: &W, qty: &str, price: &str, reserve: bool) -> OrderInput {
             product_id: w.p1,
             quantity: d(qty),
             unit_price: d(price),
+            tax_code_id: None,
+            tax_group_id: None,
         }],
     }
 }
@@ -205,6 +207,8 @@ async fn quotation_becomes_an_order_once(pool: PgPool) {
                 product_id: w.p1,
                 quantity: d("3"),
                 unit_price: d("2.5"),
+                tax_code_id: None,
+                tax_group_id: None,
             }],
         },
     )
@@ -273,6 +277,8 @@ async fn quotation_becomes_an_order_once(pool: PgPool) {
             product_id: w.p1,
             quantity: d("1"),
             unit_price: d("1"),
+            tax_code_id: None,
+            tax_group_id: None,
         }],
     };
     let r = quotations::create(&mut tx, &a, mk("r"))

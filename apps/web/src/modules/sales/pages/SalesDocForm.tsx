@@ -11,11 +11,13 @@ import { PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { noTax, pickOf, taxBody, type TaxPick } from '@/components/tax-pick'
+import { TaxSelect } from '@/components/tax-select'
 import { message } from '@/lib/errors'
 
 type Kind = 'quotation' | 'order'
-type Row = { product_id: string; quantity: string; unit_price: string }
-const blankRow: Row = { product_id: '', quantity: '', unit_price: '' }
+type Row = { product_id: string; quantity: string; unit_price: string; tax: TaxPick }
+const blankRow: Row = { product_id: '', quantity: '', unit_price: '', tax: noTax }
 type Existing = components['schemas']['Quotation'] | components['schemas']['Order']
 
 const WORDS = {
@@ -57,7 +59,7 @@ export default function SalesDocForm({ kind }: { kind: Kind }) {
     setCustomerId(e.customer_id); setWarehouseId(e.warehouse_id); setCurrency(e.currency); setNotes(e.notes ?? '')
     setDate(('valid_until' in e ? e.valid_until : 'delivery_date' in e ? e.delivery_date : '') ?? '')
     if ('reserve_stock' in e) setReserve(e.reserve_stock)
-    setRows(e.lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: l.unit_price })))
+    setRows(e.lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: l.unit_price, tax: pickOf(l) })))
     setLoaded(true)
   }, [existing.data, loaded])
   useEffect(() => {
@@ -70,7 +72,7 @@ export default function SalesDocForm({ kind }: { kind: Kind }) {
   const customer = customerId || customers.data?.[0]?.id || ''
   const warehouse = warehouseId || activeWh[0]?.id || ''
   const setRow = (i: number, patch: Partial<Row>) => { setTouched(true); setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r))) }
-  const lines = () => rows.map((r) => ({ product_id: r.product_id || activeProducts[0]?.id || '', quantity: r.quantity, unit_price: r.unit_price }))
+  const lines = () => rows.map((r) => ({ product_id: r.product_id || activeProducts[0]?.id || '', quantity: r.quantity, unit_price: r.unit_price, ...taxBody(r.tax) }))
 
   const save = useMutation({
     mutationFn: async () => {
@@ -134,18 +136,19 @@ export default function SalesDocForm({ kind }: { kind: Kind }) {
           <Button type="button" variant="outline" size="sm" onClick={() => { setTouched(true); setRows((rs) => [...rs, blankRow]) }}><Plus className="size-4" aria-hidden />Add line</Button>
         </div>
         {rows.map((r, i) => (
-          <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-lg border bg-background p-3 lg:grid-cols-[2rem_minmax(0,1fr)_8rem_8rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0">
+          <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-lg border bg-background p-3 lg:grid-cols-[2rem_minmax(0,1fr)_8rem_8rem_11rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0">
             <span className="hidden text-sm tabular-nums text-muted-foreground lg:block">{i + 1}</span>
             <div className="col-span-2 lg:col-span-1">
               <OptionSelect label={`Product ${i + 1}`} className="w-full" value={r.product_id || productOptions[0]?.value || ''} onChange={(v) => setRow(i, { product_id: v })} options={productOptions} />
             </div>
             <Input aria-label={`Quantity ${i + 1}`} placeholder="Quantity" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={r.quantity} onChange={(e) => setRow(i, { quantity: e.target.value })} />
             <Input aria-label={`Unit price ${i + 1}`} placeholder="Unit price" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?" required value={r.unit_price} onChange={(e) => setRow(i, { unit_price: e.target.value })} />
+            <TaxSelect side="output" label={`Tax ${i + 1}`} className="w-full min-w-0" value={r.tax} onChange={(t) => setRow(i, { tax: t })} />
             <Button type="button" variant="ghost" size="icon" aria-label={`Remove line ${i + 1}`} disabled={rows.length === 1} onClick={() => { setTouched(true); setRows((rs) => rs.filter((_, j) => j !== i)) }}><Trash2 className="size-4" aria-hidden /></Button>
           </div>
         ))}
         {/* An estimate while typing: the server computes the real total (each line rounded to 2 places). */}
-        <p className="text-xs text-muted-foreground">Quantities are in the product's own unit. Estimated total {total.toFixed(2)} {currency}; no tax is added.</p>
+        <p className="text-xs text-muted-foreground">Quantities are in the product's own unit. Estimated total {total.toFixed(2)} {currency} before tax. Pick a tax code or group per line; the server computes the tax (inclusive codes treat the price as gross), or the product's default applies.</p>
       </section>
       {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
       {failed && <p role="alert" className="text-sm text-destructive">Could not load the form. Reload the page to try again.</p>}

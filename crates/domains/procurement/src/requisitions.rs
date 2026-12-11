@@ -821,6 +821,8 @@ pub async fn convert(
             quantity: l.quantity,
             unit_price: p.unit_price,
             tax_rate: p.tax_rate,
+            tax_code_id: None,
+            tax_group_id: None,
             unit_id: None,
             extensions: p.extensions.clone(),
         });

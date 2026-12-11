@@ -15,10 +15,10 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   // Posting rules are company-wide and change what every stock movement needs (an open period), so the spec that
-  // switches them on runs after everything else.
+  // switches them on runs after everything else. The tax spec changes the tenant-wide rounding mode, so it runs there too.
   projects: [
-    { name: 'main', testIgnore: /stock-valuation\.spec/ },
-    { name: 'posting', testMatch: /stock-valuation\.spec/, dependencies: ['main'] },
+    { name: 'main', testIgnore: /(stock-valuation|tax)\.spec/ },
+    { name: 'posting', testMatch: /(stock-valuation|tax)\.spec/, dependencies: ['main'] },
   ],
   outputDir: 'test-results',
 })

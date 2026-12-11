@@ -131,7 +131,15 @@ async fn insert(
     .bind(actor.user_id)
     .fetch_one(&mut *c)
     .await?;
-    insert_lines(c, "sales_order_lines", "sales_order_id", id, &input.lines).await?;
+    insert_lines(
+        c,
+        "sales_order_lines",
+        "sales_order_id",
+        id,
+        input.customer_id,
+        &input.lines,
+    )
+    .await?;
     actor
         .record(
             c,
@@ -186,6 +194,8 @@ pub async fn from_quotation(
                 product_id: l.product_id,
                 quantity: l.quantity,
                 unit_price: l.unit_price,
+                tax_code_id: l.tax_code_id,
+                tax_group_id: l.tax_group_id,
             })
             .collect(),
     };
@@ -210,7 +220,7 @@ pub async fn get(c: &mut PgConnection, id: Uuid) -> Result<Order, ApiError> {
         .ok_or(ApiError::NotFound("sales order"))?;
     let lines = sqlx::query_as(
         "SELECT l.id, l.line_no, l.product_id, p.sku, p.name AS product_name, u.code AS unit_code,
-                l.quantity, l.unit_price, l.line_total, l.delivered_quantity
+                l.quantity, l.unit_price, l.line_total, l.tax_code_id, l.tax_group_id, l.tax_inclusive, l.tax_amount, l.delivered_quantity
            FROM sales_order_lines l
            JOIN products p ON p.tenant_id = l.tenant_id AND p.id = l.product_id
            JOIN units_of_measure u ON u.tenant_id = p.tenant_id AND u.id = p.uom_id
@@ -301,7 +311,15 @@ pub async fn update_draft(
     .bind(input.reserve_stock.unwrap_or(false))
     .execute(&mut *c)
     .await?;
-    insert_lines(c, "sales_order_lines", "sales_order_id", id, &input.lines).await?;
+    insert_lines(
+        c,
+        "sales_order_lines",
+        "sales_order_id",
+        id,
+        input.customer_id,
+        &input.lines,
+    )
+    .await?;
     actor
         .record(
             c,

@@ -31,6 +31,10 @@ pub struct NewLine {
     #[serde(default, with = "rust_decimal::serde::str_option")]
     #[schema(value_type = Option<String>, example = "18")]
     pub tax_rate: Option<Decimal>,
+    /// An input tax code (ADR 0043) instead of `tax_rate`. With neither, the product's default input code applies.
+    pub tax_code_id: Option<Uuid>,
+    /// An input tax group instead of a code or a rate.
+    pub tax_group_id: Option<Uuid>,
     /// The unit the line is ordered in. Default: the product's own unit. Another unit needs a
     /// conversion to the product's unit (master data); stock is always counted in the product's unit.
     pub unit_id: Option<Uuid>,
@@ -92,6 +96,8 @@ pub struct Line {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub tax_amount: Decimal,
+    pub tax_code_id: Option<Uuid>,
+    pub tax_group_id: Option<Uuid>,
     /// In the product's unit (compare with `base_quantity`).
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
@@ -307,7 +313,34 @@ async fn resolve_units<'a>(
     Ok(out)
 }
 
-async fn insert_lines(c: &mut PgConnection, po: Uuid, lines: &[NewLine]) -> Result<(), ApiError> {
+async fn insert_lines(
+    c: &mut PgConnection,
+    po: Uuid,
+    supplier: Uuid,
+    lines: &[NewLine],
+) -> Result<(), ApiError> {
+    // Tax is computed in Rust for the whole order (ADR 0043); purchase prices are never tax-inclusive.
+    let ins: Vec<atlas_tax::LineIn> = lines
+        .iter()
+        .map(|l| atlas_tax::LineIn {
+            product_id: l.product_id,
+            amount: atlas_tax::r2(l.quantity * l.unit_price),
+            sel: atlas_tax::Selection {
+                tax_code_id: l.tax_code_id,
+                tax_group_id: l.tax_group_id,
+                tax_rate: l.tax_rate,
+            },
+        })
+        .collect();
+    let taxes = atlas_tax::compute_lines(
+        c,
+        atlas_tax::Side::Input,
+        supplier,
+        chrono::Utc::now().date_naive(),
+        &ins,
+        false,
+    )
+    .await?;
     for (i, r) in resolve_units(c, lines).await?.into_iter().enumerate() {
         // A draft's lines are rewritten whole, so each line's values are validated as a new record (required fields apply).
         let given = r.line.extensions.clone().unwrap_or_default();
@@ -324,8 +357,9 @@ async fn insert_lines(c: &mut PgConnection, po: Uuid, lines: &[NewLine]) -> Resu
         })?;
         sqlx::query(
             "INSERT INTO purchase_order_lines
-               (tenant_id, purchase_order_id, line_no, product_id, quantity, unit_price, tax_rate, uom_id, uom_factor, base_quantity, extensions)
-             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+               (tenant_id, purchase_order_id, line_no, product_id, quantity, unit_price, tax_rate, uom_id, uom_factor, base_quantity, extensions,
+                tax_code_id, tax_group_id, tax_amount)
+             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
         )
         .bind(po)
         .bind(i as i32 + 1)
@@ -337,6 +371,9 @@ async fn insert_lines(c: &mut PgConnection, po: Uuid, lines: &[NewLine]) -> Resu
         .bind(r.factor)
         .bind(r.base_quantity)
         .bind(&extensions)
+        .bind(taxes[i].tax_code_id)
+        .bind(taxes[i].tax_group_id)
+        .bind(taxes[i].tax)
         .execute(&mut *c)
         .await?;
     }
@@ -370,7 +407,7 @@ pub async fn create(
     .bind(&extensions)
     .fetch_one(&mut *c)
     .await?;
-    insert_lines(c, id, &input.lines).await?;
+    insert_lines(c, id, input.supplier_id, &input.lines).await?;
     actor
         .record(
             c,
@@ -406,7 +443,7 @@ pub async fn get(c: &mut PgConnection, id: Uuid) -> Result<PurchaseOrder, ApiErr
         "SELECT l.id, l.line_no, l.product_id, p.sku, p.name AS product_name,
                 l.uom_id AS unit_id, u.code AS unit_code, bu.code AS base_unit_code,
                 l.quantity, l.uom_factor, l.base_quantity, l.unit_price, l.line_total,
-                l.tax_rate, l.tax_amount, l.received_quantity, l.extensions
+                l.tax_rate, l.tax_amount, l.tax_code_id, l.tax_group_id, l.received_quantity, l.extensions
          FROM purchase_order_lines l
          JOIN products p ON p.tenant_id = l.tenant_id AND p.id = l.product_id
          JOIN units_of_measure u ON u.tenant_id = l.tenant_id AND u.id = l.uom_id
@@ -614,7 +651,7 @@ pub async fn update_draft(
         .bind(id)
         .execute(&mut *c)
         .await?;
-    insert_lines(c, id, &input.lines).await?;
+    insert_lines(c, id, input.supplier_id, &input.lines).await?;
     approvals::clear_decisions(c, actor, id).await?;
     actor
         .record(

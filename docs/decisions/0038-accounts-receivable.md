@@ -64,3 +64,7 @@ reuse of the _Related documents_ component on purchase orders and supplier invoi
 ## Review record
 
 Reviewer: _none yet_. Date: _none yet_. Decision: built for the product owner without accounting review.
+
+## Update
+
+Coded tax is now booked separately (tax payable per code) by [0043](0043-tax-engine.md); an ad-hoc per-line rate still stays inside revenue.
