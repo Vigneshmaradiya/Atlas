@@ -164,6 +164,22 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 | H6 | Accessibility and UI quality gates (axe in e2e exists), visual regression | M | todo |
 | H7 | Accountant and domain expert reviews recorded in ADRs; remove "foundation slice" caveats as they complete | ongoing | todo |
 
+
+### Workstreams I to M (added 2026-12-12 from `sap-research.md`)
+
+| ID | Package | Status |
+|---|---|---|
+| I1 | Own identity: native sign-in, password reset, sessions, invitation accept; Keycloak optional (ADR 0046) | todo |
+| I2 | Optional OIDC SSO per organisation | todo |
+| J1 | Self-service organisation sign-up, one tenant per organisation, first admin (ADR 0047) | todo |
+| J2 | Per-organisation address (subdomain), custom domain mapping, host-based tenant resolution | todo |
+| K1 | Trading partners: buyer invites supplier, supplier invites buyer, accept links organisations (ADR 0048) | todo |
+| K2 | Supplier portal: confirm PO, ship notice, invoice back, status both ways | todo |
+| K3 | Customer portal: quotes, orders, invoices, payments to a customer's own org | todo |
+| L1 | One-command self-host (compose + installer + backup) | todo |
+| L2 | Free public deployment guide and demo instance | todo |
+| M1 | Role spaces: landing home per role, "why hidden" hints | todo |
+
 ## 6. Suggested order (each step leaves a sellable increment)
 
 1. **Setup you can show**: A1, A4, A8, B1, H1. A new organisation reaches a first posted document unaided.
