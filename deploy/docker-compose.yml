@@ -13,6 +13,8 @@ x-api-env: &api-env
   ATLAS_PUBLIC_URL: ${ATLAS_WEB_URL:?run scripts/install.sh}
   ATLAS_SIGNING_KEY: ${ATLAS_SIGNING_KEY:?run scripts/install.sh}
   ATLAS_TRUST_PROXY: "1" # Caddy is the one proxy in front
+  # true: the API applies pending migrations as it starts. scripts/upgrade.sh sets false and migrates in its own step (ADR 0053).
+  ATLAS_AUTO_MIGRATE: ${ATLAS_AUTO_MIGRATE:-true}
   # Organisations and addresses (ADR 0047).
   ATLAS_BASE_DOMAIN: ${ATLAS_BASE_DOMAIN:-}
   ATLAS_SIGNUP: ${ATLAS_SIGNUP:-closed}
@@ -40,7 +42,7 @@ services:
     build: { context: .., dockerfile: apps/api/Dockerfile }
     restart: unless-stopped
     logging: *logging
-    # Applies pending database migrations before it starts listening. Not published: only web reaches it.
+    # Applies pending database migrations before it starts listening (unless ATLAS_AUTO_MIGRATE=false). Not published: only web reaches it.
     depends_on:
       postgres: { condition: service_healthy }
     environment: *api-env

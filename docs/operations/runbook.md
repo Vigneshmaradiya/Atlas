@@ -71,9 +71,18 @@ Check for slow statements (WARN lines with the SQL) and long transactions in Pos
 `ATLAS_DB_MAX_CONNECTIONS`, staying under Postgres `max_connections` divided by the number of API instances (the worker uses 5).
 A request waits at most `ATLAS_DB_ACQUIRE_TIMEOUT_SECS`, then fails fast instead of piling up.
 
-**Migrations failed.** The API runs the migrations on start and exits if one fails, so the new version never becomes ready; the
-old instances keep serving. Read the error in the log, fix forward with a new numbered migration (applied migrations are never
-edited). `/readyz` shows `applied` below `expected` when a database was not migrated.
+**Migrations failed.** The API runs the migrations on start (unless `ATLAS_AUTO_MIGRATE=false`; then `atlas-api migrate` does,
+see [upgrades.md](upgrades.md)) and exits if one fails, so the new version never becomes ready; the old instances keep serving.
+Each migration is one transaction, so a failed one left nothing behind. Read the error in the log, fix forward with a new numbered
+migration (applied migrations are never edited). `/readyz` shows `applied` below `expected` when a database was not migrated.
+
+**API refuses to start: "database is newer" or "edited after it was applied".** The first is a downgrade attempt (an older
+image against a database a newer one migrated): run a version at least as new, or restore a backup from before. The second means
+a migration file changed after it ran: restore the original file. Both are deliberate refusals; nothing was modified.
+
+**An upgrade failed.** `scripts/upgrade.sh` prints the database state and the way back; `./scripts/upgrade.sh --rollback`
+restores the backup it took first; `--rollback --images-only` only starts the previous images and is allowed only when that upgrade
+applied no migrations. `deploy/.upgrade-state` has the details.
 
 **Signing key missing.** With native sign-in the API refuses to start without `ATLAS_SIGNING_KEY` or `ATLAS_SIGNING_KEY_FILE`
 (a PEM; make one with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072`). A changed key signs out everyone: tokens
@@ -95,7 +104,8 @@ and body within 24 hours returns the first answer with `Idempotent-Replay: true`
 
 ## Backup and restore
 
-`scripts/backup.sh` and `scripts/restore.sh`, described in [install.md](install.md). Restore into a scratch database first and
+`scripts/backup.sh` and `scripts/restore.sh`, described in [install.md](install.md). `scripts/upgrade.sh` takes and verifies a
+backup before every upgrade and keeps the newest 5 (`--prune` removes older ones). Restore into a scratch database first and
 check `/readyz` before pointing traffic at it.
 
 ## Scaling notes

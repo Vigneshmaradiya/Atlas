@@ -86,7 +86,7 @@ async fn request_id(req: Request, next: Next) -> Response {
 
 #[derive(OpenApi)]
 #[openapi(
-    info(title = "Atlas ERP API", version = "0.1.0"),
+    info(title = "Atlas ERP API"),
     paths(
         procurement::list, procurement::counts, procurement::get, procurement::create, procurement::update,
         approvals::inbox, approvals::send_back, approvals::progress, approvals::get_policy, approvals::put_policy,
@@ -99,7 +99,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         partners::reject, partners::ship, partners::invoice,
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, stock_reports::ledger, stock_reports::overview, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
-        system::health, system::livez, system::readyz, system::me,
+        system::health, system::livez, system::readyz, system::version, system::me,
         native_auth::login, native_auth::refresh, native_auth::logout, native_auth::logout_all,
         native_auth::sessions, native_auth::change_password, native_auth::forgot_password, native_auth::reset_password,
         signup::config, signup::slug_available, signup::signup, signup::by_host, signup::logo, signup::join, signup::allowed,
@@ -288,6 +288,7 @@ fn routes(state: AppState) -> Router {
             .route("/health", get(system::health))
             .route("/livez", get(system::livez))
             .route("/readyz", get(system::readyz))
+            .route("/version", get(system::version))
             .route("/metrics", get(system::metrics))
             .route("/.well-known/jwks.json", get(native_auth::jwks))
             .route("/auth/login", post(native_auth::login))
@@ -769,10 +770,82 @@ fn with_request_id(router: Router) -> Router {
 }
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() {
+    if let Err(e) = run().await {
+        eprintln!("atlas-api: {e}");
+        std::process::exit(1);
+    }
+}
+
+/// `atlas-api migrate [--dry-run]`: apply pending migrations and exit (ADR 0053). Needs only `DATABASE_URL`.
+/// `--dry-run` only lists what is pending (and still refuses a downgrade or an edited migration).
+async fn migrate_command(url: &str, dry_run: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let pool = atlas_database::open(url).await?;
+    if dry_run {
+        let todo = atlas_database::pending(&pool).await?;
+        for (v, name) in &todo {
+            println!("pending {v:04} {name}");
+        }
+        println!("{} migration(s) pending", todo.len());
+        return Ok(());
+    }
+    let started = Instant::now();
+    let applied = atlas_database::migrate(&pool).await?;
+    for m in &applied {
+        println!(
+            "applied {:04} {} ({} ms)",
+            m.version, m.description, m.millis
+        );
+    }
+    println!(
+        "schema is at {:04}; {} migration(s) applied in {} ms",
+        atlas_database::latest_migration(),
+        applied.len(),
+        started.elapsed().as_millis()
+    );
+    Ok(())
+}
+
+async fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        // What this build is, without a database: the upgrade script reads it from the new image before migrating.
+        Some("version") => {
+            println!(
+                "{}",
+                serde_json::json!({"version": env!("CARGO_PKG_VERSION"), "git_sha": option_env!("ATLAS_GIT_SHA").filter(|s| !s.is_empty()),
+                    "latest_migration": atlas_database::latest_migration(), "min_schema_supported": atlas_database::min_schema_supported()})
+            );
+            return Ok(());
+        }
+        Some("migrate") => {
+            let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is not set")?;
+            return migrate_command(&url, args.get(1).map(String::as_str) == Some("--dry-run"))
+                .await;
+        }
+        Some(other) => {
+            return Err(format!(
+                "unknown command {other:?} (commands: migrate [--dry-run], version)"
+            )
+            .into())
+        }
+        None => {}
+    }
+    let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is not set")?;
     hardening::init_logging();
-    let url = std::env::var("DATABASE_URL")?;
-    let pool = atlas_database::connect(&url).await?;
+    let pool = atlas_database::open(&url).await?;
+    if atlas_database::auto_migrate() {
+        for m in atlas_database::migrate(&pool).await? {
+            tracing::info!(version = m.version, name = %m.description, ms = m.millis, "migration applied");
+        }
+    } else {
+        // Still refuses a database newer than this binary or with an edited migration; pending ones only make /readyz fail.
+        let todo = atlas_database::pending(&pool).await?;
+        tracing::warn!(
+            pending = todo.len(),
+            "ATLAS_AUTO_MIGRATE=false: not migrating (run `atlas-api migrate`)"
+        );
+    }
     let state = identity_state(pool)?;
     let addr = std::env::var("ATLAS_API_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;

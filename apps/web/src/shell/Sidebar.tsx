@@ -1,6 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, LayoutGrid } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
+import { ok } from '@/api/call'
+import { api } from '@/api/client'
 import { bumpUsage, mostUsed } from '@/lib/usage'
 import { cn } from '@/lib/utils'
 import { NAV } from '@/shell/nav'
@@ -73,9 +76,16 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
 
 /** The side navigation under the shell bar. Its own list scrolls, so the footer of a long menu is never pushed off screen. */
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
+  // Which release is running (GET /version): the first thing to know when asking for help or checking an upgrade.
+  const about = useQuery({ queryKey: ['version'], staleTime: 300_000, queryFn: () => ok(api.GET('/version')) })
   return (
     <aside className={cn('hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex', collapsed ? 'w-16' : 'w-64')}>
       <NavList collapsed={collapsed} />
+      {!collapsed && about.data && (
+        <p className="px-5 py-2 text-xs text-muted-foreground" title={`Database schema ${about.data.schema_version ?? 'unknown'}`}>
+          Atlas {about.data.version}{about.data.git_sha ? ` (${about.data.git_sha})` : ''}
+        </p>
+      )}
     </aside>
   )
 }

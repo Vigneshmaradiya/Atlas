@@ -4,3 +4,5 @@ target/
 node_modules/
 .atlas-signing-key.pem
 target-shared/
+backups/
+deploy/.upgrade-state

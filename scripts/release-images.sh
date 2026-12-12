@@ -20,7 +20,7 @@ docker buildx version >/dev/null 2>&1 || { echo "docker buildx is required" >&2;
 docker buildx inspect atlas-release >/dev/null 2>&1 || docker buildx create --name atlas-release --driver docker-container >/dev/null
 tags() { t="-t $REPO-$1:$VERSION"; [ $LATEST = 0 ] || t="$t -t $REPO-$1:latest"; echo "$t"; }
 # shellcheck disable=SC2046
-docker buildx build --builder atlas-release --platform "$PLATFORMS" $(tags api) $OUT -f "$ROOT/apps/api/Dockerfile" "$ROOT"
+docker buildx build --builder atlas-release --platform "$PLATFORMS" --build-arg "ATLAS_GIT_SHA=$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || true)" $(tags api) $OUT -f "$ROOT/apps/api/Dockerfile" "$ROOT"
 # shellcheck disable=SC2046
 docker buildx build --builder atlas-release --platform "$PLATFORMS" $(tags web) $OUT -f "$ROOT/apps/web/Dockerfile" "$ROOT/apps/web"
 echo "done: $REPO-api and $REPO-web at $VERSION"

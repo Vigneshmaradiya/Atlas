@@ -3840,6 +3840,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is running: release, build and database schema. Public; nothing in it is tenant data. */
+        get: operations["version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/warehouses": {
         parameters: {
             query?: never;
@@ -7993,6 +8010,22 @@ export interface components {
             variance: string;
             /** Format: int32 */
             version: number;
+        };
+        Version: {
+            /** @description The commit this build came from, when `ATLAS_GIT_SHA` was set at build time. */
+            git_sha?: string | null;
+            /**
+             * Format: int64
+             * @description The oldest schema this build can upgrade from (database/migrations/.baseline).
+             */
+            min_schema_supported: number;
+            /**
+             * Format: int64
+             * @description Highest migration applied to the database (null if it cannot be read).
+             */
+            schema_version?: number | null;
+            /** @description The release number (workspace version in Cargo.toml). */
+            version: string;
         };
         VoidInput: {
             /**
@@ -21003,6 +21036,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"];
                 };
             };
         };

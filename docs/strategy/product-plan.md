@@ -159,7 +159,7 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 | H1 | README rewrite: what it is, screenshots, 10-minute install, module map, roadmap link, contributing | S | done |
 | H2 | Public website: product tour per module, industries, pricing-free "run it yourself" page, docs links, comparison (only verified claims) | M | done |
 | H3 | Documentation site: user guide per role, admin guide, API reference, tutorials ("run a purchase to pay cycle") | L | todo |
-| H4 | Release process: versions, changelog, upgrade and migration notes, signed images | M | todo |
+| H4 | Release process: versions, changelog, upgrade and migration notes, signed images | M | partial: versions, changelog, release checklist, upgrade notes (ADR 0053); signed images todo |
 | H5 | Security: threat model, dependency audit job (local), pen-test checklist, vulnerability policy | M | todo |
 | H6 | Accessibility and UI quality gates (axe in e2e exists), visual regression | M | todo |
 | H7 | Accountant and domain expert reviews recorded in ADRs; remove "foundation slice" caveats as they complete | ongoing | todo |
@@ -189,7 +189,7 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 | N2 | Generic idempotency keys for all create endpoints; per-tenant API rate limit | done (ADR 0050) |
 | N3 | Load test script and recorded capacity numbers; index and `EXPLAIN` review; partition/archival plan for ledgers and audit | todo |
 | N4 | Metrics endpoint (rate, errors, latency, pool, outbox depth), JSON logs, operations runbook | done (ADR 0050) |
-| N5 | Scheduled backups and restore drill, `cargo audit`/`deny` in checks, upgrade and rollback doc | todo |
+| N5 | Scheduled backups and restore drill, `cargo audit`/`deny` in checks, upgrade and rollback doc | partial: upgrade, rollback and version done (ADR 0053); scheduled backups, restore drill and audit in checks still todo |
 
 ## 6. Suggested order (each step leaves a sellable increment)
 

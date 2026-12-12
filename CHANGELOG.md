@@ -1,0 +1,28 @@
+# Changelog
+
+All notable changes to Atlas ERP. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the workspace
+version in `Cargo.toml`. Upgrade steps: [docs/operations/upgrades.md](docs/operations/upgrades.md).
+
+## [Unreleased]
+
+Atlas has not had a tagged release yet; this is what exists today.
+
+### Added
+
+- Multi-tenant ERP core on Rust (Axum, SQLx, Postgres with row-level security) and a React web app: master data, inventory with
+  ledgered stock movements, procurement (requisitions, purchase orders, receipts), sales (quotations, orders, deliveries),
+  finance (chart of accounts, journals, periods, accounts payable and receivable), controlling (cost centres, budgets),
+  manufacturing (BOMs, production orders), tax engine, stock valuation and posting.
+- Platform: audit trail, approval workflows, notifications and search, saved reports, print layouts and branding, CSV import and
+  export, signed webhooks with a transactional outbox and worker, optional read-only AI assistant.
+- Atlas's own sign-in, organisations with their own addresses, setup wizard and invitations, role-based spaces.
+- Partner network foundation (two-way purchase orders between organisations).
+- Operations: `/livez`, `/readyz`, Prometheus metrics, request limits, idempotency keys, graceful shutdown; self-host kit with
+  Caddy HTTPS, backup and restore scripts.
+- Upgrades (ADR 0053): `GET /version`, `atlas-api migrate` and `atlas-api version`, `ATLAS_AUTO_MIGRATE`, refusal to start on a
+  downgraded or edited migration history, `scripts/upgrade.sh` with verified backup and rollback, `scripts/check-migrations.sh`,
+  `scripts/test-upgrade.sh`.
+
+### Upgrade notes
+
+- Migrations are forward-only. The migration baseline is 0054: migrations after it follow the expand/contract rules.

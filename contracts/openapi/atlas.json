@@ -18254,6 +18254,26 @@
         ]
       }
     },
+    "/version": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "What is running: release, build and database schema. Public; nothing in it is tenant data.",
+        "operationId": "version",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/warehouses": {
       "get": {
         "tags": [
@@ -30970,6 +30990,39 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "Version": {
+        "type": "object",
+        "required": [
+          "version",
+          "min_schema_supported"
+        ],
+        "properties": {
+          "git_sha": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The commit this build came from, when `ATLAS_GIT_SHA` was set at build time."
+          },
+          "min_schema_supported": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The oldest schema this build can upgrade from (database/migrations/.baseline)."
+          },
+          "schema_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Highest migration applied to the database (null if it cannot be read)."
+          },
+          "version": {
+            "type": "string",
+            "description": "The release number (workspace version in Cargo.toml)."
           }
         }
       },

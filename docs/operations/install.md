@@ -77,9 +77,17 @@ Test a restore on a spare machine before you need it. Keep the `.env` in your se
 
 ## Upgrade
 
-1. Read the release notes. 2. Back up (above). 3. Set `ATLAS_VERSION` in the `.env` to the new tag.
-4. `docker compose pull && docker compose up -d`. Migrations run on the API's start; `docker compose logs api` shows them.
-5. To roll back, restore the backup and set the old `ATLAS_VERSION`; a migrated database cannot be rolled back in place.
+Read the release notes (`CHANGELOG.md`), then:
+
+```sh
+./scripts/upgrade.sh --check     # what is running, what is available, pending migrations
+./scripts/upgrade.sh             # upgrade: verified backup, migrate, replace services one at a time, verify
+./scripts/upgrade.sh --rollback  # undo it: restores the backup taken first (entries made since are lost)
+```
+
+What each step does, downtime, failure handling and the rules for migrations: [upgrades.md](upgrades.md). The by-hand way (the
+root `docker-compose.prod.yml` stack) is: back up, set `ATLAS_VERSION`, `docker compose pull && docker compose up -d`; migrations
+run when the API starts. A migrated database cannot be rolled back in place, only restored from a backup.
 
 ## Security checklist
 

@@ -92,6 +92,37 @@ pub async fn livez() -> StatusCode {
     StatusCode::OK
 }
 
+#[derive(Serialize, ToSchema)]
+pub struct Version {
+    /// The release number (workspace version in Cargo.toml).
+    version: &'static str,
+    /// The commit this build came from, when `ATLAS_GIT_SHA` was set at build time.
+    git_sha: Option<&'static str>,
+    /// Highest migration applied to the database (null if it cannot be read).
+    schema_version: Option<i64>,
+    /// The oldest schema this build can upgrade from (database/migrations/.baseline).
+    min_schema_supported: i64,
+}
+
+/// What is running: release, build and database schema. Public; nothing in it is tenant data.
+#[utoipa::path(get, path = "/version", responses((status = 200, body = Version)))]
+pub async fn version(State(state): State<AppState>) -> Json<Version> {
+    let schema = tokio::time::timeout(
+        Duration::from_secs(3),
+        sqlx::query_scalar::<_, Option<i64>>(
+            "SELECT max(version) FROM _sqlx_migrations WHERE success",
+        )
+        .fetch_one(&state.pool),
+    )
+    .await;
+    Json(Version {
+        version: env!("CARGO_PKG_VERSION"),
+        git_sha: option_env!("ATLAS_GIT_SHA").filter(|s| !s.is_empty()),
+        schema_version: schema.ok().and_then(Result::ok).flatten(),
+        min_schema_supported: atlas_database::min_schema_supported(),
+    })
+}
+
 /// Keep in step with `MAX_ATTEMPTS` in `apps/worker/src/main.rs`: events past it are "dead", not backlog.
 const OUTBOX_MAX_ATTEMPTS: i32 = 5;
 
@@ -255,6 +286,7 @@ mod tests {
         Router::new()
             .route("/livez", get(livez))
             .route("/readyz", get(readyz))
+            .route("/version", get(version))
             .route("/metrics", get(metrics))
             .layer(Extension(settings))
             .with_state(state)
@@ -296,6 +328,19 @@ mod tests {
         assert_eq!(
             call(app(pool, None), "/readyz", None).await.0,
             StatusCode::SERVICE_UNAVAILABLE
+        );
+    }
+
+    #[sqlx::test(migrations = "../../database/migrations")]
+    async fn version_reports_release_and_schema(pool: PgPool) {
+        let (status, body) = call(app(pool, None), "/version", None).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(v["version"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(v["schema_version"], atlas_database::latest_migration());
+        assert_eq!(
+            v["min_schema_supported"],
+            atlas_database::min_schema_supported()
         );
     }
 

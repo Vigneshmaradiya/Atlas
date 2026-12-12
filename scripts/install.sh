@@ -103,4 +103,4 @@ fi
 say ""
 say "Atlas is up at: $URL"
 [ -n "$ORG" ] || say "Create the first administrator:  ./scripts/install.sh --admin \"Your organisation\" you@example.com"
-say "Backup: ./scripts/backup.sh    Restore: ./scripts/restore.sh <file>    Guide: docs/operations/install.md"
+say "Backup: ./scripts/backup.sh    Restore: ./scripts/restore.sh <file>    Upgrade: ./scripts/upgrade.sh    Guide: docs/operations/install.md"

@@ -15,7 +15,7 @@ Each missing or partial row is a work package in `docs/strategy/product-plan.md`
 | Idempotent writes | have | Optional `Idempotency-Key` on every document create POST (replay, 422 on a changed body, 24 h); goods receipts keep their own required-key rule (ADR 0050) |
 | Reliable async work | have | Transactional outbox, worker claims in one transaction, webhooks |
 | Backups and restore | partial | `scripts/backup.sh`, `restore.sh`; no scheduled backup, no restore drill (N5) |
-| Migrations | have | Forward-only numbered SQL, run on start, scratch-DB tested |
+| Migrations | have | Forward-only numbered SQL; explicit `atlas-api migrate` under an advisory lock, downgrade and edited-migration refusal, expand/contract lint (ADR 0053) |
 | Rate limiting | partial | Sign-in (database-backed) and a per-tenant API token bucket, which is in memory so per instance (N2, ADR 0050); no shared limiter yet |
 
 ## Scalability
@@ -64,4 +64,4 @@ Each missing or partial row is a work package in `docs/strategy/product-plan.md`
 | Typed API contract | have | OpenAPI committed, client generated |
 | Test flake control | partial | Specs share one database; company-wide settings run in a late project (N5) |
 | Operations runbook | have | `docs/operations/runbook.md` |
-| Upgrade and rollback procedure | missing | Forward-only migrations need a documented rollback-by-restore path (N5) |
+| Upgrade and rollback procedure | have | `scripts/upgrade.sh` (verified backup, migrate, one-at-a-time replace, rollback by restore), `GET /version`, `scripts/test-upgrade.sh`, `docs/operations/upgrades.md` (ADR 0053). Zero-gap rolling update needs 2+ API instances: documented, not scripted |

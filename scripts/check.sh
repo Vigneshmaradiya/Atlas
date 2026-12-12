@@ -10,7 +10,8 @@ step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
 
-step "Rust: fmt";    cargo fmt --check
+step "Migrations: upgrade-safety lint (ADR 0053)"; scripts/tests/check-migrations.test.sh; scripts/check-migrations.sh
+step "Rust: fmt";   cargo fmt --check
 step "Rust: clippy"; cargo clippy --workspace --all-targets -- -D warnings
 step "Rust: tests";  cargo test --workspace
 
