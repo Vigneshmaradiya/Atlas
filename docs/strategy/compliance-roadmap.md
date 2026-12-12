@@ -43,7 +43,7 @@ Status: plan, 2026-12-12. Written from the owner's research notes on certificati
 
 ## Decisions that need the owner
 
-- First launch country or region for O6.
+- ~~First launch country for O6~~ decided 2026-12-12: no single country; region-neutral core with country packs (see `gap-analysis.md`).
 - Whether a hosted offering is planned (changes which certificates matter).
 - Each domain ADR for O1 to O6 stays "foundation slice, no expert review" until an accountant or auditor reviews it.
 

@@ -213,6 +213,23 @@ country-agnostic core that is **audit-ready by construction**, plus country pack
 Out of scope for the project itself, and paid for by whoever needs them: ISO 27001 / SOC 2 for a hosted service, local legal entities,
 and formal attestations (for example German or French audits). Atlas will document what an auditor can verify, not claim certification.
 
+### Workstreams P and Q: evidence and regional foundation (added 2026-12-12; detail in `docs/strategy/gap-analysis.md`)
+
+| id | Package | Status |
+|---|---|---|
+| P1 | File attachments on documents (hashed, tenant-scoped store) | not started |
+| P2 | Document of record: server-side PDF archived at issue time | not started |
+| P3 | Proof of delivery (name, time, signature or photo, link for carrier or customer) | not started |
+| P4 | Real e-mail sending with a send log | not started |
+| P5 | Evidence pack per transaction | not started |
+| P6 | Comments, mentions, assignments, timeline | not started |
+| P7 | Retention and legal hold | not started |
+| Q1 | Multi-currency and revaluation | not started |
+| Q2 | Fiscal calendar, period close | not started |
+| Q3 | Translations and right-to-left | not started |
+| Q4 | Country chart-of-accounts and tax packs | not started |
+| Q5 | Canonical e-document model with UBL/Peppol, then Saudi and India adapters | not started |
+
 ## 6. Suggested order (each step leaves a sellable increment)
 
 1. **Setup you can show**: A1, A4, A8, B1, H1. A new organisation reaches a first posted document unaided.
