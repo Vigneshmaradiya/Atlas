@@ -3,6 +3,7 @@
 //! country's accounting or tax rules.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
+use crate::idempotency::{Begin, IdemJson};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
@@ -121,15 +122,15 @@ pub async fn get_invoice(
 
 /// Enters a draft invoice for part or all of what a sales order delivered and has not yet invoiced (409 beyond that).
 /// Needs `customer_invoice.write`.
-#[utoipa::path(post, path = "/customer-invoices", operation_id = "create_customer_invoice", security(("bearer" = [])), request_body = CustomerInvoiceInput, responses(
+#[utoipa::path(post, path = "/customer-invoices", operation_id = "create_customer_invoice", security(("bearer" = [])), params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422")), request_body = CustomerInvoiceInput, responses(
     (status = 201, body = CustomerInvoice), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
     (status = 404, body = ErrorBody), (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn create_invoice(
     State(s): State<AppState>,
     user: AuthUser,
     Extension(rid): Extension<RequestId>,
-    ApiJson(body): ApiJson<CustomerInvoiceInput>,
-) -> Result<(StatusCode, Json<CustomerInvoice>), ApiError> {
+    IdemJson(body, idem): IdemJson<CustomerInvoiceInput>,
+) -> Result<axum::response::Response, ApiError> {
     user.authorize(
         &s,
         &rid.0,
@@ -139,10 +140,15 @@ pub async fn create_invoice(
     )
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
     let f = facts(&mut tx, body.sales_order_id).await?;
     let inv = atlas_finance::ar::create_invoice(&mut tx, &actor(&user, &rid), body, &f).await?;
+    let res = idem.finish(&mut tx, StatusCode::CREATED, &inv).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(inv)))
+    Ok(res)
 }
 
 /// Posts a draft invoice and its journal entry (debit receivable, credit revenue) in one transaction. 409 when the
@@ -229,15 +235,15 @@ pub async fn get_receipt(
 
 /// Enters a draft receipt applied, in full or in part, to posted invoices of one customer. 409 when an allocation
 /// exceeds what the invoice still has open. Needs `receipt.write`.
-#[utoipa::path(post, path = "/customer-receipts", operation_id = "create_customer_receipt", security(("bearer" = [])), request_body = CustomerReceiptInput, responses(
+#[utoipa::path(post, path = "/customer-receipts", operation_id = "create_customer_receipt", security(("bearer" = [])), params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422")), request_body = CustomerReceiptInput, responses(
     (status = 201, body = CustomerReceipt), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
     (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn create_receipt(
     State(s): State<AppState>,
     user: AuthUser,
     Extension(rid): Extension<RequestId>,
-    ApiJson(body): ApiJson<CustomerReceiptInput>,
-) -> Result<(StatusCode, Json<CustomerReceipt>), ApiError> {
+    IdemJson(body, idem): IdemJson<CustomerReceiptInput>,
+) -> Result<axum::response::Response, ApiError> {
     user.authorize(
         &s,
         &rid.0,
@@ -247,9 +253,14 @@ pub async fn create_receipt(
     )
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
     let r = atlas_finance::ar::create_receipt(&mut tx, &actor(&user, &rid), body).await?;
+    let res = idem.finish(&mut tx, StatusCode::CREATED, &r).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(r)))
+    Ok(res)
 }
 
 /// Posts a draft receipt and its journal entry (debit bank, credit receivable). 409 when the caller entered it, an

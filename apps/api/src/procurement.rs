@@ -2,6 +2,7 @@
 //! call `atlas_procurement`, commit. Approving needs its own permission (`purchase_order.approve`).
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
+use crate::idempotency::{Begin, IdemJson};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
@@ -69,15 +70,15 @@ pub async fn get(
 }
 
 /// Creates a draft purchase order and numbers it (`PO-000001`). Needs `purchase_order.write`.
-#[utoipa::path(post, path = "/purchase-orders", security(("bearer" = [])), request_body = PurchaseOrderInput, responses(
+#[utoipa::path(post, path = "/purchase-orders", security(("bearer" = [])), params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422")), request_body = PurchaseOrderInput, responses(
     (status = 201, body = PurchaseOrder), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
     (status = 422, body = ErrorBody)))]
 pub async fn create(
     State(s): State<AppState>,
     user: AuthUser,
     Extension(rid): Extension<RequestId>,
-    ApiJson(body): ApiJson<PurchaseOrderInput>,
-) -> Result<(StatusCode, Json<PurchaseOrder>), ApiError> {
+    IdemJson(body, idem): IdemJson<PurchaseOrderInput>,
+) -> Result<axum::response::Response, ApiError> {
     user.authorize(
         &s,
         &rid.0,
@@ -87,6 +88,10 @@ pub async fn create(
     )
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
     let po = atlas_procurement::create(
         &mut tx,
         &Actor {
@@ -96,8 +101,9 @@ pub async fn create(
         body,
     )
     .await?;
+    let res = idem.finish(&mut tx, StatusCode::CREATED, &po).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(po)))
+    Ok(res)
 }
 
 /// Replaces a draft's content and lines. Other statuses are refused (409). Needs `purchase_order.write`.

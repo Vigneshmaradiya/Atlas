@@ -1,6 +1,7 @@
 //! HTTP layer for the sales foundation (ADR 0032): quotations, sales orders, deliveries. The rules live in `atlas_sales`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
+use crate::idempotency::{Begin, IdemJson};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
@@ -48,14 +49,14 @@ pub async fn get_quotation(
 }
 
 /// Creates a draft quotation. Needs `quotation.write`.
-#[utoipa::path(post, path = "/quotations", operation_id = "create_quotation", security(("bearer" = [])), request_body = QuotationInput, responses(
+#[utoipa::path(post, path = "/quotations", operation_id = "create_quotation", security(("bearer" = [])), params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422")), request_body = QuotationInput, responses(
     (status = 201, body = Quotation), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn create_quotation(
     State(s): State<AppState>,
     user: AuthUser,
     Extension(rid): Extension<RequestId>,
-    ApiJson(body): ApiJson<QuotationInput>,
-) -> Result<(StatusCode, Json<Quotation>), ApiError> {
+    IdemJson(body, idem): IdemJson<QuotationInput>,
+) -> Result<axum::response::Response, ApiError> {
     user.authorize(
         &s,
         &rid.0,
@@ -65,9 +66,14 @@ pub async fn create_quotation(
     )
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
     let q = atlas_sales::quotations::create(&mut tx, &actor(&user, &rid), body).await?;
+    let res = idem.finish(&mut tx, StatusCode::CREATED, &q).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(q)))
+    Ok(res)
 }
 
 /// Replaces a draft quotation's header and lines. 409 once it is sent. Needs `quotation.write`.
@@ -201,14 +207,14 @@ pub async fn get_order(
 }
 
 /// Creates a draft sales order directly. Needs `sales_order.write`.
-#[utoipa::path(post, path = "/sales-orders", operation_id = "create_sales_order", security(("bearer" = [])), request_body = OrderInput, responses(
+#[utoipa::path(post, path = "/sales-orders", operation_id = "create_sales_order", security(("bearer" = [])), params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422")), request_body = OrderInput, responses(
     (status = 201, body = Order), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn create_order(
     State(s): State<AppState>,
     user: AuthUser,
     Extension(rid): Extension<RequestId>,
-    ApiJson(body): ApiJson<OrderInput>,
-) -> Result<(StatusCode, Json<Order>), ApiError> {
+    IdemJson(body, idem): IdemJson<OrderInput>,
+) -> Result<axum::response::Response, ApiError> {
     user.authorize(
         &s,
         &rid.0,
@@ -218,9 +224,14 @@ pub async fn create_order(
     )
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
     let o = atlas_sales::orders::create(&mut tx, &actor(&user, &rid), body).await?;
+    let res = idem.finish(&mut tx, StatusCode::CREATED, &o).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(o)))
+    Ok(res)
 }
 
 /// Replaces a draft order's header and lines. 409 once it is confirmed. Needs `sales_order.write`.
@@ -366,7 +377,7 @@ pub async fn get_delivery(
 /// Delivers part or all of a confirmed order: posts the stock issue in the same transaction. Part-delivery is normal.
 /// 409 when stock on hand is short, or what is left would not cover another purpose's reservation. Needs `delivery.write`.
 #[utoipa::path(post, path = "/sales-orders/{id}/deliveries", operation_id = "create_delivery", security(("bearer" = [])), request_body = DeliveryInput,
-    params(("id" = Uuid, Path, description = "Sales order id")), responses(
+    params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422"), ("id" = Uuid, Path, description = "Sales order id")), responses(
     (status = 201, body = SalesDelivery), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
     (status = 404, body = ErrorBody), (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn create_delivery(
@@ -374,8 +385,8 @@ pub async fn create_delivery(
     user: AuthUser,
     Extension(rid): Extension<RequestId>,
     ApiPath(id): ApiPath<Uuid>,
-    ApiJson(body): ApiJson<DeliveryInput>,
-) -> Result<(StatusCode, Json<SalesDelivery>), ApiError> {
+    IdemJson(body, idem): IdemJson<DeliveryInput>,
+) -> Result<axum::response::Response, ApiError> {
     user.authorize(
         &s,
         &rid.0,
@@ -385,6 +396,10 @@ pub async fn create_delivery(
     )
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
     let d = atlas_sales::deliveries::create(&mut tx, &actor(&user, &rid), id, body).await?;
     atlas_finance::stock_posting::post_event(
         &mut tx,
@@ -393,8 +408,9 @@ pub async fn create_delivery(
         d.header.id,
     )
     .await?;
+    let res = idem.finish(&mut tx, StatusCode::CREATED, &d).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(d)))
+    Ok(res)
 }
 
 /// Reverses a delivery: the stock goes back by a reversing movement and the order's quantities re-open. Once only. Needs `delivery.reverse`.

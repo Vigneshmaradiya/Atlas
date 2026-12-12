@@ -7,16 +7,16 @@ Each missing or partial row is a work package in `docs/strategy/product-plan.md`
 
 | Practice | Status | Evidence / gap |
 |---|---|---|
-| Health check | partial | `GET /health` checks the database. No liveness/readiness split (N1) |
-| Graceful shutdown | partial | Worker drains on SIGTERM. The API does not (N1) |
-| Request timeout, body size limit | missing | No tower-http layers (N1) |
-| DB pool sizing and acquire timeout | partial | Fixed 10 (API) and 5 (worker); not configurable, no acquire or statement timeout (N1) |
+| Health check | have | `/livez`, `/readyz` (database, migrations, outbox reported), `/health` kept (ADR 0050) |
+| Graceful shutdown | have | API and worker drain on SIGTERM; the API gives up after `ATLAS_SHUTDOWN_GRACE_SECS` (ADR 0050) |
+| Request timeout, body size limit | have | 30 s timeout (imports/exports/AI exempt), 2 MiB body limit answering 413, standard error JSON (ADR 0050) |
+| DB pool sizing and acquire timeout | have | API pool, acquire timeout, per-transaction statement timeout and slow-statement log from env; the worker pool stays fixed at 5 (ADR 0050) |
 | Transactional writes, no lost updates | have | `begin_tenant`, row locks, append-only ledgers, reversal |
-| Idempotent writes | partial | `Idempotency-Key` on purchase-order create only (N2) |
+| Idempotent writes | have | Optional `Idempotency-Key` on every document create POST (replay, 422 on a changed body, 24 h); goods receipts keep their own required-key rule (ADR 0050) |
 | Reliable async work | have | Transactional outbox, worker claims in one transaction, webhooks |
 | Backups and restore | partial | `scripts/backup.sh`, `restore.sh`; no scheduled backup, no restore drill (N5) |
 | Migrations | have | Forward-only numbered SQL, run on start, scratch-DB tested |
-| Rate limiting | partial | Sign-in only. No per-tenant API limit (N2) |
+| Rate limiting | partial | Sign-in (database-backed) and a per-tenant API token bucket, which is in memory so per instance (N2, ADR 0050); no shared limiter yet |
 
 ## Scalability
 
@@ -36,10 +36,10 @@ Each missing or partial row is a work package in `docs/strategy/product-plan.md`
 | Practice | Status | Evidence / gap |
 |---|---|---|
 | Request id on every request and audit row | have | `RequestId`, audit entries |
-| Structured logs | partial | Plain `tracing_subscriber::fmt`; no JSON mode (N4) |
-| Metrics (rate, errors, latency, pool, outbox depth) | missing | None exposed (N4) |
+| Structured logs | have | `ATLAS_LOG_FORMAT=json` for API and worker; request id on every request line (ADR 0050) |
+| Metrics (rate, errors, latency, pool, outbox depth) | have | `GET /metrics`, token-protected Prometheus text, route-template labels (ADR 0050); per-instance counters |
 | Distributed tracing | missing | Single service; add later |
-| Alert guidance | missing | No runbook (N4) |
+| Alert guidance | have | `docs/operations/runbook.md` (N4) |
 
 ## Security
 
@@ -48,7 +48,7 @@ Each missing or partial row is a work package in `docs/strategy/product-plan.md`
 | Authn | have | Native sign-in (ADR 0046) or OIDC |
 | Authz | have | Permissions per request, module gating, segregation of duties |
 | Audit trail | have | `actor.record` in the same transaction |
-| Security headers (CSP, HSTS, nosniff, frame) | missing | Set at the proxy at best (N1) |
+| Security headers (CSP, HSTS, nosniff, frame) | partial | API: nosniff, no-referrer, frame DENY, no-store, HSTS on https. Web: frame/nosniff/referrer enforced, CSP in Report-Only until reviewed (N1, ADR 0050) |
 | Secrets handling | partial | Env based; no rotation drill; signing-key rotation documented only |
 | Dependency and licence audit | missing | No `cargo audit` or `cargo deny` run in `scripts/check.sh` (N5) |
 | Input validation, no raw SQL from users | have | Allow-lists in the report engine; bound parameters |
@@ -63,5 +63,5 @@ Each missing or partial row is a work package in `docs/strategy/product-plan.md`
 | Local checks instead of CI | have | `scripts/check.sh`, pre-push hook (ADR 0034) |
 | Typed API contract | have | OpenAPI committed, client generated |
 | Test flake control | partial | Specs share one database; company-wide settings run in a late project (N5) |
-| Operations runbook | missing | Only `install.md` (N4) |
+| Operations runbook | have | `docs/operations/runbook.md` |
 | Upgrade and rollback procedure | missing | Forward-only migrations need a documented rollback-by-restore path (N5) |

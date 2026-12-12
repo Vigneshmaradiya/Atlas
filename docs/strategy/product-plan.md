@@ -185,10 +185,10 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 
 | ID | Package | Status |
 |---|---|---|
-| N1 | API hardening: request timeout, body limit, compression, security headers, graceful shutdown, liveness/readiness, configurable pool with acquire and statement timeouts | todo |
-| N2 | Generic idempotency keys for all create endpoints; per-tenant API rate limit | todo |
+| N1 | API hardening: request timeout, body limit, compression, security headers, graceful shutdown, liveness/readiness, configurable pool with acquire and statement timeouts | done (ADR 0050) |
+| N2 | Generic idempotency keys for all create endpoints; per-tenant API rate limit | done (ADR 0050) |
 | N3 | Load test script and recorded capacity numbers; index and `EXPLAIN` review; partition/archival plan for ledgers and audit | todo |
-| N4 | Metrics endpoint (rate, errors, latency, pool, outbox depth), JSON logs, operations runbook | todo |
+| N4 | Metrics endpoint (rate, errors, latency, pool, outbox depth), JSON logs, operations runbook | done (ADR 0050) |
 | N5 | Scheduled backups and restore drill, `cargo audit`/`deny` in checks, upgrade and rollback doc | todo |
 
 ## 6. Suggested order (each step leaves a sellable increment)

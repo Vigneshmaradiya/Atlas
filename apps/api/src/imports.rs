@@ -27,6 +27,8 @@ pub async fn validate(
     user.require("import.run", Scope::Tenant)?;
     user.require(Importer::permission(&e), Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
+    // An import is one long, legitimate transaction (up to 5000 rows): exempt from the statement timeout (ADR 0050).
+    atlas_database::no_statement_timeout(&mut tx).await?;
     let actor = Actor {
         user_id: user.user_id,
         request_id: &rid.0,
@@ -65,6 +67,8 @@ pub async fn run(
         request_id: &rid.0,
     };
     let mut tx = s.tenant_tx(&user).await?;
+    // An import is one long, legitimate transaction (up to 5000 rows): exempt from the statement timeout (ADR 0050).
+    atlas_database::no_statement_timeout(&mut tx).await?;
     let mut r = imports::commit(&mut tx, &actor, e, &body).await?;
     if r.committed {
         tx.commit().await?;

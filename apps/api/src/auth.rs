@@ -129,6 +129,10 @@ impl FromRequestParts<AppState> for AuthUser {
             tracing::warn!(user = %user.id, "deactivated user refused");
             return Err(ApiError::Forbidden);
         }
+        // Per-tenant API allowance (ADR 0050); the limiter is an extension added by `hardening::layers`.
+        if let Some(limiter) = parts.extensions.get::<Arc<crate::hardening::RateLimiter>>() {
+            limiter.check(user.tenant_id)?;
+        }
         let permissions = atlas_identity::permissions(&state.pool, user.tenant_id, user.id)
             .await
             .map_err(ApiError::internal)?;

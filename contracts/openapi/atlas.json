@@ -2768,6 +2768,20 @@
         ],
         "summary": "Enters a draft invoice for part or all of what a sales order delivered and has not yet invoiced (409 beyond that).\nNeeds `customer_invoice.write`.",
         "operationId": "create_customer_invoice",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -3167,6 +3181,20 @@
         ],
         "summary": "Enters a draft receipt applied, in full or in part, to posted invoices of one customer. 409 when an allocation\nexceeds what the invoice still has open. Needs `receipt.write`.",
         "operationId": "create_customer_receipt",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5672,6 +5700,20 @@
         ],
         "summary": "Writes a draft entry. Debits must equal credits; header and inactive accounts are refused (422). Needs `journal.write`.",
         "operationId": "create_journal_entry",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5954,6 +5996,20 @@
             "bearer": []
           }
         ]
+      }
+    },
+    "/livez": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "200 while the process answers. Does not touch the database: an orchestrator restarts the process only when this fails.",
+        "operationId": "livez",
+        "responses": {
+          "200": {
+            "description": "The process is up"
+          }
+        }
       }
     },
     "/me": {
@@ -8065,6 +8121,20 @@
         ],
         "summary": "Creates a draft purchase order and numbers it (`PO-000001`). Needs `purchase_order.write`.",
         "operationId": "create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -8906,6 +8976,20 @@
         ],
         "summary": "Creates a draft requisition and numbers it (`PR-000001`). Needs `requisition.write`.",
         "operationId": "create_purchase_requisition",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -9615,6 +9699,20 @@
         ],
         "summary": "Creates a draft quotation. Needs `quotation.write`.",
         "operationId": "create_quotation",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -10187,6 +10285,23 @@
             "bearer": []
           }
         ]
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Ready to take traffic: the database answers and its migrations reach this build's newest. 503 otherwise. The body\nalso reports the outbox backlog (never a reason to fail).",
+        "operationId": "readyz",
+        "responses": {
+          "200": {
+            "description": "Ready"
+          },
+          "503": {
+            "description": "Not ready"
+          }
+        }
       }
     },
     "/reorder-levels": {
@@ -10872,6 +10987,20 @@
         ],
         "summary": "Creates a draft sales order directly. Needs `sales_order.write`.",
         "operationId": "create_sales_order",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -11418,6 +11547,18 @@
         "summary": "Delivers part or all of a confirmed order: posts the stock issue in the same transaction. Part-delivery is normal.\n409 when stock on hand is short, or what is left would not cover another purpose's reservation. Needs `delivery.write`.",
         "operationId": "create_delivery",
         "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
           {
             "name": "id",
             "in": "path",
@@ -13354,6 +13495,20 @@
         ],
         "summary": "Posts a transfer between two warehouses of one company: stock leaves one and arrives in the other in one step.\n409 when the source does not hold enough; nothing is posted then. Needs `stock.transfer`.",
         "operationId": "create_stock_transfer",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -14065,6 +14220,20 @@
         ],
         "summary": "Enters a draft invoice against an approved purchase order. The supplier's own number must be unique per supplier\n(409). Needs `supplier_invoice.write`.",
         "operationId": "create_supplier_invoice",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -14547,6 +14716,20 @@
         ],
         "summary": "Enters a draft payment, in full or in part, of posted invoices of one supplier. Needs `payment.write`.",
         "operationId": "create_supplier_payment",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -21585,7 +21768,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "description": "Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, unavailable, internal."
+            "description": "Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, rate_limited, payload_too_large, unavailable, internal."
           },
           "message": {
             "type": "string"

@@ -1,8 +1,13 @@
 use crate::auth::{AppState, AuthUser};
 use atlas_errors::ApiError;
-use axum::{extract::State, http::StatusCode, Json};
+use axum::{
+    extract::State,
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    Extension, Json,
+};
 use serde::Serialize;
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 use utoipa::ToSchema;
 
 #[derive(Serialize, ToSchema)]
@@ -58,7 +63,7 @@ pub struct ErrorBody {
 
 #[derive(Serialize, ToSchema)]
 pub struct ErrorDetail {
-    /// Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, unavailable, internal.
+    /// Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, rate_limited, payload_too_large, unavailable, internal.
     code: String,
     message: String,
 }
@@ -81,6 +86,231 @@ pub async fn health(State(state): State<AppState>) -> StatusCode {
     }
 }
 
+/// 200 while the process answers. Does not touch the database: an orchestrator restarts the process only when this fails.
+#[utoipa::path(get, path = "/livez", responses((status = 200, description = "The process is up")))]
+pub async fn livez() -> StatusCode {
+    StatusCode::OK
+}
+
+/// Keep in step with `MAX_ATTEMPTS` in `apps/worker/src/main.rs`: events past it are "dead", not backlog.
+const OUTBOX_MAX_ATTEMPTS: i32 = 5;
+
+/// Outbox backlog: events waiting (not dead), the age in seconds of the oldest, and dead events (retries used up).
+async fn outbox_stats(pool: &sqlx::PgPool) -> Result<(i64, i64, i64), sqlx::Error> {
+    // The plain pool connects as the table owner, so this sees every tenant's events (RLS does not apply to it).
+    sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE attempts < $1),
+                COALESCE(EXTRACT(EPOCH FROM now() - min(created_at) FILTER (WHERE attempts < $1))::bigint, 0),
+                count(*) FILTER (WHERE attempts >= $1)
+           FROM outbox_events WHERE published_at IS NULL",
+    )
+    .bind(OUTBOX_MAX_ATTEMPTS)
+    .fetch_one(pool)
+    .await
+}
+
+#[derive(Serialize)]
+struct Ready {
+    status: &'static str,
+    database: bool,
+    /// Newest migration applied / newest this build knows. Ready needs applied >= expected.
+    migrations: Migrations,
+    /// Reported only: a backlog never makes the API unready (that is a worker problem, see the runbook).
+    outbox: Outbox,
+}
+
+#[derive(Serialize)]
+struct Migrations {
+    applied: Option<i64>,
+    expected: i64,
+}
+
+#[derive(Serialize)]
+struct Outbox {
+    pending: Option<i64>,
+    oldest_age_seconds: Option<i64>,
+    dead: Option<i64>,
+    /// More than 1000 waiting, or the oldest waited over 5 minutes.
+    lagging: bool,
+}
+
+/// Ready to take traffic: the database answers and its migrations reach this build's newest. 503 otherwise. The body
+/// also reports the outbox backlog (never a reason to fail).
+#[utoipa::path(get, path = "/readyz", responses((status = 200, description = "Ready"), (status = 503, description = "Not ready")))]
+pub async fn readyz(State(state): State<AppState>) -> Response {
+    let probe = async {
+        let applied: Option<i64> =
+            sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations WHERE success")
+                .fetch_one(&state.pool)
+                .await?;
+        Ok::<_, sqlx::Error>((applied, outbox_stats(&state.pool).await?))
+    };
+    let result = tokio::time::timeout(Duration::from_secs(3), probe).await;
+    let expected = atlas_database::latest_migration();
+    let (applied, stats) = match result {
+        Ok(Ok((a, s))) => (a, Some(s)),
+        _ => (None, None),
+    };
+    let database = stats.is_some();
+    let ready = database && applied.is_some_and(|a| a >= expected);
+    let body = Ready {
+        status: if ready { "ready" } else { "not_ready" },
+        database,
+        migrations: Migrations { applied, expected },
+        outbox: Outbox {
+            pending: stats.map(|s| s.0),
+            oldest_age_seconds: stats.map(|s| s.1),
+            dead: stats.map(|s| s.2),
+            lagging: stats.is_some_and(|s| s.0 > 1000 || s.1 > 300),
+        },
+    };
+    if !ready {
+        tracing::error!(database, ?applied, expected, "readiness check failed");
+    }
+    (
+        if ready {
+            StatusCode::OK
+        } else {
+            StatusCode::SERVICE_UNAVAILABLE
+        },
+        Json(body),
+    )
+        .into_response()
+}
+
+/// Prometheus metrics. 404 unless `ATLAS_METRICS_TOKEN` is set; then needs `Authorization: Bearer <token>`.
+pub async fn metrics(
+    State(state): State<AppState>,
+    Extension(settings): Extension<Arc<crate::hardening::Settings>>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let Some(expected) = &settings.metrics_token else {
+        return Err(ApiError::NotFound("route"));
+    };
+    let given = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .unwrap_or("");
+    if !crate::hardening::token_matches(given, expected) {
+        return Err(ApiError::Unauthorized);
+    }
+    let pending = outbox_stats(&state.pool).await.map(|s| s.0).unwrap_or(-1);
+    let (size, idle) = (state.pool.size(), state.pool.num_idle() as u32);
+    let text = crate::hardening::metrics().render(
+        idle,
+        size.saturating_sub(idle),
+        state.pool.options().get_max_connections(),
+        pending,
+    );
+    Ok((
+        [(
+            header::CONTENT_TYPE,
+            "text/plain; version=0.0.4; charset=utf-8",
+        )],
+        text,
+    )
+        .into_response())
+}
+
 pub async fn not_found() -> ApiError {
     ApiError::NotFound("route")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use atlas_identity::Verifier;
+    use axum::{body::Body, http::Request, routing::get, Router};
+    use sqlx::PgPool;
+    use tower::ServiceExt;
+
+    fn app(pool: PgPool, token: Option<&str>) -> Router {
+        let state = AppState {
+            pool,
+            verifier: Arc::new(Verifier::from_url(
+                "i".into(),
+                "a".into(),
+                "http://127.0.0.1:1/jwks".into(),
+            )),
+            provisioner: None,
+            issuer: Arc::from("i"),
+            native: None,
+        };
+        let settings = Arc::new(crate::hardening::Settings {
+            request_timeout: None,
+            max_body_bytes: 1024,
+            hsts: false,
+            metrics_token: token.map(str::to_owned),
+            rate_per_min: 0,
+        });
+        Router::new()
+            .route("/livez", get(livez))
+            .route("/readyz", get(readyz))
+            .route("/metrics", get(metrics))
+            .layer(Extension(settings))
+            .with_state(state)
+    }
+
+    async fn call(app: Router, uri: &str, auth: Option<&str>) -> (StatusCode, String) {
+        let mut req = Request::get(uri);
+        if let Some(a) = auth {
+            req = req.header("authorization", a);
+        }
+        let res = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+        let status = res.status();
+        let body = axum::body::to_bytes(res.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        (status, String::from_utf8(body.to_vec()).unwrap())
+    }
+
+    #[sqlx::test(migrations = "../../database/migrations")]
+    async fn live_and_ready_report_state(pool: PgPool) {
+        assert_eq!(
+            call(app(pool.clone(), None), "/livez", None).await.0,
+            StatusCode::OK
+        );
+        let (status, body) = call(app(pool.clone(), None), "/readyz", None).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let v: serde_json::Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(v["status"], "ready");
+        assert_eq!(v["migrations"]["applied"], v["migrations"]["expected"]);
+        assert_eq!(v["outbox"]["pending"], 0);
+        assert_eq!(v["outbox"]["lagging"], false);
+        // A migration this build knows but the database lacks makes it unready.
+        sqlx::query(
+            "DELETE FROM _sqlx_migrations WHERE version = (SELECT max(version) FROM _sqlx_migrations)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            call(app(pool, None), "/readyz", None).await.0,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+    }
+
+    #[sqlx::test(migrations = "../../database/migrations")]
+    async fn metrics_need_the_token_and_are_off_without_one(pool: PgPool) {
+        assert_eq!(
+            call(app(pool.clone(), None), "/metrics", None).await.0,
+            StatusCode::NOT_FOUND
+        );
+        let a = app(pool, Some("s3cret"));
+        assert_eq!(
+            call(a.clone(), "/metrics", None).await.0,
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            call(a.clone(), "/metrics", Some("Bearer nope")).await.0,
+            StatusCode::UNAUTHORIZED
+        );
+        let (status, body) = call(a, "/metrics", Some("Bearer s3cret")).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            body.contains("db_pool_connections{state=\"max\"}")
+                && body.contains("outbox_pending 0")
+        );
+    }
 }

@@ -2,6 +2,7 @@
 //! claim for any country's accounting rules.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
+use crate::idempotency::{Begin, IdemJson};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
@@ -227,14 +228,14 @@ pub async fn get_entry(
 }
 
 /// Writes a draft entry. Debits must equal credits; header and inactive accounts are refused (422). Needs `journal.write`.
-#[utoipa::path(post, path = "/journal-entries", operation_id = "create_journal_entry", security(("bearer" = [])), request_body = EntryInput, responses(
+#[utoipa::path(post, path = "/journal-entries", operation_id = "create_journal_entry", security(("bearer" = [])), params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422")), request_body = EntryInput, responses(
     (status = 201, body = Entry), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn create_entry(
     State(s): State<AppState>,
     user: AuthUser,
     Extension(rid): Extension<RequestId>,
-    ApiJson(body): ApiJson<EntryInput>,
-) -> Result<(StatusCode, Json<Entry>), ApiError> {
+    IdemJson(body, idem): IdemJson<EntryInput>,
+) -> Result<axum::response::Response, ApiError> {
     user.authorize(
         &s,
         &rid.0,
@@ -244,9 +245,14 @@ pub async fn create_entry(
     )
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
     let e = atlas_finance::journal::create(&mut tx, &actor(&user, &rid), body).await?;
+    let res = idem.finish(&mut tx, StatusCode::CREATED, &e).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(e)))
+    Ok(res)
 }
 
 /// Posts a draft. 409 when the caller created it, when no open fiscal period covers its date, or when it is already posted. Needs `journal.post`.

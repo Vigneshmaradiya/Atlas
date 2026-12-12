@@ -7,4 +7,5 @@ license.workspace = true
 
 [dependencies]
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "migrate", "uuid", "macros"] }
+log = "0.4.35" # only for the LevelFilter type in sqlx's slow-statement setting; already in the tree
 uuid = "1.29.3"

@@ -60,6 +60,30 @@ pub async fn sweep_due(pool: &PgPool, today: chrono::NaiveDate) -> Result<u64, S
     Ok(sent)
 }
 
+/// Deletes every tenant's expired idempotency keys (generic ones live 24 h). Tenant by tenant through `begin_tenant`,
+/// because the worker role has no policy on that table. Returns how many rows went.
+pub async fn purge_idempotency(pool: &PgPool) -> Result<u64, String> {
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    sqlx::query("SET LOCAL ROLE atlas_worker")
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    let tenants: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants")
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    tx.commit().await.map_err(|e| e.to_string())?;
+    let mut gone = 0;
+    for t in tenants {
+        let mut tx = begin_tenant(pool, t).await.map_err(|e| e.to_string())?;
+        gone += atlas_reliability::purge_expired(&mut tx)
+            .await
+            .map_err(|e| format!("{e:?}"))?;
+        tx.commit().await.map_err(|e| e.to_string())?;
+    }
+    Ok(gone)
+}
+
 fn pair(event: &Event) -> Result<(Uuid, Uuid), String> {
     let get = |k: &str| {
         event.payload[k]

@@ -9,6 +9,8 @@ mod customers;
 mod exports;
 mod extract;
 mod finance;
+mod hardening;
+mod idempotency;
 mod imports;
 mod inventory;
 mod manufacturing;
@@ -94,7 +96,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         tax::get_product_defaults, tax::set_product_defaults, tax::summary, tax::summary_documents,
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, stock_reports::ledger, stock_reports::overview, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
-        system::health, system::me,
+        system::health, system::livez, system::readyz, system::me,
         native_auth::config, native_auth::login, native_auth::refresh, native_auth::logout, native_auth::logout_all,
         native_auth::sessions, native_auth::change_password, native_auth::forgot_password, native_auth::reset_password,
         signup::config, signup::slug_available, signup::signup, signup::by_host, signup::logo, signup::join, signup::allowed,
@@ -266,11 +268,19 @@ impl utoipa::Modify for BearerAuth {
     }
 }
 
+/// Every route and layer; `routes` is the business surface, `hardening::layers` the operational wrapper (ADR 0050).
 fn app(state: AppState) -> Router {
+    hardening::layers(routes(state), hardening::Settings::from_env())
+}
+
+fn routes(state: AppState) -> Router {
     with_request_id(
         Router::new()
             .route("/openapi.json", get(|| async { Json(ApiDoc::openapi()) }))
             .route("/health", get(system::health))
+            .route("/livez", get(system::livez))
+            .route("/readyz", get(system::readyz))
+            .route("/metrics", get(system::metrics))
             .route("/.well-known/jwks.json", get(native_auth::jwks))
             .route("/auth/config", get(native_auth::config))
             .route("/auth/login", post(native_auth::login))
@@ -733,19 +743,22 @@ fn with_request_id(router: Router) -> Router {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    tracing_subscriber::fmt().init();
+    hardening::init_logging();
     let url = std::env::var("DATABASE_URL")?;
     let pool = atlas_database::connect(&url).await?;
     let state = identity_state(pool)?;
     let addr = std::env::var("ATLAS_API_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     tracing::info!("listening on {addr}");
-    // Connect info gives native sign-in the client address for its rate limits.
-    axum::serve(
-        listener,
-        app(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
-    )
-    .await?;
+    // Connect info (inside `serve`) gives native sign-in the client address for its rate limits. SIGTERM drains in-flight requests.
+    let grace = std::time::Duration::from_secs(
+        std::env::var("ATLAS_SHUTDOWN_GRACE_SECS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(20),
+    );
+    hardening::serve(listener, app(state), hardening::shutdown_signal(), grace).await?;
+    tracing::info!("api stopped");
     Ok(())
 }
 

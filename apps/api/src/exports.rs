@@ -46,6 +46,8 @@ pub async fn run(
         request_id: &rid.0,
     };
     let mut tx = s.tenant_tx(&user).await?;
+    // A large export is one legitimate long read: exempt from the statement timeout (ADR 0050).
+    atlas_database::no_statement_timeout(&mut tx).await?;
     let out = exports::run(&mut tx, &actor, e, p.from, p.to).await?;
     tx.commit().await?;
     let mut res = out.csv.into_response();

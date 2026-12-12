@@ -3,6 +3,7 @@
 //! makes no compliance claim for any country's accounting or tax rules.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
+use crate::idempotency::{Begin, IdemJson};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
@@ -172,15 +173,15 @@ pub async fn get_invoice(
 
 /// Enters a draft invoice against an approved purchase order. The supplier's own number must be unique per supplier
 /// (409). Needs `supplier_invoice.write`.
-#[utoipa::path(post, path = "/supplier-invoices", operation_id = "create_supplier_invoice", security(("bearer" = [])), request_body = InvoiceInput, responses(
+#[utoipa::path(post, path = "/supplier-invoices", operation_id = "create_supplier_invoice", security(("bearer" = [])), params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422")), request_body = InvoiceInput, responses(
     (status = 201, body = Invoice), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
     (status = 404, body = ErrorBody), (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn create_invoice(
     State(s): State<AppState>,
     user: AuthUser,
     Extension(rid): Extension<RequestId>,
-    ApiJson(body): ApiJson<InvoiceInput>,
-) -> Result<(StatusCode, Json<Invoice>), ApiError> {
+    IdemJson(body, idem): IdemJson<InvoiceInput>,
+) -> Result<axum::response::Response, ApiError> {
     user.authorize(
         &s,
         &rid.0,
@@ -190,10 +191,15 @@ pub async fn create_invoice(
     )
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
     let f = facts(&mut tx, body.purchase_order_id).await?;
     let inv = atlas_finance::ap::create_invoice(&mut tx, &actor(&user, &rid), body, &f).await?;
+    let res = idem.finish(&mut tx, StatusCode::CREATED, &inv).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(inv)))
+    Ok(res)
 }
 
 /// Compares the invoice with the order and its receipts without posting: ordered, received and invoiced quantities
@@ -318,15 +324,15 @@ pub async fn get_payment(
 }
 
 /// Enters a draft payment, in full or in part, of posted invoices of one supplier. Needs `payment.write`.
-#[utoipa::path(post, path = "/supplier-payments", operation_id = "create_supplier_payment", security(("bearer" = [])), request_body = PaymentInput, responses(
+#[utoipa::path(post, path = "/supplier-payments", operation_id = "create_supplier_payment", security(("bearer" = [])), params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422")), request_body = PaymentInput, responses(
     (status = 201, body = Payment), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
     (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn create_payment(
     State(s): State<AppState>,
     user: AuthUser,
     Extension(rid): Extension<RequestId>,
-    ApiJson(body): ApiJson<PaymentInput>,
-) -> Result<(StatusCode, Json<Payment>), ApiError> {
+    IdemJson(body, idem): IdemJson<PaymentInput>,
+) -> Result<axum::response::Response, ApiError> {
     user.authorize(
         &s,
         &rid.0,
@@ -336,9 +342,14 @@ pub async fn create_payment(
     )
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
     let p = atlas_finance::payments::create_payment(&mut tx, &actor(&user, &rid), body).await?;
+    let res = idem.finish(&mut tx, StatusCode::CREATED, &p).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(p)))
+    Ok(res)
 }
 
 /// Posts a draft payment and its journal entry (debit payable, credit bank). 409 when the caller entered it or the

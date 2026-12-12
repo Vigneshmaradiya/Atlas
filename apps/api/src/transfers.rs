@@ -1,6 +1,7 @@
 //! HTTP layer for stock transfers (ADR 0022). The rules live in `atlas_inventory::transfers`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
-use crate::extract::{ApiJson, ApiPath, ApiQuery};
+use crate::extract::{ApiPath, ApiQuery};
+use crate::idempotency::{Begin, IdemJson};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
@@ -39,15 +40,15 @@ pub async fn get(
 
 /// Posts a transfer between two warehouses of one company: stock leaves one and arrives in the other in one step.
 /// 409 when the source does not hold enough; nothing is posted then. Needs `stock.transfer`.
-#[utoipa::path(post, path = "/stock-transfers", operation_id = "create_stock_transfer", security(("bearer" = [])), request_body = TransferInput, responses(
+#[utoipa::path(post, path = "/stock-transfers", operation_id = "create_stock_transfer", security(("bearer" = [])), params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422")), request_body = TransferInput, responses(
     (status = 201, body = Transfer), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
     (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn create(
     State(s): State<AppState>,
     user: AuthUser,
     Extension(rid): Extension<RequestId>,
-    ApiJson(body): ApiJson<TransferInput>,
-) -> Result<(StatusCode, Json<Transfer>), ApiError> {
+    IdemJson(body, idem): IdemJson<TransferInput>,
+) -> Result<axum::response::Response, ApiError> {
     user.authorize(
         &s,
         &rid.0,
@@ -57,6 +58,10 @@ pub async fn create(
     )
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
     let t = atlas_inventory::transfers::create(
         &mut tx,
         &Actor {
@@ -66,6 +71,7 @@ pub async fn create(
         body,
     )
     .await?;
+    let res = idem.finish(&mut tx, StatusCode::CREATED, &t).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(t)))
+    Ok(res)
 }

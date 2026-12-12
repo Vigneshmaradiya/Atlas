@@ -1,6 +1,7 @@
 //! HTTP layer for purchase requisitions (ADR 0021). The rules live in `atlas_procurement::requisitions`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
+use crate::idempotency::{Begin, IdemJson};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
@@ -44,14 +45,14 @@ pub async fn get(
 }
 
 /// Creates a draft requisition and numbers it (`PR-000001`). Needs `requisition.write`.
-#[utoipa::path(post, path = "/purchase-requisitions", operation_id = "create_purchase_requisition", security(("bearer" = [])), request_body = RequisitionInput, responses(
+#[utoipa::path(post, path = "/purchase-requisitions", operation_id = "create_purchase_requisition", security(("bearer" = [])), params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. Repeating the same request with the same key within 24 hours returns the first response; a different body with the same key is 422")), request_body = RequisitionInput, responses(
     (status = 201, body = Requisition), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
 pub async fn create(
     State(s): State<AppState>,
     user: AuthUser,
     Extension(rid): Extension<RequestId>,
-    ApiJson(body): ApiJson<RequisitionInput>,
-) -> Result<(StatusCode, Json<Requisition>), ApiError> {
+    IdemJson(body, idem): IdemJson<RequisitionInput>,
+) -> Result<axum::response::Response, ApiError> {
     user.authorize(
         &s,
         &rid.0,
@@ -61,6 +62,10 @@ pub async fn create(
     )
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
     let r = atlas_procurement::requisitions::create_requisition(
         &mut tx,
         &Actor {
@@ -70,8 +75,9 @@ pub async fn create(
         body,
     )
     .await?;
+    let res = idem.finish(&mut tx, StatusCode::CREATED, &r).await?;
     tx.commit().await?;
-    Ok((StatusCode::CREATED, Json(r)))
+    Ok(res)
 }
 
 /// Replaces a draft's content and lines. Other statuses are refused (409). Needs `requisition.write`.

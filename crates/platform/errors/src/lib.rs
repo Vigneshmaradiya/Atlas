@@ -22,6 +22,12 @@ pub enum ApiError {
     /// Too many recent attempts (429).
     #[error("too many attempts, try again later")]
     TooManyRequests,
+    /// The tenant used up its API allowance (429). Carries the seconds until a request would pass, sent as `Retry-After`.
+    #[error("rate limit exceeded, try again later")]
+    RateLimited(u64),
+    /// The request body is over the limit (413).
+    #[error("the request body is too large")]
+    PayloadTooLarge,
     #[error("not permitted")]
     Forbidden,
     #[error("{0} not found")]
@@ -64,6 +70,16 @@ impl ApiError {
                 "rate_limited",
                 self.to_string(),
             ),
+            Self::RateLimited(_) => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "rate_limited",
+                self.to_string(),
+            ),
+            Self::PayloadTooLarge => (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "payload_too_large",
+                self.to_string(),
+            ),
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden", self.to_string()),
             Self::NotFound(_) => (StatusCode::NOT_FOUND, "not_found", self.to_string()),
             Self::Conflict(m) => (StatusCode::CONFLICT, "conflict", m.clone()),
@@ -95,11 +111,18 @@ impl IntoResponse for ApiError {
             tracing::error!(%detail, "internal error");
         }
         let (status, code, message) = self.parts();
-        (
+        let mut res = (
             status,
             Json(json!({ "error": { "code": code, "message": message } })),
         )
-            .into_response()
+            .into_response();
+        if let Self::RateLimited(secs) = self {
+            res.headers_mut().insert(
+                axum::http::header::RETRY_AFTER,
+                axum::http::HeaderValue::from(secs.max(1)),
+            );
+        }
+        res
     }
 }
 
@@ -115,6 +138,17 @@ mod tests {
             (StatusCode::INTERNAL_SERVER_ERROR, "internal")
         );
         assert!(!message.contains("password"));
+    }
+
+    #[test]
+    fn rate_limit_sends_retry_after() {
+        let res = ApiError::RateLimited(7).into_response();
+        assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(res.headers()["retry-after"], "7");
+        assert_eq!(
+            ApiError::PayloadTooLarge.parts().0,
+            StatusCode::PAYLOAD_TOO_LARGE
+        );
     }
 
     #[test]

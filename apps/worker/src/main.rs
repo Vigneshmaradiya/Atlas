@@ -10,7 +10,12 @@ const ERROR_BACKOFF: Duration = Duration::from_secs(10);
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    tracing_subscriber::fmt().init();
+    // ATLAS_LOG_FORMAT=json: one JSON object per line for log shippers.
+    if std::env::var("ATLAS_LOG_FORMAT").as_deref() == Ok("json") {
+        tracing_subscriber::fmt().json().init();
+    } else {
+        tracing_subscriber::fmt().init();
+    }
     // No migrations here: the API owns them. The worker only needs a pool.
     let pool = sqlx::postgres::PgPoolOptions::new()
         .max_connections(5)
@@ -38,6 +43,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(n) if n > 0 => tracing::info!(sent = n, "due-invoice notifications"),
                 Ok(_) => {}
                 Err(e) => tracing::error!(error = %e, "due-invoice sweep failed"),
+            }
+            match atlas_worker::purge_idempotency(&pool).await {
+                Ok(n) if n > 0 => tracing::info!(purged = n, "expired idempotency keys"),
+                Ok(_) => {}
+                Err(e) => tracing::error!(error = %e, "idempotency purge failed"),
             }
         }
         let wait = match atlas_reliability::drain(&pool, BATCH, MAX_ATTEMPTS, |e| {
