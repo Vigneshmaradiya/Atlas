@@ -81,11 +81,23 @@ pub async fn notify_each(
     users: &[Uuid],
     n: &Note<'_>,
 ) -> Result<u64, ApiError> {
-    let mut sent = 0;
-    for u in users {
-        sent += u64::from(notify(c, *u, n).await?);
-    }
-    Ok(sent)
+    // One statement for all recipients (it used to be one per user: 450 approvers meant 450 round trips per purchase order).
+    let done = sqlx::query(
+        "INSERT INTO notifications (tenant_id, user_id, kind, title, body, link, source_type, source_id, dedupe_key)
+         SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid, u, $2, $3, $4, $5, $6, $7, $8 FROM (SELECT DISTINCT unnest($1::uuid[]) AS u) x
+         ON CONFLICT (tenant_id, user_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING",
+    )
+    .bind(users)
+    .bind(n.kind)
+    .bind(n.title)
+    .bind(n.body)
+    .bind(n.link)
+    .bind(n.source_type)
+    .bind(n.source_id)
+    .bind(n.dedupe_key)
+    .execute(c)
+    .await?;
+    Ok(done.rows_affected())
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]

@@ -39,7 +39,7 @@ pub struct HomeSummary {
     pub po_partially_received: Option<i64>,
     pub po_received: Option<i64>,
     pub po_cancelled: Option<i64>,
-    /// Purchase orders the caller can decide now (`purchase_order.approve`).
+    /// Purchase orders the caller can decide now (`purchase_order.approve`), eligible among the oldest 200 open drafts; may undercount when more than 200 drafts are open.
     pub approvals_waiting: Option<i64>,
     pub requisitions_submitted: Option<i64>,
     pub sales_orders_confirmed: Option<i64>,
@@ -100,16 +100,9 @@ pub async fn home_summary(
         ) = (Some(r.0), Some(r.1), Some(r.2), Some(r.3), Some(r.4));
     }
     if can("purchase_order.approve") {
-        let inbox = atlas_procurement::approvals::inbox(
-            &mut tx,
-            user.user_id,
-            &atlas_procurement::approvals::InboxParams {
-                limit: Some(1),
-                offset: None,
-            },
-        )
-        .await?;
-        h.approvals_waiting = Some(inbox.total);
+        // Eligible among the oldest 200 open drafts only (ADR 0054): the exact count costs 4 queries per draft.
+        h.approvals_waiting =
+            Some(atlas_procurement::approvals::waiting_count(&mut tx, user.user_id, 200).await?);
     }
     if can("requisition.read") {
         h.requisitions_submitted = Some(

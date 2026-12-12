@@ -23,12 +23,12 @@ Each missing or partial row is a work package in `docs/strategy/product-plan.md`
 | Practice | Status | Evidence / gap |
 |---|---|---|
 | Stateless API | have | State in Postgres; tokens are JWTs; refresh tokens in the DB |
-| Horizontal scaling | partial | Possible (stateless) but untested, and no load balancer story beyond Caddy (N3) |
+| Horizontal scaling | partial | Possible (stateless) but not run: one API instance never limited the tests (Postgres did); several instances and a load balancer are not measured ([capacity](../operations/capacity.md), ADR 0054) |
 | Pagination everywhere | have | `limit/offset` and keyset on ledgers; grids are server-paged |
 | Tenant isolation | have | RLS on every tenant table, composite FKs |
-| Indexes for hot paths | partial | Added per feature; no query review or `EXPLAIN` pass (N3) |
-| Large tables (ledgers, audit) | missing | No partitioning or archival plan (N3) |
-| Capacity numbers | missing | Never load-tested; any figure is a guess (N3) |
+| Indexes for hot paths | partial | `EXPLAIN (ANALYZE, BUFFERS)` pass at 1 M order lines / 5 M movements: migration 0055 adds two indexes; substring search, sort by total and reports still scan whole tables ([capacity](../operations/capacity.md)) |
+| Large tables (ledgers, audit) | missing | No partitioning or archival plan; sizes measured up to 5 M stock movements (3.6 GB), where reports and the hot-product ledger get slow (N3 remainder) |
+| Capacity numbers | partial | Measured on one laptop (loopback, 1/2/4 CPU Postgres tiers, three data sizes): users per tier in [capacity](../operations/capacity.md), with what was extrapolated or not measured; `scripts/loadtest.sh` repeats it (ADR 0054) |
 | Caching | missing | None; fine until measured (N3) |
 
 ## Observability

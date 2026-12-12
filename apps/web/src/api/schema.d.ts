@@ -5431,7 +5431,7 @@ export interface components {
         HomeSummary: {
             /**
              * Format: int64
-             * @description Purchase orders the caller can decide now (`purchase_order.approve`).
+             * @description Purchase orders the caller can decide now (`purchase_order.approve`), eligible among the oldest 200 open drafts; may undercount when more than 200 drafts are open.
              */
             approvals_waiting?: number | null;
             /** Format: int64 */

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["apps/api", "apps/worker", "crates/platform/errors", "crates/platform/identity", "crates/platform/audit", "crates/platform/ai", "crates/platform/workflow", "crates/platform/notifications", "crates/platform/search", "crates/platform/reliability", "crates/platform/webhooks", "crates/domains/administration", "crates/domains/controlling", "crates/domains/data-exchange","crates/domains/finance", "crates/domains/manufacturing", "crates/domains/onboarding","crates/domains/inventory", "crates/domains/master-data", "crates/domains/organisation", "crates/domains/partners","crates/domains/procurement", "crates/domains/sales", "crates/domains/tax", "crates/infrastructure/database"]
+members = ["apps/api", "apps/worker", "crates/platform/errors", "crates/platform/identity", "crates/platform/audit", "crates/platform/ai", "crates/platform/workflow", "crates/platform/notifications", "crates/platform/search", "crates/platform/reliability", "crates/platform/webhooks", "crates/domains/administration", "crates/domains/controlling", "crates/domains/data-exchange","crates/domains/finance", "crates/domains/manufacturing", "crates/domains/onboarding","crates/domains/inventory", "crates/domains/master-data", "crates/domains/organisation", "crates/domains/partners","crates/domains/procurement", "crates/domains/sales", "crates/domains/tax", "crates/infrastructure/database", "tools/loadtest"]
 
 [workspace.package]
 edition = "2021"

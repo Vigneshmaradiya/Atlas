@@ -662,6 +662,28 @@ pub async fn inbox(
     if !(1..=200).contains(&limit) || offset < 0 {
         return Err(bad("limit must be 1-200 and offset 0 or more"));
     }
+    let eligible = eligible_drafts(c, user, i64::MAX).await?;
+    let total = eligible.len() as i64;
+    let items = eligible
+        .into_iter()
+        .skip(offset as usize)
+        .take(limit as usize)
+        .collect();
+    Ok(InboxPage { items, total })
+}
+
+/// How many of the OLDEST `scan` draft orders `user` can decide now (the cap applies to drafts before the eligibility
+/// check). Home shows a count, and evaluating every draft (4 queries each) took 0.3 s at 700 drafts (ADR 0054): this bounds the
+/// work. With more than `scan` open drafts the result can be lower than the true count.
+pub async fn waiting_count(c: &mut PgConnection, user: Uuid, scan: i64) -> Result<i64, ApiError> {
+    Ok(eligible_drafts(c, user, scan).await?.len() as i64)
+}
+
+async fn eligible_drafts(
+    c: &mut PgConnection,
+    user: Uuid,
+    scan: i64,
+) -> Result<Vec<InboxItem>, ApiError> {
     // shortcut: evaluates every candidate draft one by one (the policy is loaded once); when this gets slow, move the
     // rule into one SQL query shared with `decide`.
     let candidates: Vec<InboxItem> = sqlx::query_as(
@@ -672,9 +694,10 @@ pub async fn inbox(
            AND EXISTS (SELECT 1 FROM purchase_order_lines l WHERE l.purchase_order_id = po.id)
            AND NOT EXISTS (SELECT 1 FROM purchase_order_approvals a WHERE a.purchase_order_id = po.id AND a.decided_by = $1)
            AND NOT EXISTS (SELECT 1 FROM purchase_order_returns r WHERE r.purchase_order_id = po.id AND r.returned_at > po.updated_at)
-         ORDER BY po.order_date, po.number",
+         ORDER BY po.order_date, po.number LIMIT $2",
     )
     .bind(user)
+    .bind(scan)
     .fetch_all(&mut *c)
     .await?;
     let policy = load_policy(c).await?;
@@ -698,13 +721,7 @@ pub async fn inbox(
             eligible.push(item);
         }
     }
-    let total = eligible.len() as i64;
-    let items = eligible
-        .into_iter()
-        .skip(offset as usize)
-        .take(limit as usize)
-        .collect();
-    Ok(InboxPage { items, total })
+    Ok(eligible)
 }
 
 pub async fn get_policy(c: &mut PgConnection) -> Result<PolicyView, ApiError> {
