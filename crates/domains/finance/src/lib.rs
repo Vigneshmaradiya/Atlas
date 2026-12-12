@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 pub mod ap;
 pub mod ar;
+pub mod fiscal;
 pub mod journal;
 pub mod payments;
 pub mod stock_posting;
@@ -318,14 +319,18 @@ pub async fn create_period(
             "the period overlaps another period of this company".into(),
         ));
     }
+    let year =
+        fiscal::year_for_new_period(c, actor, input.company_id, input.start_date, input.end_date)
+            .await?;
     let p: Period = sqlx::query_as(concat!(
-        "INSERT INTO fiscal_periods (tenant_id, company_id, name, start_date, end_date)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4) RETURNING ", period_cols!(), ""
+        "INSERT INTO fiscal_periods (tenant_id, company_id, name, start_date, end_date, fiscal_year_id)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5) RETURNING ", period_cols!(), ""
     ))
     .bind(input.company_id)
     .bind(name)
     .bind(input.start_date)
     .bind(input.end_date)
+    .bind(year)
     .fetch_one(&mut *c)
     .await?;
     actor

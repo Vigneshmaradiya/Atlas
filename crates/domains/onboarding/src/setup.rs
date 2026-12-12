@@ -230,10 +230,25 @@ pub async fn apply(
     )
     .await?;
     atlas_finance::apply_template(&mut *c, actor, company.id).await?;
-    for (label, start, end) in year_periods(
+    let periods = year_periods(
         Utc::now().date_naive(),
         input.fiscal_year_start_month as u32,
-    ) {
+    );
+    // The fiscal year first (it names the legal document numbers), then its twelve periods inside it.
+    if let (Some(first), Some(last)) = (periods.first(), periods.last()) {
+        atlas_finance::fiscal::create_year(
+            &mut *c,
+            actor,
+            atlas_finance::fiscal::FiscalYearInput {
+                company_id: company.id,
+                label: None,
+                start_date: Some(first.1),
+                end_date: Some(last.2),
+            },
+        )
+        .await?;
+    }
+    for (label, start, end) in periods {
         atlas_finance::create_period(
             &mut *c,
             actor,

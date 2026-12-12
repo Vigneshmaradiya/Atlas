@@ -381,7 +381,12 @@ async fn partial_invoicing_never_exceeds_delivered(pool: PgPool) {
     let err = invoice(&pool, &w, d1, "7", None).await.unwrap_err();
     assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
     let i1 = invoice(&pool, &w, d1, "4", None).await.unwrap();
-    assert_eq!(i1.header.number, "CI-000001");
+    // A draft carries a placeholder; the legal number is taken when it is posted (ADR 0056).
+    assert!(
+        i1.header.number.starts_with("DRAFT-"),
+        "{}",
+        i1.header.number
+    );
     assert_eq!(i1.header.total, d("20.00"));
     // Due date defaults to the invoice date plus the customer's 30 days.
     assert_eq!(i1.header.due_date, date("2026-02-09"));
@@ -514,15 +519,18 @@ async fn receipts_apply_partially_and_overpayment_is_refused(pool: PgPool) {
     ));
     // A draft receipt collects nothing yet; posting needs a different person.
     let r1 = receipt(&pool, &w, inv.header.id, "10.00").await.unwrap();
-    assert_eq!(
-        (r1.header.number.as_str(), r1.header.status.as_str()),
-        ("RC-000001", "draft")
+    assert!(
+        r1.header.number.starts_with("DRAFT-"),
+        "{}",
+        r1.header.number
     );
+    assert_eq!(r1.header.status, "draft");
     assert!(matches!(
         post_rc(&pool, &w, r1.header.id, w.alice).await,
         Err(ApiError::Conflict(_))
     ));
     let r1 = post_rc(&pool, &w, r1.header.id, w.bob).await.unwrap();
+    assert_eq!(r1.header.number, "RC-2026-000001");
     let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
     let je = journal::get(&mut tx, r1.header.journal_entry_id.unwrap())
         .await
@@ -601,6 +609,16 @@ async fn void_reverses_by_linked_entry_and_releases_the_quantity(pool: PgPool) {
     assert_eq!(
         (v.header.status.as_str(), v.header.payment_status.clone()),
         ("void", None)
+    );
+    // The void is the credit note and takes its own number; the invoice keeps its number.
+    assert_eq!(
+        v.header.credit_note_number.as_deref(),
+        Some("CN-2026-000001")
+    );
+    assert!(
+        v.header.number.starts_with("CI-2026-"),
+        "{}",
+        v.header.number
     );
     let rev = journal::get(&mut tx, v.header.void_entry_id.unwrap())
         .await

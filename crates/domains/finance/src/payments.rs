@@ -5,7 +5,6 @@ use crate::bad;
 use crate::journal::{self, EntryInput, LineInput};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
-use atlas_inventory::next_number;
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -255,7 +254,7 @@ pub async fn create_payment(
             .ok_or_else(|| bad("an invoice does not exist"))?;
     let currency = check_allocations(c, company, input.supplier_id, &allocs).await?;
     let amount: Decimal = allocs.iter().map(|a| a.1).sum();
-    let number = next_number(c, company, "supplier_payment", "PAY").await?;
+    let number = crate::fiscal::draft_number(c).await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO supplier_payments (tenant_id, company_id, number, supplier_id, payment_date, currency, amount, reference, created_by)
          VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
@@ -317,6 +316,17 @@ pub async fn post_payment(
         ));
     }
     let map = require_mapping(c, company, false).await?;
+    let number = crate::fiscal::issue(
+        c,
+        "supplier_payments",
+        id,
+        company,
+        "supplier_payment",
+        "PAY",
+        date,
+        &number,
+    )
+    .await?;
     let mut allocs: Vec<(Uuid, Decimal)> =
         sqlx::query_as("SELECT invoice_id, amount FROM payment_allocations WHERE payment_id = $1 ORDER BY invoice_id")
             .bind(id)

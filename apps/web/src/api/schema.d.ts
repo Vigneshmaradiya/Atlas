@@ -241,6 +241,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit/numbering/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The numbering audit of the caller's tenant (ADR 0056): for every legal series and fiscal year, whether the issued numbers
+         *     form 1..N with no gap and no duplicate. Read only. Needs `audit.read`.
+         */
+        get: operations["numbering_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/change-password": {
         parameters: {
             query?: never;
@@ -1019,6 +1039,61 @@ export interface paths {
         put?: never;
         /** Reopens a closed period. A privileged, audited action. Needs `period.reopen`. */
         post: operations["reopen_fiscal_period"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fiscal-years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fiscal years of one company or all, oldest first, with warnings (for example a gap between two years). Needs `finance.read`. */
+        get: operations["list_fiscal_years"];
+        put?: never;
+        /**
+         * Adds an open fiscal year (ADR 0056). Start defaults to the day after the company's latest year; end to a year later.
+         *     409 when it overlaps another year of the company or the label is taken. Needs `period.close`.
+         */
+        post: operations["create_fiscal_year"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fiscal-years/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Closes a fiscal year: nothing more can be posted into it. 409 while any period inside it is open. Needs `period.close`. */
+        post: operations["close_fiscal_year"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fiscal-years/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopens a closed fiscal year. A privileged, audited action. Needs `period.reopen`. */
+        post: operations["reopen_fiscal_year"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4840,6 +4915,8 @@ export interface components {
             created_at: string;
             /** Format: uuid */
             created_by: string;
+            /** @description Number of the credit note issued by the void (ADR 0056); empty until then. */
+            credit_note_number?: string | null;
             currency: string;
             /** Format: uuid */
             customer_id: string;
@@ -5417,6 +5494,52 @@ export interface components {
             op: string;
             /** @description One value for `eq`, `gte`, `lte`; any number (up to 50) for `in`. Dates are `YYYY-MM-DD`. */
             values: string[];
+        };
+        FiscalYear: {
+            /** Format: date-time */
+            closed_at?: string | null;
+            /** Format: uuid */
+            closed_by?: string | null;
+            /** Format: uuid */
+            company_id: string;
+            /** Format: date */
+            end_date: string;
+            /** Format: uuid */
+            id: string;
+            /** @description Shown in document numbers, e.g. `2026` or `2026-27`. */
+            label: string;
+            /** Format: int64 */
+            open_periods: number;
+            /**
+             * Format: int64
+             * @description Accounting periods inside the year, and how many of them are still open.
+             */
+            periods: number;
+            /** Format: date */
+            start_date: string;
+            /** @description open or closed. */
+            status: string;
+        };
+        FiscalYearInput: {
+            /** Format: uuid */
+            company_id: string;
+            /**
+             * Format: date
+             * @description Default: one year after the start, less a day.
+             */
+            end_date?: string | null;
+            /** @description Default: the year of the start date (`2026`), or `2026-27` when the year does not start on 1 January. */
+            label?: string | null;
+            /**
+             * Format: date
+             * @description Default: the day after the company's latest year ends. Required for its first year.
+             */
+            start_date?: string | null;
+        };
+        FiscalYears: {
+            /** @description For example a gap between two consecutive years of a company; not an error. */
+            warnings: string[];
+            years: components["schemas"]["FiscalYear"][];
         };
         ForgotBody: {
             email: string;
@@ -6208,6 +6331,17 @@ export interface components {
             source_id?: string | null;
             source_type?: string | null;
             title: string;
+        };
+        NumberingReport: {
+            /** @description Posted or voided documents whose number is in the old format (before ADR 0056), per document type. Informational. */
+            legacy: Record<string, never>;
+            ok: boolean;
+            series: components["schemas"]["SeriesReport"][];
+            /**
+             * Format: int64
+             * @description Documents in a legal table that are neither a placeholder, nor a legacy number, nor in a known series.
+             */
+            unrecognised: number;
         };
         OpenCount: {
             /** @description The products to count. Empty or missing: every product that has stock in the warehouse. */
@@ -7361,6 +7495,31 @@ export interface components {
             by: string;
             by_name?: string | null;
             reason: string;
+        };
+        /** @description One legal series in one fiscal year, checked against its documents. */
+        SeriesReport: {
+            /** @description Numbers above the counter (at most 50 listed). */
+            beyond_counter: number[];
+            /** Format: uuid */
+            company_id: string;
+            company_name: string;
+            doc_type: string;
+            /** @description Sequence numbers carried by more than one document (at most 50 listed). */
+            duplicates: number[];
+            fiscal_year: string;
+            /**
+             * Format: int64
+             * @description Documents found carrying a number of this series.
+             */
+            found: number;
+            /**
+             * Format: int64
+             * @description The counter: how many numbers this series has issued.
+             */
+            issued: number;
+            /** @description Sequence numbers from 1 to `issued` that no document carries (at most 50 listed). */
+            missing: number[];
+            ok: boolean;
         };
         /** @description A fresh access token. The refresh token travels only in the `atlas_refresh` cookie. */
         Session: {
@@ -8848,6 +9007,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChainStatus"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    numbering_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberingReport"];
                 };
             };
             401: {
@@ -11549,6 +11743,207 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Period"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_fiscal_years: {
+        parameters: {
+            query?: {
+                /** @description Only this company's records. */
+                company_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalYears"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_fiscal_year: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FiscalYearInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalYear"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    close_fiscal_year: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Fiscal year id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalYear"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reopen_fiscal_year: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Fiscal year id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FiscalYear"];
                 };
             };
             401: {

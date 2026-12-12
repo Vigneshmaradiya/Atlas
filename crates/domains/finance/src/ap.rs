@@ -7,7 +7,6 @@ use crate::bad;
 use crate::journal::{self, EntryInput, LineInput, ReverseInput};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
-use atlas_inventory::next_number;
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
@@ -516,7 +515,7 @@ pub async fn create_invoice(
             "this supplier already has an invoice with that number".into(),
         ));
     }
-    let number = next_number(c, facts.company_id, "supplier_invoice", "SI").await?;
+    let number = crate::fiscal::draft_number(c).await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO supplier_invoices (tenant_id, company_id, number, supplier_id, supplier_invoice_number, purchase_order_id,
            invoice_date, due_date, currency, subtotal, tax_total, total, created_by)
@@ -891,6 +890,18 @@ pub async fn post_invoice(
             }
         }
     }
+    // The booking number is taken here, at issue, inside this transaction (ADR 0056); it needs an open fiscal year.
+    let number = crate::fiscal::issue(
+        c,
+        "supplier_invoices",
+        id,
+        h.company_id,
+        "supplier_invoice",
+        "SI",
+        h.invoice_date,
+        &h.number,
+    )
+    .await?;
     // Received-and-uninvoiced value clears GRNI; everything else (not yet received, tax) goes to expense.
     let grni: Decimal = m
         .lines
@@ -939,7 +950,7 @@ pub async fn post_invoice(
         company_id: h.company_id,
         entry_date: h.invoice_date,
         currency: h.currency.clone(),
-        memo: Some(format!("Supplier invoice {}", h.number)),
+        memo: Some(format!("Supplier invoice {number}")),
         lines,
     };
     let je = journal::insert_entry(c, actor, &entry, None, h.created_by).await?;
@@ -972,7 +983,7 @@ pub async fn post_invoice(
             "supplier_invoice.posted",
             "supplier_invoice",
             id,
-            json!({ "number": h.number, "journal_entry_id": je, "total": h.total.to_string() }),
+            json!({ "number": number, "journal_entry_id": je, "total": h.total.to_string() }),
         )
         .await?;
     get_invoice(c, id).await

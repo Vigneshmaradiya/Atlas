@@ -433,6 +433,16 @@ async fn backfill_is_idempotent_and_the_first_post_does_it_automatically(pool: P
         posted(&pool, w, "2026-01-05", "100").await;
         posted(&pool, w, "2026-01-06", "200").await;
     }
+    // The legal-number function (ADR 0056) takes the audit head on the first posting, which would start the chain early:
+    // put the audit log back to "written before the chain existed".
+    off(&pool, "ALTER TABLE audit_logs DISABLE TRIGGER USER").await;
+    off(
+        &pool,
+        "UPDATE audit_logs SET seq = NULL, prev_hash = NULL, entry_hash = NULL",
+    )
+    .await;
+    off(&pool, "DELETE FROM ledger_chain_heads").await;
+    off(&pool, "ALTER TABLE audit_logs ENABLE TRIGGER USER").await;
     off(
         &pool,
         "ALTER TABLE journal_entries ENABLE TRIGGER je_zchain",

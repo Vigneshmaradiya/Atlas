@@ -580,7 +580,7 @@ async fn a_group_books_each_code_to_its_own_account_and_the_report_drills_down(p
             docs[0].tax,
             docs[0].base
         ),
-        (1, i.header.number.as_str(), d("10"), d("100"))
+        (1, p.header.number.as_str(), d("10"), d("100"))
     );
 }
 

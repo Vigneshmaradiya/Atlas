@@ -123,6 +123,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         reservations::list, reservations::get, reservations::create, reservations::release, reservations::fulfil,
         finance::list_accounts, finance::create_account, finance::update_account, finance::apply_template,
         finance::list_periods, finance::create_period, finance::close_period, finance::reopen_period,
+        finance::list_years, finance::create_year, finance::close_year, finance::reopen_year, audit_chain::numbering_status,
         finance::list_entries, finance::get_entry, finance::create_entry, finance::post_entry, finance::reverse_entry,
         finance::trial_balance,
         controlling::list_cost_centres, controlling::create_cost_centre, controlling::update_cost_centre, controlling::cost_centre_report,
@@ -208,7 +209,8 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_administration::saved_reports::SavedReport, atlas_administration::saved_reports::SavedReportInput,
         atlas_master_data::custom_fields::FieldDef,atlas_master_data::custom_fields::NewFieldDef, atlas_master_data::custom_fields::FieldDefPatch,
         finance::TemplateInput, atlas_finance::Account, atlas_finance::AccountInput, atlas_finance::AccountPatch,
-        atlas_finance::Period, atlas_finance::PeriodInput, atlas_finance::TrialBalance, atlas_finance::TrialBalanceRow, atlas_finance::CurrencyTotal,
+        atlas_finance::Period, atlas_finance::PeriodInput, atlas_finance::fiscal::FiscalYear, atlas_finance::fiscal::FiscalYears, atlas_finance::fiscal::FiscalYearInput,
+        atlas_finance::fiscal::NumberingReport, atlas_finance::fiscal::SeriesReport, atlas_finance::TrialBalance, atlas_finance::TrialBalanceRow, atlas_finance::CurrencyTotal,
         atlas_finance::journal::Entry, atlas_finance::journal::EntryHeader, atlas_finance::journal::EntryLine, atlas_finance::journal::EntryPage,
         atlas_finance::journal::EntryInput, atlas_finance::journal::LineInput, atlas_finance::journal::ReverseInput,
         atlas_controlling::CostCentre, atlas_controlling::CostCentreInput, atlas_controlling::CostCentreUpdate, atlas_controlling::CostCentreReport,
@@ -449,6 +451,16 @@ fn routes(state: AppState) -> Router {
             )
             .route("/fiscal-periods/{id}/close", post(finance::close_period))
             .route("/fiscal-periods/{id}/reopen", post(finance::reopen_period))
+            .route(
+                "/fiscal-years",
+                get(finance::list_years).post(finance::create_year),
+            )
+            .route("/fiscal-years/{id}/close", post(finance::close_year))
+            .route("/fiscal-years/{id}/reopen", post(finance::reopen_year))
+            .route(
+                "/audit/numbering/status",
+                get(audit_chain::numbering_status),
+            )
             .route(
                 "/journal-entries",
                 get(finance::list_entries).post(finance::create_entry),

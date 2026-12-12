@@ -200,7 +200,7 @@ country-agnostic core that is **audit-ready by construction**, plus country pack
 | id | Package | Status |
 |---|---|---|
 | O1 | Tamper-evident ledger: SHA-256 hash chain on posted journal entries and the audit log, plus `atlas-api audit verify-chain` for auditors | foundation slice done (ADR 0055, migration 0056): per-company journal chains and a per-tenant audit chain written by triggers, `audit verify-chain`/`head --sign`/`backfill`, status page; no expert review; a database owner can rewrite a whole chain unless heads are exported (see `docs/operations/audit-chain.md`) |
-| O2 | Gapless numbering per legal entity **and fiscal year** for invoices, credit notes and journals, with a test that proves no gaps after rollbacks | partial: per company and document type, locked and rollback-safe; no fiscal-year reset yet |
+| O2 | Gapless numbering per legal entity **and fiscal year** for invoices, credit notes and journals, with a test that proves no gaps after rollbacks | foundation slice done (ADR 0056, migration 0057): fiscal years per company, numbers `<prefix>-<year>-<seq>` taken at posting for customer invoices, credit notes (the void), journal entries, receipts, payments and supplier invoices; concurrency, rollback and legacy-data tests; `atlas-api audit numbering`; no expert review, no per-country rules |
 | O3 | Segregation of duties as policy: configurable conflicting-permission pairs (create supplier vs approve payment, post vs approve), enforced and reported | partial: purchase order, requisition, stock count only |
 | O4 | Standard audit exports: SAF-T (XML) first, then general ledger CSV for auditors | not started |
 | O5 | E-invoicing: UBL 2.1 / Peppol BIS 3.0 generator, validated against the official schemas in tests | not started |
@@ -225,7 +225,7 @@ and formal attestations (for example German or French audits). Atlas will docume
 | P6 | Comments, mentions, assignments, timeline | not started |
 | P7 | Retention and legal hold | not started |
 | Q1 | Multi-currency and revaluation | not started |
-| Q2 | Fiscal calendar, period close | not started |
+| Q2 | Fiscal calendar, period close | foundation slice done with O2 (ADR 0056): fiscal years (open/closed, no overlap, contiguity warning), periods linked to a year, a year closes only when its periods are closed, reopen is its own permission and audited; no year-end rollover or balance carry-forward |
 | Q3 | Translations and right-to-left | not started |
 | Q4 | Country chart-of-accounts and tax packs | not started |
 | Q5 | Canonical e-document model with UBL/Peppol, then Saudi and India adapters | not started |

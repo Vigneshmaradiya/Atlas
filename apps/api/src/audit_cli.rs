@@ -5,7 +5,7 @@ use atlas_audit::chain;
 use serde_json::json;
 use uuid::Uuid;
 
-const USAGE: &str = "usage: atlas-api audit verify-chain [--tenant <id|slug>] [--company <id>] [--json] | head [--tenant <id|slug>] [--json] [--sign] | backfill [--tenant <id|slug>]";
+const USAGE: &str = "usage: atlas-api audit verify-chain [--tenant <id|slug>] [--company <id>] [--json] | numbering [--tenant <id|slug>] [--company <id>] [--json] | head [--tenant <id|slug>] [--json] [--sign] | backfill [--tenant <id|slug>]";
 
 fn flag<'a>(args: &'a [String], name: &str) -> Result<Option<&'a str>, String> {
     match args.iter().position(|a| a == name) {
@@ -88,6 +88,73 @@ async fn run_on(pool: &sqlx::PgPool, args: &[String]) -> Result<(), Box<dyn std:
             }
             if bad > 0 {
                 return Err("the ledger chain does not verify".into());
+            }
+            Ok(())
+        }
+        Some("numbering") => {
+            // Legal document series (ADR 0056): 1..N per company, document type and fiscal year, no gap, no duplicate.
+            let only: Option<Uuid> = flag(args, "--company")?
+                .map(|c| c.parse())
+                .transpose()
+                .map_err(|_| "--company must be a company id")?;
+            let mut all = Vec::new();
+            for t in tenants(pool, which).await? {
+                let mut tx = pool.begin().await?;
+                // READ ONLY in effect: nothing is written; one snapshot per tenant.
+                let r = atlas_finance::fiscal::audit(&mut tx, t, only).await?;
+                tx.rollback().await?;
+                if !json_out {
+                    for s in &r.series {
+                        println!(
+                            "{} tenant {t} {} {} {}: issued {}, found {}{}{}{}",
+                            if s.ok { "ok" } else { "EXCEPTION" },
+                            s.company_name,
+                            s.fiscal_year,
+                            s.doc_type,
+                            s.issued,
+                            s.found,
+                            if s.missing.is_empty() {
+                                String::new()
+                            } else {
+                                format!(", missing {:?}", s.missing)
+                            },
+                            if s.duplicates.is_empty() {
+                                String::new()
+                            } else {
+                                format!(", duplicated {:?}", s.duplicates)
+                            },
+                            if s.beyond_counter.is_empty() {
+                                String::new()
+                            } else {
+                                format!(", above the counter {:?}", s.beyond_counter)
+                            },
+                        );
+                    }
+                    if r.unrecognised > 0 {
+                        println!(
+                            "note tenant {t}: {} document(s) with an unrecognised number format",
+                            r.unrecognised
+                        );
+                    }
+                }
+                all.push((t, r));
+            }
+            let bad: usize = all
+                .iter()
+                .map(|(_, r)| r.series.iter().filter(|s| !s.ok).count())
+                .sum();
+            let n: usize = all.iter().map(|(_, r)| r.series.len()).sum();
+            if json_out {
+                let tenants: Vec<_> = all
+                    .iter()
+                    .map(|(t, r)| json!({ "tenant": t, "report": r }))
+                    .collect();
+                println!("{}", json!({ "ok": bad == 0, "tenants": tenants }));
+            } else {
+                println!("{n} series checked, {bad} with exceptions");
+            }
+            if bad > 0 {
+                return Err("the document numbering has exceptions".into());
             }
             Ok(())
         }
@@ -194,6 +261,45 @@ mod tests {
         assert!(run_on(&pool, &a(&["verify-chain", "--tenant", "nope"]))
             .await
             .is_err());
+    }
+
+    #[sqlx::test(migrations = "../../database/migrations")]
+    async fn numbering_exits_ok_then_fails_when_a_counter_has_no_documents(pool: sqlx::PgPool) {
+        let t: Uuid = sqlx::query_scalar("INSERT INTO tenants (name) VALUES ('T') RETURNING id")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let co: Uuid = sqlx::query_scalar(
+            "INSERT INTO companies (tenant_id, name) VALUES ($1, 'Co') RETURNING id",
+        )
+        .bind(t)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let fy: Uuid = sqlx::query_scalar(
+            "INSERT INTO fiscal_years (tenant_id, company_id, label, start_date, end_date) VALUES ($1, $2, '2026', '2026-01-01', '2026-12-31') RETURNING id",
+        )
+        .bind(t)
+        .bind(co)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let ts = t.to_string();
+        run_on(&pool, &a(&["numbering", "--tenant", &ts, "--json"]))
+            .await
+            .unwrap();
+        // The counter says 2 numbers were issued but no document carries one: the series has a gap.
+        sqlx::query("INSERT INTO document_sequences (tenant_id, company_id, doc_type, fiscal_year_id, last_value) VALUES ($1, $2, 'journal_entry', $3, 2)")
+            .bind(t)
+            .bind(co)
+            .bind(fy)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let err = run_on(&pool, &a(&["numbering", "--tenant", &ts]))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("exceptions"));
     }
 
     #[test]

@@ -18,7 +18,7 @@ Status: plan, 2026-12-12. Written from the owner's research notes on certificati
 |---|---|
 | No edits to posted ledger rows, correct by reversal | have: database triggers on stock movements, goods receipts, the audit log and posted journal entries |
 | Tamper-evident audit trail (hash chain) | partial (foundation slice, ADR 0055): SHA-256 chains over posted journal entries and the audit log, `atlas-api audit verify-chain`, signed head export; no expert review; a database owner can rewrite a whole chain unless heads are exported |
-| Gapless numbering per legal entity and fiscal year | partial: one locked counter per company and document type, safe under concurrency and rollback; does not reset per fiscal year |
+| Gapless numbering per legal entity and fiscal year | partial (foundation slice, ADR 0056): fiscal years per company; invoices, credit notes, journal entries, receipts, payments and supplier invoices take `<prefix>-<year>-<seq>` at posting, per company and fiscal year, under a row lock (no gap after rollback, 200-way concurrency test); `atlas-api audit numbering` proves 1..N; posting needs an open fiscal year; per-country series rules are packs' business; no expert review |
 | Segregation of duties | partial: order approval, requisitions and stock counts; no general policy across modules |
 | Role-based access with who/when on every action | have: permissions, audit entries in the same transaction |
 | Standard exports (SAF-T, UBL/Peppol, GST JSON) | missing |
@@ -33,7 +33,7 @@ Status: plan, 2026-12-12. Written from the owner's research notes on certificati
    stores the hash of the previous one in its stream; `atlas-api audit verify-chain` recomputes and reports the first break.
    Honest limit: a database owner can rewrite the whole chain; the guarantee is detection when the chain head is exported or
    anchored elsewhere, so also add a periodic signed head export.
-2. **O2 gapless numbering per fiscal year**, with a concurrency and rollback test.
+2. **O2 gapless numbering per fiscal year (foundation slice built: ADR 0056, `docs/operations/numbering.md`)**, with a concurrency and rollback test.
 3. **O3 segregation-of-duties policy** across modules, configurable per organisation.
 4. **O4 SAF-T export**, then **O5 UBL/Peppol**, each validated against the official schemas in tests.
 5. **O6 localisation layer.** Choose the first country with the owner (decision needed: India GST, EU/Peppol or Saudi Arabia).

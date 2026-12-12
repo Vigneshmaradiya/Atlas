@@ -6,6 +6,7 @@ use crate::idempotency::{Begin, IdemJson};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
+use atlas_finance::fiscal::{FiscalYear, FiscalYearInput, FiscalYears};
 use atlas_finance::journal::{Entry, EntryInput, EntryPage, ListParams, ReverseInput};
 use atlas_finance::{
     Account, AccountInput, AccountPatch, Period, PeriodInput, TrialBalance, TrialBalanceParams,
@@ -318,4 +319,94 @@ pub async fn trial_balance(
     user.require("finance.read", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(atlas_finance::trial_balance(&mut tx, &p).await?))
+}
+
+/// Fiscal years of one company or all, oldest first, with warnings (for example a gap between two years). Needs `finance.read`.
+#[utoipa::path(get, path = "/fiscal-years", operation_id = "list_fiscal_years", security(("bearer" = [])), params(CompanyFilter), responses(
+    (status = 200, body = FiscalYears), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+pub async fn list_years(
+    State(s): State<AppState>,
+    user: AuthUser,
+    ApiQuery(f): ApiQuery<CompanyFilter>,
+) -> Result<Json<FiscalYears>, ApiError> {
+    user.require("finance.read", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(
+        atlas_finance::fiscal::list_years(&mut tx, f.company_id).await?,
+    ))
+}
+
+/// Adds an open fiscal year (ADR 0056). Start defaults to the day after the company's latest year; end to a year later.
+/// 409 when it overlaps another year of the company or the label is taken. Needs `period.close`.
+#[utoipa::path(post, path = "/fiscal-years", operation_id = "create_fiscal_year", security(("bearer" = [])), request_body = FiscalYearInput, responses(
+    (status = 201, body = FiscalYear), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
+    (status = 409, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn create_year(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiJson(body): ApiJson<FiscalYearInput>,
+) -> Result<(StatusCode, Json<FiscalYear>), ApiError> {
+    user.authorize(
+        &s,
+        &rid.0,
+        "period.close",
+        Scope::Tenant,
+        "fiscal_year.create",
+    )
+    .await?;
+    let mut tx = s.tenant_tx(&user).await?;
+    let y = atlas_finance::fiscal::create_year(&mut tx, &actor(&user, &rid), body).await?;
+    tx.commit().await?;
+    Ok((StatusCode::CREATED, Json(y)))
+}
+
+/// Closes a fiscal year: nothing more can be posted into it. 409 while any period inside it is open. Needs `period.close`.
+#[utoipa::path(post, path = "/fiscal-years/{id}/close", operation_id = "close_fiscal_year", security(("bearer" = [])),
+    params(("id" = Uuid, Path, description = "Fiscal year id")), responses(
+    (status = 200, body = FiscalYear), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
+    (status = 404, body = ErrorBody), (status = 409, body = ErrorBody)))]
+pub async fn close_year(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<FiscalYear>, ApiError> {
+    user.authorize(
+        &s,
+        &rid.0,
+        "period.close",
+        Scope::Tenant,
+        "fiscal_year.close",
+    )
+    .await?;
+    let mut tx = s.tenant_tx(&user).await?;
+    let y = atlas_finance::fiscal::close_year(&mut tx, &actor(&user, &rid), id).await?;
+    tx.commit().await?;
+    Ok(Json(y))
+}
+
+/// Reopens a closed fiscal year. A privileged, audited action. Needs `period.reopen`.
+#[utoipa::path(post, path = "/fiscal-years/{id}/reopen", operation_id = "reopen_fiscal_year", security(("bearer" = [])),
+    params(("id" = Uuid, Path, description = "Fiscal year id")), responses(
+    (status = 200, body = FiscalYear), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
+    (status = 404, body = ErrorBody), (status = 409, body = ErrorBody)))]
+pub async fn reopen_year(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiPath(id): ApiPath<Uuid>,
+) -> Result<Json<FiscalYear>, ApiError> {
+    user.authorize(
+        &s,
+        &rid.0,
+        "period.reopen",
+        Scope::Tenant,
+        "fiscal_year.reopen",
+    )
+    .await?;
+    let mut tx = s.tenant_tx(&user).await?;
+    let y = atlas_finance::fiscal::reopen_year(&mut tx, &actor(&user, &rid), id).await?;
+    tx.commit().await?;
+    Ok(Json(y))
 }

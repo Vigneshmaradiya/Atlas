@@ -11,7 +11,6 @@ use crate::journal::{self, EntryInput, LineInput, ReverseInput};
 use crate::payments::{bucket, AgingParams, StatementParams};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
-use atlas_inventory::next_number;
 use chrono::{DateTime, Days, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -253,6 +252,8 @@ pub struct CustomerInvoiceHeader {
     pub voided_at: Option<DateTime<Utc>>,
     /// The reversing journal entry written when the invoice was voided.
     pub void_entry_id: Option<Uuid>,
+    /// Number of the credit note issued by the void (ADR 0056); empty until then.
+    pub credit_note_number: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
@@ -339,7 +340,7 @@ macro_rules! select {
              WHEN pd.paid > 0 THEN 'partially_paid' ELSE 'unpaid' END AS payment_status,
         i.subtotal, i.tax_total, i.total, pd.paid,
         CASE WHEN i.status = 'posted' THEN i.total - pd.paid ELSE 0 END AS open,
-        i.created_by, i.created_at, i.posted_by, i.posted_at, i.journal_entry_id, i.voided_by, i.voided_at, i.void_entry_id
+        i.created_by, i.created_at, i.posted_by, i.posted_at, i.journal_entry_id, i.voided_by, i.voided_at, i.void_entry_id, i.credit_note_number
    FROM customer_invoices i
    JOIN customers cu ON cu.tenant_id = i.tenant_id AND cu.id = i.customer_id
    JOIN sales_orders so ON so.tenant_id = i.tenant_id AND so.id = i.sales_order_id
@@ -467,7 +468,7 @@ pub async fn create_invoice(
     if due < input.invoice_date {
         return Err(bad("due date must not be before the invoice date"));
     }
-    let number = next_number(c, facts.company_id, "customer_invoice", "CI").await?;
+    let number = crate::fiscal::draft_number(c).await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO customer_invoices (tenant_id, company_id, number, customer_id, sales_order_id, invoice_date, due_date,
            currency, subtotal, tax_total, total, created_by)
@@ -696,6 +697,18 @@ pub async fn post_invoice(
             )));
         }
     }
+    // The legal number is taken here, at issue, inside this transaction (ADR 0056); it needs an open fiscal year.
+    let number = crate::fiscal::issue(
+        c,
+        "customer_invoices",
+        id,
+        h.company_id,
+        "customer_invoice",
+        "CI",
+        h.invoice_date,
+        &h.number,
+    )
+    .await?;
     // Revenue is the net; coded tax goes to its tax payable account, one line per code (ADR 0043). An ad-hoc rate has no
     // account and stays in revenue, as before.
     let tax_lines =
@@ -705,7 +718,7 @@ pub async fn post_invoice(
         account_id: map.receivable,
         debit: h.total,
         credit: Decimal::ZERO,
-        description: Some(format!("customer invoice {}", h.number)),
+        description: Some(format!("customer invoice {number}")),
         cost_centre_id: None,
     }];
     if h.total - coded > Decimal::ZERO {
@@ -730,7 +743,7 @@ pub async fn post_invoice(
         company_id: h.company_id,
         entry_date: h.invoice_date,
         currency: h.currency.clone(),
-        memo: Some(format!("Customer invoice {}", h.number)),
+        memo: Some(format!("Customer invoice {number}")),
         lines,
     };
     let je = journal::insert_entry(c, actor, &entry, None, h.created_by).await?;
@@ -749,7 +762,7 @@ pub async fn post_invoice(
             "customer_invoice.posted",
             "customer_invoice",
             id,
-            json!({ "number": h.number, "journal_entry_id": je, "total": h.total.to_string() }),
+            json!({ "number": number, "journal_entry_id": je, "total": h.total.to_string() }),
         )
         .await?;
     get_invoice(c, id).await
@@ -818,12 +831,18 @@ pub async fn void_invoice(
     )
     .await?;
     journal::post(c, actor, rev.header.id).await?;
+    // The void is the credit note: it takes the next credit note number of the year of the reversing entry (ADR 0056).
+    let (year, _) =
+        crate::fiscal::open_year(c, rev.header.company_id, rev.header.entry_date).await?;
+    let credit_note =
+        crate::fiscal::allocate(c, rev.header.company_id, "credit_note", "CN", year).await?;
     sqlx::query(
-        "UPDATE customer_invoices SET status = 'void', voided_by = $2, voided_at = now(), void_entry_id = $3 WHERE id = $1",
+        "UPDATE customer_invoices SET status = 'void', voided_by = $2, voided_at = now(), void_entry_id = $3, credit_note_number = $4 WHERE id = $1",
     )
     .bind(id)
     .bind(actor.user_id)
     .bind(rev.header.id)
+    .bind(&credit_note)
     .execute(&mut *c)
     .await?;
     actor
@@ -832,7 +851,7 @@ pub async fn void_invoice(
             "customer_invoice.voided",
             "customer_invoice",
             id,
-            json!({ "reversal_entry_id": rev.header.id }),
+            json!({ "reversal_entry_id": rev.header.id, "credit_note_number": credit_note }),
         )
         .await?;
     get_invoice(c, id).await
@@ -1079,7 +1098,7 @@ pub async fn create_receipt(
             .ok_or_else(|| bad("an invoice does not exist"))?;
     let currency = check_allocations(c, company, input.customer_id, &allocs).await?;
     let amount: Decimal = allocs.iter().map(|a| a.1).sum();
-    let number = next_number(c, company, "customer_receipt", "RC").await?;
+    let number = crate::fiscal::draft_number(c).await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO customer_receipts (tenant_id, company_id, number, customer_id, receipt_date, currency, amount, reference, created_by)
          VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
@@ -1141,6 +1160,17 @@ pub async fn post_receipt(
         ));
     }
     let map = require_mapping(c, company, false).await?;
+    let number = crate::fiscal::issue(
+        c,
+        "customer_receipts",
+        id,
+        company,
+        "customer_receipt",
+        "RC",
+        date,
+        &number,
+    )
+    .await?;
     let mut allocs: Vec<(Uuid, Decimal)> = sqlx::query_as(
         "SELECT invoice_id, amount FROM receipt_allocations WHERE receipt_id = $1 ORDER BY invoice_id",
     )

@@ -24,6 +24,9 @@ export default function AuditChain() {
     onError: (e) => toast.error(e.message),
   })
 
+  // The document numbering audit (ADR 0056): every legal series must be 1..N with no gap and no duplicate.
+  const numbering = useQuery({ queryKey: ['audit-numbering'], queryFn: () => ok(api.GET('/audit/numbering/status')) })
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -49,6 +52,29 @@ export default function AuditChain() {
           </li>
         ))}
       </ul>
+      <div className="space-y-2">
+        <h2 className="text-base font-semibold">Document numbering</h2>
+        <p className="text-sm text-muted-foreground">Invoices, credit notes, journal entries, receipts and payments are numbered 1..N per company and fiscal year. This checks that no number is missing or used twice. Also available as <code>atlas-api audit numbering</code>.</p>
+        {numbering.error && <ErrorState error={numbering.error} onRetry={() => numbering.refetch()} />}
+        {numbering.data && (
+          <>
+            <Badge variant={numbering.data.ok ? 'success' : 'destructive'}>{numbering.data.ok ? 'No gaps or duplicates' : 'Exceptions found'}</Badge>
+            {numbering.data.series.length === 0 && <EmptyState title="No numbered documents yet" hint="A series starts with the first document posted into a fiscal year." />}
+            <ul className="divide-y rounded-xl border bg-card">
+              {numbering.data.series.map((s) => (
+                <li key={`${s.company_id}-${s.fiscal_year}-${s.doc_type}`} className="flex flex-wrap items-center gap-2 p-3 text-sm">
+                  <span className="font-medium">{s.company_name} {s.fiscal_year} {s.doc_type.replace('_', ' ')}</span>
+                  <span className="text-muted-foreground">{s.found} found of {s.issued} issued</span>
+                  <Badge variant={s.ok ? 'success' : 'destructive'}>{s.ok ? 'OK' : 'Exception'}</Badge>
+                  {s.missing.length > 0 && <span className="text-destructive">missing {s.missing.join(', ')}</span>}
+                  {s.duplicates.length > 0 && <span className="text-destructive">used twice {s.duplicates.join(', ')}</span>}
+                  {s.beyond_counter.length > 0 && <span className="text-destructive">above the counter {s.beyond_counter.join(', ')}</span>}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
     </div>
   )
 }

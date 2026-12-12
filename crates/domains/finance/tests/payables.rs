@@ -446,7 +446,7 @@ async fn posting_writes_a_balanced_linked_journal_entry(pool: PgPool) {
         (i.header.subtotal, i.header.tax_total, i.header.total),
         (d("120"), d("12"), d("132"))
     );
-    assert_eq!(i.header.number, "SI-000001");
+    assert_eq!(i.header.number, "SI-2026-000001");
     let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
     let e = journal::get(&mut tx, i.header.journal_entry_id.unwrap())
         .await
@@ -658,7 +658,7 @@ async fn payments_partial_then_full_with_journal_and_statement(pool: PgPool) {
         ApiError::Conflict(_)
     ));
     let posted = post_pay(&pool, &w, w.bob, p1).await.unwrap();
-    assert_eq!(posted.header.number, "PAY-000001");
+    assert_eq!(posted.header.number, "PAY-2026-000001");
     assert_eq!(open_of(&pool, &w, id).await, d("82"));
     let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
     let e = journal::get(&mut tx, posted.header.journal_entry_id.unwrap())

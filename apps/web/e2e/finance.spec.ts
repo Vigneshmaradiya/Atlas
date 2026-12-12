@@ -40,8 +40,9 @@ test('a journal entry is drafted by one person, posted by another, then reversed
   await alice.getByLabel('Credit 2').fill('25')
   await expect(alice.getByText('Balanced.')).toBeVisible()
   await alice.getByRole('button', { name: 'Save draft' }).click()
-  await expect(alice.getByRole('heading', { name: /JE-\d+/ })).toBeVisible()
-  await expect(alice.getByText('Draft')).toBeVisible()
+  // A draft holds a placeholder; the legal number is taken when it is posted (ADR 0056).
+  await expect(alice.getByRole('heading', { name: /DRAFT-\w+/ })).toBeVisible()
+  await expect(alice.getByText('Draft', { exact: true })).toBeVisible()
 
   // Segregation: the creator is refused, a second person posts.
   await alice.getByRole('button', { name: 'Post' }).click()
@@ -130,8 +131,7 @@ test('a supplier invoice is entered by one person, matched, posted by another, t
   await alice.getByLabel('Supplier invoice number').fill(number)
   await alice.getByLabel(/Quantity line 1/).fill('5')
   await alice.getByRole('button', { name: 'Save draft' }).click()
-  await expect(alice.getByRole('heading', { name: /SI-\d+/ })).toBeVisible()
-  const invoice = (await alice.getByRole('heading', { level: 1 }).innerText()).match(/SI-\d+/)![0]
+  await expect(alice.getByRole('heading', { name: /DRAFT-\w+/ })).toBeVisible()
   await expect(alice.getByText('Draft').first()).toBeVisible()
   await expect(alice.getByText(/Three-way match/).first()).toBeVisible()
 
@@ -142,6 +142,7 @@ test('a supplier invoice is entered by one person, matched, posted by another, t
   await carol.getByRole('button', { name: 'Post' }).click()
   await expect(carol.getByText('Posted').first()).toBeVisible()
   await expect(carol.getByRole('link', { name: 'posting entry' })).toBeVisible()
+  const invoice = (await carol.getByRole('heading', { level: 1 }).innerText()).match(/SI-[\w.-]+/)![0]
 
   // A partial payment: entered by alice, posted by carol; the invoice keeps an open balance.
   await alice.goto('/supplier-payments')
@@ -150,7 +151,7 @@ test('a supplier invoice is entered by one person, matched, posted by another, t
   await alice.getByRole('button', { name: 'Save draft payment' }).click()
   await carol.goto('/supplier-payments')
   const row = carol.getByRole('row').filter({ hasText: `ref-${stamp}` })
-  await row.getByRole('button', { name: /Post payment PAY-/ }).click()
+  await row.getByRole('button', { name: /Post payment DRAFT-/ }).click()
   await expect(row.getByText('Posted')).toBeVisible()
 
   // The aging report lists the open invoice.
@@ -212,7 +213,7 @@ test('a delivered order is invoiced in part, posted by another person, and colle
   await expect(qty).not.toHaveValue('')
   await qty.fill('1')
   await alice.getByRole('button', { name: 'Save draft' }).click()
-  await expect(alice.getByRole('heading', { name: /CI-\d+/ })).toBeVisible()
+  await expect(alice.getByRole('heading', { name: /DRAFT-\w+/ })).toBeVisible()
   await expect(alice.getByText('Related documents')).toBeVisible()
 
   // Segregation: the person who entered it is refused, a second person posts.
@@ -230,7 +231,7 @@ test('a delivered order is invoiced in part, posted by another person, and colle
   await alice.getByRole('textbox', { name: /^Amount for CI-/ }).first().fill('0.01')
   await alice.getByRole('button', { name: 'Save draft receipt' }).click()
   await carol.goto('/customer-receipts')
-  await carol.getByRole('button', { name: /^Post receipt RC-/ }).first().click()
+  await carol.getByRole('button', { name: /^Post receipt DRAFT-/ }).first().click()
   await expect(carol.getByRole('row').filter({ hasText: 'Posted' }).first()).toBeVisible()
 
   // Reports.

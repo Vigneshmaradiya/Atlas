@@ -972,6 +972,49 @@
         ]
       }
     },
+    "/audit/numbering/status": {
+      "get": {
+        "tags": [
+          "audit_chain"
+        ],
+        "summary": "The numbering audit of the caller's tenant (ADR 0056): for every legal series and fiscal year, whether the issued numbers\nform 1..N with no gap and no duplicate. Read only. Needs `audit.read`.",
+        "operationId": "numbering_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberingReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/auth/change-password": {
       "post": {
         "tags": [
@@ -4735,6 +4778,276 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Period"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fiscal-years": {
+      "get": {
+        "tags": [
+          "finance"
+        ],
+        "summary": "Fiscal years of one company or all, oldest first, with warnings (for example a gap between two years). Needs `finance.read`.",
+        "operationId": "list_fiscal_years",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "description": "Only this company's records.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYears"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "finance"
+        ],
+        "summary": "Adds an open fiscal year (ADR 0056). Start defaults to the day after the company's latest year; end to a year later.\n409 when it overlaps another year of the company or the label is taken. Needs `period.close`.",
+        "operationId": "create_fiscal_year",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FiscalYearInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYear"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fiscal-years/{id}/close": {
+      "post": {
+        "tags": [
+          "finance"
+        ],
+        "summary": "Closes a fiscal year: nothing more can be posted into it. 409 while any period inside it is open. Needs `period.close`.",
+        "operationId": "close_fiscal_year",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Fiscal year id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYear"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fiscal-years/{id}/reopen": {
+      "post": {
+        "tags": [
+          "finance"
+        ],
+        "summary": "Reopens a closed fiscal year. A privileged, audited action. Needs `period.reopen`.",
+        "operationId": "reopen_fiscal_year",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Fiscal year id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiscalYear"
                 }
               }
             }
@@ -21406,6 +21719,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "credit_note_number": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Number of the credit note issued by the void (ADR 0056); empty until then."
+          },
           "currency": {
             "type": "string"
           },
@@ -23166,6 +23486,125 @@
               "type": "string"
             },
             "description": "One value for `eq`, `gte`, `lte`; any number (up to 50) for `in`. Dates are `YYYY-MM-DD`."
+          }
+        }
+      },
+      "FiscalYear": {
+        "type": "object",
+        "required": [
+          "id",
+          "company_id",
+          "label",
+          "start_date",
+          "end_date",
+          "status",
+          "periods",
+          "open_periods"
+        ],
+        "properties": {
+          "closed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "closed_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "description": "Shown in document numbers, e.g. `2026` or `2026-27`."
+          },
+          "open_periods": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "periods": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Accounting periods inside the year, and how many of them are still open."
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "description": "open or closed."
+          }
+        }
+      },
+      "FiscalYearInput": {
+        "type": "object",
+        "required": [
+          "company_id"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "end_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Default: one year after the start, less a day."
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Default: the year of the start date (`2026`), or `2026-27` when the year does not start on 1 January."
+          },
+          "start_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Default: the day after the company's latest year ends. Required for its first year."
+          }
+        }
+      },
+      "FiscalYears": {
+        "type": "object",
+        "required": [
+          "years",
+          "warnings"
+        ],
+        "properties": {
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "For example a gap between two consecutive years of a company; not an error."
+          },
+          "years": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FiscalYear"
+            }
           }
         }
       },
@@ -25515,6 +25954,35 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "NumberingReport": {
+        "type": "object",
+        "required": [
+          "ok",
+          "series",
+          "legacy",
+          "unrecognised"
+        ],
+        "properties": {
+          "legacy": {
+            "type": "object",
+            "description": "Posted or voided documents whose number is in the old format (before ADR 0056), per document type. Informational."
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesReport"
+            }
+          },
+          "unrecognised": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Documents in a legal table that are neither a placeholder, nor a legacy number, nor in a known series."
           }
         }
       },
@@ -28928,6 +29396,74 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "SeriesReport": {
+        "type": "object",
+        "description": "One legal series in one fiscal year, checked against its documents.",
+        "required": [
+          "company_id",
+          "company_name",
+          "fiscal_year",
+          "doc_type",
+          "issued",
+          "found",
+          "missing",
+          "duplicates",
+          "beyond_counter",
+          "ok"
+        ],
+        "properties": {
+          "beyond_counter": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Numbers above the counter (at most 50 listed)."
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "company_name": {
+            "type": "string"
+          },
+          "doc_type": {
+            "type": "string"
+          },
+          "duplicates": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Sequence numbers carried by more than one document (at most 50 listed)."
+          },
+          "fiscal_year": {
+            "type": "string"
+          },
+          "found": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Documents found carrying a number of this series."
+          },
+          "issued": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The counter: how many numbers this series has issued."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Sequence numbers from 1 to `issued` that no document carries (at most 50 listed)."
+          },
+          "ok": {
+            "type": "boolean"
           }
         }
       },

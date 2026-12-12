@@ -29,6 +29,7 @@ pub struct Posting<'a> {
 
 /// Next number for `doc_type` in one company (each company numbers its own documents). The upsert locks
 /// the counter row until the caller's transaction ends, so concurrent requests queue and never share a number.
+/// Not for legal documents (invoices, journal entries, receipts, payments): those number per fiscal year at posting, ADR 0056.
 pub async fn next_number(
     c: &mut PgConnection,
     company_id: Uuid,
@@ -38,7 +39,7 @@ pub async fn next_number(
     let n: i64 = sqlx::query_scalar(
         "INSERT INTO document_sequences (tenant_id, company_id, doc_type, last_value)
          VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, 1)
-         ON CONFLICT (tenant_id, company_id, doc_type) DO UPDATE SET last_value = document_sequences.last_value + 1
+         ON CONFLICT (tenant_id, company_id, doc_type, fiscal_year_id) DO UPDATE SET last_value = document_sequences.last_value + 1
          RETURNING last_value",
     )
     .bind(company_id)

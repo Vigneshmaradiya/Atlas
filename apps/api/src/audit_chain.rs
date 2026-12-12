@@ -133,3 +133,18 @@ pub async fn verify(
     tx.commit().await?;
     Ok(Json(status_of(&s, &user).await?))
 }
+
+/// The numbering audit of the caller's tenant (ADR 0056): for every legal series and fiscal year, whether the issued numbers
+/// form 1..N with no gap and no duplicate. Read only. Needs `audit.read`.
+#[utoipa::path(get, path = "/audit/numbering/status", operation_id = "numbering_status", security(("bearer" = [])), responses(
+    (status = 200, body = atlas_finance::fiscal::NumberingReport), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+pub async fn numbering_status(
+    State(s): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<atlas_finance::fiscal::NumberingReport>, ApiError> {
+    user.require("audit.read", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(
+        atlas_finance::fiscal::audit(&mut tx, user.tenant_id, None).await?,
+    ))
+}

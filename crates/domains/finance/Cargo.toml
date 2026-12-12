@@ -11,7 +11,6 @@ atlas-errors = { version = "0.1.0", path = "../../platform/errors" }
 atlas-notifications = { version = "0.1.0", path = "../../platform/notifications" }
 atlas-workflow = { version = "0.1.0", path = "../../platform/workflow" }
 atlas-tax = { version = "0.1.0", path = "../tax" }
-atlas-inventory = { version = "0.1.0", path = "../inventory" }
 chrono = { version = "0.4.45", features = ["serde"] }
 rust_decimal = { version = "1.43.0", features = ["serde-with-str"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -22,6 +21,7 @@ uuid = { version = "1.29.3", features = ["serde"] }
 
 [dev-dependencies]
 atlas-database = { path = "../../infrastructure/database" }
+atlas-inventory = { path = "../inventory" }
 atlas-master-data = { path = "../master-data" }
 atlas-organisation = { path = "../organisation" }
 atlas-procurement = { path = "../procurement" }

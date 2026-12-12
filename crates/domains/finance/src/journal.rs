@@ -3,7 +3,6 @@
 use crate::bad;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
-use atlas_inventory::next_number;
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -250,7 +249,8 @@ pub(crate) async fn insert_entry_with(
             }
         }
     }
-    let number = next_number(c, input.company_id, "journal_entry", "JE").await?;
+    // The legal number is taken when the entry is posted (ADR 0056); a draft carries a placeholder.
+    let number = crate::fiscal::draft_number(c).await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO journal_entries (tenant_id, company_id, number, entry_date, currency, memo, reverses_id, created_by, system_generated)
          VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
@@ -403,10 +403,18 @@ pub async fn post(c: &mut PgConnection, actor: &Actor<'_>, id: Uuid) -> Result<E
         }
         Some((p, ..)) => p,
     };
-    sqlx::query("UPDATE journal_entries SET status = 'posted', period_id = $2, posted_by = $3, posted_at = now() WHERE id = $1")
+    // Number at issue, under the sequence row's lock, in the UPDATE that posts the entry (so the chain hash covers it).
+    let (year, _) = crate::fiscal::open_year(c, company, date).await?;
+    let number = if number.starts_with(crate::fiscal::PLACEHOLDER) {
+        crate::fiscal::allocate(c, company, "journal_entry", "JE", year).await?
+    } else {
+        number
+    };
+    sqlx::query("UPDATE journal_entries SET status = 'posted', number = $4, period_id = $2, posted_by = $3, posted_at = now() WHERE id = $1")
         .bind(id)
         .bind(period_id)
         .bind(actor.user_id)
+        .bind(&number)
         .execute(&mut *c)
         .await?;
     actor
