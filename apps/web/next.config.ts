@@ -18,6 +18,7 @@ const csp = [
 ].join('; ')
 
 const config: NextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || undefined, // the e2e script runs its own dev server beside the developer's (scripts/e2e-isolated.sh)
   output: process.env.ATLAS_STANDALONE ? 'standalone' : undefined, // the Docker image runs the self-contained server (docs/operations/install.md)
   images: { unoptimized: true }, // no next/image: sharp (and its LGPL libvips binaries) is never loaded, see ADR 0018
   allowedDevOrigins: ['*.localhost'], // `acme.localhost:5173` reaches the dev server (ADR 0047); *.localhost resolves to loopback in browsers

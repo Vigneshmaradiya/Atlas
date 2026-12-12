@@ -1,11 +1,12 @@
 #!/bin/sh
 # Runs the browser tests against a throwaway database (atlas_e2e), so they never write into the dev data.
-# The web server only proxies to the API on :3000, so for the run that API points at atlas_e2e; the dev API is put back after.
-# Needs the dev stack up (`docker compose up -d`, `npm run dev` on :5173). Extra arguments go to Playwright.
+# The run has its OWN API (:3300) and its OWN web server (:5199, build folder .next-e2e), so the developer's API on :3000 and web
+# server on :5173 are never stopped or re-pointed (they used to be, which signed the developer out mid-work).
+# Needs the database up (`docker compose up -d`). Extra arguments go to Playwright.
 #
 # Sign-in is Atlas's own (ADR 0046): the API runs with a throwaway signing key and the dev users alice, bob and carol seeded
 # with their dev passwords (database/seeds/dev-native.sql). E2E_BASE_URL (default http://localhost:5173) is the address the
-# browser uses; it is also the token issuer, so set it when the web server is on another port.
+# browser uses; it is also the token issuer (default http://localhost:5199, this script's own web server).
 set -e
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
@@ -13,7 +14,9 @@ PATH="$HOME/.cargo/bin:$PATH"
 DEV_URL="$DATABASE_URL"
 E2E_URL="${DEV_URL%/*}/atlas_e2e"
 LOG="${TMPDIR:-/tmp}/atlas-e2e-api.log"
-PUBLIC_URL="${E2E_BASE_URL:-http://localhost:5173}"
+API_PORT="${E2E_API_PORT:-3300}"
+WEB_PORT="${E2E_WEB_PORT:-5199}"
+PUBLIC_URL="${E2E_BASE_URL:-http://localhost:$WEB_PORT}"
 psql_e2e() { docker compose exec -T postgres psql -U atlas -v ON_ERROR_STOP=1 -q "$@"; }
 
 cargo build -p atlas-api
@@ -26,31 +29,27 @@ KEY="${TMPDIR:-/tmp}/atlas-e2e-signing-$$.pem"
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$KEY" 2>/dev/null
 chmod 600 "$KEY"
 
-# Remember exactly how the running API was started (binary and directory), so it is put back as it was: it may belong to
-# another checkout, and a different build would apply this branch's migrations to the dev database.
-OLD_PID=$(pgrep -f target/debug/atlas-api | head -1 || true)
-OLD_BIN="" OLD_DIR=""
-if [ -n "$OLD_PID" ]; then
-  OLD_BIN=$(ps -o command= -p "$OLD_PID" | awk '{print $1}')
-  OLD_DIR=$(lsof -a -p "$OLD_PID" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
-fi
-restore() {
-  pkill -f target/debug/atlas-api || true
+# Only the processes started here are stopped on exit; whatever runs on :3000 and :5173 is left alone.
+for p in "$API_PORT" "$WEB_PORT"; do
+  [ -z "$(lsof -ti "tcp:$p" -sTCP:LISTEN 2>/dev/null)" ] || { echo "port $p is in use: stop what runs there or set E2E_API_PORT / E2E_WEB_PORT"; exit 1; }
+done
+cleanup() {
+  for p in "$API_PORT" "$WEB_PORT"; do lsof -ti "tcp:$p" -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true; done
   [ -z "${KEY:-}" ] || rm -f "$KEY"
-  if [ -n "$OLD_BIN" ]; then (cd "$OLD_DIR" && DATABASE_URL="$DEV_URL" nohup "$OLD_BIN" >"$LOG.dev" 2>&1 &) ; fi
 }
-trap restore EXIT INT TERM
+trap cleanup EXIT INT TERM
 
-pkill -f target/debug/atlas-api || true
-sleep 1
-# ATLAS_BASE_DOMAIN=localhost and open sign-up: the organisations spec signs up and uses http://<slug>.localhost:5173 (ADR 0047).
-DATABASE_URL="$E2E_URL" ATLAS_PUBLIC_URL="$PUBLIC_URL" ATLAS_SIGNING_KEY_FILE="$KEY" \
+# ATLAS_BASE_DOMAIN=localhost and open sign-up: the organisations spec signs up and uses http://<slug>.localhost:<web port> (ADR 0047).
+ATLAS_API_ADDR="127.0.0.1:$API_PORT" DATABASE_URL="$E2E_URL" ATLAS_PUBLIC_URL="$PUBLIC_URL" ATLAS_SIGNING_KEY_FILE="$KEY" \
   ATLAS_RATE_LIMIT_PER_MIN=0 ATLAS_BASE_DOMAIN=localhost ATLAS_SIGNUP=open ATLAS_SIGNUP_LIMIT_PER_DAY=1000 \
   nohup ./target/debug/atlas-api >"$LOG" 2>&1 &
-for _ in $(seq 1 30); do curl -sf localhost:3000/health >/dev/null && break; sleep 1; done
-curl -sf localhost:3000/health >/dev/null || { echo "API did not start, see $LOG"; exit 1; }
+for _ in $(seq 1 30); do curl -sf "localhost:$API_PORT/health" >/dev/null && break; sleep 1; done
+curl -sf "localhost:$API_PORT/health" >/dev/null || { echo "API did not start, see $LOG"; exit 1; }
+(cd apps/web && ATLAS_API_URL="http://localhost:$API_PORT" NEXT_DIST_DIR=.next-e2e nohup npx next dev -p "$WEB_PORT" >"$LOG.web" 2>&1 &)
+for _ in $(seq 1 60); do curl -sf -o /dev/null "localhost:$WEB_PORT/" && break; sleep 1; done
+curl -sf -o /dev/null "localhost:$WEB_PORT/" || { echo "web server did not start, see $LOG.web"; exit 1; }
 
 # A freshly started API and a cold Next dev server make the first sign-ins slow enough to time out: one throwaway spec
 # warms both (its result is ignored; it adds a few rows to atlas_e2e, which is rebuilt every run anyway).
-(cd apps/web && npx playwright test e2e/account.spec.ts >/dev/null 2>&1 || true)
-(cd apps/web && npx playwright test "$@")
+(cd apps/web && E2E_BASE_URL="$PUBLIC_URL" npx playwright test e2e/account.spec.ts >/dev/null 2>&1 || true)
+(cd apps/web && E2E_BASE_URL="$PUBLIC_URL" npx playwright test "$@")
