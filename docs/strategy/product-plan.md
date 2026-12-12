@@ -191,6 +191,28 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 | N4 | Metrics endpoint (rate, errors, latency, pool, outbox depth), JSON logs, operations runbook | done (ADR 0050) |
 | N5 | Scheduled backups and restore drill, `cargo audit`/`deny` in checks, upgrade and rollback doc | partial: upgrade, rollback and version done (ADR 0053); scheduled backups, restore drill and audit in checks still todo |
 
+### Workstream O: audit-readiness and compliance (added 2026-12-12; full plan in `docs/strategy/compliance-roadmap.md`)
+
+Principle: Atlas is open source and self-hosted, so each deploying company carries its own legal compliance. Atlas's job is a
+country-agnostic core that is **audit-ready by construction**, plus country packs that others can add. No certification is claimed
+(ADR 0007-style honest claims rule). Today: append-only ledgers, audit log and segregation on purchase approval exist; the rest below does not.
+
+| id | Package | Status |
+|---|---|---|
+| O1 | Tamper-evident ledger: SHA-256 hash chain on posted journal entries and the audit log, plus `atlas-api audit verify-chain` for auditors | not started |
+| O2 | Gapless numbering per legal entity **and fiscal year** for invoices, credit notes and journals, with a test that proves no gaps after rollbacks | partial: per company and document type, locked and rollback-safe; no fiscal-year reset yet |
+| O3 | Segregation of duties as policy: configurable conflicting-permission pairs (create supplier vs approve payment, post vs approve), enforced and reported | partial: purchase order, requisition, stock count only |
+| O4 | Standard audit exports: SAF-T (XML) first, then general ledger CSV for auditors | not started |
+| O5 | E-invoicing: UBL 2.1 / Peppol BIS 3.0 generator, validated against the official schemas in tests | not started |
+| O6 | Localisation layer: country packs as separate crates behind one trait (tax rules, invoice format, government API connector, bring-your-own credentials); first pack chosen by the owner | not started |
+| O7 | Credit notes and reversal rules reviewed against the pack's rules; period lock evidence; retention and export on exit | partial: reversal and period lock exist |
+| O8 | Change management evidence: ADRs, signed commits, release checklist, changelog, upgrade tests | partial: done in ADR 0053 and the release checklist; compliance-change log not started |
+| O9 | Security evidence: `cargo audit`/`deny` in checks, dependency licence check, third-party penetration test report when funded | partial: licence check exists; audit not in checks |
+| O10 | Compliance test suite published in the repository (rounding, credit notes, schema validity) so auditors and country partners can re-run it | not started |
+
+Out of scope for the project itself, and paid for by whoever needs them: ISO 27001 / SOC 2 for a hosted service, local legal entities,
+and formal attestations (for example German or French audits). Atlas will document what an auditor can verify, not claim certification.
+
 ## 6. Suggested order (each step leaves a sellable increment)
 
 1. **Setup you can show**: A1, A4, A8, B1, H1. A new organisation reaches a first posted document unaided.
