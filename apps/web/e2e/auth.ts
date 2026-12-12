@@ -33,3 +33,16 @@ export async function loginAs(browser: Browser, username: string, password: stri
   await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Purchase orders' })).toBeVisible()
   return page
 }
+
+/** As an administrator: adds a viewer and returns the temporary password (shown once). */
+export async function addUser(admin: Page, name: string, email: string): Promise<string> {
+  await admin.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click()
+  await admin.getByRole('button', { name: 'Add user' }).click()
+  await admin.getByLabel('Full name').fill(name)
+  await admin.getByLabel('Email').fill(email)
+  await admin.getByRole('checkbox', { name: 'viewer' }).check()
+  await admin.getByRole('button', { name: 'Create user' }).click()
+  const temporary = await admin.getByLabel('Temporary password', { exact: true }).innerText()
+  await admin.getByRole('button', { name: 'Done' }).click()
+  return temporary
+}

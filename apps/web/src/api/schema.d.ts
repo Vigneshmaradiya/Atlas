@@ -1580,7 +1580,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Changes the caller's own display name and language. Any signed-in user may; it touches only their own row. */
+        patch: operations["update_profile"];
         trace?: never;
     };
     "/modules": {
@@ -6119,6 +6120,8 @@ export interface components {
         Me: {
             display_name?: string | null;
             email?: string | null;
+            /** @description The caller's display language code ("en"; the only one today). */
+            language: string;
             /** @description Ids of the business modules this organisation has on. For showing or hiding screens only. */
             modules: string[];
             /** @description What this user may do, sorted. For showing or hiding controls only: the API enforces every permission itself. */
@@ -6870,6 +6873,10 @@ export interface components {
             offset: number;
             /** Format: int64 */
             total: number;
+        };
+        ProfileInput: {
+            display_name: string;
+            language: string;
         };
         Progress: {
             /** @description True when the caller may decide the next step now (the Approve button). */
@@ -13304,6 +13311,45 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRow"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

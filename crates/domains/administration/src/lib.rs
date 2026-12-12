@@ -630,6 +630,48 @@ pub async fn set_active(
     get_user(c, user_id).await
 }
 
+/// The caller's language code (stored per user).
+pub async fn user_language(c: &mut PgConnection, id: Uuid) -> Result<String, ApiError> {
+    Ok(
+        sqlx::query_scalar("SELECT language FROM users WHERE id = $1")
+            .bind(id)
+            .fetch_one(c)
+            .await?,
+    )
+}
+
+/// Changes the caller's own display name and language. Audited in the same transaction.
+pub async fn update_profile(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    display_name: &str,
+    language: &str,
+) -> Result<UserRow, ApiError> {
+    let name = display_name.trim();
+    if name.is_empty() || name.chars().count() > 100 {
+        return Err(bad("the name must be 1 to 100 characters"));
+    }
+    // Only English exists today; add codes here when a translation ships.
+    if language != "en" {
+        return Err(bad("that language is not available yet"));
+    }
+    sqlx::query("UPDATE users SET display_name = $2, language = $3 WHERE id = $1")
+        .bind(actor.user_id)
+        .bind(name)
+        .bind(language)
+        .execute(&mut *c)
+        .await?;
+    audit(
+        c,
+        actor,
+        "user.profile_updated",
+        actor.user_id,
+        serde_json::json!({ "language": language }),
+    )
+    .await?;
+    get_user(c, actor.user_id).await
+}
+
 /// Writes an audit entry about a user, for actions whose effect lives in the identity provider (a password reset).
 pub async fn record_event(
     c: &mut PgConnection,

@@ -6909,6 +6909,57 @@
             "bearer": []
           }
         ]
+      },
+      "patch": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Changes the caller's own display name and language. Any signed-in user may; it touches only their own row.",
+        "operationId": "update_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRow"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/modules": {
@@ -25333,6 +25384,7 @@
           "user_id",
           "tenant_id",
           "tenant_name",
+          "language",
           "roles",
           "permissions",
           "modules"
@@ -25349,6 +25401,10 @@
               "string",
               "null"
             ]
+          },
+          "language": {
+            "type": "string",
+            "description": "The caller's display language code (\"en\"; the only one today)."
           },
           "modules": {
             "type": "array",
@@ -27536,6 +27592,21 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ProfileInput": {
+        "type": "object",
+        "required": [
+          "display_name",
+          "language"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
           }
         }
       },

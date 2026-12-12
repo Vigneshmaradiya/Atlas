@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch'
-import { getAccessToken, refreshNative, sessionRejected } from '@/auth-client'
+import { getAccessToken, refreshNative } from '@/auth-client'
 import type { paths } from './schema'
 
 // Types come from contracts/openapi/atlas.json (generated from the Rust handlers).
@@ -7,7 +7,6 @@ export const api = createClient<paths>({ baseUrl: '/api' })
 
 // A copy of each request as it was sent, so one rejected with 401 can be sent again with a renewed token.
 const sent = new WeakMap<Request, Request>()
-const retried = new WeakSet<Response>()
 
 api.use({
   async onRequest({ request }) {
@@ -16,23 +15,16 @@ api.use({
     sent.set(request, request.clone())
     return request
   },
-  // The server no longer accepts this token. The access token is renewed once and the call repeated; if that does not
-  // help, the session is over: forget it and return to the signed-out front page.
+  // The server did not accept this token. Renew it once and send the call again, and return whatever that answers. The person
+  // is signed out only when /auth/refresh itself says the session is over (refreshNative then clears it); a 401 from anything
+  // else (a proxy, a rule, a restart) must never end a session.
   async onResponse({ request, response }) {
     if (response.status !== 401 || !request.headers.has('Authorization')) return response
-    if (!retried.has(response)) {
-      const original = sent.get(request)
-      if (original && (await refreshNative())) {
-        const token = await getAccessToken()
-        const again = new Request(original)
-        if (token) again.headers.set('Authorization', `Bearer ${token}`)
-        const second = await fetch(again)
-        retried.add(second)
-        if (second.status !== 401) return second
-        response = second
-      }
-    }
-    await sessionRejected()
-    return response
+    const original = sent.get(request)
+    if (!original || !(await refreshNative())) return response
+    const token = await getAccessToken()
+    const again = new Request(original)
+    if (token) again.headers.set('Authorization', `Bearer ${token}`)
+    return fetch(again)
   },
 })

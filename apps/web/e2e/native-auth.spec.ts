@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-import { chooseOwnPassword, loginAs, submitSignIn } from './auth.js'
+import { expect, test } from '@playwright/test'
+import { addUser, chooseOwnPassword, loginAs, submitSignIn } from './auth.js'
 
 // Atlas's own sign-in (ADR 0046).
 
@@ -39,18 +39,6 @@ test('forgot password answers the same for any address and points to the adminis
   await expect(page.locator('p[role="alert"]')).toContainText('not valid or has expired')
 })
 
-async function addUser(admin: Page, name: string, email: string): Promise<string> {
-  await admin.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click()
-  await admin.getByRole('button', { name: 'Add user' }).click()
-  await admin.getByLabel('Full name').fill(name)
-  await admin.getByLabel('Email').fill(email)
-  await admin.getByRole('checkbox', { name: 'viewer' }).check()
-  await admin.getByRole('button', { name: 'Create user' }).click()
-  const temporary = await admin.getByLabel('Temporary password', { exact: true }).innerText()
-  await admin.getByRole('button', { name: 'Done' }).click()
-  return temporary
-}
-
 test('a new person chooses a password, manages sessions, and an administrator’s reset link works once', async ({ browser }) => {
   const admin = await loginAs(browser, 'carol', 'carol-dev')
   const email = `eve.${Date.now()}@acme.test`
@@ -69,8 +57,8 @@ test('a new person chooses a password, manages sessions, and an administrator’
   // She stays signed in across a reload (silent refresh from the cookie), then reaches her sessions.
   await eve.reload()
   await eve.getByRole('button', { name: /Account menu/ }).click()
-  await eve.getByRole('menuitem', { name: 'Password and sessions' }).click()
-  await expect(eve.getByRole('heading', { name: 'Password and sessions' })).toBeVisible()
+  await eve.getByRole('menuitem', { name: 'Profile' }).click()
+  await expect(eve.getByRole('heading', { name: 'Your profile' })).toBeVisible()
   await expect(eve.getByText('This device')).toBeVisible()
 
   // Changing the password needs the current one.

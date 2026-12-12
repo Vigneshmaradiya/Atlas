@@ -13,6 +13,7 @@ import SignInPage from '@/screens/auth/SignInPage'
 import SignupPage from '@/screens/auth/SignupPage'
 import Dashboard from '@/screens/Dashboard'
 import Notifications from '@/screens/Notifications'
+import Account from '@/screens/Account'
 import Security from '@/screens/Security'
 import { MODULES } from '@/modules'
 import { AppShell } from '@/shell/AppShell'
@@ -35,6 +36,7 @@ function AppRoutes() {
         {MODULES.filter((m) => hasModule(m.id)).flatMap((m) => m.routes).map(({ path, page: Page }) => (
           <Route key={path} path={path} element={<Suspense fallback={<Splash />}><Page /></Suspense>} />
         ))}
+        <Route path="account" element={<CrashGuard><Account /></CrashGuard>} />
         <Route path="account/security" element={<CrashGuard><Security /></CrashGuard>} />
         <Route path="notifications" element={<CrashGuard><Notifications /></CrashGuard>} />
         <Route path="design" element={<Suspense fallback={<Splash />}><DesignSystem /></Suspense>} />

@@ -121,9 +121,13 @@ export function forgetSession() {
   clearLocal()
 }
 
-/** The API refused a token it should have accepted (and a renewal did not help): forget the session and start over. */
-export async function sessionRejected() {
-  await signOut() // also ends the server session, so the next page load does not silently sign in again
+// Browsers slow timers in background tabs and a laptop may sleep through the renewal: renew on return and on reconnect.
+function wake() {
+  if (state.user && (!token || token.expiresAt - Date.now() < 120_000)) void refreshNative()
+}
+if (typeof window !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake() })
+  window.addEventListener('online', wake)
 }
 
 export const authHeaders = XHR

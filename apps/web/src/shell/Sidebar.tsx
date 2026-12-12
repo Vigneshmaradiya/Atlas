@@ -27,7 +27,7 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
     // eslint-disable-next-line react-hooks/exhaustive-deps -- counts a visit when the page changes, not when the menu is rebuilt
   }, [pathname])
   return (
-    <nav aria-label="Main" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
+    <nav aria-label="Main" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-2.5 py-3">
       {groups.map((group, gi) => {
         const here = group.items.some((i) => (i.to === '/' ? pathname === '/' : pathname === i.to || pathname.startsWith(`${i.to}/`)))
         const expanded = collapsed || here || open['*'] === true || (open[group.label] ?? (gi === 0 || group.label === favourite || active !== 'all'))
@@ -79,7 +79,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   // Which release is running (GET /version): the first thing to know when asking for help or checking an upgrade.
   const about = useQuery({ queryKey: ['version'], staleTime: 300_000, queryFn: () => ok(api.GET('/version')) })
   return (
-    <aside className={cn('hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex', collapsed ? 'w-16' : 'w-64')}>
+    <aside className={cn('hidden min-h-0 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex', collapsed ? 'w-16' : 'w-64')}>
       <NavList collapsed={collapsed} />
       {!collapsed && about.data && (
         <p className="px-5 py-2 text-xs text-muted-foreground" title={`Database schema ${about.data.schema_version ?? 'unknown'}`}>

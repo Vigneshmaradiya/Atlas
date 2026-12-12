@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 /** Change your password, see where you are signed in, and sign out everywhere (native sign-in, ADR 0046). */
-export default function Security() {
+export default function Security({ embedded = false }: { embedded?: boolean }) {
   const qc = useQueryClient()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -37,7 +37,7 @@ export default function Security() {
   }
   return (
     <div className="max-w-2xl space-y-8">
-      <PageHeader title="Password and sessions" description="Choose a new password, and see every place you are signed in." />
+      {!embedded && <PageHeader title="Password and sessions" description="Choose a new password, and see every place you are signed in." />}
       <form onSubmit={submit} className="space-y-4" aria-labelledby="pw-h">
         <h2 id="pw-h" className="text-lg font-semibold">Change password</h2>
         <div className="space-y-1.5"><Label htmlFor="pw-cur">Current password</Label><Input id="pw-cur" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></div>

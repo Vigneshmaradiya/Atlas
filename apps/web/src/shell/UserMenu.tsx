@@ -1,4 +1,4 @@
-import { KeyRound, LogOut } from 'lucide-react'
+import { LogOut, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth-context'
 import { signOut } from '@/auth-client'
@@ -10,7 +10,7 @@ const initials = (s: string) => s.split(/[^a-zA-Z]+/).filter(Boolean).slice(0, 2
 export function UserMenu() {
   const { user } = useAuth()
   const { me } = useMe()
-  const name = user?.profile.name ?? user?.profile.preferred_username ?? 'Account'
+  const name = me?.display_name ?? user?.profile.name ?? user?.profile.preferred_username ?? 'Account'
   const email = user?.profile.email ?? ''
   return (
     <DropdownMenu>
@@ -32,7 +32,7 @@ export function UserMenu() {
           <dt className="text-muted-foreground">Roles</dt><dd className="truncate text-right font-medium capitalize">{me ? me.roles.join(', ') || 'None' : '…'}</dd>
         </dl>
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link to="/account/security" />}><KeyRound className="size-4" aria-hidden />Password and sessions</DropdownMenuItem>
+        <DropdownMenuItem render={<Link to="/account" />}><UserRound className="size-4" aria-hidden />Profile</DropdownMenuItem>
         <DropdownMenuItem onClick={() => void signOut()}><LogOut className="size-4" aria-hidden />Sign out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

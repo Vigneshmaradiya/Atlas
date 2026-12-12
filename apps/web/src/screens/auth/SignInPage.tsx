@@ -24,7 +24,7 @@ export default function SignInPage() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [remember, setRemember] = useState(false)
+  const [remember, setRemember] = useState(true) // on by default: without it the 12 hour session cookie ends with the browser and people are asked again
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
   const [step, setStep] = useState<'sign-in' | 'choose'>('sign-in')
@@ -56,7 +56,7 @@ export default function SignInPage() {
     <AuthShell title={choosing ? 'Choose your password' : org ? `Sign in to ${org.name}` : 'Sign in'}>
       {org?.has_logo && <img src={logoUrl(org.slug)} alt={`${org.name} logo`} style={{ maxHeight: 56, maxWidth: '100%', objectFit: 'contain', justifySelf: 'start' }} />}
       {startup && <p role="alert" className="auth-error">{startup}</p>}
-      <form onSubmit={submit} aria-describedby={error ? 'signin-error' : undefined}>
+      <form method="post" action="/sign-in" onSubmit={submit} aria-describedby={error ? 'signin-error' : undefined}>
         {choosing
           ? <p>You signed in with a temporary password. Choose your own to continue.</p>
           : <>

@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import '@/landing.css'
 import './auth.css'
 import { LogoMark } from '@/shell/Logo'
@@ -26,7 +26,7 @@ export function Field({ label, describedBy, invalid, ...props }: { label: string
   return (
     <div className="auth-field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} className="auth-input" aria-describedby={describedBy} aria-invalid={invalid || undefined} {...props} />
+      <input id={id} className="auth-input" autoCapitalize="off" spellCheck={false} aria-describedby={describedBy} aria-invalid={invalid || undefined} {...props} />
     </div>
   )
 }
@@ -35,12 +35,15 @@ export function Field({ label, describedBy, invalid, ...props }: { label: string
 export function PasswordField({ label, describedBy, invalid, ...props }: { label: string; describedBy?: string; invalid?: boolean } & React.InputHTMLAttributes<HTMLInputElement>) {
   const id = useId()
   const [shown, setShown] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
   return (
     <div className="auth-field">
       <label htmlFor={id}>{label}</label>
       <div className="auth-pw">
-        <input id={id} className="auth-input" type={shown ? 'text' : 'password'} aria-describedby={describedBy} aria-invalid={invalid || undefined} {...props} />
-        <button type="button" className="auth-toggle" aria-pressed={shown} aria-label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`} onClick={() => setShown((s) => !s)}>
+        <input ref={input} id={id} className="auth-input" type={shown ? 'text' : 'password'} aria-describedby={describedBy} aria-invalid={invalid || undefined} {...props} />
+        <button type="button" className="auth-toggle" aria-pressed={shown} aria-label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`} onClick={() => { setShown((s) => !s); input.current?.focus() }}
+          // Enter on the toggle submits the form like Enter in the field (Space still toggles).
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); input.current?.form?.requestSubmit() } }}>
           {shown ? 'Hide' : 'Show'}
         </button>
       </div>

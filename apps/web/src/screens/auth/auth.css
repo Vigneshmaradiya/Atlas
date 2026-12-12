@@ -23,3 +23,5 @@
 .landing .auth-card .btn { justify-content: center; width: 100%; }
 .landing .auth-card .btn[disabled] { opacity: 0.6; cursor: progress; }
 .landing .auth-foot { font-size: 0.9375rem; }
+/* A password is shown exactly as typed: spaces are characters like any other, so no trimming and no odd spacing between dots. */
+.landing .auth-input[type="password"] { font-family: system-ui, sans-serif; letter-spacing: normal; word-spacing: normal; font-variant-ligatures: none; }

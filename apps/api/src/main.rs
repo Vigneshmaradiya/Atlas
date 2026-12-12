@@ -101,7 +101,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         partners::reject, partners::ship, partners::invoice,
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, stock_reports::ledger, stock_reports::overview, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
-        system::health, system::livez, system::readyz, system::version, system::me,
+        system::health, system::livez, system::readyz, system::version, system::me, system::update_profile,
         native_auth::login, native_auth::refresh, native_auth::logout, native_auth::logout_all,
         native_auth::sessions, native_auth::change_password, native_auth::forgot_password, native_auth::reset_password,
         signup::config, signup::slug_available, signup::signup, signup::by_host, signup::logo, signup::join, signup::allowed,
@@ -161,7 +161,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         ai::AiStatus, ai::ToolInfo, ai::AskInput, atlas_ai::Settings, atlas_ai::SettingsInput, atlas_ai::Answer, atlas_ai::ToolCallLog,
         atlas_notifications::Notification, atlas_notifications::Page, notifications::UnreadCount,
         atlas_search::Results, atlas_search::Group, atlas_search::Hit, workspace::HomeSummary,
-        system::Me, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::UserPage, atlas_administration::RoleRow, atlas_administration::NewUser,
+        system::Me, system::ProfileInput, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::UserPage, atlas_administration::RoleRow, atlas_administration::NewUser,
         users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, users::ResetLink, system::ErrorBody, system::ErrorDetail,
         native_auth::LoginBody, native_auth::Session, native_auth::SessionUser, native_auth::SessionView,
         native_auth::ChangePasswordBody, native_auth::ForgotBody, native_auth::ResetBody,
@@ -325,7 +325,7 @@ fn routes(state: AppState) -> Router {
             .route("/join-requests", get(signup::list_requests))
             .route("/join-requests/{id}/approve", post(signup::approve))
             .route("/join-requests/{id}/reject", post(signup::reject))
-            .route("/me", get(system::me))
+            .route("/me", get(system::me).patch(system::update_profile))
             .route("/notifications", get(notifications::list))
             .route(
                 "/notifications/unread-count",

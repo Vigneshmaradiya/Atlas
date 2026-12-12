@@ -160,6 +160,7 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html, body { height: 100%; }
   html {
     scrollbar-color: var(--muted-foreground) var(--background);
     @apply font-sans antialiased;

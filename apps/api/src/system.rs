@@ -17,6 +17,8 @@ pub struct Me {
     pub tenant_name: String,
     pub email: Option<String>,
     pub display_name: Option<String>,
+    /// The caller's display language code ("en"; the only one today).
+    pub language: String,
     /// The caller's role names, sorted.
     pub roles: Vec<String>,
     /// What this user may do, sorted. For showing or hiding controls only: the API enforces every permission itself.
@@ -49,10 +51,37 @@ pub async fn me(State(s): State<AppState>, user: AuthUser) -> Result<Json<Me>, A
         tenant_name,
         email: me.email,
         display_name: me.display_name,
+        language: atlas_administration::user_language(&mut tx, user.user_id).await?,
         roles: me.roles,
         permissions,
         modules,
     }))
+}
+
+#[derive(serde::Deserialize, ToSchema)]
+pub struct ProfileInput {
+    pub display_name: String,
+    pub language: String,
+}
+
+/// Changes the caller's own display name and language. Any signed-in user may; it touches only their own row.
+#[utoipa::path(patch, path = "/me", operation_id = "update_profile", security(("bearer" = [])), request_body = ProfileInput, responses(
+    (status = 200, body = atlas_administration::UserRow), (status = 401, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn update_profile(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<crate::auth::RequestId>,
+    crate::extract::ApiJson(b): crate::extract::ApiJson<ProfileInput>,
+) -> Result<Json<atlas_administration::UserRow>, ApiError> {
+    let mut tx = s.tenant_tx(&user).await?;
+    let actor = atlas_audit::Actor {
+        user_id: user.user_id,
+        request_id: &rid.0,
+    };
+    let out =
+        atlas_administration::update_profile(&mut tx, &actor, &b.display_name, &b.language).await?;
+    tx.commit().await?;
+    Ok(Json(out))
 }
 
 /// Error body shared by every non-2xx response (see `atlas_errors::ApiError`).
