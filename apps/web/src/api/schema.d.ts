@@ -204,6 +204,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit/chain/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current head of the audit chain and of each company's journal chain, with the last recorded verification. Needs `audit.read`. */
+        get: operations["status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/chain/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recomputes every chain of the caller's tenant from the stored data (read only, one snapshot per chain) and records the
+         *     result. Linear in the number of rows: on a large ledger prefer `atlas-api audit verify-chain`. Needs `audit.read`.
+         */
+        post: operations["verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/change-password": {
         parameters: {
             query?: never;
@@ -4554,6 +4591,20 @@ export interface components {
             /** @description Prebuilt reports over those datasets. */
             examples: components["schemas"]["ExampleReport"][];
         };
+        ChainStatus: {
+            /** @description `audit`, or `journal:<company id>`. */
+            chain: string;
+            chain_started_at: string;
+            /** @description Lower-case hex SHA-256; store it outside the database (see docs/operations/audit-chain.md). */
+            last_hash: string;
+            /**
+             * Format: int64
+             * @description Rows chained so far: how many entries the head covers.
+             */
+            last_seq: number;
+            last_verified?: components["schemas"]["VerifyResult"] | null;
+            updated_at: string;
+        };
         ChangePasswordBody: {
             current_password: string;
             new_password: string;
@@ -8011,6 +8062,14 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        VerifyResult: {
+            /** @description The first break (seq, entry id, reason, expected and stored hash), empty when ok. */
+            detail: Record<string, never>;
+            ok: boolean;
+            /** Format: int64 */
+            rows_checked: number;
+            verified_at: string;
+        };
         Version: {
             /** @description The commit this build came from, when `ATLAS_GIT_SHA` was set at build time. */
             git_sha?: string | null;
@@ -8730,6 +8789,76 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainStatus"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainStatus"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

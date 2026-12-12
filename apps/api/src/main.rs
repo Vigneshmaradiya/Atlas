@@ -1,5 +1,7 @@
 mod ai;
 mod approvals;
+mod audit_chain;
+mod audit_cli;
 mod auth;
 mod branding;
 mod controlling;
@@ -146,6 +148,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         onboarding::packs, onboarding::status, onboarding::apply, onboarding::list, onboarding::create, onboarding::resend,
         onboarding::revoke, onboarding::lookup, onboarding::accept,
         branding::get, branding::put, branding::get_logo, branding::put_logo, branding::delete_logo,
+        audit_chain::status, audit_chain::verify,
         organisation::list_companies, organisation::create_company,
         organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
         master_data::list_suppliers, master_data::get_supplier, master_data::create_supplier, master_data::update_supplier,
@@ -172,6 +175,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_onboarding::setup::PackInfo, atlas_onboarding::setup::SetupInput, atlas_onboarding::setup::SetupRecord, atlas_onboarding::setup::SetupResult,
         atlas_onboarding::setup::SetupItem, atlas_onboarding::setup::SetupStatus, atlas_onboarding::invitations::Invitation, atlas_onboarding::invitations::Issued,
         onboarding::InviteInput, onboarding::InvitationPreview, onboarding::AcceptInput, onboarding::Accepted,
+        audit_chain::ChainStatus, audit_chain::VerifyResult,
         atlas_organisation::branding::Branding, atlas_organisation::branding::BrandingInput,
         atlas_organisation::Company, atlas_organisation::NewCompany, atlas_organisation::Warehouse,
         atlas_organisation::NewWarehouse, atlas_organisation::WarehousePatch,
@@ -618,6 +622,8 @@ fn routes(state: AppState) -> Router {
             .route("/users/{id}/active", post(users::set_active))
             .route("/users/{id}/reset-password", post(users::reset_password))
             .route("/users/{id}/reset-link", post(users::reset_link))
+            .route("/audit/chain/status", get(audit_chain::status))
+            .route("/audit/chain/verify", post(audit_chain::verify))
             .route(
                 "/companies",
                 get(organisation::list_companies).post(organisation::create_company),
@@ -823,9 +829,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             return migrate_command(&url, args.get(1).map(String::as_str) == Some("--dry-run"))
                 .await;
         }
+        Some("audit") => {
+            let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is not set")?;
+            return audit_cli::run(&url, &args[1..]).await;
+        }
         Some(other) => {
             return Err(format!(
-                "unknown command {other:?} (commands: migrate [--dry-run], version)"
+                "unknown command {other:?} (commands: migrate [--dry-run], version, audit)"
             )
             .into())
         }
@@ -862,16 +872,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Atlas's own sign-in (ADR 0046, 0051), the only identity mode: the address people use, the signing key and the cookie
-/// settings.
-fn identity_state(pool: sqlx::PgPool) -> Result<AppState, Box<dyn std::error::Error>> {
-    let public_url = std::env::var("ATLAS_PUBLIC_URL")
-        .map_err(|_| {
-            "ATLAS_PUBLIC_URL is required (the address people use, e.g. https://atlas.example.com)"
-        })?
-        .trim_end_matches('/')
-        .to_owned();
-    let pem = match (
+/// The instance signing key (PEM): `ATLAS_SIGNING_KEY` or the file named by `ATLAS_SIGNING_KEY_FILE`. Also signs exported ledger heads.
+pub(crate) fn signing_pem() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    Ok(match (
         std::env::var("ATLAS_SIGNING_KEY"),
         std::env::var("ATLAS_SIGNING_KEY_FILE"),
     ) {
@@ -882,7 +885,19 @@ fn identity_state(pool: sqlx::PgPool) -> Result<AppState, Box<dyn std::error::Er
         _ => {
             return Err("Atlas needs ATLAS_SIGNING_KEY (PEM) or ATLAS_SIGNING_KEY_FILE; make one with: openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072".into())
         }
-    };
+    })
+}
+
+/// Atlas's own sign-in (ADR 0046, 0051), the only identity mode: the address people use, the signing key and the cookie
+/// settings.
+fn identity_state(pool: sqlx::PgPool) -> Result<AppState, Box<dyn std::error::Error>> {
+    let public_url = std::env::var("ATLAS_PUBLIC_URL")
+        .map_err(|_| {
+            "ATLAS_PUBLIC_URL is required (the address people use, e.g. https://atlas.example.com)"
+        })?
+        .trim_end_matches('/')
+        .to_owned();
+    let pem = signing_pem()?;
     let org = signup::OrgConfig::from_env(&public_url);
     let signer = atlas_identity::native::Signer::from_pem(&pem, &public_url)?;
     tracing::info!(issuer = %signer.issuer(), "identity: native");

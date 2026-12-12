@@ -880,6 +880,98 @@
         ]
       }
     },
+    "/audit/chain/status": {
+      "get": {
+        "tags": [
+          "audit_chain"
+        ],
+        "summary": "Current head of the audit chain and of each company's journal chain, with the last recorded verification. Needs `audit.read`.",
+        "operationId": "status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChainStatus"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/audit/chain/verify": {
+      "post": {
+        "tags": [
+          "audit_chain"
+        ],
+        "summary": "Recomputes every chain of the caller's tenant from the stored data (read only, one snapshot per chain) and records the\nresult. Linear in the number of rows: on a large ledger prefer `atlas-api audit verify-chain`. Needs `audit.read`.",
+        "operationId": "verify",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChainStatus"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/auth/change-password": {
       "post": {
         "tags": [
@@ -20539,6 +20631,47 @@
           }
         }
       },
+      "ChainStatus": {
+        "type": "object",
+        "required": [
+          "chain",
+          "last_seq",
+          "last_hash",
+          "chain_started_at",
+          "updated_at"
+        ],
+        "properties": {
+          "chain": {
+            "type": "string",
+            "description": "`audit`, or `journal:<company id>`."
+          },
+          "chain_started_at": {
+            "type": "string"
+          },
+          "last_hash": {
+            "type": "string",
+            "description": "Lower-case hex SHA-256; store it outside the database (see docs/operations/audit-chain.md)."
+          },
+          "last_seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rows chained so far: how many entries the head covers."
+          },
+          "last_verified": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VerifyResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        }
+      },
       "ChangePasswordBody": {
         "type": "object",
         "required": [
@@ -30990,6 +31123,31 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "VerifyResult": {
+        "type": "object",
+        "required": [
+          "ok",
+          "rows_checked",
+          "verified_at",
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "type": "object",
+            "description": "The first break (seq, entry id, reason, expected and stored hash), empty when ok."
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "rows_checked": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "verified_at": {
+            "type": "string"
           }
         }
       },

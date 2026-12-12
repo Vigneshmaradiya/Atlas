@@ -1,4 +1,6 @@
 //! Audit trail: who did what to which record, written in the same transaction as the change.
+pub mod chain;
+
 use sqlx::PgConnection;
 use uuid::Uuid;
 

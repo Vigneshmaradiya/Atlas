@@ -62,6 +62,14 @@ impl Signer {
         Verifier::with_keys(self.issuer.clone(), AUDIENCE.into(), self.jwks.clone())
     }
 
+    /// Signs any claims with the installation key, same `kid` as access tokens (used for exported ledger heads, ADR 0055).
+    /// Callers must set their own `aud` so the result can never pass as an access token.
+    pub fn sign_claims<T: Serialize>(&self, claims: &T) -> Result<String, String> {
+        let mut header = Header::new(Algorithm::RS256);
+        header.kid = Some(self.kid.clone());
+        encode(&header, claims, &self.key).map_err(|e| format!("could not sign: {e}"))
+    }
+
     /// An access token for the user whose `users.subject` is `sub`, tied to session `sid`.
     pub fn sign(&self, sub: &str, sid: Uuid) -> Result<String, String> {
         let now = SystemTime::now()

@@ -26,7 +26,8 @@ Run it from the checkout you installed from (`scripts/install.sh` made `deploy/.
    `deploy/.upgrade-state`.
 5. **Migrate** with `atlas-api migrate` in a one-off container from the new image. The old version keeps serving meanwhile; that is
    why migrations must be additive (below). A Postgres advisory lock means two migrators cannot race, and each migration is one
-   transaction: a failing migration leaves nothing behind, earlier ones in the same run stay applied.
+   transaction: a failing migration leaves nothing behind, earlier ones in the same run stay applied. Right after it, the script
+   runs `atlas-api audit backfill` (idempotent) to chain existing ledger history ([audit-chain.md](audit-chain.md)); a failure there only warns.
 6. **Replace** `api`, then `worker`, then `web`, one at a time; Postgres and the proxy are not touched. The services are started with
    `ATLAS_AUTO_MIGRATE=false` because step 5 already migrated.
 7. **Verify**: within `--timeout` seconds (180) `/version` reports the new version and schema, `/readyz` is ok, the web app answers

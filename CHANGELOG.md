@@ -17,6 +17,7 @@ Atlas has not had a tagged release yet; this is what exists today.
   export, signed webhooks with a transactional outbox and worker, optional read-only AI assistant.
 - Atlas's own sign-in, organisations with their own addresses, setup wizard and invitations, role-based spaces.
 - Partner network foundation (two-way purchase orders between organisations).
+- Tamper-evident ledger: SHA-256 hash chains over posted journal entries and the audit log, `atlas-api audit verify-chain | head --sign | backfill`, Administration > Ledger integrity (ADR 0055). No compliance claim.
 - Operations: `/livez`, `/readyz`, Prometheus metrics, request limits, idempotency keys, graceful shutdown; self-host kit with
   Caddy HTTPS, backup and restore scripts.
 - Upgrades (ADR 0053): `GET /version`, `atlas-api migrate` and `atlas-api version`, `ATLAS_AUTO_MIGRATE`, refusal to start on a

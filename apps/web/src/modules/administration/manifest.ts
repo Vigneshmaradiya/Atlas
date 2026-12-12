@@ -1,4 +1,4 @@
-import { Blocks, Building2, Handshake, Landmark, Download, Palette, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook, Workflow } from 'lucide-react'
+import { Blocks, Fingerprint, Building2, Handshake, Landmark, Download, Palette, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook, Workflow } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -22,6 +22,7 @@ export const administration: ModuleManifest = {
       { to: '/data', label: 'Data export', icon: Download, keywords: 'csv download export backup extract' },
       { to: '/imports', label: 'Data import', icon: FileUp, permission: 'import.run', keywords: 'csv upload migrate load suppliers products customers accounts opening stock balances bom' },
       { to: '/ai', label: 'AI assistant', icon: Sparkles, permission: 'ai.settings', keywords: 'artificial intelligence model provider ask llm' },
+      { to: '/audit-chain', label: 'Ledger integrity', icon: Fingerprint, permission: 'audit.read', keywords: 'audit hash chain tamper verify proof auditor head' },
       { to: '/modules', label: 'Modules', icon: Blocks, permission: 'module.write', keywords: 'enable disable switch apps features' },
     ],
   },
@@ -39,6 +40,7 @@ export const administration: ModuleManifest = {
     { path: 'imports', page: lazy(() => import('./pages/Imports')) },
     { path: 'data', page: lazy(() => import('./pages/Data')) },
     { path: 'ai', page: lazy(() => import('./pages/AiSettings')) },
+    { path: 'audit-chain', page: lazy(() => import('./pages/AuditChain')) },
     { path: 'modules', page: lazy(() => import('./pages/Modules')) },
     { path: 'users', page: lazy(() => import('./pages/Users')) },
   ],

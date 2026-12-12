@@ -17,7 +17,7 @@ Status: plan, 2026-12-12. Written from the owner's research notes on certificati
 | Requirement | State |
 |---|---|
 | No edits to posted ledger rows, correct by reversal | have: database triggers on stock movements, goods receipts, the audit log and posted journal entries |
-| Tamper-evident audit trail (hash chain) | missing: the audit log is append-only but not hash-chained, and there is no verify command |
+| Tamper-evident audit trail (hash chain) | partial (foundation slice, ADR 0055): SHA-256 chains over posted journal entries and the audit log, `atlas-api audit verify-chain`, signed head export; no expert review; a database owner can rewrite a whole chain unless heads are exported |
 | Gapless numbering per legal entity and fiscal year | partial: one locked counter per company and document type, safe under concurrency and rollback; does not reset per fiscal year |
 | Segregation of duties | partial: order approval, requisitions and stock counts; no general policy across modules |
 | Role-based access with who/when on every action | have: permissions, audit entries in the same transaction |
@@ -29,7 +29,7 @@ Status: plan, 2026-12-12. Written from the owner's research notes on certificati
 
 ## Order of work (work packages O1 to O10 are in `product-plan.md`)
 
-1. **O1 hash chain and verify command.** Biggest trust gain for the smallest change. Each posted journal entry and audit entry
+1. **O1 hash chain and verify command (foundation slice built: ADR 0055, `docs/operations/audit-chain.md`).** Biggest trust gain for the smallest change. Each posted journal entry and audit entry
    stores the hash of the previous one in its stream; `atlas-api audit verify-chain` recomputes and reports the first break.
    Honest limit: a database owner can rewrite the whole chain; the guarantee is detection when the chain head is exported or
    anchored elsewhere, so also add a periodic signed head export.

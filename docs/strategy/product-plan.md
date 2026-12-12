@@ -199,7 +199,7 @@ country-agnostic core that is **audit-ready by construction**, plus country pack
 
 | id | Package | Status |
 |---|---|---|
-| O1 | Tamper-evident ledger: SHA-256 hash chain on posted journal entries and the audit log, plus `atlas-api audit verify-chain` for auditors | not started |
+| O1 | Tamper-evident ledger: SHA-256 hash chain on posted journal entries and the audit log, plus `atlas-api audit verify-chain` for auditors | foundation slice done (ADR 0055, migration 0056): per-company journal chains and a per-tenant audit chain written by triggers, `audit verify-chain`/`head --sign`/`backfill`, status page; no expert review; a database owner can rewrite a whole chain unless heads are exported (see `docs/operations/audit-chain.md`) |
 | O2 | Gapless numbering per legal entity **and fiscal year** for invoices, credit notes and journals, with a test that proves no gaps after rollbacks | partial: per company and document type, locked and rollback-safe; no fiscal-year reset yet |
 | O3 | Segregation of duties as policy: configurable conflicting-permission pairs (create supplier vs approve payment, post vs approve), enforced and reported | partial: purchase order, requisition, stock count only |
 | O4 | Standard audit exports: SAF-T (XML) first, then general ledger CSV for auditors | not started |

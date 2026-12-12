@@ -148,7 +148,9 @@ name = "atlas-audit"
 version = "0.1.0"
 dependencies = [
  "atlas-database",
+ "serde",
  "serde_json",
+ "sha2",
  "sqlx",
  "tokio",
  "uuid",

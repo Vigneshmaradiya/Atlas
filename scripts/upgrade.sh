@@ -196,6 +196,10 @@ keeps serving, as long as it is not restarted: a restarted old version refuses a
 Your options: fix the cause (the message above) and run this script again; or, to discard everything since the backup,
   ./scripts/upgrade.sh --rollback        (restores ${BACKUP:-<no backup was taken>}; entries made since $STARTED are lost)"
 fi
+# Ledger hash chains (ADR 0055): chain existing history now, not inside the first user request after the upgrade. Idempotent;
+# when it fails the first audited write chains it instead, so this only warns.
+compose run --rm --no-deps -T -e ATLAS_AUTO_MIGRATE=false api atlas-api audit backfill \
+  || say "Warning: 'atlas-api audit backfill' failed; the first audited write of each organisation will chain its history instead. Run it by hand."
 
 # ---------------------------------------------------------------- 4. replace services one at a time
 step "Replacing services"
