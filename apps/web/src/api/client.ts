@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch'
-import { getAccessToken, refreshNative, getMode, sessionRejected } from '@/auth-client'
+import { getAccessToken, refreshNative, sessionRejected } from '@/auth-client'
 import type { paths } from './schema'
 
 // Types come from contracts/openapi/atlas.json (generated from the Rust handlers).
@@ -16,11 +16,11 @@ api.use({
     sent.set(request, request.clone())
     return request
   },
-  // The server no longer accepts this token. Native sign-in renews it once and repeats the call; if that does not
-  // help (or in the redirect flow), the session is over: forget it and return to the signed-out front page.
+  // The server no longer accepts this token. The access token is renewed once and the call repeated; if that does not
+  // help, the session is over: forget it and return to the signed-out front page.
   async onResponse({ request, response }) {
     if (response.status !== 401 || !request.headers.has('Authorization')) return response
-    if (getMode() === 'native' && !retried.has(response)) {
+    if (!retried.has(response)) {
       const original = sent.get(request)
       if (original && (await refreshNative())) {
         const token = await getAccessToken()

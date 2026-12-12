@@ -1,4 +1,4 @@
--- Dev data: two tenants, one user each (subjects match infrastructure/docker/keycloak/atlas-realm.json).
+-- Dev data: two tenants, one user each. dev-native.sql then gives the users their sign-in address and passwords.
 -- Idempotent. Dev only: never run against a real database.
 INSERT INTO tenants (id, name) VALUES
   ('aaaaaaaa-0000-0000-0000-000000000001', 'Acme'),

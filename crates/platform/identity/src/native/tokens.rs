@@ -1,5 +1,4 @@
-//! Access tokens: short-lived RS256 JWTs signed with the installation's key, verified by the same `Verifier` that
-//! verifies Keycloak's (ADR 0046). The public half is published as a JWKS.
+//! Access tokens: short-lived RS256 JWTs signed with the installation's key, verified by the `Verifier` (ADR 0046). The public half is published as a JWKS.
 use crate::Verifier;
 use jsonwebtoken::{
     encode,

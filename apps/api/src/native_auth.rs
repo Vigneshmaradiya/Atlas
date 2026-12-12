@@ -1,6 +1,6 @@
 //! HTTP layer for native sign-in (ADR 0046): login, refresh, logout, sessions, password change and reset. The rules
 //! live in `atlas_identity::native`; this file only reads the request (client address, cookie), writes the cookie and
-//! maps errors. Every route answers 404 when the API runs with `ATLAS_IDENTITY=keycloak`.
+//! maps errors.
 use crate::auth::{AppState, AuthUser, NativeState, RequestId};
 use crate::extract::ApiJson;
 use crate::system::ErrorBody;
@@ -18,10 +18,6 @@ use utoipa::ToSchema;
 
 const COOKIE: &str = "atlas_refresh";
 const XHR_HEADER: &str = "x-requested-with";
-
-fn native_of(s: &AppState) -> Result<&NativeState, ApiError> {
-    s.native.as_deref().ok_or(ApiError::NotFound("sign-in"))
-}
 
 pub fn map(e: NativeError) -> ApiError {
     match e {
@@ -122,7 +118,7 @@ impl FromRequestParts<AppState> for Client {
             .extensions
             .get::<ConnectInfo<SocketAddr>>()
             .map(|c| c.0.ip());
-        let hops = state.native.as_ref().map_or(0, |n| n.trusted_proxies);
+        let hops = state.native.trusted_proxies;
         let forwarded = parts
             .headers
             .get("x-forwarded-for")
@@ -173,32 +169,9 @@ fn clear_cookie(n: &NativeState) -> String {
     c
 }
 
-/// Who the API is signing in against, so the web app picks the right sign-in screen. Public.
-#[derive(Serialize, ToSchema)]
-pub struct AuthConfig {
-    /// `native` (Atlas's own sign-in) or `keycloak` (redirect to the identity provider).
-    pub mode: String,
-    /// Whether "Sign in with SSO" is offered. Always false for now (ADR 0046).
-    pub sso: bool,
-}
-
-/// How this installation signs people in. Public.
-#[utoipa::path(get, path = "/auth/config", operation_id = "auth_config", responses((status = 200, body = AuthConfig)))]
-pub async fn config(State(s): State<AppState>) -> Json<AuthConfig> {
-    Json(AuthConfig {
-        mode: if s.native.is_some() {
-            "native"
-        } else {
-            "keycloak"
-        }
-        .into(),
-        sso: false,
-    })
-}
-
 /// The public key access tokens are signed with (JWKS). Public.
 pub async fn jwks(State(s): State<AppState>) -> Result<impl IntoResponse, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     Ok((
         [(header::CACHE_CONTROL, "public, max-age=300")],
         Json(n.signer.jwks().clone()),
@@ -268,7 +241,7 @@ pub async fn login(
     client: Client,
     ApiJson(b): ApiJson<LoginBody>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     let req = LoginRequest {
         email: &b.email,
         password: &b.password,
@@ -290,7 +263,7 @@ pub async fn refresh(
     State(s): State<AppState>,
     client: Client,
 ) -> Result<impl IntoResponse, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     client.require_xhr()?;
     let raw = client
         .refresh_cookie
@@ -317,7 +290,7 @@ pub async fn logout(
     State(s): State<AppState>,
     client: Client,
 ) -> Result<impl IntoResponse, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     client.require_xhr()?;
     if let Some(raw) = client.refresh_cookie.as_deref() {
         native::logout(&s.pool, raw, &client.ctx())
@@ -339,7 +312,7 @@ pub async fn logout_all(
     user: AuthUser,
     client: Client,
 ) -> Result<impl IntoResponse, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     client.require_xhr()?;
     native::logout_all(&s.pool, user.tenant_id, user.user_id, &client.ctx())
         .await
@@ -371,7 +344,6 @@ pub async fn sessions(
     user: AuthUser,
     client: Client,
 ) -> Result<Json<Vec<SessionView>>, ApiError> {
-    native_of(&s)?;
     let current = match client.refresh_cookie.as_deref() {
         Some(raw) => native::session_of(&s.pool, raw, user.user_id)
             .await
@@ -414,7 +386,6 @@ pub async fn change_password(
     client: Client,
     ApiJson(b): ApiJson<ChangePasswordBody>,
 ) -> Result<StatusCode, ApiError> {
-    native_of(&s)?;
     client.require_xhr()?;
     let keep = match client.refresh_cookie.as_deref() {
         Some(raw) => native::session_of(&s.pool, raw, user.user_id)
@@ -456,7 +427,7 @@ pub async fn forgot_password(
     client: Client,
     ApiJson(b): ApiJson<ForgotBody>,
 ) -> Result<StatusCode, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     native::forgot(
         &s.pool,
         n.mailer.clone(),
@@ -485,15 +456,20 @@ pub async fn reset_password(
     client: Client,
     ApiJson(b): ApiJson<ResetBody>,
 ) -> Result<StatusCode, ApiError> {
-    native_of(&s)?;
-    native::reset_with_token(&s.pool, &b.token, &b.password, &client.ctx())
-        .await
-        .map_err(|e| match e {
-            NativeError::InvalidToken => ApiError::Validation(
-                "this reset link is not valid or has expired; ask for a new one".into(),
-            ),
-            e => map(e),
-        })?;
+    native::reset_with_token(
+        &s.pool,
+        s.native.signer.issuer(),
+        &b.token,
+        &b.password,
+        &client.ctx(),
+    )
+    .await
+    .map_err(|e| match e {
+        NativeError::InvalidToken => ApiError::Validation(
+            "this reset link is not valid or has expired; ask for a new one".into(),
+        ),
+        e => map(e),
+    })?;
     Ok(StatusCode::NO_CONTENT)
 }
 

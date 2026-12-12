@@ -1,44 +1,52 @@
 # Install Atlas
 
-Atlas runs as five containers from one Compose file: Postgres, Keycloak (sign-in), the API, the background worker and the web
-app. Read the status note in the README first: Atlas is not yet declared ready for production business operations.
+Atlas runs as four containers from one Compose file: Postgres, the API, the background worker and the web app (the kit in
+`deploy/` adds Caddy for HTTPS). Atlas signs people in itself (ADR 0046, 0051); there is no separate identity service. Read the
+status note in the README first: Atlas is not yet declared ready for production business operations.
 
 ## Prerequisites
 
-- A Linux server or workstation with Docker Engine 24+ and the Compose plugin (`docker compose version`), 2 GB RAM free.
+- A Linux server or workstation with Docker Engine 24+ and the Compose plugin (`docker compose version`), 1 GB RAM free.
 - `openssl` (for `scripts/install.sh`).
-- For anything beyond a trial: two DNS names (for example `atlas.example.com` and `id.example.com`) and a reverse proxy that
-  terminates TLS in front of ports 8081 (web) and 8180 (Keycloak).
+- For anything beyond a trial: one DNS name (for example `atlas.example.com`) pointing at the server.
 
-> **Preferred kit (ADR 0048):** `./scripts/install.sh [--domain atlas.example.com] [--admin "Org" email]` uses `deploy/docker-compose.yml`
-> (adds Caddy with automatic HTTPS), and `scripts/backup.sh` / `scripts/restore.sh`. The steps below describe the older root
-> `docker-compose.prod.yml` stack (bring your own reverse proxy); its `.env` is no longer written by `install.sh`
-> (copy `.env.production.example` and replace the `CHANGE_ME_*` values yourself).
-
-## Quickstart
-
-Get the code or a release bundle (`atlas-compose-<version>.tar.gz` from the GitHub release), then in that directory:
+## Quickstart (the deploy kit, ADR 0048)
 
 ```sh
-./scripts/install.sh                    # writes .env with random secrets (mode 600); refuses to overwrite one
-docker compose up -d                    # pulls images, starts everything; first start takes a minute or two
-./scripts/create-first-admin.sh "Acme Ltd" you@example.com
+./scripts/install.sh                                              # local trial on http://localhost:8081
+./scripts/install.sh --domain atlas.example.com --admin "Acme Ltd" you@example.com   # public host, automatic HTTPS
 ```
 
-For a real host pass your public URLs: `./scripts/install.sh https://atlas.example.com https://id.example.com`.
-Building from a source checkout instead of pulling: `COMPOSE_FILE=docker-compose.prod.yml:docker-compose.build.yml docker compose up -d --build`.
+It writes `deploy/.env` (mode 600) with random secrets and a token signing key, pulls the images (or builds them with
+`--build`), starts the stack through `deploy/docker-compose.yml` and, with `--admin`, creates the first organisation. Re-running
+is safe: an existing `deploy/.env` is kept. Use `--dry-run` to see what would happen.
+
+If you bring your own reverse proxy, use the root `docker-compose.prod.yml` instead: copy `.env.production.example` to `.env`,
+replace the `CHANGE_ME_*` value, append an `ATLAS_SIGNING_KEY` line (the comment in the file shows the command), and run
+`docker compose up -d`. Building from a source checkout: `COMPOSE_FILE=docker-compose.prod.yml:docker-compose.build.yml docker compose up -d --build`.
 
 ## First login and the first organisation
 
-`create-first-admin.sh` creates the user in Keycloak, then the organisation (tenant), the standard
-roles and links the user as `admin`. It prints a temporary password. Open the web URL (default http://localhost:8081), sign in,
-and set a new password when asked. The setup wizard (Administration > Setup) then asks for the organisation name, country,
-currency, fiscal year start and an industry pack, and creates the company, chart of accounts, periods, units and warehouse.
-From there the administrator invites colleagues in the app (Administration > Invitations). Run the script again for each
-further, separate organisation.
+`scripts/create-first-admin.sh "Acme Ltd" you@example.com` creates the organisation (tenant), the standard roles and the
+administrator, then prints a link valid for 30 minutes. Open it and choose a password. No password is printed or stored by the
+script. The setup wizard (Administration > Setup) then asks for the organisation name, country, currency, fiscal year start and
+an industry pack, and creates the company, chart of accounts, periods, units and warehouse. From there the administrator
+invites colleagues in the app (Administration > Invitations) or adds them (Administration > Users). Run the script again for
+each further, separate organisation.
 
-The Keycloak admin console is at the Keycloak URL (default http://localhost:8180); the login is printed by `install.sh` and kept
-in `.env`. That account manages identity only; it has no access to Atlas data.
+Accounts that already existed from before Atlas signed people in itself (ADR 0051) have no password. The administrator opens
+Administration > Users > Copy reset link and hands the link over; for the first administrator, run `create-first-admin.sh` with
+their email and it prints the link instead of creating an organisation. Choosing a password turns the account into a normal one.
+
+## Upgrading an install that used the old sign-in service
+
+Atlas used to run a separate identity service (ADR 0051 removed it). To move such an install: back up, update the checkout (or take
+the new release), run `./scripts/install.sh` again (it keeps your secrets and adds the missing `ATLAS_SIGNING_KEY` to
+`deploy/.env`), then run `./scripts/create-first-admin.sh "Your organisation" admin@example.com` with the administrator's email:
+because that account already exists, it prints a reset link instead of creating an organisation. Open it, choose a password, and from
+Administration > Users use Copy reset link for everyone else. `ATLAS_WEB_URL` becomes the token issuer, so set it to the address
+people will use from now on before anyone signs in. The old identity database, if it is in your Postgres volume, is no longer used
+and can be dropped.
 
 ## How migrations run
 
@@ -49,40 +57,37 @@ automatically. Migrations only move forward: take a backup before upgrading (bel
 ## Backup and restore (Postgres)
 
 ```sh
-docker compose exec -T postgres pg_dump -U atlas -Fc atlas    > atlas-$(date +%F).dump      # business data
-docker compose exec -T postgres pg_dump -U atlas -Fc keycloak > keycloak-$(date +%F).dump   # users and passwords
+./scripts/backup.sh [directory]          # writes atlas-<date>.dump; keep it AND deploy/.env somewhere off this machine
+./scripts/restore.sh backups/atlas-<date>.dump
 ```
 
-Restore into an empty stack (new volume), stopping the writers first:
+By hand (the root `docker-compose.prod.yml` stack):
 
 ```sh
-docker compose up -d postgres && docker compose stop api worker web keycloak
+docker compose exec -T postgres pg_dump -U atlas -Fc atlas > atlas-$(date +%F).dump
+docker compose up -d postgres && docker compose stop api worker web
 docker compose exec -T postgres dropdb   -U atlas --if-exists atlas
 docker compose exec -T postgres createdb -U atlas atlas
 docker compose exec -T postgres pg_restore -U atlas -d atlas --no-owner < atlas-2026-01-01.dump
-# same for keycloak (dropdb/createdb/pg_restore with the keycloak dump), then:
 docker compose up -d
 ```
 
-Test a restore on a spare machine before you need it. Keep `.env` in your secret store: without `POSTGRES_PASSWORD` and the
-other secrets the dumps are not enough to rebuild the stack.
+Test a restore on a spare machine before you need it. Keep the `.env` in your secret store: without `POSTGRES_PASSWORD` and
+`ATLAS_SIGNING_KEY` the dump is not enough to rebuild the stack.
 
 ## Upgrade
 
-1. Read the release notes. 2. Back up (above). 3. Set `ATLAS_VERSION` in `.env` to the new tag.
+1. Read the release notes. 2. Back up (above). 3. Set `ATLAS_VERSION` in the `.env` to the new tag.
 4. `docker compose pull && docker compose up -d`. Migrations run on the API's start; `docker compose logs api` shows them.
 5. To roll back, restore the backup and set the old `ATLAS_VERSION`; a migrated database cannot be rolled back in place.
 
-The Keycloak realm is imported only on the first start. Realm changes in a later release are made in the admin console.
-
 ## Security checklist
 
-- [ ] `.env` is mode 600, not in version control, and backed up somewhere safe. Every secret in it was generated, none is a default.
-- [ ] TLS in front of web and Keycloak (reverse proxy such as Caddy or nginx). The stack itself speaks plain HTTP, and
-      binds only to 127.0.0.1 unless you set `ATLAS_BIND=0.0.0.0`. Use `https://` values for `ATLAS_WEB_URL` and `ATLAS_KEYCLOAK_URL`.
+- [ ] The `.env` is mode 600, not in version control, and backed up somewhere safe. Every secret in it was generated, none is a default.
+- [ ] TLS in front of the web app (the deploy kit's Caddy, or your own reverse proxy). The stack itself speaks plain HTTP, and
+      binds only to 127.0.0.1 unless you set `ATLAS_BIND=0.0.0.0`. Use an `https://` value for `ATLAS_WEB_URL`.
+- [ ] `ATLAS_WEB_URL` (the token issuer, ADR 0046) is never changed once people have accounts.
 - [ ] Postgres and the API are not published to the host; keep it that way. Firewall everything except 443.
-- [ ] Change the Keycloak admin password after first login, and give the admin account MFA. Consider turning on MFA and password
-      policy for the `atlas` realm.
 - [ ] Pin `ATLAS_VERSION` to a release tag and upgrade deliberately.
 - [ ] Schedule the backups above, store them off the machine, and rehearse a restore.
 - [ ] `ATLAS_WEBHOOKS_ALLOW_HTTP` is never set (it lets webhooks reach private networks).
@@ -90,7 +95,5 @@ The Keycloak realm is imported only on the first start. Realm changes in a later
 
 ## Known limits
 
-- The Keycloak URL in `.env` must be reachable from the API container, because the API uses it to create users. A DNS name is.
-  With the default `localhost` URLs sign-in works, but creating users from the Atlas UI does not.
-- The web image proxies `/api` to the host name `api` (the Compose service). Only the sign-in settings are runtime
-  configuration; see [ADR 0029](../decisions/0029-packaging.md).
+- No MFA, SSO or email sending yet: password resets are links an administrator copies (Administration > Users).
+- The web image proxies `/api` to the host name `api` (the Compose service); see [ADR 0029](../decisions/0029-packaging.md).

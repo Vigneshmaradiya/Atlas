@@ -3,7 +3,6 @@ import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { ok } from '@/api/call'
 import { api } from '@/api/client'
-import { useAuth } from '@/auth-context'
 import type { components } from '@/api/schema'
 import { ErrorState, MessageStrip, PageHeader, Section, TableSkeleton } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
@@ -17,11 +16,9 @@ type Domain = components['schemas']['DomainView']
 /** Administration > Organisation (ADR 0047): name, address, custom domains with their DNS proof, and how people may join. */
 export default function Organisation() {
   const qc = useQueryClient()
-  const native = useAuth().mode === 'native'
-  const q = useQuery({ queryKey: ['organisation'], enabled: native, queryFn: () => ok(api.GET('/organisation')) })
-  const roles = useQuery({ queryKey: ['roles'], enabled: native, queryFn: () => ok(api.GET('/roles')) })
+  const q = useQuery({ queryKey: ['organisation'], queryFn: () => ok(api.GET('/organisation')) })
+  const roles = useQuery({ queryKey: ['roles'], queryFn: () => ok(api.GET('/roles')) })
   const refresh = () => qc.invalidateQueries({ queryKey: ['organisation'] })
-  if (!native) return <MessageStrip title="Not available with Keycloak sign-in">Organisation addresses and joining rules need Atlas&rsquo;s own sign-in (ADR 0047).</MessageStrip>
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />
   if (!q.data) return <TableSkeleton rows={4} cols={2} />
   return (

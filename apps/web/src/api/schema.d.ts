@@ -224,23 +224,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** How this installation signs people in. Public. */
-        get: operations["auth_config"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/forgot-password": {
         parameters: {
             query?: never;
@@ -1153,9 +1136,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Public. Accepts an invitation: creates the account in the identity provider and adds the person to the
-         *     organisation with the invited role. 404 for an unknown, expired, revoked or used token; 503 when account creation
-         *     is not configured.
+         * Public. Accepts an invitation: the account, the invited role and the credential are saved in one tenant transaction
+         *     (ADR 0046). 404 for an unknown, expired, revoked or used token; 422 for a password the policy refuses.
          */
         post: operations["accept_invitation"];
         delete?: never;
@@ -3513,9 +3495,9 @@ export interface paths {
         get: operations["list_users"];
         put?: never;
         /**
-         * Creates the account in the identity provider and adds the person to the organisation with the chosen roles.
-         *     The temporary password is returned once. Needs `user.write`; 503 when account creation is not configured; 409
-         *     when the email is already used. Retrying after a failure is safe: the email must be unique.
+         * Creates the account and its one-time password, and adds the person to the organisation with the chosen roles. The
+         *     temporary password is returned once and must be replaced at first sign-in. Needs `user.write`; 409 when the email is
+         *     already used.
          */
         post: operations["create_user"];
         delete?: never;
@@ -3534,9 +3516,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Deactivates or reactivates a user. Access stops at once (permissions are read on every request) and, when the
-         *     identity provider is connected, its sessions end too. You cannot deactivate yourself or the last administrator.
-         *     Needs `user.write`.
+         * Deactivates or reactivates a user. Access stops at once (permissions are read on every request). You cannot
+         *     deactivate yourself or the last administrator. Needs `user.write`.
          */
         post: operations["set_active"];
         delete?: never;
@@ -3556,7 +3537,8 @@ export interface paths {
         put?: never;
         /**
          * Makes a password reset link for a user of your organisation (not yourself) to hand over, since Atlas has no email
-         *     service. Replaces any earlier unused link. 503 when Atlas is not using its own sign-in. Needs `user.write`.
+         *     service. Replaces any earlier unused link. For an account that has no Atlas password yet (see ADR 0051) this is how it
+         *     gets one. Needs `user.write`.
          */
         post: operations["user_reset_link"];
         delete?: never;
@@ -3574,10 +3556,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Sets a new temporary password for a user of your organisation (not yourself). Needs `user.write`; 503 when account
-         *     management is not configured.
-         */
+        /** Sets a new temporary password for a user of your organisation (not yourself). Needs `user.write`. */
         post: operations["reset_password"];
         delete?: never;
         options?: never;
@@ -3849,21 +3828,13 @@ export interface components {
     schemas: {
         AcceptInput: {
             display_name: string;
-            /**
-             * @description The password the person chooses (native sign-in only; 10 to 128 characters, not containing their email or name).
-             *     Without it a one-time password is made and returned instead.
-             */
-            password?: string | null;
+            /** @description The password the person chooses (10 to 128 characters, not containing their email or name). */
+            password: string;
             token: string;
         };
         /** @description The new account. */
         Accepted: {
             email: string;
-            /**
-             * @description A one-time password, when the person did not choose one. Shown once. They must change it at first sign-in.
-             *     Never stored, logged or audited.
-             */
-            temporary_password?: string | null;
         };
         Account: {
             /** @description asset, liability, equity, income or expense. */
@@ -4084,13 +4055,6 @@ export interface components {
         AskInput: {
             /** @description The question, 1 to 2000 characters. */
             question: string;
-        };
-        /** @description Who the API is signing in against, so the web app picks the right sign-in screen. Public. */
-        AuthConfig: {
-            /** @description `native` (Atlas's own sign-in) or `keycloak` (redirect to the identity provider). */
-            mode: string;
-            /** @description Whether "Sign in with SSO" is offered. Always false for now (ADR 0046). */
-            sso: boolean;
         };
         Balance: {
             /** Format: uuid */
@@ -8370,25 +8334,6 @@ export interface operations {
             };
         };
     };
-    auth_config: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthConfig"];
-                };
-            };
-        };
-    };
     auth_forgot_password: {
         parameters: {
             query?: never;
@@ -11462,14 +11407,6 @@ export interface operations {
                 };
             };
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19728,14 +19665,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
         };
     };
     set_active: {
@@ -19794,14 +19723,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
         };
     };
     user_reset_link: {
@@ -19848,14 +19769,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
         };
     };
     reset_password: {
@@ -19895,14 +19808,6 @@ export interface operations {
                 };
             };
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };

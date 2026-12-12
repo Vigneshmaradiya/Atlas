@@ -44,7 +44,7 @@ foundation: tenant = client, companies = company codes. Revisit before a purchas
 ## 5. What this changes in the plan
 
 - **I. Own identity.** Atlas issues its own sign-in (email and password, reset, invitation, session, optional
-  OIDC/SSO as an add-on) so a company can self-host without running Keycloak.
+  OIDC/SSO as an add-on) so a company can self-host without running a separate identity service.
 - **J. Organisations and domains.** Anyone can create an organisation (a tenant) from the public site; each has
   its own address (`acme.<base-domain>`, later a custom domain), its own users, and its own onboarding.
 - **K. Partner network.** Tenants link as trading partners. A buyer's supplier invite creates or links a supplier

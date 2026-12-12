@@ -45,7 +45,7 @@ Each missing or partial row is a work package in `docs/strategy/product-plan.md`
 
 | Practice | Status | Evidence / gap |
 |---|---|---|
-| Authn | have | Native sign-in (ADR 0046) or OIDC |
+| Authn | have | Atlas's own sign-in (ADR 0046, 0051) |
 | Authz | have | Permissions per request, module gating, segregation of duties |
 | Audit trail | have | `actor.record` in the same transaction |
 | Security headers (CSP, HSTS, nosniff, frame) | partial | API: nosniff, no-referrer, frame DENY, no-store, HSTS on https. Web: frame/nosniff/referrer enforced, CSP in Report-Only until reviewed (N1, ADR 0050) |

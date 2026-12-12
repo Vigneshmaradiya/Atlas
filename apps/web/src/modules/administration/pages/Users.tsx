@@ -18,7 +18,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useAuth } from '@/auth-context'
 import { useMe } from '@/shell/me'
 import { AccessSummary } from './AccessSummary'
 
@@ -98,9 +97,8 @@ export default function Users() {
   const [viewing, setViewing] = useState<User>()
   const [password, setPassword] = useState<{ who: string; value: string }>()
   const [linkFor, setLinkFor] = useState<{ who: string; value: string }>()
-  const native = useAuth().mode === 'native'
   const [view, setView] = useState('people') // 'people' or 'pending' (people who asked to join by email domain, ADR 0047)
-  const pending = useQuery({ queryKey: ['join-requests'], enabled: canWrite && native, queryFn: () => ok(api.GET('/join-requests')) })
+  const pending = useQuery({ queryKey: ['join-requests'], enabled: canWrite, queryFn: () => ok(api.GET('/join-requests')) })
 
   const [tab, setTab] = useState('') // '', 'active' or 'inactive'
   const [offset, setOffset] = useState(0)
@@ -146,18 +144,18 @@ export default function Users() {
         <RowActions label={`Actions for ${u.display_name ?? u.email}`} actions={[
           { label: 'Change roles', onSelect: () => setEditing(u) },
           { label: 'Reset password', onSelect: () => reset.mutate(u), disabled: reset.isPending },
-          ...(native ? [{ label: 'Copy reset link', onSelect: () => resetLink.mutate(u), disabled: resetLink.isPending }] : []),
+          { label: 'Copy reset link', onSelect: () => resetLink.mutate(u), disabled: resetLink.isPending },
           { label: u.active ? 'Deactivate' : 'Reactivate', onSelect: () => setToggling(u) },
         ]} />
       ),
     } satisfies GridColumn<User>] : []),
-  ], [me?.user_id, canWrite, reset, resetLink, native, can])
+  ], [me?.user_id, canWrite, reset, resetLink, can])
 
   return (
     <div className="space-y-6">
       <PageHeader title="Users" description="People in your organisation and what each may do. Changes take effect immediately."
         actions={canWrite && <Button onClick={() => setCreating(true)}>Add user</Button>} />
-      {canWrite && native && <StatusTabs label="Users view" tabs={[{ value: 'people', label: 'People' }, { value: 'pending', label: 'Pending', count: pending.data?.length ?? 0 }]} value={view} onChange={setView} />}
+      {canWrite && <StatusTabs label="Users view" tabs={[{ value: 'people', label: 'People' }, { value: 'pending', label: 'Pending', count: pending.data?.length ?? 0 }]} value={view} onChange={setView} />}
       {view === 'pending' ? <PendingList /> : <DataGrid caption="Users" columns={columns} rows={users.data?.items} getRowId={(u) => u.id} loading={users.isFetching} error={users.error} onRetry={() => users.refetch()}
         sort={sort} onSortChange={resetPage(setSort)} page={users.data && { offset, limit, total: users.data.total }} onPageChange={setOffset} onLimitChange={resetPage(setLimit)}
         tabs={users.data && <StatusTabs label="User status" tabs={tabs} value={tab} onChange={resetPage(setTab)} />}

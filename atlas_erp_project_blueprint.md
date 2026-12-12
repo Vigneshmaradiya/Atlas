@@ -130,7 +130,7 @@ Decision Record (ADR), including the reason and trade-offs.
                                       phase
 
   Authentication                      OIDC-compatible identity provider;
-                                      evaluate Keycloak
+                                      (Atlas issues its own tokens, ADR 0051)
 
   Local development                   Docker Compose
 

@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { native } from './auth.js'
 
 // Self-service organisations and per-organisation addresses (ADR 0047). Needs the API from scripts/e2e-isolated.sh
 // (native sign-in, ATLAS_BASE_DOMAIN=localhost, ATLAS_SIGNUP=open). Chrome resolves *.localhost to loopback.
-test.skip(!native, 'needs the API in native sign-in mode')
 
 const PASSWORD = 'a long passphrase for tests'
 /** `<slug>.localhost` on the same port as the web server under test. */

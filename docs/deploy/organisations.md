@@ -1,8 +1,7 @@
 # Organisations and their own addresses
 
-Atlas can host many organisations on one installation, each with its own address (ADR 0047). This needs native sign-in
-(`ATLAS_IDENTITY=native`, ADR 0046). The self-host kit in `deploy/` still describes the Keycloak stack, where these routes answer
-404, so treat this page as the plan for a native install.
+Atlas can host many organisations on one installation, each with its own address (ADR 0047). The self-host kit in
+`deploy/` already passes the settings below to the API (Atlas's own sign-in is the only identity mode, ADR 0046, 0051).
 
 ## Settings
 

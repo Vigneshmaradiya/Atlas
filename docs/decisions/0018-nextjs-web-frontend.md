@@ -7,16 +7,16 @@ Status: accepted. Supersedes the "Vite SPA" part of ADR 0005 and ADR 0013. The p
 `apps/web` is a Next.js 16 app using the App Router. This first step changes the framework, not the screens:
 
 - One optional catch-all route, `src/app/[[...slug]]`, renders the existing react-router app in the browser only
-  (`dynamic(..., { ssr: false })`). Sign-in (oidc-client-ts), `window` and `localStorage` never run on the server.
+  (`dynamic(..., { ssr: false })`). Sign-in, `window` and `localStorage` never run on the server.
   This is the first step of Next's own "Migrating from Vite" guide.
 - Screens move to App Router files one at a time in later PRs, each with its own review. Until then every component,
   manifest and test is unchanged.
 - **Node server, not static export.** The catch-all is rendered on demand, so a deep link to a record with an id the
   build has never seen (`/purchase-orders/<new uuid>`) works. `output: 'export'` cannot do that, and it cannot proxy `/api`.
   Nothing in `infrastructure/` deploys the web app as static files today.
-- **Port 5173 is kept** (`next dev -p 5173`, `next start -p 5173`): Keycloak redirect URIs, CI and Playwright assume it.
+- **Port 5173 is kept** (`next dev -p 5173`, `next start -p 5173`): the Playwright config and the default `ATLAS_PUBLIC_URL` assume it.
 - `/api/*` is rewritten to the Rust API in `next.config.ts` (what the Vite dev proxy did), so the API needs no CORS setup.
-- `VITE_OIDC_*` became `NEXT_PUBLIC_OIDC_*`; no environment is set anywhere in the repo, so the defaults still apply.
+- The sign-in settings once passed to the browser are gone (ADR 0051): the web app needs no runtime configuration.
 - `src/pages` was renamed `src/screens`: Next treats a `src/pages` folder as its legacy Pages Router.
 - Tailwind v4 runs through `@tailwindcss/postcss`; the Hallmark stamp is still the first line of `src/index.css`.
 - `strict` stays off in `tsconfig.json`, as it was; turning it on is a separate change.

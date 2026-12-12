@@ -1,7 +1,6 @@
 //! HTTP layer for organisations (ADR 0047): public sign-up, the slug check, host -> organisation for the sign-in page, joining by
 //! email domain, the Caddy "may I get a certificate for this host" check, and the administrator's Organisation settings.
-//! The rules live in `atlas_identity::{native, org}` and `atlas_onboarding::organisation`. Everything answers 404 when the API runs
-//! with `ATLAS_IDENTITY=keycloak`. The host is only ever used to choose which organisation's sign-in page to show.
+//! The rules live in `atlas_identity::{native, org}` and `atlas_onboarding::organisation`. The host is only ever used to choose which organisation's sign-in page to show.
 use crate::auth::{AppState, AuthUser, NativeState, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::native_auth::{map, respond, Client};
@@ -89,10 +88,6 @@ impl OrgConfig {
     pub const AUTO_JOIN_AVAILABLE: bool = false;
 }
 
-fn native_of(s: &AppState) -> Result<&NativeState, ApiError> {
-    s.native.as_deref().ok_or(ApiError::NotFound("sign-in"))
-}
-
 fn same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
 }
@@ -110,7 +105,7 @@ pub struct SignupConfig {
 /// Whether sign-up is open here, and the base domain addresses hang off. Public.
 #[utoipa::path(get, path = "/signup/config", operation_id = "signup_config", responses((status = 200, body = SignupConfig), (status = 404, body = ErrorBody)))]
 pub async fn config(State(s): State<AppState>) -> Result<Json<SignupConfig>, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     let first = native::no_organisations(&s.pool).await.map_err(map)?;
     Ok(Json(SignupConfig {
         open: first || n.org.mode != SignupMode::Closed,
@@ -143,7 +138,6 @@ pub async fn slug_available(
     State(s): State<AppState>,
     ApiQuery(q): ApiQuery<SlugQuery>,
 ) -> Result<Json<SlugAnswer>, ApiError> {
-    native_of(&s)?;
     let raw = q
         .slug
         .unwrap_or_else(|| org::suggest_slug(q.name.as_deref().unwrap_or("")));
@@ -189,7 +183,7 @@ pub async fn signup(
     client: Client,
     ApiJson(b): ApiJson<SignupBody>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     let first = native::no_organisations(&s.pool).await.map_err(map)?;
     let allowed = first
         || match n.org.mode {
@@ -244,7 +238,7 @@ pub async fn by_host(
     State(s): State<AppState>,
     ApiQuery(q): ApiQuery<HostQuery>,
 ) -> Result<Json<PublicOrganisation>, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     let o = org::resolve_host(&s.pool, &q.host, n.org.base_domain.as_deref())
         .await?
         .ok_or(ApiError::NotFound("organisation"))?;
@@ -262,7 +256,6 @@ pub async fn logo(
     State(s): State<AppState>,
     ApiPath(slug): ApiPath<String>,
 ) -> Result<impl IntoResponse, ApiError> {
-    native_of(&s)?;
     let (kind, bytes) = org::public_logo(&s.pool, &slug)
         .await?
         .ok_or(ApiError::NotFound("logo"))?;
@@ -309,7 +302,7 @@ pub async fn join(
     ApiPath(slug): ApiPath<String>,
     ApiJson(b): ApiJson<JoinBody>,
 ) -> Result<(StatusCode, Json<JoinAnswer>), ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     if b.website.as_deref().is_some_and(|w| !w.trim().is_empty()) {
         return Err(ApiError::Validation("could not send the request".into()));
     }
@@ -352,7 +345,7 @@ pub async fn allowed(
     State(s): State<AppState>,
     ApiQuery(q): ApiQuery<DomainQuery>,
 ) -> Result<StatusCode, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     if org::host_allowed(
         &s.pool,
         &q.domain,
@@ -410,7 +403,7 @@ pub async fn get(
     State(s): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<OrganisationView>, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     user.require("organisation.manage", Scope::Tenant)?;
     Ok(Json(view(&s, n, &user).await?))
 }
@@ -426,7 +419,7 @@ pub async fn update(
     Extension(rid): Extension<RequestId>,
     ApiJson(b): ApiJson<SettingsPatch>,
 ) -> Result<Json<OrganisationView>, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     user.authorize(
         &s,
         &rid.0,
@@ -465,7 +458,7 @@ pub async fn add_domain(
     Extension(rid): Extension<RequestId>,
     ApiJson(b): ApiJson<DomainInput>,
 ) -> Result<(StatusCode, Json<DomainView>), ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     user.authorize(
         &s,
         &rid.0,
@@ -500,7 +493,7 @@ pub async fn verify_domain(
     Extension(rid): Extension<RequestId>,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<Json<DomainView>, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     user.authorize(
         &s,
         &rid.0,
@@ -546,7 +539,6 @@ pub async fn remove_domain(
     Extension(rid): Extension<RequestId>,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    native_of(&s)?;
     user.authorize(
         &s,
         &rid.0,
@@ -576,7 +568,6 @@ pub async fn list_requests(
     State(s): State<AppState>,
     user: AuthUser,
 ) -> Result<Json<Vec<JoinRequest>>, ApiError> {
-    native_of(&s)?;
     user.require("user.write", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(settings::list_requests(&mut tx).await?))
@@ -593,7 +584,7 @@ pub async fn approve(
     Extension(rid): Extension<RequestId>,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    let n = native_of(&s)?;
+    let n = s.native.as_ref();
     user.authorize(
         &s,
         &rid.0,
@@ -627,7 +618,6 @@ pub async fn reject(
     Extension(rid): Extension<RequestId>,
     ApiPath(id): ApiPath<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    native_of(&s)?;
     user.authorize(
         &s,
         &rid.0,

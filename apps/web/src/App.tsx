@@ -10,7 +10,6 @@ import ResetPage from '@/screens/auth/ResetPage'
 import JoinPage from '@/screens/auth/JoinPage'
 import SignInPage from '@/screens/auth/SignInPage'
 import SignupPage from '@/screens/auth/SignupPage'
-import Callback from '@/screens/Callback'
 import Dashboard from '@/screens/Dashboard'
 import Notifications from '@/screens/Notifications'
 import Security from '@/screens/Security'
@@ -60,7 +59,6 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
-          <Route path="/callback" element={<Callback />} />
           <Route path="/accept-invite" element={<AcceptInvite />} />
           <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/signup" element={<SignupPage />} />

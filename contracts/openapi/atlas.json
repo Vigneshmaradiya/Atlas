@@ -945,26 +945,6 @@
         ]
       }
     },
-    "/auth/config": {
-      "get": {
-        "tags": [
-          "native_auth"
-        ],
-        "summary": "How this installation signs people in. Public.",
-        "operationId": "auth_config",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthConfig"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/auth/forgot-password": {
       "post": {
         "tags": [
@@ -5204,7 +5184,7 @@
         "tags": [
           "onboarding"
         ],
-        "summary": "Public. Accepts an invitation: creates the account in the identity provider and adds the person to the\norganisation with the invited role. 404 for an unknown, expired, revoked or used token; 503 when account creation\nis not configured.",
+        "summary": "Public. Accepts an invitation: the account, the invited role and the credential are saved in one tenant transaction\n(ADR 0046). 404 for an unknown, expired, revoked or used token; 422 for a password the policy refuses.",
         "operationId": "accept_invitation",
         "requestBody": {
           "content": {
@@ -5245,15 +5225,6 @@
             }
           },
           "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "503": {
             "content": {
               "application/json": {
                 "schema": {
@@ -16965,7 +16936,7 @@
         "tags": [
           "users"
         ],
-        "summary": "Creates the account in the identity provider and adds the person to the organisation with the chosen roles.\nThe temporary password is returned once. Needs `user.write`; 503 when account creation is not configured; 409\nwhen the email is already used. Retrying after a failure is safe: the email must be unique.",
+        "summary": "Creates the account and its one-time password, and adds the person to the organisation with the chosen roles. The\ntemporary password is returned once and must be replaced at first sign-in. Needs `user.write`; 409 when the email is\nalready used.",
         "operationId": "create_user",
         "requestBody": {
           "content": {
@@ -17022,15 +16993,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -17045,7 +17007,7 @@
         "tags": [
           "users"
         ],
-        "summary": "Deactivates or reactivates a user. Access stops at once (permissions are read on every request) and, when the\nidentity provider is connected, its sessions end too. You cannot deactivate yourself or the last administrator.\nNeeds `user.write`.",
+        "summary": "Deactivates or reactivates a user. Access stops at once (permissions are read on every request). You cannot\ndeactivate yourself or the last administrator. Needs `user.write`.",
         "operationId": "set_active",
         "parameters": [
           {
@@ -17114,15 +17076,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -17137,7 +17090,7 @@
         "tags": [
           "users"
         ],
-        "summary": "Makes a password reset link for a user of your organisation (not yourself) to hand over, since Atlas has no email\nservice. Replaces any earlier unused link. 503 when Atlas is not using its own sign-in. Needs `user.write`.",
+        "summary": "Makes a password reset link for a user of your organisation (not yourself) to hand over, since Atlas has no email\nservice. Replaces any earlier unused link. For an account that has no Atlas password yet (see ADR 0051) this is how it\ngets one. Needs `user.write`.",
         "operationId": "user_reset_link",
         "parameters": [
           {
@@ -17187,15 +17140,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -17210,7 +17154,7 @@
         "tags": [
           "users"
         ],
-        "summary": "Sets a new temporary password for a user of your organisation (not yourself). Needs `user.write`; 503 when account\nmanagement is not configured.",
+        "summary": "Sets a new temporary password for a user of your organisation (not yourself). Needs `user.write`.",
         "operationId": "reset_password",
         "parameters": [
           {
@@ -17253,15 +17197,6 @@
             }
           },
           "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "503": {
             "content": {
               "application/json": {
                 "schema": {
@@ -18363,18 +18298,16 @@
         "type": "object",
         "required": [
           "token",
-          "display_name"
+          "display_name",
+          "password"
         ],
         "properties": {
           "display_name": {
             "type": "string"
           },
           "password": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The password the person chooses (native sign-in only; 10 to 128 characters, not containing their email or name).\nWithout it a one-time password is made and returned instead."
+            "type": "string",
+            "description": "The password the person chooses (10 to 128 characters, not containing their email or name)."
           },
           "token": {
             "type": "string"
@@ -18390,13 +18323,6 @@
         "properties": {
           "email": {
             "type": "string"
-          },
-          "temporary_password": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "A one-time password, when the person did not choose one. Shown once. They must change it at first sign-in.\nNever stored, logged or audited."
           }
         }
       },
@@ -19016,24 +18942,6 @@
           "question": {
             "type": "string",
             "description": "The question, 1 to 2000 characters."
-          }
-        }
-      },
-      "AuthConfig": {
-        "type": "object",
-        "description": "Who the API is signing in against, so the web app picks the right sign-in screen. Public.",
-        "required": [
-          "mode",
-          "sso"
-        ],
-        "properties": {
-          "mode": {
-            "type": "string",
-            "description": "`native` (Atlas's own sign-in) or `keycloak` (redirect to the identity provider)."
-          },
-          "sso": {
-            "type": "boolean",
-            "description": "Whether \"Sign in with SSO\" is offered. Always false for now (ADR 0046)."
           }
         }
       },

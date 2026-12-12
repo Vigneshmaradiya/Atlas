@@ -1,4 +1,4 @@
-# Atlas self-host stack: Caddy (HTTPS), web, API, worker, Postgres, Keycloak. Driven by deploy/.env (scripts/install.sh writes it).
+# Atlas self-host stack: Caddy (HTTPS), web, API, worker, Postgres. Driven by deploy/.env (scripts/install.sh writes it).
 #   docker compose -f deploy/docker-compose.yml up -d        (images are pulled; add --build to build from this checkout)
 # Nothing has a default secret: Compose refuses to start while one is missing. See docs/operations/install.md and ADR 0048.
 name: atlas-selfhost
@@ -9,13 +9,11 @@ x-logging: &logging
 
 x-api-env: &api-env
   DATABASE_URL: postgres://atlas:${POSTGRES_PASSWORD:?run scripts/install.sh}@postgres:5432/atlas
-  OIDC_ISSUER: ${ATLAS_KEYCLOAK_URL:?run scripts/install.sh}/realms/atlas
-  OIDC_AUDIENCE: atlas-api
-  # Keys are fetched over the private network; the issuer is only compared with the token's `iss` claim.
-  OIDC_JWKS_URL: http://keycloak:8080/realms/atlas/protocol/openid-connect/certs
-  ATLAS_PROVISION_CLIENT_ID: atlas-provisioner
-  ATLAS_PROVISION_CLIENT_SECRET: ${ATLAS_PROVISION_CLIENT_SECRET:?run scripts/install.sh}
-  # Organisations and addresses (ADR 0047); used when the API runs with native sign-in.
+  # The address people use for Atlas: the token issuer and the base of reset links. Never change it after people sign in.
+  ATLAS_PUBLIC_URL: ${ATLAS_WEB_URL:?run scripts/install.sh}
+  ATLAS_SIGNING_KEY: ${ATLAS_SIGNING_KEY:?run scripts/install.sh}
+  ATLAS_TRUST_PROXY: "1" # Caddy is the one proxy in front
+  # Organisations and addresses (ADR 0047).
   ATLAS_BASE_DOMAIN: ${ATLAS_BASE_DOMAIN:-}
   ATLAS_SIGNUP: ${ATLAS_SIGNUP:-closed}
   ATLAS_SIGNUP_CODE: ${ATLAS_SIGNUP_CODE:-}
@@ -32,41 +30,10 @@ services:
       POSTGRES_DB: atlas
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Runs once, on an empty data directory: creates the separate database Keycloak keeps its realm in.
-      - ../infrastructure/docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-keycloak.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U atlas -d atlas"]
       interval: 5s
       retries: 20
-
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.0.7
-    restart: unless-stopped
-    logging: *logging
-    command: start --import-realm
-    depends_on:
-      postgres: { condition: service_healthy }
-    environment:
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-      KC_DB_USERNAME: atlas
-      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/install.sh}
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run scripts/install.sh}
-      KC_HOSTNAME: ${ATLAS_KEYCLOAK_URL:?run scripts/install.sh}
-      KC_HTTP_ENABLED: "true" # TLS ends at Caddy
-      KC_PROXY_HEADERS: xforwarded
-      KC_HEALTH_ENABLED: "true"
-      ATLAS_WEB_URL: ${ATLAS_WEB_URL:?run scripts/install.sh}
-      ATLAS_PROVISION_CLIENT_SECRET: ${ATLAS_PROVISION_CLIENT_SECRET:?run scripts/install.sh}
-    volumes:
-      - ../infrastructure/docker/keycloak/atlas-realm.prod.json:/opt/keycloak/data/import/atlas-realm.json:ro
-      - ../infrastructure/docker/keycloak/themes/atlas:/opt/keycloak/themes/atlas:ro
-    healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/atlas HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200'"]
-      interval: 10s
-      retries: 30
-      start_period: 30s
 
   api:
     image: ${ATLAS_IMAGE_REPO:-ghcr.io/vigneshmaradiya/atlas}-api:${ATLAS_VERSION:-latest}
@@ -76,7 +43,6 @@ services:
     # Applies pending database migrations before it starts listening. Not published: only web reaches it.
     depends_on:
       postgres: { condition: service_healthy }
-      keycloak: { condition: service_healthy }
     environment: *api-env
 
   worker:
@@ -97,9 +63,6 @@ services:
     logging: *logging
     depends_on:
       api: { condition: service_healthy }
-    environment:
-      OIDC_AUTHORITY: ${ATLAS_KEYCLOAK_URL}/realms/atlas
-      OIDC_CLIENT_ID: atlas-web
 
   caddy:
     image: caddy:2
@@ -109,7 +72,6 @@ services:
       web: { condition: service_healthy }
     environment:
       ATLAS_WEB_SITE: ${ATLAS_WEB_SITE:-:80}
-      ATLAS_ID_SITE: ${ATLAS_ID_SITE:-:8180}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data # certificates: keep this volume, or Let's Encrypt rate limits bite
@@ -117,7 +79,6 @@ services:
     ports:
       - "${ATLAS_BIND:-127.0.0.1}:${ATLAS_HTTP_PORT:-8081}:80"
       - "${ATLAS_BIND:-127.0.0.1}:${ATLAS_HTTPS_PORT:-8443}:443"
-      - "127.0.0.1:8180:8180" # local-trial sign-in address; never reachable from other machines
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2019/config/ >/dev/null"]
       interval: 10s

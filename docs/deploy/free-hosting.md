@@ -5,10 +5,9 @@ without notice: re-check before you commit. Read the "what not to do" note at th
 
 ## What Atlas needs
 
-Six containers from `deploy/docker-compose.yml`: Postgres, Keycloak (a Java server, plan on about 1 GB of RAM for it alone), the Rust
-API, the worker, the Next web server and Caddy. In practice **2 GB RAM and a persistent disk**. That decides the choice: the
-"one small free container" tiers below cannot host Keycloak plus the API, and none of them is a place for a persistent disk
-except a virtual machine.
+Five containers from `deploy/docker-compose.yml`: Postgres, the Rust API, the worker, the Next web server and Caddy. In practice
+**1 GB RAM and a persistent disk**. That decides the choice: the "one small free container" tiers below cannot host Postgres plus
+the API, and none of them is a place for a persistent disk except a virtual machine.
 
 ## Recommendation
 
@@ -26,7 +25,7 @@ Split hosting (API on one free service, database on Neon/Supabase, web on Pages)
 | Provider | What is free (as stated by the provider) | Catches | Fits Atlas? | Source |
 |---|---|---|---|---|
 | Oracle Cloud Always Free | Arm A1: 2 OCPU + 12 GB total (one VM or two); 200 GB block+boot storage; 5 volume backups; 2 AMD micro VMs (1 GB, 1/8 OCPU); 10 TB/month outbound | Idle VMs can be reclaimed (7 days with CPU, network and, on A1, memory all under 20% at the 95th percentile). Arm capacity is often "out of capacity" in a region. Sign-up asks for a card for identity verification (from Oracle's free-tier FAQ; not re-verified on 2026-12-11, the marketing page returned 403). | **Yes (primary)** | docs.oracle.com Always Free Resources |
-| Fly.io | $1 credit with no card; $5 monthly usage once a card is added; up to 3 Machines | "All organizations require a credit card on file" appears on the same page; usage beyond the credit is billed. Small shared Machines cannot hold Keycloak. | No | docs.fly.io/about/pricing |
+| Fly.io | $1 credit with no card; $5 monthly usage once a card is added; up to 3 Machines | "All organizations require a credit card on file" appears on the same page; usage beyond the credit is billed. Small shared Machines are too small for the whole stack. | No | docs.fly.io/about/pricing |
 | Render | Free web service 512 MB, 750 h/month; free Postgres 256 MB RAM / 1 GB | Web service spins down after 15 min idle (about 1 min to wake). **Free Postgres expires 30 days after creation** (14 days grace) and has **no backups**. | No | render.com/docs/free |
 | Railway | Free plan: $5 credit/month, up to 1 vCPU / 0.5 GB per service, 3 services, **no custom domains**; no card | Services sleep after 5 to 10 min without outbound traffic. | No | railway.com/pricing |
 | Koyeb | 1 free web service (512 MB, 0.1 vCPU, 2 GB SSD); 1 free Postgres (5 h active time, 1 GB) | Card required ("to prevent fraud and abuse", $29 hold). Sleep behaviour not stated on the page. | No | koyeb.com/docs/faqs/pricing |
@@ -52,7 +51,7 @@ a domain and create its DNS records, and own the backups. None of this can be do
    sudo iptables -I INPUT 5 -p tcp --dport 443 -j ACCEPT
    sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save
    ```
-4. **DNS (yours).** Two A records pointing at the VM's public IP: `atlas.example.com` and `id.atlas.example.com`.
+4. **DNS (yours).** One A record pointing at the VM's public IP: `atlas.example.com`.
    Wait until `dig +short atlas.example.com` shows the IP; Caddy cannot get certificates before that.
 5. **Docker.** `ssh ubuntu@<ip>`, then `curl -fsSL https://get.docker.com | sh && sudo usermod -aG docker $USER`, log out and in.
 6. **Atlas.** On the VM:
@@ -73,14 +72,13 @@ a domain and create its DNS records, and own the backups. None of this can be do
 
 Needs a domain whose DNS you can move to Cloudflare, and a free Cloudflare account (yours).
 
-1. On the machine: `./scripts/install.sh` (local mode, Atlas at http://localhost:8081, sign-in at http://localhost:8180).
-2. In the Cloudflare Zero Trust dashboard create a tunnel, install `cloudflared` as it shows, and add two public hostnames:
-   `atlas.example.com` to `http://localhost:8081` and `id.atlas.example.com` to `http://localhost:8180`.
-3. Tell Atlas its public addresses: edit `deploy/.env` (`ATLAS_WEB_URL=https://atlas.example.com`,
-   `ATLAS_KEYCLOAK_URL=https://id.atlas.example.com`), then `docker compose -f deploy/docker-compose.yml up -d`.
-   Caution: the Keycloak realm is imported only on the first start, so on an install that has already started with the localhost
-   URLs, add the new web URL to the `atlas-web` client's redirect URIs and web origins in the Keycloak console (realm atlas).
-   Starting with the final URLs avoids this: edit `deploy/.env` before the first `up`.
+1. On the machine: `./scripts/install.sh` (local mode, Atlas at http://localhost:8081).
+2. In the Cloudflare Zero Trust dashboard create a tunnel, install `cloudflared` as it shows, and add a public hostname:
+   `atlas.example.com` to `http://localhost:8081`.
+3. Tell Atlas its public addresses: edit `deploy/.env` (`ATLAS_WEB_URL=https://atlas.example.com`),
+   then `docker compose -f deploy/docker-compose.yml up -d`. Caution: this address is the token issuer and the owner of every
+   account (ADR 0046), so set it before the first `up` and before creating the first administrator; changing it later locks
+   everyone out.
 4. Backups as above. The machine must stay on, and your home or office connection is the availability ceiling.
 
 ## Cost and risk
@@ -89,7 +87,7 @@ Needs a domain whose DNS you can move to Cloudflare, and a free Cloudflare accou
 |---|---|---|
 | Oracle Always Free VM | 0 within limits (card verification at sign-up) | Reclaimed if idle; region out of capacity; the VM is yours to patch and back up; single machine, no failover |
 | Own machine + Tunnel | 0 plus electricity and the domain (about the cost of a domain per year) | Power or line outage; you open a path from the internet to your office machine, so keep it patched |
-| Split free tiers (Render, Fly, Koyeb, Railway + Neon/Supabase) | 0 on paper | Cold starts, expiring or pausing databases (Render 30 days, Supabase 1 week idle), no backups, no room for Keycloak, untested with Atlas |
+| Split free tiers (Render, Fly, Koyeb, Railway + Neon/Supabase) | 0 on paper | Cold starts, expiring or pausing databases (Render 30 days, Supabase 1 week idle), no backups, no room for the stack, untested with Atlas |
 
 ## What not to put on a free tier
 

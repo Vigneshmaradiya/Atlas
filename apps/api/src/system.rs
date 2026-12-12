@@ -220,22 +220,30 @@ pub async fn not_found() -> ApiError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use atlas_identity::Verifier;
     use axum::{body::Body, http::Request, routing::get, Router};
     use sqlx::PgPool;
     use tower::ServiceExt;
 
     fn app(pool: PgPool, token: Option<&str>) -> Router {
+        // A throwaway key made only for tests; it signs nothing real.
+        let signer = atlas_identity::native::Signer::from_pem(
+            include_bytes!("../../../crates/platform/identity/tests/fixtures/test_key.pem"),
+            "http://atlas.test",
+        )
+        .unwrap();
         let state = AppState {
             pool,
-            verifier: Arc::new(Verifier::from_url(
-                "i".into(),
-                "a".into(),
-                "http://127.0.0.1:1/jwks".into(),
-            )),
-            provisioner: None,
-            issuer: Arc::from("i"),
-            native: None,
+            verifier: Arc::new(signer.verifier()),
+            issuer: Arc::from(signer.issuer()),
+            native: Arc::new(crate::auth::NativeState {
+                signer,
+                mailer: Arc::new(atlas_identity::native::OutboxMailer),
+                public_url: "http://atlas.test".into(),
+                secure_cookie: false,
+                cookie_path: "/api/auth".into(),
+                trusted_proxies: 0,
+                org: crate::signup::OrgConfig::from_env("http://atlas.test"),
+            }),
         };
         let settings = Arc::new(crate::hardening::Settings {
             request_timeout: None,

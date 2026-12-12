@@ -89,7 +89,7 @@ async fn right_password_signs_in_and_every_failure_looks_the_same(pool: PgPool) 
         sign_in(&pool, "ann@acme.test", PASSWORD).await,
         Err(NativeError::InvalidCredentials)
     ));
-    // A user of another issuer (a Keycloak account with the same email) has no credential here.
+    // A user of another issuer (an account from before Atlas signed people in itself) has no credential here.
     assert!(matches!(
         login(
             &pool,
@@ -318,15 +318,15 @@ async fn reset_token_works_once_expires_and_ends_sessions(pool: PgPool) {
 
     // A password the policy refuses leaves the link usable.
     assert!(matches!(
-        reset_with_token(&pool, &token, "short", &ctx()).await,
+        reset_with_token(&pool, ISSUER, &token, "short", &ctx()).await,
         Err(NativeError::Policy(_))
     ));
-    reset_with_token(&pool, &token, "brand new passphrase", &ctx())
+    reset_with_token(&pool, ISSUER, &token, "brand new passphrase", &ctx())
         .await
         .unwrap();
     // Single use.
     assert!(matches!(
-        reset_with_token(&pool, &token, "another passphrase!", &ctx()).await,
+        reset_with_token(&pool, ISSUER, &token, "another passphrase!", &ctx()).await,
         Err(NativeError::InvalidToken)
     ));
     // The new password works, the old one and the old session do not.
@@ -353,11 +353,11 @@ async fn reset_token_works_once_expires_and_ends_sessions(pool: PgPool) {
     .await
     .unwrap();
     assert!(matches!(
-        reset_with_token(&pool, &late, "yet another passphrase", &ctx()).await,
+        reset_with_token(&pool, ISSUER, &late, "yet another passphrase", &ctx()).await,
         Err(NativeError::InvalidToken)
     ));
     assert!(matches!(
-        reset_with_token(&pool, "nonsense", "yet another passphrase", &ctx()).await,
+        reset_with_token(&pool, ISSUER, "nonsense", "yet another passphrase", &ctx()).await,
         Err(NativeError::InvalidToken)
     ));
 
@@ -367,10 +367,10 @@ async fn reset_token_works_once_expires_and_ends_sessions(pool: PgPool) {
     let (second, _) = issue_reset(&mut tx, u, None).await.unwrap();
     tx.commit().await.unwrap();
     assert!(matches!(
-        reset_with_token(&pool, &first, "yet another passphrase", &ctx()).await,
+        reset_with_token(&pool, ISSUER, &first, "yet another passphrase", &ctx()).await,
         Err(NativeError::InvalidToken)
     ));
-    reset_with_token(&pool, &second, "yet another passphrase", &ctx())
+    reset_with_token(&pool, ISSUER, &second, "yet another passphrase", &ctx())
         .await
         .unwrap();
 }
@@ -529,7 +529,7 @@ async fn forgot_password_queues_a_link_only_for_a_real_active_account(pool: PgPo
         .next()
         .unwrap()
         .to_owned();
-    reset_with_token(&pool, &token, "emailed link passphrase", &ctx())
+    reset_with_token(&pool, ISSUER, &token, "emailed link passphrase", &ctx())
         .await
         .unwrap();
 
@@ -613,4 +613,41 @@ async fn nothing_returned_to_callers_carries_a_hash_or_token(pool: PgPool) {
     let listing = format!("{:?}", sessions(&pool, t, u).await.unwrap());
     assert!(!listing.contains("argon2") && !listing.contains(&issued.refresh_token));
     assert!(!listing.contains("password_hash"));
+}
+
+/// A user left over from another identity provider (different issuer and subject, no credential) becomes a native
+/// account the first time a reset link is redeemed, and can then sign in; their roles and row are unchanged.
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_user_of_another_issuer_is_adopted_when_their_first_password_is_set(pool: PgPool) {
+    let (t, u) = seed(&pool, "A", "ann@acme.test").await;
+    sqlx::query("UPDATE users SET issuer = 'http://old-idp.test/realms/atlas', subject = 'old-sub' WHERE id = $1")
+        .bind(u)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM user_credentials WHERE user_id = $1")
+        .bind(u)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(sign_in(&pool, "ann@acme.test", PASSWORD).await.is_err());
+
+    let mut tx = begin_tenant(&pool, t).await.unwrap();
+    let (token, _) = issue_reset(&mut tx, u, None).await.unwrap();
+    tx.commit().await.unwrap();
+    reset_with_token(&pool, ISSUER, &token, "adopted passphrase", &ctx())
+        .await
+        .unwrap();
+
+    let (issuer, subject): (String, String) =
+        sqlx::query_as("SELECT issuer, subject FROM users WHERE id = $1")
+            .bind(u)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(issuer, ISSUER);
+    assert_ne!(subject, "old-sub");
+    sign_in(&pool, "ann@acme.test", "adopted passphrase")
+        .await
+        .unwrap();
 }

@@ -1,5 +1,5 @@
-//! Native identity (ADR 0046): sign-in, refresh-token sessions, password change and reset for installations that do not run
-//! Keycloak. Everything before the tenant is known (finding the credential, the refresh token or the reset token) uses the
+//! Native identity (ADR 0046): sign-in, refresh-token sessions, password change and reset for Atlas's own identity, the only mode.
+//! Everything before the tenant is known (finding the credential, the refresh token or the reset token) uses the
 //! owner pool, like `find_user`; everything after runs inside `begin_tenant`, so row-level security applies.
 //! Nothing here logs or returns a password, a hash, a refresh token or a reset token, except to the one caller who must
 //! hand the fresh value to its owner.
@@ -107,6 +107,12 @@ macro_rules! tenant {
 }
 
 /// 244 random bits from the OS generator (two v4 UUIDs), the same way invitation tokens are made.
+/// A one-time password an administrator hands over; the person must replace it at first sign-in.
+pub fn temporary_password() -> String {
+    let a = Uuid::new_v4().simple().to_string();
+    format!("{}-{}-{}-{}", &a[0..6], &a[6..12], &a[12..18], &a[18..24])
+}
+
 fn new_token() -> String {
     format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple())
 }
@@ -413,6 +419,21 @@ pub async fn store_credential(
     .bind(user_id)
     .bind(hash)
     .bind(must_change)
+    .execute(c)
+    .await?;
+    Ok(())
+}
+
+/// Makes `user_id` a native account of `issuer` (Atlas itself). A user created while the installation used another
+/// identity provider keeps their row, roles and history but carries that provider's issuer and subject, so they cannot
+/// sign in; whoever sets their first native credential (a reset link or an administrator) calls this in the same
+/// transaction. Matching is by the user row the link or administrator named, i.e. by the email they were invited with.
+pub async fn adopt(c: &mut PgConnection, user_id: Uuid, issuer: &str) -> Result<()> {
+    sqlx::query(
+        "UPDATE users SET issuer = $2, subject = gen_random_uuid()::text WHERE id = $1 AND issuer <> $2",
+    )
+    .bind(user_id)
+    .bind(issuer)
     .execute(c)
     .await?;
     Ok(())
@@ -823,6 +844,7 @@ type ResetRow = (Uuid, Uuid, Uuid, Option<String>, Option<String>);
 /// Sets a new password with a reset token: single use, 30 minutes, ends every session of the user.
 pub async fn reset_with_token(
     pool: &PgPool,
+    issuer: &str,
     token: &str,
     new: &str,
     ctx: &ClientCtx<'_>,
@@ -857,6 +879,7 @@ pub async fn reset_with_token(
     if used != 1 {
         return Err(NativeError::InvalidToken);
     }
+    adopt(&mut tx, user_id, issuer).await?;
     store_credential(&mut tx, user_id, &hash, false).await?;
     let n = revoke_sessions(&mut tx, user_id, None, "password_reset").await?;
     audit(

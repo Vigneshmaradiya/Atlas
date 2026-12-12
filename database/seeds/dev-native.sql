@@ -1,6 +1,6 @@
--- Dev data, step 2 for native sign-in (ADR 0046): run after dev.sql, with `psql -v issuer=http://localhost:5173` (the
--- ATLAS_PUBLIC_URL the API runs with). It moves alice, bob and carol from Keycloak to Atlas's own sign-in and gives them the
--- same dev passwords Keycloak had: alice-dev, bob-dev, carol-dev (shorter than the 10-character rule: seeds bypass it).
+-- Dev data, step 2 (ADR 0046): run after dev.sql, with `psql -v issuer=http://localhost:5173` (the ATLAS_PUBLIC_URL the API
+-- runs with). It makes alice, bob and carol accounts of Atlas's own sign-in and gives each the dev password named after them
+-- (alice-dev and so on; shorter than the 10-character rule: seeds bypass it).
 -- Idempotent. Dev only: never run against a real database. The hashes are argon2id; a unit test checks they still verify.
 UPDATE users SET issuer = :'issuer' WHERE email IN ('alice@acme.test', 'bob@globex.test', 'carol@acme.test');
 INSERT INTO user_credentials (tenant_id, user_id, password_hash)

@@ -8,7 +8,7 @@ import { useMe } from '@/shell/me'
 const initials = (s: string) => s.split(/[^a-zA-Z]+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('') || '?'
 
 export function UserMenu() {
-  const { user, mode } = useAuth()
+  const { user } = useAuth()
   const { me } = useMe()
   const name = user?.profile.name ?? user?.profile.preferred_username ?? 'Account'
   const email = user?.profile.email ?? ''
@@ -32,7 +32,7 @@ export function UserMenu() {
           <dt className="text-muted-foreground">Roles</dt><dd className="truncate text-right font-medium capitalize">{me ? me.roles.join(', ') || 'None' : '…'}</dd>
         </dl>
         <DropdownMenuSeparator />
-        {mode === 'native' && <DropdownMenuItem render={<Link to="/account/security" />}><KeyRound className="size-4" aria-hidden />Password and sessions</DropdownMenuItem>}
+        <DropdownMenuItem render={<Link to="/account/security" />}><KeyRound className="size-4" aria-hidden />Password and sessions</DropdownMenuItem>
         <DropdownMenuItem onClick={() => void signOut()}><LogOut className="size-4" aria-hidden />Sign out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

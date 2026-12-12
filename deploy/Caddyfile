@@ -1,15 +1,15 @@
 # Organisation addresses (ADR 0047): acme.example.com and customers' own domains get a certificate on first visit, but only when the
 # API says the name is known (a real slug under ATLAS_BASE_DOMAIN, or a verified custom domain). Wildcard certificates would need a
-# DNS-provider plugin; this needs none. The API only answers when it runs with native sign-in (ATLAS_IDENTITY=native).
+# DNS-provider plugin; this needs none.
 {
 	on_demand_tls {
 		ask http://api:3000/domains/allowed
 	}
 }
 
-# One public origin for the app (web + /api) and one for sign-in (Keycloak). Addresses come from deploy/.env:
-#   local trial:   ATLAS_WEB_SITE=:80                 ATLAS_ID_SITE=:8180            (plain http)
-#   with a domain: ATLAS_WEB_SITE=atlas.example.com   ATLAS_ID_SITE=id.example.com   (Caddy gets and renews certificates itself)
+# One public origin for the app (web + /api, sign-in included). The address comes from deploy/.env:
+#   local trial:   ATLAS_WEB_SITE=:80                 (plain http)
+#   with a domain: ATLAS_WEB_SITE=atlas.example.com   (Caddy gets and renews certificates itself)
 {$ATLAS_WEB_SITE} {
 	encode zstd gzip
 	header X-Content-Type-Options nosniff
@@ -17,13 +17,8 @@
 	reverse_proxy web:3000
 }
 
-{$ATLAS_ID_SITE} {
-	header X-Content-Type-Options nosniff
-	reverse_proxy keycloak:8080
-}
-
 # Every other name that reaches this server (organisation subdomains, verified custom domains). Remove this block to serve
-# only the two addresses above. Point `*.example.com` (and each custom domain) at this server in DNS.
+# only the address above. Point `*.example.com` (and each custom domain) at this server in DNS.
 {$ATLAS_ORG_SITE:https://} {
 	tls {
 		on_demand

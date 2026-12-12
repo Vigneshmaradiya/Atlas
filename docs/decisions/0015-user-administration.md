@@ -1,6 +1,6 @@
 # 0015: User administration and identity provisioning
 
-Status: accepted (design reviewed with the advisor)
+Status: superseded by 0051 (accepted earlier; design reviewed with the advisor)
 
 ## Decision
 

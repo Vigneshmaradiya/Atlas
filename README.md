@@ -52,14 +52,14 @@ Read in this order: [PROJECT_BLUEPRINT.md](PROJECT_BLUEPRINT.md) (vision and wor
 
 ## Install in about ten minutes
 
-Needs Docker Engine 24+ with the Compose plugin, `openssl`, and 2 GB RAM free. From a source checkout or a release bundle:
+Needs Docker Engine 24+ with the Compose plugin, `openssl`, and 1 GB RAM free. From a source checkout or a release bundle:
 
 ```sh
 ./scripts/install.sh --admin "Acme Ltd" you@example.com   # secrets, build or pull, start, first administrator
-# public host with automatic HTTPS: add --domain atlas.example.com (DNS for it and id.atlas.example.com first)
+# public host with automatic HTTPS: add --domain atlas.example.com (DNS for it first)
 ```
 
-Open http://localhost:8081 and sign in with the temporary password the script prints. Safe to re-run. Backups:
+Open http://localhost:8081 and the link the script prints, and choose a password. Safe to re-run. Backups:
 `scripts/backup.sh` and `scripts/restore.sh`. See the [install guide](docs/operations/install.md), the
 [free public hosting guide](docs/deploy/free-hosting.md) and [ADR 0048](docs/decisions/0048-deployment.md).
 
@@ -68,7 +68,7 @@ Open http://localhost:8081 and sign in with the temporary password the script pr
 Needs Rust, Docker, Node 22+ and `sqlx-cli`. Full steps: [local setup](docs/development/local-setup.md).
 
 ```sh
-cp .env.example .env && docker compose up -d           # Postgres 17 and Keycloak
+cp .env.example .env && docker compose up -d           # Postgres 17
 set -a; . ./.env; set +a
 cargo run -p atlas-api                                 # applies migrations, :3000
 cargo run -p atlas-worker                              # outbox and webhook delivery
@@ -86,7 +86,7 @@ Checks: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo
 4. Every tenant table has row-level security and composite `(tenant_id, id)` keys; requests run in a tenant-scoped transaction.
 5. Ledgers (stock, journals) are append-only and corrected by reversal.
 6. Each state change writes an audit entry in the same transaction.
-7. Sign-in is OIDC (Keycloak); the API verifies tokens itself. The web app is Next.js, typed from the committed OpenAPI contract.
+7. Atlas signs people in itself (ADR 0046, 0051) and verifies its own tokens. The web app is Next.js, typed from the committed OpenAPI contract.
 8. A worker delivers outbox events (low-stock alerts, signed webhooks) so side effects never block a transaction.
 
 ## AI is optional and read-only

@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { chooseOwnPassword, loginAs, native, submitSignIn } from './auth.js'
+import { chooseOwnPassword, loginAs, submitSignIn } from './auth.js'
 
-// Atlas's own sign-in (ADR 0046). These run only when the API does (scripts/e2e-isolated.sh, E2E_IDENTITY=native).
-test.skip(!native, 'needs the API in native sign-in mode')
+// Atlas's own sign-in (ADR 0046).
 
 test('the sign-in page is Atlas’s own, gives one generic error and is built for password managers', async ({ page }) => {
   await page.goto('/')

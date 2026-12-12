@@ -39,8 +39,7 @@ without relaying passwords out of band.
    timestamps. Every step is audited.
 7. **Accepting is public and guarded by the token alone.** `GET /invitations/lookup` and `POST /invitations/accept` need no
    sign-in. The tenant is not known before the token is resolved, so the lookup runs on the owner pool, exactly like
-   `find_user`, keyed on the unique token hash. Accepting creates the account in Keycloak through the existing provisioner
-   with a temporary password (shown once, changed at first sign-in), then adds the user and role and marks the invitation
+   `find_user`, keyed on the unique token hash. Accepting creates the account (since 0051 the invitee chooses their own password), then adds the user and role and marks the invitation
    accepted in one tenant transaction that re-checks the invitation is still open; if that fails the provider account is
    deleted, as in `POST /users`. The audit actor for `invitation.accepted` is the new user.
 8. **First admin script.** `create-first-admin.sh` no longer creates a company or units, so a fresh install lands in the
@@ -50,8 +49,6 @@ without relaying passwords out of band.
 
 - **No email is sent.** Atlas has no mail facility and no paid service was added. The administrator copies the link from the
   UI (shown once at create and resend) and sends it themselves. An SMTP sender can later deliver the same link.
-- Accept needs the Keycloak service account (`ATLAS_PROVISION_*`); without it the endpoint answers 503. Installations on an
-  external identity provider cannot use invitations until a provisioner for it exists.
 - The public accept endpoint has no rate limit of its own; the token's entropy makes guessing infeasible, but an attacker can
   still cause database lookups. Add a limit at the reverse proxy.
 - **Demo data (A6) is not built.** Removable demo data needs a tag on every table it touches, and posted ledgers and documents

@@ -19,7 +19,7 @@ Derived from `atlas_erp_project_blueprint.md` (section refs: §). The blueprint 
 
 | # | Decision | Blueprint says | Need from user |
 |---|----------|----------------|----------------|
-| 1 | Auth/IdP | "OIDC-compatible; evaluate Keycloak" (§3) | Keycloak in Compose from day 1, or a minimal OIDC stub for dev first? |
+| 1 | Auth/IdP | "OIDC-compatible" (§3) | Settled by ADR 0046 and 0051: Atlas signs its own users in. |
 | 2 | RLS mechanics | Tenant scoping in queries plus RLS (§7) | Per-transaction `SET LOCAL app.tenant_id` vs another approach. I recommend `SET LOCAL`. |
 | 3 | OpenAPI generation | "OpenAPI" (§3) | Code-first (e.g. utoipa) vs spec-first. Affects the dependency list. |
 | 4 | Frontend tooling | React + TS (§3) | Vite? Router and data-fetching lib? (not specified) |

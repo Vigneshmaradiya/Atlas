@@ -1,6 +1,6 @@
 # 0046: Native identity (Atlas signs its own users in)
 
-Status: accepted for the foundation slice, by the product owner's instruction. There has been no external security review, and
+Status: accepted for the foundation slice (its optional Keycloak mode is dropped: superseded by 0051), by the product owner's instruction. There has been no external security review, and
 nothing here is a compliance claim (no SOC 2, ISO 27001, GDPR or similar assertion). Keycloak stays supported as an optional
 provider (ADR 0015).
 

@@ -1,5 +1,5 @@
 use atlas_errors::ApiError;
-use atlas_identity::{Provisioner, Verifier};
+use atlas_identity::Verifier;
 use axum::{
     extract::FromRequestParts,
     http::{header::AUTHORIZATION, request::Parts},
@@ -15,12 +15,10 @@ pub struct RequestId(pub String);
 pub struct AppState {
     pub pool: PgPool,
     pub verifier: Arc<Verifier>,
-    /// Creates accounts in the identity provider. `None` when not configured (ADR 0015).
-    pub provisioner: Option<Arc<Provisioner>>,
-    /// The identity provider's issuer, recorded on the users this API creates.
+    /// Atlas's own address as token issuer, recorded on the users this API creates.
     pub issuer: Arc<str>,
-    /// Atlas's own sign-in (ADR 0046). `None` when running with `ATLAS_IDENTITY=keycloak`.
-    pub native: Option<Arc<NativeState>>,
+    /// Atlas's own sign-in (ADR 0046, 0051): the only way people are identified.
+    pub native: Arc<NativeState>,
 }
 
 /// Everything native sign-in needs beyond the pool.

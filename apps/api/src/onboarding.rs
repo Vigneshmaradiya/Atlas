@@ -5,7 +5,6 @@ use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
-use atlas_identity::{temporary_password, ProvisionError};
 use atlas_onboarding::invitations::{self, Invitation, Issued};
 use atlas_onboarding::setup::{self, PackInfo, SetupInput, SetupResult, SetupStatus};
 use axum::{extract::State, http::StatusCode, Extension, Json};
@@ -219,28 +218,25 @@ pub async fn lookup(
 pub struct AcceptInput {
     pub token: String,
     pub display_name: String,
-    /// The password the person chooses (native sign-in only; 10 to 128 characters, not containing their email or name).
-    /// Without it a one-time password is made and returned instead.
-    pub password: Option<String>,
+    /// The password the person chooses (10 to 128 characters, not containing their email or name).
+    pub password: String,
 }
 
 /// The new account.
 #[derive(Serialize, ToSchema)]
 pub struct Accepted {
     pub email: String,
-    /// A one-time password, when the person did not choose one. Shown once. They must change it at first sign-in.
-    /// Never stored, logged or audited.
-    pub temporary_password: Option<String>,
 }
 
-/// Native sign-in (ADR 0046): the account, the invited role and the credential are saved in one tenant transaction.
-/// The invitee chooses a password (checked against the policy) or, when none is sent, gets a one-time password that
-/// must be changed at first sign-in.
-async fn accept_native(
-    s: &AppState,
-    n: &crate::auth::NativeState,
-    rid: &RequestId,
-    body: AcceptInput,
+/// Public. Accepts an invitation: the account, the invited role and the credential are saved in one tenant transaction
+/// (ADR 0046). 404 for an unknown, expired, revoked or used token; 422 for a password the policy refuses.
+#[utoipa::path(post, path = "/invitations/accept", operation_id = "accept_invitation", request_body = AcceptInput, responses(
+    (status = 200, body = Accepted), (status = 404, body = ErrorBody), (status = 409, body = ErrorBody),
+    (status = 422, body = ErrorBody)))]
+pub async fn accept(
+    State(s): State<AppState>,
+    Extension(rid): Extension<RequestId>,
+    ApiJson(body): ApiJson<AcceptInput>,
 ) -> Result<Json<Accepted>, ApiError> {
     use atlas_identity::native;
     let open = invitations::find_open(&s.pool, &body.token)
@@ -252,93 +248,17 @@ async fn accept_native(
             "name must be 1 to 100 characters".into(),
         ));
     }
-    let (password, temporary) = match body.password {
-        Some(p) => {
-            native::password::check_policy(&p, &open.email, Some(name))
-                .map_err(ApiError::Validation)?;
-            (p, None)
-        }
-        None => {
-            let t = temporary_password();
-            (t.clone(), Some(t))
-        }
-    };
-    let hash = native::hash_password(&password)
+    native::password::check_policy(&body.password, &open.email, Some(name))
+        .map_err(ApiError::Validation)?;
+    let hash = native::hash_password(&body.password)
         .await
         .map_err(crate::native_auth::map)?;
     let mut tx = atlas_database::begin_tenant(&s.pool, open.tenant_id).await?;
     let subject = Uuid::new_v4().to_string();
-    let user =
-        invitations::accept(&mut tx, &open, &rid.0, n.signer.issuer(), &subject, name).await?;
-    native::store_credential(&mut tx, user.id, &hash, temporary.is_some())
+    let user = invitations::accept(&mut tx, &open, &rid.0, &s.issuer, &subject, name).await?;
+    native::store_credential(&mut tx, user.id, &hash, false)
         .await
         .map_err(crate::native_auth::map)?;
     tx.commit().await?;
-    Ok(Json(Accepted {
-        email: open.email,
-        temporary_password: temporary,
-    }))
-}
-
-/// Public. Accepts an invitation: creates the account in the identity provider and adds the person to the
-/// organisation with the invited role. 404 for an unknown, expired, revoked or used token; 503 when account creation
-/// is not configured.
-#[utoipa::path(post, path = "/invitations/accept", operation_id = "accept_invitation", request_body = AcceptInput, responses(
-    (status = 200, body = Accepted), (status = 404, body = ErrorBody), (status = 409, body = ErrorBody),
-    (status = 422, body = ErrorBody), (status = 503, body = ErrorBody)))]
-pub async fn accept(
-    State(s): State<AppState>,
-    Extension(rid): Extension<RequestId>,
-    ApiJson(body): ApiJson<AcceptInput>,
-) -> Result<Json<Accepted>, ApiError> {
-    if let Some(n) = s.native.as_deref() {
-        return accept_native(&s, n, &rid, body).await;
-    }
-    let provider = s.provisioner.as_deref().ok_or_else(|| {
-        ApiError::Unavailable("creating accounts is not configured for this installation".into())
-    })?;
-    let open = invitations::find_open(&s.pool, &body.token)
-        .await?
-        .ok_or_else(not_open)?;
-    let name = body.display_name.trim();
-    if name.is_empty() || name.chars().count() > 100 {
-        return Err(ApiError::Validation(
-            "name must be 1 to 100 characters".into(),
-        ));
-    }
-    let password = temporary_password();
-    let subject = provider
-        .create_user(&open.email, name, &password)
-        .await
-        .map_err(|e| match e {
-            ProvisionError::Exists => {
-                ApiError::Conflict("a user with this email already exists".into())
-            }
-            ProvisionError::Unavailable(m) => {
-                tracing::error!(error = %m, "identity provider call failed");
-                ApiError::Unavailable(
-                    "the identity provider could not be reached; try again".into(),
-                )
-            }
-        })?;
-    let saved = async {
-        let mut tx = atlas_database::begin_tenant(&s.pool, open.tenant_id).await?;
-        invitations::accept(&mut tx, &open, &rid.0, &s.issuer, &subject, name).await?;
-        tx.commit().await?;
-        Ok::<_, ApiError>(())
-    }
-    .await;
-    match saved {
-        Ok(()) => Ok(Json(Accepted {
-            email: open.email,
-            temporary_password: Some(password),
-        })),
-        Err(e) => {
-            // Atlas could not save: remove the account made a moment ago so it does not block the email.
-            if let Err(c) = provider.delete_user(&subject).await {
-                tracing::error!(error = %c, "could not remove the account created for a failed invitation");
-            }
-            Err(e)
-        }
-    }
+    Ok(Json(Accepted { email: open.email }))
 }

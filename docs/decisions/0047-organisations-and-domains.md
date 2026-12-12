@@ -116,5 +116,4 @@ see no organisation and both succeed), so create the first organisation right af
 - New migration `0052_organisations.sql`: `tenants` gains `slug`, `join_policy`, `join_role_id`, `allowed_email_domains`;
   `users.email_verified_at`; tables `tenant_domains` and `join_requests`; permission `organisation.manage` (admins get it through the
   standard-role seed); `login_attempts.kind` accepts `signup`.
-- New env: `ATLAS_BASE_DOMAIN`, `ATLAS_SIGNUP`, `ATLAS_SIGNUP_CODE`, `ATLAS_SIGNUP_LIMIT_PER_DAY`, `ATLAS_DOH_URL`. All of it is native-identity only:
-  with `ATLAS_IDENTITY=keycloak` these routes answer 404.
+- New env: `ATLAS_BASE_DOMAIN`, `ATLAS_SIGNUP`, `ATLAS_SIGNUP_CODE`, `ATLAS_SIGNUP_LIMIT_PER_DAY`, `ATLAS_DOH_URL`. (Native identity is the only mode since 0051.)

@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { AuthFailure, beginSignIn, signIn } from '@/auth-client'
+import { AuthFailure, signIn } from '@/auth-client'
 import { useAuth } from '@/auth-context'
 import { logoUrl, useHostOrg } from '@/lib/host-org'
 import { Splash } from '@/shell/Gate'
@@ -19,7 +19,7 @@ function words(e: unknown): string {
 /** Atlas's own sign-in page (ADR 0046): email and password, with "keep me signed in", and a first-sign-in step for people who
  * were given a temporary password. */
 export default function SignInPage() {
-  const { user, mode, loading, error: startup } = useAuth()
+  const { user, loading, error: startup } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -31,10 +31,7 @@ export default function SignInPage() {
   const [pending, setPending] = useState(false)
   const { org, loading: orgLoading } = useHostOrg() // on acme.example.com: the organisation's name and logo; the lookup is narrowed to it
 
-  // With the redirect flow (Keycloak) there is no page of ours to show: hand over.
-  useEffect(() => { if (mode === 'keycloak' && !user) beginSignIn(navigate) }, [mode, user, navigate])
-
-  if (loading || orgLoading || mode === 'keycloak') return <Splash />
+  if (loading || orgLoading) return <Splash />
   if (user) return <Navigate to="/" replace />
 
   async function submit(e: FormEvent) {
