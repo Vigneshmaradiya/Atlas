@@ -19,6 +19,7 @@ import SpaceHome from '@/screens/SpaceHome'
 import { NotificationRow } from '@/screens/Notifications'
 import { PinnedReports } from '@/modules/reports/PinnedReports'
 import type { SpaceId } from '@/modules/types'
+import { PendingInvitation } from '@/components/partner'
 import { useMe } from '@/shell/me'
 import { useSpace } from '@/shell/space'
 import { spaceById } from '@/shell/spaces'
@@ -424,5 +425,5 @@ function Overview() {
 /** Home: the Overview, or the landing page of the space the person works in. */
 export default function Dashboard() {
   const { active } = useSpace()
-  return active === 'all' ? <Overview /> : <SpaceHome space={active} />
+  return <><PendingInvitation />{active === 'all' ? <Overview /> : <SpaceHome space={active} />}</>
 }

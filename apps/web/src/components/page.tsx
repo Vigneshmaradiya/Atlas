@@ -154,6 +154,7 @@ const STATUS = {
   partly_invoiced: { label: 'Partly invoiced', variant: 'warning' },
   invoiced: { label: 'Invoiced', variant: 'success' },
   nothing_delivered: { label: 'Nothing delivered', variant: 'neutral' },
+  needs_answer: { label: 'Needs your answer', variant: 'warning' },
 } as const
 
 /** Purchase order status as a labelled pill. Colour is never the only signal: the label always shows. */

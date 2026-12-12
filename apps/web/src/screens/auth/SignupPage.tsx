@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '@/api/client'
 import { AuthFailure, signUp } from '@/auth-client'
 import { Splash } from '@/shell/Gate'
@@ -15,11 +15,13 @@ type Check = { state: 'idle' | 'checking' | 'ok' | 'bad'; text?: string }
 export default function SignupPage() {
   const navigate = useNavigate()
   const cfg = useQuery({ queryKey: ['signup-config'], retry: false, queryFn: async () => (await api.GET('/signup/config')).data ?? null })
-  const [org, setOrg] = useState('')
-  const [slug, setSlug] = useState('')
+  // A partner invitation pre-fills the organisation name and the contact email (they can still be changed).
+  const params = useSearchParams()[0]
+  const [org, setOrg] = useState(params.get('org') ?? '')
+  const [slug, setSlug] = useState(suggest(params.get('org') ?? ''))
   const [slugEdited, setSlugEdited] = useState(false)
   const [admin, setAdmin] = useState('')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(params.get('email') ?? '')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const [website, setWebsite] = useState('') // honeypot: people never see it

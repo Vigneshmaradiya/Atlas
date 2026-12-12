@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router'
 import { AuthFailure, signIn } from '@/auth-client'
 import { useAuth } from '@/auth-context'
 import { logoUrl, useHostOrg } from '@/lib/host-org'
+import { afterSignIn } from '@/lib/partner-token'
 import { Splash } from '@/shell/Gate'
 import { AuthShell, Field, PasswordField, POLICY_HINT } from './parts'
 
@@ -32,7 +33,7 @@ export default function SignInPage() {
   const { org, loading: orgLoading } = useHostOrg() // on acme.example.com: the organisation's name and logo; the lookup is narrowed to it
 
   if (loading || orgLoading) return <Splash />
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to={afterSignIn()} replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -42,7 +43,7 @@ export default function SignInPage() {
     setError(undefined)
     try {
       await signIn(email, password, remember, step === 'choose' ? next : undefined, org?.slug)
-      navigate('/', { replace: true })
+      navigate(afterSignIn(), { replace: true })
     } catch (err) {
       if (err instanceof AuthFailure && err.code === 'password_change_required') { setStep('choose'); setError(undefined) } else setError(words(err))
     } finally {

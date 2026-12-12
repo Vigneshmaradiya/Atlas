@@ -19,6 +19,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import ReceiveGoods from './ReceiveGoods'
+import { PartnerStatus } from './PartnerStatus'
+import { partnerSummary, usePoPartner, type ShipSuggestion } from '@/lib/po-partner'
 import { PrintButton, PrintSheet } from '@/components/print'
 
 type Order = components['schemas']['PurchaseOrder']
@@ -76,6 +78,8 @@ export default function PurchaseOrderDetail() {
   const defs = useCustomFields('purchase_order')
   const lineDefs = useCustomFields('purchase_order_line')
   const [reason, setReason] = useState('')
+  const [suggestion, setSuggestion] = useState<ShipSuggestion>()
+  const partner = usePoPartner(id)
   const order = useQuery({ queryKey: ['purchase-order', id], queryFn: () => ok(api.GET('/purchase-orders/{id}', { params: { path: { id } } })) })
   const approval = useQuery({ queryKey: ['purchase-order', id, 'approval'], queryFn: () => ok(api.GET('/purchase-orders/{id}/approval', { params: { path: { id } } })) })
   const act = useMutation({
@@ -141,6 +145,7 @@ export default function PurchaseOrderDetail() {
           { label: 'Deliver to warehouse', value: o.warehouse_code },
           { label: 'Order date', value: formatDate(o.order_date) },
           { label: 'Expected by', value: o.expected_date ? formatDate(o.expected_date) : 'Not set' },
+          ...(partnerSummary(partner.data) ? [{ label: 'Supplier on Atlas', value: partnerSummary(partner.data) }] : []),
         ]} />
 
       {o.status === 'draft' && sentBack && (
@@ -192,7 +197,9 @@ export default function PurchaseOrderDetail() {
       </Section>
       </div>
 
-      <div id="receiving" className="scroll-mt-14"><ReceiveGoods order={o} /></div>
+      <PartnerStatus id={id} status={o.status} onSuggest={setSuggestion} />
+
+      <div id="receiving" className="scroll-mt-14"><ReceiveGoods order={o} suggested={suggestion} /></div>
 
       <PrintSheet docType="purchase_order" title="Purchase order" number={o.number} date={formatDate(o.order_date)}
         parties={[{ label: 'Supplier', lines: [o.supplier_name] }, { label: 'Deliver to', lines: [o.company_name, o.warehouse_code] }]}

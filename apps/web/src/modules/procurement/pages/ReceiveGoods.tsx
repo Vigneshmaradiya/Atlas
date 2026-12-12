@@ -13,17 +13,23 @@ import { Input } from '@/components/ui/input'
 import { RelatedDocuments } from '@/components/related-documents'
 import { useStockJournalDocs } from '@/components/stock-journals'
 import { formatDateTime } from '@/lib/format'
+import type { ShipSuggestion } from '@/lib/po-partner'
 
 type Order = components['schemas']['PurchaseOrder']
 type Receipt = components['schemas']['GoodsReceipt']
 
 /** Receipts of an order, plus (while goods are still due) a form to receive more. */
-export default function ReceiveGoods({ order }: { order: Order }) {
+export default function ReceiveGoods({ order, suggested }: { order: Order; /** What the supplier's ship notice says; fills the form, nothing is received until the person submits. */ suggested?: ShipSuggestion }) {
   const qc = useQueryClient()
   const id = order.id
   const canReceive = order.status === 'approved' || order.status === 'partially_received'
   const [qty, setQty] = useState<Record<string, string>>({})
   const [notes, setNotes] = useState('')
+  const [applied, setApplied] = useState(suggested)
+  if (suggested !== applied) { // a new ship notice suggestion fills the form (state set while rendering, React's way to react to a changed prop)
+    setApplied(suggested)
+    if (suggested) setQty(Object.fromEntries(suggested.flatMap((s) => { const l = order.lines.find((x) => x.line_no === s.line_no); return l ? [[l.id, String(Number(s.quantity) * Number(l.uom_factor))]] : [] })))
+  }
   // One key per form fill: a double click or a network retry resends the SAME key, so the server
   // recognises it and adds no second receipt. It changes only after a success.
   const [key, setKey] = useState(() => crypto.randomUUID())

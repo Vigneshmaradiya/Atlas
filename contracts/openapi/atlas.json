@@ -5064,6 +5064,495 @@
         ]
       }
     },
+    "/incoming-orders": {
+      "get": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "Purchase orders your customers sent to you, newest first (at most 200). Needs `partner.read`.",
+        "operationId": "list_incoming_orders",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "received, confirmed or rejected.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IncomingSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/incoming-orders/{id}": {
+      "get": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "One incoming order with its lines. Needs `partner.read`.",
+        "operationId": "get_incoming_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Incoming order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncomingOrder"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/incoming-orders/{id}/confirm": {
+      "post": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "Confirms an incoming order (quantity and date per line) and tells the buyer. Needs `partner_message.send`.",
+        "operationId": "confirm_incoming_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Incoming order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncomingConfirmInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncomingOrder"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/incoming-orders/{id}/invoice": {
+      "post": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "Sends an invoice for what was confirmed. The buyer gets a DRAFT supplier invoice matched to their purchase order; it still\nneeds their three-way match and posting. Needs `partner_message.send`.",
+        "operationId": "invoice_incoming_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Incoming order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncomingInvoiceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncomingOrder"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/incoming-orders/{id}/reject": {
+      "post": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "Rejects an incoming order with a reason and tells the buyer. Needs `partner_message.send`.",
+        "operationId": "reject_incoming_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Incoming order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncomingRejectInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncomingOrder"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/incoming-orders/{id}/ship": {
+      "post": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "Sends a ship notice for a confirmed order. The buyer sees \"Shipped\" and a goods receipt suggestion; nothing is received\nautomatically. Needs `partner_message.send`.",
+        "operationId": "ship_incoming_order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Incoming order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncomingShipInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncomingOrder"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/invitations": {
       "get": {
         "tags": [
@@ -6785,6 +7274,338 @@
             }
           }
         }
+      }
+    },
+    "/partner/accept": {
+      "post": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "Accepts an invitation as the caller's own organisation. Needs `partner.write`. 404 when the token is not valid, 409 when it\nis already connected.",
+        "operationId": "partner_accept",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/partner/decline": {
+      "post": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "Says no to an invitation. Public (the token is the credential). Answers 204 even when there was nothing to decline.",
+        "operationId": "partner_decline",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/partner/invitation": {
+      "get": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "Who invites you, for the page behind the link. Public: the token is the credential. 404 for any token that is wrong, used,\nrevoked, declined or expired (the answer is the same for all of them).",
+        "operationId": "partner_invitation",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "description": "The token from the invitation link.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerPreview"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/partners/invitations": {
+      "post": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "Invites the organisation behind one of your suppliers or customers and queues the email. The link in the answer is shown\nonce. Needs `partner.write`.",
+        "operationId": "invite_partner",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartnerInviteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerInvitation"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/partners/links": {
+      "get": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "The caller's connections and invitations, newest first. Needs `partner.read`.",
+        "operationId": "list_partner_links",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerLink"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/partners/links/{id}/revoke": {
+      "post": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "Ends a connection or withdraws an invitation, for both organisations. Needs `partner.write`.",
+        "operationId": "revoke_partner_link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "PartnerLink id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/permissions": {
@@ -8581,6 +9402,61 @@
         ]
       }
     },
+    "/purchase-orders/{id}/partner": {
+      "get": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "What the supplier has told us about this purchase order: connected or not, sent, confirmed, shipped, invoiced. Needs `partner.read`.",
+        "operationId": "get_purchase_order_partner",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Purchase order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PoPartner"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/purchase-orders/{id}/receipts": {
       "get": {
         "tags": [
@@ -8834,6 +9710,79 @@
             }
           },
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/purchase-orders/{id}/send-to-supplier": {
+      "post": {
+        "tags": [
+          "partners"
+        ],
+        "summary": "Sends an approved purchase order to its connected supplier. Needs `partner_message.send`. 409 when the order is not approved\nor the supplier is not connected. Sending again changes nothing.",
+        "operationId": "send_purchase_order_to_supplier",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Purchase order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerSent"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
             "content": {
               "application/json": {
                 "schema": {
@@ -18294,6 +19243,25 @@
   },
   "components": {
     "schemas": {
+      "AcceptBody": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "party_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Your own customer (when the inviter is a buyer) or supplier (when the inviter is a supplier) record to connect.\nLeave out to create one named after the inviting organisation."
+          },
+          "token": {
+            "type": "string"
+          }
+        }
+      },
       "AcceptInput": {
         "type": "object",
         "required": [
@@ -19678,6 +20646,30 @@
               "null"
             ],
             "description": "Needed to confirm an order that takes the customer over their credit limit; also needs `sales_order.credit_override`. 1-500 characters."
+          }
+        }
+      },
+      "ConfirmLineInput": {
+        "type": "object",
+        "required": [
+          "line_no",
+          "quantity"
+        ],
+        "properties": {
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "line_no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "0 to the ordered quantity."
           }
         }
       },
@@ -22543,6 +23535,230 @@
           }
         }
       },
+      "IncomingConfirmInput": {
+        "type": "object",
+        "required": [
+          "lines"
+        ],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmLineInput"
+            },
+            "description": "One entry per order line."
+          }
+        }
+      },
+      "IncomingInvoiceInput": {
+        "type": "object",
+        "required": [
+          "invoice_number",
+          "invoice_date",
+          "due_date"
+        ],
+        "properties": {
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "invoice_number": {
+            "type": "string",
+            "description": "Your own invoice number, 1-50 characters."
+          }
+        }
+      },
+      "IncomingLine": {
+        "type": "object",
+        "required": [
+          "line_no",
+          "sku",
+          "description",
+          "unit",
+          "quantity",
+          "unit_price"
+        ],
+        "properties": {
+          "confirmed_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "confirmed_quantity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "line_no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unit_price": {
+            "type": "string"
+          }
+        }
+      },
+      "IncomingOrder": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IncomingSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "lines"
+            ],
+            "properties": {
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IncomingLine"
+                }
+              },
+              "notes": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reject_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "IncomingRejectInput": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "1-500 characters."
+          }
+        }
+      },
+      "IncomingShipInput": {
+        "type": "object",
+        "required": [
+          "ship_date"
+        ],
+        "properties": {
+          "expected_arrival": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShipLineInput"
+            },
+            "description": "Leave empty to ship everything confirmed."
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A carrier or tracking reference, up to 100 characters."
+          },
+          "ship_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "IncomingSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "customer_id",
+          "customer_name",
+          "buyer_po_number",
+          "currency",
+          "status",
+          "total",
+          "created_at"
+        ],
+        "properties": {
+          "buyer_po_number": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiced_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "requested_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "shipped_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "received, confirmed or rejected."
+          },
+          "total": {
+            "type": "string"
+          }
+        }
+      },
       "Invitation": {
         "type": "object",
         "required": [
@@ -24623,6 +25839,179 @@
           }
         }
       },
+      "PartnerInvitation": {
+        "type": "object",
+        "required": [
+          "link",
+          "path",
+          "url"
+        ],
+        "properties": {
+          "link": {
+            "$ref": "#/components/schemas/PartnerLink"
+          },
+          "path": {
+            "type": "string",
+            "description": "`/partner/accept?token=...`, shown once; only a hash is stored, so inviting again makes a new link."
+          },
+          "url": {
+            "type": "string",
+            "description": "The full link on Atlas's own address (not an organisation's address, where sign-in is limited to that organisation)."
+          }
+        }
+      },
+      "PartnerInviteInput": {
+        "type": "object",
+        "required": [
+          "kind",
+          "party_id",
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Where to send the invitation."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`supplier` (invite one of our suppliers; we are the buyer) or `customer` (invite one of our customers)."
+          },
+          "party_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The supplier or customer record."
+          }
+        }
+      },
+      "PartnerLink": {
+        "type": "object",
+        "description": "One side's view of a relationship. `local_kind` is what the other organisation is to us.",
+        "required": [
+          "id",
+          "link_key",
+          "direction",
+          "local_kind",
+          "party_id",
+          "party_name",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "accepted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "counterparty_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where the invitation was sent."
+          },
+          "counterparty_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The connected organisation's name (empty until accepted)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "direction": {
+            "type": "string",
+            "description": "`outgoing`: we sent the invitation. `incoming`: we accepted one."
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "link_key": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "local_kind": {
+            "type": "string",
+            "description": "`supplier` or `customer`: what the other organisation is to us."
+          },
+          "party_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Our supplier or customer record for them."
+          },
+          "party_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "invited, active, declined, revoked or expired."
+          }
+        }
+      },
+      "PartnerPreview": {
+        "type": "object",
+        "description": "What the accept page shows before anyone signs in.",
+        "required": [
+          "inviter_name",
+          "inviter_is",
+          "expires_at"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "invited_as": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the inviter calls your organisation (their supplier or customer name), to pre-fill sign-up."
+          },
+          "invited_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inviter_is": {
+            "type": "string",
+            "description": "What the inviting organisation is to you: `buyer` or `supplier`."
+          },
+          "inviter_name": {
+            "type": "string"
+          }
+        }
+      },
+      "PartnerSent": {
+        "type": "object",
+        "description": "What was sent. `recipient` is the organisation whose inbox should now be processed (after this transaction commits).",
+        "required": [
+          "message_id",
+          "already_sent"
+        ],
+        "properties": {
+          "already_sent": {
+            "type": "boolean",
+            "description": "True when this exact document had been sent before (nothing new was written)."
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "PasswordReset": {
         "type": "object",
         "description": "A fresh one-time password.",
@@ -24875,6 +26264,64 @@
           "start_date": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "PoEvent": {
+        "type": "object",
+        "required": [
+          "kind",
+          "occurred_at",
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "type": "object",
+            "description": "What the supplier said (lines, dates, reason, invoice number...)."
+          },
+          "kind": {
+            "type": "string",
+            "description": "sent, confirmed, rejected, shipped or invoiced."
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PoPartner": {
+        "type": "object",
+        "required": [
+          "connected",
+          "sent",
+          "events"
+        ],
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "description": "The supplier's connection (active link), if any."
+          },
+          "counterparty_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PoEvent"
+            }
+          },
+          "sent": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Newest status: sent, confirmed, rejected, shipped or invoiced (none when never sent)."
           }
         }
       },
@@ -27748,6 +29195,22 @@
           }
         }
       },
+      "ShipLineInput": {
+        "type": "object",
+        "required": [
+          "line_no",
+          "quantity"
+        ],
+        "properties": {
+          "line_no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quantity": {
+            "type": "string"
+          }
+        }
+      },
       "ShortageRow": {
         "type": "object",
         "required": [
@@ -28858,6 +30321,17 @@
           },
           "step": {
             "$ref": "#/components/schemas/StepView"
+          }
+        }
+      },
+      "TokenBody": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
           }
         }
       },

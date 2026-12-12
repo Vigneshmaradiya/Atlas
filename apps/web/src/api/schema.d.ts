@@ -1104,6 +1104,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/incoming-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Purchase orders your customers sent to you, newest first (at most 200). Needs `partner.read`. */
+        get: operations["list_incoming_orders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incoming-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One incoming order with its lines. Needs `partner.read`. */
+        get: operations["get_incoming_order"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incoming-orders/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirms an incoming order (quantity and date per line) and tells the buyer. Needs `partner_message.send`. */
+        post: operations["confirm_incoming_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incoming-orders/{id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends an invoice for what was confirmed. The buyer gets a DRAFT supplier invoice matched to their purchase order; it still
+         *     needs their three-way match and posting. Needs `partner_message.send`.
+         */
+        post: operations["invoice_incoming_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incoming-orders/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rejects an incoming order with a reason and tells the buyer. Needs `partner_message.send`. */
+        post: operations["reject_incoming_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incoming-orders/{id}/ship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends a ship notice for a confirmed order. The buyer sees "Shipped" and a goods receipt suggestion; nothing is received
+         *     automatically. Needs `partner_message.send`.
+         */
+        post: operations["ship_incoming_order"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invitations": {
         parameters: {
             query?: never;
@@ -1600,6 +1708,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/partner/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accepts an invitation as the caller's own organisation. Needs `partner.write`. 404 when the token is not valid, 409 when it
+         *     is already connected.
+         */
+        post: operations["partner_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Says no to an invitation. Public (the token is the credential). Answers 204 even when there was nothing to decline. */
+        post: operations["partner_decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who invites you, for the page behind the link. Public: the token is the credential. 404 for any token that is wrong, used,
+         *     revoked, declined or expired (the answer is the same for all of them).
+         */
+        get: operations["partner_invitation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partners/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invites the organisation behind one of your suppliers or customers and queues the email. The link in the answer is shown
+         *     once. Needs `partner.write`.
+         */
+        post: operations["invite_partner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partners/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's connections and invitations, newest first. Needs `partner.read`. */
+        get: operations["list_partner_links"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partners/links/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends a connection or withdraws an invitation, for both organisations. Needs `partner.write`. */
+        post: operations["revoke_partner_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/permissions": {
         parameters: {
             query?: never;
@@ -1925,6 +2144,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/purchase-orders/{id}/partner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the supplier has told us about this purchase order: connected or not, sent, confirmed, shipped, invoiced. Needs `partner.read`. */
+        get: operations["get_purchase_order_partner"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/purchase-orders/{id}/receipts": {
         parameters: {
             query?: never;
@@ -1962,6 +2198,26 @@ export interface paths {
          *     order waits for the creator's edit. Needs `purchase_order.approve`.
          */
         post: operations["purchase_order_send_back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/purchase-orders/{id}/send-to-supplier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends an approved purchase order to its connected supplier. Needs `partner_message.send`. 409 when the order is not approved
+         *     or the supplier is not connected. Sending again changes nothing.
+         */
+        post: operations["send_purchase_order_to_supplier"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3826,6 +4082,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptBody: {
+            /**
+             * Format: uuid
+             * @description Your own customer (when the inviter is a buyer) or supplier (when the inviter is a supplier) record to connect.
+             *     Leave out to create one named after the inviting organisation.
+             */
+            party_id?: string | null;
+            token: string;
+        };
         AcceptInput: {
             display_name: string;
             /** @description The password the person chooses (10 to 128 characters, not containing their email or name). */
@@ -4321,6 +4586,14 @@ export interface components {
         ConfirmInput: {
             /** @description Needed to confirm an order that takes the customer over their credit limit; also needs `sales_order.credit_override`. 1-500 characters. */
             override_reason?: string | null;
+        };
+        ConfirmLineInput: {
+            /** Format: date */
+            date?: string | null;
+            /** Format: int32 */
+            line_no: number;
+            /** @description 0 to the ordered quantity. */
+            quantity: string;
         };
         /** @description What a requisition does not know and the order needs. */
         ConvertInput: {
@@ -5245,6 +5518,69 @@ export interface components {
              */
             total: number;
         };
+        IncomingConfirmInput: {
+            /** @description One entry per order line. */
+            lines: components["schemas"]["ConfirmLineInput"][];
+        };
+        IncomingInvoiceInput: {
+            /** Format: date */
+            due_date: string;
+            /** Format: date */
+            invoice_date: string;
+            /** @description Your own invoice number, 1-50 characters. */
+            invoice_number: string;
+        };
+        IncomingLine: {
+            /** Format: date */
+            confirmed_date?: string | null;
+            confirmed_quantity?: string | null;
+            description: string;
+            /** Format: int32 */
+            line_no: number;
+            quantity: string;
+            sku: string;
+            unit: string;
+            unit_price: string;
+        };
+        IncomingOrder: components["schemas"]["IncomingSummary"] & {
+            lines: components["schemas"]["IncomingLine"][];
+            notes?: string | null;
+            reject_reason?: string | null;
+        };
+        IncomingRejectInput: {
+            /** @description 1-500 characters. */
+            reason: string;
+        };
+        IncomingShipInput: {
+            /** Format: date */
+            expected_arrival?: string | null;
+            /** @description Leave empty to ship everything confirmed. */
+            lines?: components["schemas"]["ShipLineInput"][];
+            /** @description A carrier or tracking reference, up to 100 characters. */
+            reference?: string | null;
+            /** Format: date */
+            ship_date: string;
+        };
+        IncomingSummary: {
+            buyer_po_number: string;
+            /** Format: date-time */
+            created_at: string;
+            currency: string;
+            /** Format: uuid */
+            customer_id: string;
+            customer_name: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            invoiced_at?: string | null;
+            /** Format: date */
+            requested_date?: string | null;
+            /** Format: date-time */
+            shipped_at?: string | null;
+            /** @description received, confirmed or rejected. */
+            status: string;
+            total: string;
+        };
         Invitation: {
             /** Format: date-time */
             created_at: string;
@@ -5950,6 +6286,71 @@ export interface components {
              */
             unread: number;
         };
+        PartnerInvitation: {
+            link: components["schemas"]["PartnerLink"];
+            /** @description `/partner/accept?token=...`, shown once; only a hash is stored, so inviting again makes a new link. */
+            path: string;
+            /** @description The full link on Atlas's own address (not an organisation's address, where sign-in is limited to that organisation). */
+            url: string;
+        };
+        PartnerInviteInput: {
+            /** @description Where to send the invitation. */
+            email: string;
+            /** @description `supplier` (invite one of our suppliers; we are the buyer) or `customer` (invite one of our customers). */
+            kind: string;
+            /**
+             * Format: uuid
+             * @description The supplier or customer record.
+             */
+            party_id: string;
+        };
+        /** @description One side's view of a relationship. `local_kind` is what the other organisation is to us. */
+        PartnerLink: {
+            /** Format: date-time */
+            accepted_at?: string | null;
+            /** @description Where the invitation was sent. */
+            counterparty_email?: string | null;
+            /** @description The connected organisation's name (empty until accepted). */
+            counterparty_name?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description `outgoing`: we sent the invitation. `incoming`: we accepted one. */
+            direction: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            link_key: string;
+            /** @description `supplier` or `customer`: what the other organisation is to us. */
+            local_kind: string;
+            /**
+             * Format: uuid
+             * @description Our supplier or customer record for them.
+             */
+            party_id: string;
+            party_name: string;
+            /** @description invited, active, declined, revoked or expired. */
+            status: string;
+        };
+        /** @description What the accept page shows before anyone signs in. */
+        PartnerPreview: {
+            /** Format: date-time */
+            expires_at: string;
+            /** @description What the inviter calls your organisation (their supplier or customer name), to pre-fill sign-up. */
+            invited_as?: string | null;
+            invited_email?: string | null;
+            /** @description What the inviting organisation is to you: `buyer` or `supplier`. */
+            inviter_is: string;
+            inviter_name: string;
+        };
+        /** @description What was sent. `recipient` is the organisation whose inbox should now be processed (after this transaction commits). */
+        PartnerSent: {
+            /** @description True when this exact document had been sent before (nothing new was written). */
+            already_sent: boolean;
+            /** Format: uuid */
+            message_id: string;
+        };
         /** @description A fresh one-time password. */
         PasswordReset: {
             /** @description Shown once. The person must change it at next sign-in. */
@@ -6034,6 +6435,23 @@ export interface components {
             name: string;
             /** Format: date */
             start_date: string;
+        };
+        PoEvent: {
+            /** @description What the supplier said (lines, dates, reason, invoice number...). */
+            detail: Record<string, never>;
+            /** @description sent, confirmed, rejected, shipped or invoiced. */
+            kind: string;
+            /** Format: date-time */
+            occurred_at: string;
+        };
+        PoPartner: {
+            /** @description The supplier's connection (active link), if any. */
+            connected: boolean;
+            counterparty_name?: string | null;
+            events: components["schemas"]["PoEvent"][];
+            sent: boolean;
+            /** @description Newest status: sent, confirmed, rejected, shipped or invoiced (none when never sent). */
+            status?: string | null;
         };
         PolicyInput: {
             /** @description Thresholds are in this currency; an order in another currency needs every step. */
@@ -7011,6 +7429,11 @@ export interface components {
             /** @description No company exists yet: the wizard is the way forward. */
             needs_company: boolean;
         };
+        ShipLineInput: {
+            /** Format: int32 */
+            line_no: number;
+            quantity: string;
+        };
         ShortageRow: {
             /** @description On hand minus other reservations (not this order's own). */
             free: string;
@@ -7365,6 +7788,9 @@ export interface components {
             /** @description `done`, `current` or `waiting`. */
             state: string;
             step: components["schemas"]["StepView"];
+        };
+        TokenBody: {
+            token: string;
         };
         ToolCallLog: {
             arguments: unknown;
@@ -11279,6 +11705,354 @@ export interface operations {
             };
         };
     };
+    list_incoming_orders: {
+        parameters: {
+            query?: {
+                /** @description received, confirmed or rejected. */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomingSummary"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_incoming_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Incoming order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomingOrder"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    confirm_incoming_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Incoming order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncomingConfirmInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomingOrder"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    invoice_incoming_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Incoming order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncomingInvoiceInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomingOrder"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reject_incoming_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Incoming order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncomingRejectInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomingOrder"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    ship_incoming_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Incoming order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncomingShipInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomingOrder"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_invitations: {
         parameters: {
             query?: never;
@@ -12559,6 +13333,264 @@ export interface operations {
             };
         };
     };
+    partner_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerLink"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    partner_decline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenBody"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    partner_invitation: {
+        parameters: {
+            query: {
+                /** @description The token from the invitation link. */
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerPreview"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    invite_partner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerInviteInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerInvitation"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_partner_links: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerLink"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    revoke_partner_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PartnerLink id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerLink"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_permissions: {
         parameters: {
             query?: never;
@@ -13792,6 +14824,44 @@ export interface operations {
             };
         };
     };
+    get_purchase_order_partner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Purchase order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoPartner"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_receipts: {
         parameters: {
             query?: never;
@@ -13974,6 +15044,60 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    send_purchase_order_to_supplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Purchase order id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerSent"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

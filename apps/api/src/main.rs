@@ -20,6 +20,7 @@ mod native_auth;
 mod notifications;
 mod onboarding;
 mod organisation;
+mod partners;
 mod payables;
 mod procurement;
 mod receivables;
@@ -93,6 +94,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         tax::get_settings, tax::put_settings, tax::list_codes, tax::create_code, tax::update_code, tax::list_code_accounts, tax::set_code_account,
         tax::list_groups, tax::create_group, tax::update_group, tax::list_presets, tax::load_presets, tax::get_exemption, tax::set_exemption,
         tax::get_product_defaults, tax::set_product_defaults, tax::summary, tax::summary_documents,
+        partners::list_links, partners::invite, partners::revoke, partners::preview, partners::decline, partners::accept,
+        partners::send_order, partners::order_partner, partners::list_incoming, partners::get_incoming, partners::confirm,
+        partners::reject, partners::ship, partners::invoice,
         procurement::approve, procurement::cancel, procurement::list_receipts, procurement::receive, procurement::reverse_receipt,
         inventory::balances, inventory::movements, stock_reports::ledger, stock_reports::overview, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::livez, system::readyz, system::me,
@@ -157,6 +161,11 @@ async fn request_id(req: Request, next: Next) -> Response {
         users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, users::ResetLink, system::ErrorBody, system::ErrorDetail,
         native_auth::LoginBody, native_auth::Session, native_auth::SessionUser, native_auth::SessionView,
         native_auth::ChangePasswordBody, native_auth::ForgotBody, native_auth::ResetBody,
+        atlas_partners::PartnerLink, atlas_partners::PartnerInviteInput, atlas_partners::PartnerInvitation, atlas_partners::PartnerPreview, partners::TokenBody, partners::AcceptBody,
+        atlas_partners::messages::PartnerSent, atlas_partners::messages::PoPartner, atlas_partners::messages::PoEvent,
+        atlas_partners::incoming::IncomingSummary, atlas_partners::incoming::IncomingOrder, atlas_partners::incoming::IncomingLine,
+        atlas_partners::incoming::IncomingConfirmInput, atlas_partners::incoming::ConfirmLineInput, atlas_partners::incoming::IncomingRejectInput,
+        atlas_partners::incoming::IncomingShipInput, atlas_partners::incoming::ShipLineInput, atlas_partners::incoming::IncomingInvoiceInput,
         signup::SignupConfig, signup::SlugAnswer, signup::SignupBody, signup::PublicOrganisation, signup::JoinBody, signup::JoinAnswer,
         signup::OrganisationView, signup::DomainInput, atlas_onboarding::organisation::OrgSettings, atlas_onboarding::organisation::SettingsPatch,
         atlas_onboarding::organisation::DomainView, atlas_onboarding::organisation::JoinRequest,
@@ -634,6 +643,26 @@ fn routes(state: AppState) -> Router {
                 "/purchase-orders/{id}",
                 get(procurement::get).put(procurement::update),
             )
+            .route(
+                "/purchase-orders/{id}/send-to-supplier",
+                post(partners::send_order),
+            )
+            .route(
+                "/purchase-orders/{id}/partner",
+                get(partners::order_partner),
+            )
+            .route("/partners/links", get(partners::list_links))
+            .route("/partners/invitations", post(partners::invite))
+            .route("/partners/links/{id}/revoke", post(partners::revoke))
+            .route("/partner/invitation", get(partners::preview))
+            .route("/partner/decline", post(partners::decline))
+            .route("/partner/accept", post(partners::accept))
+            .route("/incoming-orders", get(partners::list_incoming))
+            .route("/incoming-orders/{id}", get(partners::get_incoming))
+            .route("/incoming-orders/{id}/confirm", post(partners::confirm))
+            .route("/incoming-orders/{id}/reject", post(partners::reject))
+            .route("/incoming-orders/{id}/ship", post(partners::ship))
+            .route("/incoming-orders/{id}/invoice", post(partners::invoice))
             .route("/purchase-orders/{id}/approve", post(procurement::approve))
             .route("/purchase-orders/{id}/cancel", post(procurement::cancel))
             .route("/purchase-orders/{id}/approval", get(approvals::progress))

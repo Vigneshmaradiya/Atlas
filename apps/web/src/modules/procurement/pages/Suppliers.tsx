@@ -17,6 +17,8 @@ import { Field, FormDialog } from '@/components/form'
 import { ActiveBadge, EmptyState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ConnectionBadge, InviteButton } from '@/components/partner'
+import { linkOf, usePartnerLinks } from '@/lib/partner'
 import { useMe } from '@/shell/me'
 
 type Supplier = components['schemas']['Supplier']
@@ -30,6 +32,7 @@ export default function Suppliers() {
   const [form, setForm] = useState({ code: '', name: '', email: '', phone: '' })
   const [ext, setExt] = useState<CustomValues>({})
   const defs = useCustomFields('supplier')
+  const partners = usePartnerLinks()
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
 
   const [tab, setTab] = useState('') // '', 'active' or 'inactive'
@@ -80,9 +83,14 @@ export default function Suppliers() {
     { id: 'phone', header: 'Phone', value: (s) => s.phone },
     ...customColumns<Supplier>(defs.data),
     { id: 'status', header: 'Status', sortable: true, value: (s) => (s.active ? 'Active' : 'Inactive'), render: (s) => <ActiveBadge active={s.active} /> },
+    ...(partners.data ? [{ id: 'connection', header: 'Atlas connection', value: (s: Supplier) => linkOf(partners.data, 'supplier', s.id)?.status ?? 'none',
+      render: (s: Supplier) => <ConnectionBadge link={linkOf(partners.data, 'supplier', s.id)} /> } satisfies GridColumn<Supplier>] : []),
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (s: Supplier) => (
-      <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(s)}>{s.active ? 'Deactivate' : 'Activate'}</Button>) } satisfies GridColumn<Supplier>] : []),
-  ], [canWrite, toggle, defs.data])
+      <span className="flex gap-2">
+        <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(s)}>{s.active ? 'Deactivate' : 'Activate'}</Button>
+        {s.active && <InviteButton kind="supplier" party={s} link={linkOf(partners.data, 'supplier', s.id)} />}
+      </span>) } satisfies GridColumn<Supplier>] : []),
+  ], [canWrite, toggle, defs.data, partners.data])
 
   return (
     <div className="space-y-6">

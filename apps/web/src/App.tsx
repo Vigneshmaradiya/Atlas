@@ -5,6 +5,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { useAuth } from '@/auth-context'
 import { AuthProvider } from '@/auth'
 import AcceptInvite from '@/screens/AcceptInvite'
+import PartnerAccept from '@/screens/PartnerAccept'
 import ForgotPage from '@/screens/auth/ForgotPage'
 import ResetPage from '@/screens/auth/ResetPage'
 import JoinPage from '@/screens/auth/JoinPage'
@@ -60,6 +61,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/accept-invite" element={<AcceptInvite />} />
+          <Route path="/partner/accept" element={<AuthProvider><PartnerAccept /></AuthProvider>} />
           <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/join" element={<JoinPage />} />

@@ -7,11 +7,11 @@ const READ = [...new Set(APPS.map((a) => a.item.permission).filter((p): p is str
 const WORK = SPACES.flatMap((s) => s.works)
 const ROLES: Record<string, string[]> = {
   admin: [...READ, ...WORK, ...APPS.map((a) => a.item.permission ?? '')],
-  buyer: [...READ, 'purchase_order.write', 'supplier.write', 'product.write', 'requisition.write', 'report.write'],
+  buyer: [...READ, 'purchase_order.write', 'supplier.write', 'product.write', 'requisition.write', 'report.write', 'partner.write', 'partner_message.send'],
   storekeeper: [...READ, 'goods_receipt.write', 'goods_receipt.reverse', 'reorder_level.write', 'warehouse.write', 'stock.transfer', 'stock.count', 'stock.reserve', 'stock.issue', 'delivery.write', 'report.write'],
   accountant: [...READ, 'account.write', 'journal.write', 'journal.post', 'period.close', 'supplier_invoice.write', 'supplier_invoice.post', 'payment.write', 'payment.post',
     'cost_centre.write', 'budget.write', 'customer_invoice.write', 'customer_invoice.post', 'receipt.write', 'receipt.post', 'posting_rule.write', 'report.write', 'tax_code.write'],
-  sales_clerk: [...READ, 'customer.write', 'quotation.write', 'sales_order.write', 'sales_order.confirm', 'delivery.write', 'customer_invoice.write', 'report.write'],
+  sales_clerk: [...READ, 'customer.write', 'quotation.write', 'sales_order.write', 'sales_order.confirm', 'delivery.write', 'customer_invoice.write', 'report.write', 'partner.write', 'partner_message.send'],
   viewer: READ,
 }
 const spacesOf = (role: string, modules?: string[]) => {

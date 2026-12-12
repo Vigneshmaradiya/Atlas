@@ -14,6 +14,8 @@ import { ActiveBadge, EmptyState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatMoney } from '@/lib/format'
+import { ConnectionBadge, InviteButton } from '@/components/partner'
+import { linkOf, usePartnerLinks } from '@/lib/partner'
 import { useMe } from '@/shell/me'
 
 type Customer = components['schemas']['Customer']
@@ -24,6 +26,7 @@ export default function Customers() {
   const qc = useQueryClient()
   const { can } = useMe()
   const canWrite = can('customer.write')
+  const partners = usePartnerLinks()
   const [q, setQ] = useState('')
   const [tab, setTab] = useState('') // '', 'active' or 'inactive'
   const [offset, setOffset] = useState(0)
@@ -78,13 +81,16 @@ export default function Customers() {
     { id: 'terms', header: 'Payment terms', kind: 'number', value: (c) => `${c.payment_terms_days} days` },
     { id: 'limit', header: 'Credit limit', kind: 'number', value: (c) => (c.credit_limit == null ? 'No limit' : formatMoney(c.credit_limit)) },
     { id: 'status', header: 'Status', value: (c) => (c.active ? 'Active' : 'Inactive'), render: (c) => <ActiveBadge active={c.active} /> },
+    ...(partners.data ? [{ id: 'connection', header: 'Atlas connection', value: (c: Customer) => linkOf(partners.data, 'customer', c.id)?.status ?? 'none',
+      render: (c: Customer) => <ConnectionBadge link={linkOf(partners.data, 'customer', c.id)} /> } satisfies GridColumn<Customer>] : []),
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (c: Customer) => (
       <span className="flex gap-2">
         <Button size="sm" variant="outline" onClick={() => openDialog(c)}>Edit</Button>
         <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(c)}>{c.active ? 'Deactivate' : 'Activate'}</Button>
+        {c.active && <InviteButton kind="customer" party={c} link={linkOf(partners.data, 'customer', c.id)} />}
       </span>) } satisfies GridColumn<Customer>] : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [canWrite, toggle])
+  ], [canWrite, toggle, partners.data])
 
   const tabs = [{ value: '', label: 'All' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]
   return (

@@ -173,8 +173,8 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 | I2 | Optional OIDC SSO per organisation | todo |
 | J1 | Self-service organisation sign-up, one tenant per organisation, first admin (ADR 0047) | todo |
 | J2 | Per-organisation address (subdomain), custom domain mapping, host-based tenant resolution | todo |
-| K1 | Trading partners: buyer invites supplier, supplier invites buyer, accept links organisations (ADR 0048) | todo |
-| K2 | Supplier portal: confirm PO, ship notice, invoice back, status both ways | todo |
+| K1 | Trading partners: buyer invites supplier, supplier invites buyer, accept links organisations (ADR 0052) | foundation done (no product mapping, no rate limit on the public preview) |
+| K2 | Supplier portal: confirm PO, ship notice, invoice back, status both ways (ADR 0052) | foundation done (one ship notice and one invoice per order; invoices arrive as drafts, never auto-posted) |
 | K3 | Customer portal: quotes, orders, invoices, payments to a customer's own org | todo |
 | L1 | One-command self-host (compose + installer + backup) | todo |
 | L2 | Free public deployment guide and demo instance | todo |

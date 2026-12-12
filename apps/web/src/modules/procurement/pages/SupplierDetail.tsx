@@ -12,6 +12,8 @@ import { CustomFieldDetails, Details, RecordHeader, RecordSection } from '@/comp
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ConnectionBadge, InviteButton } from '@/components/partner'
+import { linkOf, usePartnerLinks } from '@/lib/partner'
 import { useMe } from '@/shell/me'
 
 export default function SupplierDetail() {
@@ -21,6 +23,8 @@ export default function SupplierDetail() {
   const canWrite = can('supplier.write')
   const suppliers = useQuery({ queryKey: ['supplier', id], queryFn: () => ok(api.GET('/suppliers/{id}', { params: { path: { id: id! } } })) })
   const defs = useCustomFields('supplier')
+  const partners = usePartnerLinks()
+  const link = linkOf(partners.data, 'supplier', id!)
   const s = suppliers.data
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', phone: '' })
@@ -39,8 +43,8 @@ export default function SupplierDetail() {
   return (
     <div className="space-y-6">
       <RecordHeader title={s.name} meta={<><span className="font-mono text-sm text-muted-foreground">{s.code}</span><ActiveBadge active={s.active} /></>}
-        actions={canWrite && <Button onClick={open}>Edit supplier</Button>} />
-      <RecordSection title="Details"><Details items={[{ label: 'Code', value: s.code }, { label: 'Name', value: s.name }, { label: 'Email', value: s.email }, { label: 'Phone', value: s.phone }]} /></RecordSection>
+        actions={<>{canWrite && <Button onClick={open}>Edit supplier</Button>}{s.active && <InviteButton kind="supplier" party={s} link={link} />}</>} />
+      <RecordSection title="Details"><Details items={[{ label: 'Code', value: s.code }, { label: 'Name', value: s.name }, { label: 'Email', value: s.email }, { label: 'Phone', value: s.phone }, ...(partners.data ? [{ label: 'Atlas connection', value: <ConnectionBadge link={link} /> }] : [])]} /></RecordSection>
       <RecordSection title="Custom fields"><CustomFieldDetails defs={defs.data} extensions={s.extensions} /></RecordSection>
       <FormDialog title="Edit supplier" open={editing} onOpenChange={setEditing} onSubmit={() => save.mutate()} pending={save.isPending} error={save.error} submitLabel="Save supplier">
         <div className="grid gap-4 sm:grid-cols-2">

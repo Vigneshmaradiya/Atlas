@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, PackageX, XCircle, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock, Handshake, PackageX, XCircle, type LucideIcon } from 'lucide-react'
 import { done } from '@/api/call'
 import { api } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -15,6 +15,7 @@ export const KIND: Record<string, { icon: LucideIcon; tone: string; label: strin
   production_shortage: { icon: PackageX, tone: 'text-warning', label: 'Shortage' },
   invoice_due: { icon: Clock, tone: 'text-warning', label: 'Invoice due soon' },
   invoice_overdue: { icon: Clock, tone: 'text-destructive', label: 'Invoice overdue' },
+  partner_event: { icon: Handshake, tone: 'text-primary', label: 'From a partner' },
 }
 
 /** Marking read changes what the bell, the list and Home's queue show, so all of them are refreshed. */

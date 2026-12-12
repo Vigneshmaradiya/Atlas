@@ -24,6 +24,7 @@ atlas-master-data = { version = "0.1.0", path = "../../crates/domains/master-dat
 atlas-webhooks = { version = "0.1.0", path = "../../crates/platform/webhooks" }
 atlas-workflow = { version = "0.1.0", path = "../../crates/platform/workflow" }
 atlas-organisation = { version = "0.1.0", path = "../../crates/domains/organisation" }
+atlas-partners = { version = "0.1.0", path = "../../crates/domains/partners" }
 atlas-procurement = { version = "0.1.0", path = "../../crates/domains/procurement" }
 atlas-sales = { version = "0.1.0", path = "../../crates/domains/sales" }
 atlas-tax = { version = "0.1.0", path = "../../crates/domains/tax" }
