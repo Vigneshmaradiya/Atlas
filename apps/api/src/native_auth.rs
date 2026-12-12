@@ -29,6 +29,7 @@ pub fn map(e: NativeError) -> ApiError {
         NativeError::Locked => ApiError::TooManyRequests,
         NativeError::PasswordChangeRequired => ApiError::PasswordChangeRequired,
         NativeError::Policy(m) => ApiError::Validation(m),
+        NativeError::Conflict(m) => ApiError::Conflict(m),
         NativeError::InvalidToken => ApiError::Unauthorized,
         NativeError::Db(e) => e.into(),
         NativeError::Internal(m) => ApiError::Internal(m),
@@ -214,6 +215,8 @@ pub struct LoginBody {
     /// Keep the sign-in for 30 days (otherwise it ends when the browser closes, at most 12 hours).
     #[serde(default)]
     pub remember: bool,
+    /// The organisation's address (slug) when signing in on its own host (ADR 0047). Narrows the lookup to that organisation.
+    pub organisation: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -234,7 +237,7 @@ pub struct Session {
     pub user: SessionUser,
 }
 
-fn respond(n: &NativeState, i: native::Issued) -> impl IntoResponse {
+pub(crate) fn respond(n: &NativeState, i: native::Issued) -> impl IntoResponse {
     let cookie = set_cookie(n, &i.refresh_token, i.cookie_max_age);
     let body = Session {
         access_token: i.access_token,
@@ -271,6 +274,7 @@ pub async fn login(
         password: &b.password,
         new_password: b.new_password.as_deref(),
         remember: b.remember,
+        organisation: b.organisation.as_deref(),
     };
     let issued = native::login(&s.pool, &n.signer, req, &client.ctx())
         .await

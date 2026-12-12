@@ -1,4 +1,4 @@
-import { Blocks, Building2, Download, Palette, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook, Workflow } from 'lucide-react'
+import { Blocks, Building2, Landmark, Download, Palette, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook, Workflow } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -9,6 +9,7 @@ export const administration: ModuleManifest = {
     space: 'administration',
     items: [
       { to: '/setup', label: 'Setup', icon: ListChecks, permission: 'setup.run', keywords: 'wizard first run checklist onboarding organisation' },
+      { to: '/organisation', label: 'Organisation', icon: Landmark, permission: 'organisation.manage', keywords: 'name address domain subdomain slug url custom join email domains sign-up' },
       { to: '/companies', label: 'Companies', icon: Building2, permission: 'company.read', keywords: 'legal entity' },
       { to: '/users', label: 'Users', icon: UsersIcon, permission: 'user.read', keywords: 'people accounts roles access admin invite' },
       { to: '/invitations', label: 'Invitations', icon: MailPlus, permission: 'invitation.write', keywords: 'invite email link join team' },
@@ -25,6 +26,7 @@ export const administration: ModuleManifest = {
   },
   routes: [
     { path: 'setup', page: lazy(() => import('./pages/Setup')) },
+    { path: 'organisation', page: lazy(() => import('./pages/Organisation')) },
     { path: 'invitations', page: lazy(() => import('./pages/Invitations')) },
     { path: 'companies', page: lazy(() => import('./pages/Companies')) },
     { path: 'roles', page: lazy(() => import('./pages/Roles')) },

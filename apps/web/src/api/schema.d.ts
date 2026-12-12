@@ -856,6 +856,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/domains/allowed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * For Caddy's on-demand TLS `ask`: 200 when a certificate may be obtained for `domain` (the main address, `<known slug>.<base>`
+         *     or a verified custom domain), else 404. Public and carries no body.
+         */
+        get: operations["domain_allowed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports": {
         parameters: {
             query?: never;
@@ -1201,6 +1221,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/join-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** People waiting to join. Needs `user.write`. */
+        get: operations["list_join_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/join-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approves a request: the person becomes a user with the organisation's default role and can sign in with the password they
+         *     chose. Needs `user.write`; 409 when the email has an account or no default role is set.
+         */
+        post: operations["approve_join_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/join-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Declines a request. Needs `user.write`. */
+        post: operations["reject_join_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/journal-entries": {
         parameters: {
             query?: never;
@@ -1389,6 +1463,138 @@ export interface paths {
         put?: never;
         /** Marks one of the caller's notifications read. 404 for anyone else's. */
         post: operations["mark_notification_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's name, address, custom domains and joining rules. Needs `organisation.manage`. */
+        get: operations["get_organisation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changes the name, address or joining rules. Changing the address makes the old one stop working at once, with no redirect.
+         *     Needs `organisation.manage`; 409 when the address is taken.
+         */
+        patch: operations["update_organisation"];
+        trace?: never;
+    };
+    "/organisation/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claims a custom domain and returns the DNS TXT record to publish. Needs `organisation.manage`. */
+        post: operations["add_domain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisation/domains/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes a custom domain. Needs `organisation.manage`. */
+        delete: operations["remove_domain"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisation/domains/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Checks the DNS TXT record and, when it is there, marks the domain verified. 422 with what was (not) found; 409 when another
+         *     organisation verified the domain first. Needs `organisation.manage`.
+         */
+        post: operations["verify_domain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/by-host": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which organisation lives at this host: its name, address and whether it has a logo, for the sign-in page. 404 for the bare base
+         *     domain and for hosts nobody has. It never authorises anything.
+         */
+        get: operations["organisation_by_host"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{slug}/join-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks to join the organisation, with an email address from one of its allowed domains. Public, rate limited. 422 with one
+         *     message for every refusal (policy off, other domain, unknown organisation), so it reveals nothing about either.
+         */
+        post: operations["request_to_join"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{slug}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's logo, for its sign-in page. Public (an organisation that uploads a logo shows it there). */
+        get: operations["organisation_logo"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2387,6 +2593,61 @@ export interface paths {
         };
         /** The setup checklist, computed now from the organisation's data. Needs `setup.run`. */
         get: operations["setup_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Creates an organisation with its first administrator and signs them in (the session is returned like `/auth/login`), then
+         *     the web app opens the setup wizard. 404 when sign-up is closed; 409 when the address or email is taken; 429 when this address or
+         *     the day's limit is used up.
+         */
+        post: operations["signup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/signup/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether sign-up is open here, and the base domain addresses hang off. Public. */
+        get: operations["signup_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/signup/slug-available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Checks an address (or suggests one from an organisation name). Public; it only says whether a name is free. */
+        get: operations["slug_available"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4583,6 +4844,22 @@ export interface components {
             number: string;
             total: string;
         };
+        DomainInput: {
+            /** @description For example `erp.acme.com`. */
+            domain: string;
+        };
+        DomainView: {
+            domain: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The DNS TXT record to publish: this name ... */
+            record_name: string;
+            /** @description ... with this value. */
+            record_value: string;
+            verified: boolean;
+            /** Format: date-time */
+            verified_at?: string | null;
+        };
         Endpoint: {
             active: boolean;
             /** Format: int32 */
@@ -5140,6 +5417,26 @@ export interface components {
             invitation: components["schemas"]["Invitation"];
             token: string;
         };
+        JoinAnswer: {
+            /** @description `pending` (an administrator has to approve) or `member` (you can sign in now). */
+            status: string;
+        };
+        JoinBody: {
+            display_name: string;
+            email: string;
+            /** @description 10-128 characters, not containing the email or name. Kept hashed until an administrator approves. */
+            password: string;
+            /** @description Bots fill this in; people never see it. Must be empty. */
+            website?: string | null;
+        };
+        JoinRequest: {
+            /** Format: date-time */
+            created_at: string;
+            display_name: string;
+            email: string;
+            /** Format: uuid */
+            id: string;
+        };
         KeyLabel: {
             key: string;
             label: string;
@@ -5244,6 +5541,8 @@ export interface components {
             email: string;
             /** @description Only for a temporary password: the password to set instead. */
             new_password?: string | null;
+            /** @description The organisation's address (slug) when signing in on its own host (ADR 0047). Narrows the lookup to that organisation. */
+            organisation?: string | null;
             password: string;
             /** @description Keep the sign-in for 30 days (otherwise it ends when the browser closes, at most 12 hours). */
             remember?: boolean;
@@ -5600,6 +5899,28 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        OrgSettings: {
+            /** @description Email domains (for example `acme.com`) whose owners may ask to join. */
+            allowed_email_domains: string[];
+            /** @description `none`, `request` or `auto`. */
+            join_policy: string;
+            /**
+             * Format: uuid
+             * @description The role people who join get.
+             */
+            join_role_id?: string | null;
+            name: string;
+            /** @description The organisation's address `<slug>.<base domain>`. Null for an organisation created by script until one is set. */
+            slug?: string | null;
+        };
+        OrganisationView: components["schemas"]["OrgSettings"] & {
+            /** @description `<slug>.<base domain>`, when both exist. */
+            address?: string | null;
+            /** @description Whether joining without approval can be chosen (needs email verification, which does not exist yet). */
+            auto_join_available: boolean;
+            base_domain?: string | null;
+            domains: components["schemas"]["DomainView"][];
+        };
         PackInfo: {
             about: string;
             id: string;
@@ -5937,6 +6258,13 @@ export interface components {
             sent_back?: components["schemas"]["SentBack"] | null;
             /** @description The steps this order needs under the current policy and total. */
             steps: components["schemas"]["StepProgress"][];
+        };
+        /** @description What anyone may know about an organisation before signing in. */
+        PublicOrganisation: {
+            /** @description Whether `GET /organisations/{slug}/logo` has a picture. */
+            has_logo: boolean;
+            name: string;
+            slug: string;
         };
         PurchaseOrder: components["schemas"]["Header"] & {
             lines: components["schemas"]["Line"][];
@@ -6624,6 +6952,14 @@ export interface components {
              */
             user_hourly_limit: number;
         };
+        SettingsPatch: {
+            allowed_email_domains?: string[] | null;
+            join_policy?: string | null;
+            /** Format: uuid */
+            join_role_id?: string | null;
+            name?: string | null;
+            slug?: string | null;
+        };
         SetupInput: {
             /** @description Two letters (ISO 3166), e.g. `GB`. */
             country: string;
@@ -6691,6 +7027,36 @@ export interface components {
             sku: string;
             unit_code: string;
             warehouse_code: string;
+        };
+        SignupBody: {
+            /** @description The first administrator's name. */
+            admin_name: string;
+            email: string;
+            /** @description Only when the installation asks for one (`ATLAS_SIGNUP=invite`). */
+            invite_code?: string | null;
+            /** @description 1-200 characters. */
+            organisation: string;
+            /** @description 10-128 characters, not containing the email or name. */
+            password: string;
+            /** @description The address, `<slug>.<base domain>`: 3-40 lowercase letters, digits and hyphens. */
+            slug: string;
+            /** @description Bots fill this in; people never see it. Must be empty. */
+            website?: string | null;
+        };
+        SignupConfig: {
+            /** @description Organisations are served at `<slug>.<base_domain>`; absent when no base domain is configured. */
+            base_domain?: string | null;
+            /** @description The request must carry the installation's invitation code. */
+            invite_code_required: boolean;
+            /** @description Whether the "Create your organisation" page can be used right now. */
+            open: boolean;
+        };
+        SlugAnswer: {
+            available: boolean;
+            /** @description Why it cannot be used, in words to show. */
+            reason?: string | null;
+            /** @description The address as it would be stored (lower-cased, trimmed). */
+            slug: string;
         };
         SortSpec: {
             desc?: boolean;
@@ -10162,6 +10528,34 @@ export interface operations {
             };
         };
     };
+    domain_allowed: {
+        parameters: {
+            query: {
+                domain: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Allowed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_exports: {
         parameters: {
             query?: never;
@@ -11179,6 +11573,123 @@ export interface operations {
             };
         };
     };
+    list_join_requests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinRequest"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    approve_join_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Request id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reject_join_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Request id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rejected */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_journal_entries: {
         parameters: {
             query?: {
@@ -11681,6 +12192,360 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_organisation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganisationView"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    update_organisation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganisationView"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_domain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_domain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Domain id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    verify_domain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Domain id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    organisation_by_host: {
+        parameters: {
+            query: {
+                /** @description The host the browser is on, for example `acme.example.com` or `acme.localhost:5173`. */
+                host: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicOrganisation"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    request_to_join: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organisation address */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinBody"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinAnswer"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    organisation_logo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organisation address */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
                 };
             };
             404: {
@@ -15592,6 +16457,119 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    signup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    signup_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupConfig"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    slug_available: {
+        parameters: {
+            query?: {
+                /** @description The address to check. When absent, one is suggested from `name`. */
+                slug?: string;
+                name?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlugAnswer"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -10,7 +10,10 @@
 
 Any organisation that wants to own its operations software, from a small workshop to a larger group: one install serves many
 separate organisations (tenants), each with its own companies, warehouses and users. The first segment being studied is small and
-medium manufacturing and distribution businesses; that is a hypothesis to test, not a limit.
+medium manufacturing and distribution businesses; that is a hypothesis to test, not a limit. With native sign-in an organisation can
+create itself in the browser (`ATLAS_SIGNUP`), gets its own address (`acme.<your domain>`, or a custom domain it proves with DNS) and
+can let colleagues ask to join by email domain: see [ADR 0047](docs/decisions/0047-organisations-and-domains.md) and
+[docs/deploy/organisations.md](docs/deploy/organisations.md).
 
 ## What works today
 

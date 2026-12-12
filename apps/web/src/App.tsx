@@ -7,7 +7,9 @@ import { AuthProvider } from '@/auth'
 import AcceptInvite from '@/screens/AcceptInvite'
 import ForgotPage from '@/screens/auth/ForgotPage'
 import ResetPage from '@/screens/auth/ResetPage'
+import JoinPage from '@/screens/auth/JoinPage'
 import SignInPage from '@/screens/auth/SignInPage'
+import SignupPage from '@/screens/auth/SignupPage'
 import Callback from '@/screens/Callback'
 import Dashboard from '@/screens/Dashboard'
 import Notifications from '@/screens/Notifications'
@@ -61,6 +63,8 @@ export default function App() {
           <Route path="/callback" element={<Callback />} />
           <Route path="/accept-invite" element={<AcceptInvite />} />
           <Route path="/sign-in" element={<SignInPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/join" element={<JoinPage />} />
           <Route path="/forgot-password" element={<ForgotPage />} />
           <Route path="/reset-password" element={<ResetPage />} />
           <Route path="*" element={<AuthProvider><Authenticated /></AuthProvider>} />

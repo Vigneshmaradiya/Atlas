@@ -4031,6 +4031,39 @@
         ]
       }
     },
+    "/domains/allowed": {
+      "get": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "For Caddy's on-demand TLS `ask`: 200 when a certificate may be obtained for `domain` (the main address, `<known slug>.<base>`\nor a verified custom domain), else 404. Public and carries no body.",
+        "operationId": "domain_allowed",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/exports": {
       "get": {
         "tags": [
@@ -5389,6 +5422,159 @@
         ]
       }
     },
+    "/join-requests": {
+      "get": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "People waiting to join. Needs `user.write`.",
+        "operationId": "list_join_requests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JoinRequest"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/join-requests/{id}/approve": {
+      "post": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Approves a request: the person becomes a user with the organisation's default role and can sign in with the password they\nchose. Needs `user.write`; 409 when the email has an account or no default role is set.",
+        "operationId": "approve_join_request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Request id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Approved"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/join-requests/{id}/reject": {
+      "post": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Declines a request. Needs `user.write`.",
+        "operationId": "reject_join_request",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Request id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Rejected"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/journal-entries": {
       "get": {
         "tags": [
@@ -6114,6 +6300,464 @@
             "bearer": []
           }
         ]
+      }
+    },
+    "/organisation": {
+      "get": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "The organisation's name, address, custom domains and joining rules. Needs `organisation.manage`.",
+        "operationId": "get_organisation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Changes the name, address or joining rules. Changing the address makes the old one stop working at once, with no redirect.\nNeeds `organisation.manage`; 409 when the address is taken.",
+        "operationId": "update_organisation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganisationView"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/organisation/domains": {
+      "post": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Claims a custom domain and returns the DNS TXT record to publish. Needs `organisation.manage`.",
+        "operationId": "add_domain",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DomainInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/organisation/domains/{id}": {
+      "delete": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Removes a custom domain. Needs `organisation.manage`.",
+        "operationId": "remove_domain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Domain id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/organisation/domains/{id}/verify": {
+      "post": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Checks the DNS TXT record and, when it is there, marks the domain verified. 422 with what was (not) found; 409 when another\norganisation verified the domain first. Needs `organisation.manage`.",
+        "operationId": "verify_domain",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Domain id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainView"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/organisations/by-host": {
+      "get": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Which organisation lives at this host: its name, address and whether it has a logo, for the sign-in page. 404 for the bare base\ndomain and for hosts nobody has. It never authorises anything.",
+        "operationId": "organisation_by_host",
+        "parameters": [
+          {
+            "name": "host",
+            "in": "query",
+            "description": "The host the browser is on, for example `acme.example.com` or `acme.localhost:5173`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicOrganisation"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{slug}/join-requests": {
+      "post": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Asks to join the organisation, with an email address from one of its allowed domains. Public, rate limited. 422 with one\nmessage for every refusal (policy off, other domain, unknown organisation), so it reveals nothing about either.",
+        "operationId": "request_to_join",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Organisation address",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{slug}/logo": {
+      "get": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "The organisation's logo, for its sign-in page. Public (an organisation that uploads a logo shows it there).",
+        "operationId": "organisation_logo",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Organisation address",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {}
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/permissions": {
@@ -11578,6 +12222,149 @@
             "bearer": []
           }
         ]
+      }
+    },
+    "/signup": {
+      "post": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Creates an organisation with its first administrator and signs them in (the session is returned like `/auth/login`), then\nthe web app opens the setup wizard. 404 when sign-up is closed; 409 when the address or email is taken; 429 when this address or\nthe day's limit is used up.",
+        "operationId": "signup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/signup/config": {
+      "get": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Whether sign-up is open here, and the base domain addresses hang off. Public.",
+        "operationId": "signup_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupConfig"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/signup/slug-available": {
+      "get": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Checks an address (or suggests one from an organisation name). Public; it only says whether a name is free.",
+        "operationId": "slug_available",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "query",
+            "description": "The address to check. When absent, one is suggested from `name`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlugAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/stock-counts": {
@@ -20411,6 +21198,55 @@
           }
         }
       },
+      "DomainInput": {
+        "type": "object",
+        "required": [
+          "domain"
+        ],
+        "properties": {
+          "domain": {
+            "type": "string",
+            "description": "For example `erp.acme.com`."
+          }
+        }
+      },
+      "DomainView": {
+        "type": "object",
+        "required": [
+          "id",
+          "domain",
+          "verified",
+          "record_name",
+          "record_value"
+        ],
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "record_name": {
+            "type": "string",
+            "description": "The DNS TXT record to publish: this name ..."
+          },
+          "record_value": {
+            "type": "string",
+            "description": "... with this value."
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "Endpoint": {
         "type": "object",
         "required": [
@@ -22085,6 +22921,70 @@
           }
         }
       },
+      "JoinAnswer": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "`pending` (an administrator has to approve) or `member` (you can sign in now)."
+          }
+        }
+      },
+      "JoinBody": {
+        "type": "object",
+        "required": [
+          "display_name",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "description": "10-128 characters, not containing the email or name. Kept hashed until an administrator approves."
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bots fill this in; people never see it. Must be empty."
+          }
+        }
+      },
+      "JoinRequest": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "KeyLabel": {
         "type": "object",
         "required": [
@@ -22383,6 +23283,13 @@
               "null"
             ],
             "description": "Only for a temporary password: the password to set instead."
+          },
+          "organisation": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The organisation's address (slug) when signing in on its own host (ADR 0047). Narrows the lookup to that organisation."
           },
           "password": {
             "type": "string"
@@ -23466,6 +24373,84 @@
           }
         }
       },
+      "OrgSettings": {
+        "type": "object",
+        "required": [
+          "name",
+          "join_policy",
+          "allowed_email_domains"
+        ],
+        "properties": {
+          "allowed_email_domains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Email domains (for example `acme.com`) whose owners may ask to join."
+          },
+          "join_policy": {
+            "type": "string",
+            "description": "`none`, `request` or `auto`."
+          },
+          "join_role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The role people who join get."
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The organisation's address `<slug>.<base domain>`. Null for an organisation created by script until one is set."
+          }
+        }
+      },
+      "OrganisationView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OrgSettings"
+          },
+          {
+            "type": "object",
+            "required": [
+              "domains",
+              "auto_join_available"
+            ],
+            "properties": {
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "`<slug>.<base domain>`, when both exist."
+              },
+              "auto_join_available": {
+                "type": "boolean",
+                "description": "Whether joining without approval can be chosen (needs email verification, which does not exist yet)."
+              },
+              "base_domain": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "domains": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DomainView"
+                }
+              }
+            }
+          }
+        ]
+      },
       "PackInfo": {
         "type": "object",
         "required": [
@@ -24430,6 +25415,27 @@
               "$ref": "#/components/schemas/StepProgress"
             },
             "description": "The steps this order needs under the current policy and total."
+          }
+        }
+      },
+      "PublicOrganisation": {
+        "type": "object",
+        "description": "What anyone may know about an organisation before signing in.",
+        "required": [
+          "name",
+          "slug",
+          "has_logo"
+        ],
+        "properties": {
+          "has_logo": {
+            "type": "boolean",
+            "description": "Whether `GET /organisations/{slug}/logo` has a picture."
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
           }
         }
       },
@@ -26467,6 +27473,45 @@
           }
         }
       },
+      "SettingsPatch": {
+        "type": "object",
+        "properties": {
+          "allowed_email_domains": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "join_policy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "join_role_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "SetupInput": {
         "type": "object",
         "required": [
@@ -26668,6 +27713,98 @@
           },
           "warehouse_code": {
             "type": "string"
+          }
+        }
+      },
+      "SignupBody": {
+        "type": "object",
+        "required": [
+          "organisation",
+          "slug",
+          "admin_name",
+          "email",
+          "password"
+        ],
+        "properties": {
+          "admin_name": {
+            "type": "string",
+            "description": "The first administrator's name."
+          },
+          "email": {
+            "type": "string"
+          },
+          "invite_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Only when the installation asks for one (`ATLAS_SIGNUP=invite`)."
+          },
+          "organisation": {
+            "type": "string",
+            "description": "1-200 characters."
+          },
+          "password": {
+            "type": "string",
+            "description": "10-128 characters, not containing the email or name."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The address, `<slug>.<base domain>`: 3-40 lowercase letters, digits and hyphens."
+          },
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bots fill this in; people never see it. Must be empty."
+          }
+        }
+      },
+      "SignupConfig": {
+        "type": "object",
+        "required": [
+          "open",
+          "invite_code_required"
+        ],
+        "properties": {
+          "base_domain": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Organisations are served at `<slug>.<base_domain>`; absent when no base domain is configured."
+          },
+          "invite_code_required": {
+            "type": "boolean",
+            "description": "The request must carry the installation's invitation code."
+          },
+          "open": {
+            "type": "boolean",
+            "description": "Whether the \"Create your organisation\" page can be used right now."
+          }
+        }
+      },
+      "SlugAnswer": {
+        "type": "object",
+        "required": [
+          "slug",
+          "available"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it cannot be used, in words to show."
+          },
+          "slug": {
+            "type": "string",
+            "description": "The address as it would be stored (lower-cased, trimmed)."
           }
         }
       },

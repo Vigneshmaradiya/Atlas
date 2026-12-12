@@ -26,6 +26,7 @@ mod requisitions;
 mod reservations;
 mod sales;
 mod saved_views;
+mod signup;
 mod stock_posting;
 mod stock_reports;
 mod system;
@@ -96,6 +97,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         system::health, system::me,
         native_auth::config, native_auth::login, native_auth::refresh, native_auth::logout, native_auth::logout_all,
         native_auth::sessions, native_auth::change_password, native_auth::forgot_password, native_auth::reset_password,
+        signup::config, signup::slug_available, signup::signup, signup::by_host, signup::logo, signup::join, signup::allowed,
+        signup::get, signup::update, signup::add_domain, signup::verify_domain, signup::remove_domain,
+        signup::list_requests, signup::approve, signup::reject,
         notifications::list, notifications::unread_count, notifications::mark_read, notifications::mark_all_read,
         workspace::search, workspace::home_summary,
         ai::get_settings, ai::put_settings, ai::status, ai::tools, ai::ask,
@@ -152,6 +156,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, users::ResetLink, system::ErrorBody, system::ErrorDetail,
         native_auth::AuthConfig, native_auth::LoginBody, native_auth::Session, native_auth::SessionUser, native_auth::SessionView,
         native_auth::ChangePasswordBody, native_auth::ForgotBody, native_auth::ResetBody,
+        signup::SignupConfig, signup::SlugAnswer, signup::SignupBody, signup::PublicOrganisation, signup::JoinBody, signup::JoinAnswer,
+        signup::OrganisationView, signup::DomainInput, atlas_onboarding::organisation::OrgSettings, atlas_onboarding::organisation::SettingsPatch,
+        atlas_onboarding::organisation::DomainView, atlas_onboarding::organisation::JoinRequest,
         atlas_onboarding::setup::PackInfo, atlas_onboarding::setup::SetupInput, atlas_onboarding::setup::SetupRecord, atlas_onboarding::setup::SetupResult,
         atlas_onboarding::setup::SetupItem, atlas_onboarding::setup::SetupStatus, atlas_onboarding::invitations::Invitation, atlas_onboarding::invitations::Issued,
         onboarding::InviteInput, onboarding::InvitationPreview, onboarding::AcceptInput, onboarding::Accepted,
@@ -274,6 +281,26 @@ fn app(state: AppState) -> Router {
             .route("/auth/change-password", post(native_auth::change_password))
             .route("/auth/forgot-password", post(native_auth::forgot_password))
             .route("/auth/reset-password", post(native_auth::reset_password))
+            .route("/signup/config", get(signup::config))
+            .route("/signup/slug-available", get(signup::slug_available))
+            .route("/signup", post(signup::signup))
+            .route("/organisations/by-host", get(signup::by_host))
+            .route("/organisations/{slug}/logo", get(signup::logo))
+            .route("/organisations/{slug}/join-requests", post(signup::join))
+            .route("/domains/allowed", get(signup::allowed))
+            .route("/organisation", get(signup::get).patch(signup::update))
+            .route("/organisation/domains", post(signup::add_domain))
+            .route(
+                "/organisation/domains/{id}/verify",
+                post(signup::verify_domain),
+            )
+            .route(
+                "/organisation/domains/{id}",
+                axum::routing::delete(signup::remove_domain),
+            )
+            .route("/join-requests", get(signup::list_requests))
+            .route("/join-requests/{id}/approve", post(signup::approve))
+            .route("/join-requests/{id}/reject", post(signup::reject))
             .route("/me", get(system::me))
             .route("/notifications", get(notifications::list))
             .route(
@@ -769,6 +796,7 @@ fn identity_state(pool: sqlx::PgPool) -> Result<AppState, Box<dyn std::error::Er
             return Err("native sign-in needs ATLAS_SIGNING_KEY (PEM) or ATLAS_SIGNING_KEY_FILE; make one with: openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072".into())
         }
     };
+    let org = signup::OrgConfig::from_env(&public_url);
     let signer = atlas_identity::native::Signer::from_pem(&pem, &public_url)?;
     tracing::info!(issuer = %signer.issuer(), "identity: native");
     atlas_identity::native::password::dummy_hash(); // computed now, so the first unknown-email sign-in is not slower than the rest
@@ -789,6 +817,7 @@ fn identity_state(pool: sqlx::PgPool) -> Result<AppState, Box<dyn std::error::Er
                 Ok(n) => n.parse().unwrap_or(0),
                 Err(_) => 0,
             },
+            org,
         })),
     })
 }

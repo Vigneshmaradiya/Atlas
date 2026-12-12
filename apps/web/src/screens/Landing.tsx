@@ -24,7 +24,7 @@ const CHAINS: { title: string; note?: string; steps: { label: string; planned?: 
 ]
 const SETUP = [
   { h: 'Install', p: 'One Compose file starts Postgres, Keycloak, the API, the worker and the web app. A script writes random secrets.' },
-  { h: 'Create your organisation', p: 'One script creates the organisation, a company, units, the standard roles and the first administrator.' },
+  { h: 'Create your organisation', p: 'Sign up in the browser (or run one script): the organisation gets its own address, the standard roles and a first administrator, then the setup wizard makes the company.' },
   { h: 'Import your data', p: 'Bring suppliers, products and customers in from CSV, checked row by row before anything is written.' },
   { h: 'Place the first order', p: 'Raise a purchase order, have a colleague approve it, receive it, and watch stock and the ledger follow.' },
 ]
@@ -57,6 +57,7 @@ export default function Landing() {
             <p className="lead">Atlas is an open-source ERP you run yourself, built to cover the same ground as the large suites over time.</p>
             <div className="actions">
               <button type="button" className="btn" onClick={() => beginSignIn(navigate)}>Sign in</button>
+              <button type="button" className="btn btn-ghost" onClick={() => navigate('/signup')}>Create your organisation</button>
               <a className="btn btn-ghost" href={`${REPO}/blob/main/docs/operations/install.md`}>Run it yourself</a>
             </div>
             <p className="note">Early stage. Not yet declared ready for production use.</p>

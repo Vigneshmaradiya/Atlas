@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { AuthFailure, beginSignIn, signIn } from '@/auth-client'
 import { useAuth } from '@/auth-context'
+import { logoUrl, useHostOrg } from '@/lib/host-org'
 import { Splash } from '@/shell/Gate'
 import { AuthShell, Field, PasswordField, POLICY_HINT } from './parts'
 
@@ -28,11 +29,12 @@ export default function SignInPage() {
   const [step, setStep] = useState<'sign-in' | 'choose'>('sign-in')
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState(false)
+  const { org, loading: orgLoading } = useHostOrg() // on acme.example.com: the organisation's name and logo; the lookup is narrowed to it
 
   // With the redirect flow (Keycloak) there is no page of ours to show: hand over.
   useEffect(() => { if (mode === 'keycloak' && !user) beginSignIn(navigate) }, [mode, user, navigate])
 
-  if (loading || mode === 'keycloak') return <Splash />
+  if (loading || orgLoading || mode === 'keycloak') return <Splash />
   if (user) return <Navigate to="/" replace />
 
   async function submit(e: FormEvent) {
@@ -42,7 +44,7 @@ export default function SignInPage() {
     setPending(true)
     setError(undefined)
     try {
-      await signIn(email, password, remember, step === 'choose' ? next : undefined)
+      await signIn(email, password, remember, step === 'choose' ? next : undefined, org?.slug)
       navigate('/', { replace: true })
     } catch (err) {
       if (err instanceof AuthFailure && err.code === 'password_change_required') { setStep('choose'); setError(undefined) } else setError(words(err))
@@ -53,7 +55,8 @@ export default function SignInPage() {
 
   const choosing = step === 'choose'
   return (
-    <AuthShell title={choosing ? 'Choose your password' : 'Sign in'}>
+    <AuthShell title={choosing ? 'Choose your password' : org ? `Sign in to ${org.name}` : 'Sign in'}>
+      {org?.has_logo && <img src={logoUrl(org.slug)} alt={`${org.name} logo`} style={{ maxHeight: 56, maxWidth: '100%', objectFit: 'contain', justifySelf: 'start' }} />}
       {startup && <p role="alert" className="auth-error">{startup}</p>}
       <form onSubmit={submit} aria-describedby={error ? 'signin-error' : undefined}>
         {choosing
@@ -80,6 +83,9 @@ export default function SignInPage() {
         )}
         <button type="submit" className="btn" disabled={pending} aria-busy={pending}>{pending ? 'Signing in…' : choosing ? 'Set password and sign in' : 'Sign in'}</button>
       </form>
+      {!choosing && (org
+        ? <Link to="/join" className="auth-foot">Ask to join {org.name}</Link>
+        : <Link to="/signup" className="auth-foot">New here? Create your organisation</Link>)}
     </AuthShell>
   )
 }

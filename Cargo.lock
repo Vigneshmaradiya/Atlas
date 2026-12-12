@@ -304,6 +304,7 @@ dependencies = [
  "atlas-database",
  "atlas-errors",
  "atlas-finance",
+ "atlas-identity",
  "atlas-master-data",
  "atlas-organisation",
  "chrono",

@@ -48,7 +48,9 @@ trap restore EXIT INT TERM
 pkill -f target/debug/atlas-api || true
 sleep 1
 if [ "$IDENTITY" = native ]; then
+  # ATLAS_BASE_DOMAIN=localhost and open sign-up: the organisations spec signs up and uses http://<slug>.localhost:5173 (ADR 0047).
   DATABASE_URL="$E2E_URL" ATLAS_IDENTITY=native ATLAS_PUBLIC_URL="$PUBLIC_URL" ATLAS_SIGNING_KEY_FILE="$KEY" \
+    ATLAS_BASE_DOMAIN=localhost ATLAS_SIGNUP=open ATLAS_SIGNUP_LIMIT_PER_DAY=1000 \
     nohup ./target/debug/atlas-api >"$LOG" 2>&1 &
 else
   DATABASE_URL="$E2E_URL" ATLAS_IDENTITY=keycloak nohup ./target/debug/atlas-api >"$LOG" 2>&1 &

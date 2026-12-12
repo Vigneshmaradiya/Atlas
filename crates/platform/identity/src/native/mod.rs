@@ -28,6 +28,9 @@ pub enum NativeError {
     /// A password the policy refuses. The message is safe to show.
     #[error("{0}")]
     Policy(String),
+    /// The request clashes with what exists (an address or email already taken). The message is safe to show.
+    #[error("{0}")]
+    Conflict(String),
     /// A refresh or reset token that is unknown, expired, used or revoked.
     #[error("invalid or expired token")]
     InvalidToken,
@@ -61,6 +64,9 @@ pub struct LoginRequest<'a> {
     /// Required when the stored password is a temporary one.
     pub new_password: Option<&'a str>,
     pub remember: bool,
+    /// The organisation's slug when signing in on its own address (ADR 0047): the account must belong to it, else the same
+    /// generic failure as a wrong password. A narrowing only, never a grant.
+    pub organisation: Option<&'a str>,
 }
 
 /// A signed-in session: the access token for the response body and the refresh token for the cookie.
@@ -224,10 +230,12 @@ pub async fn login(
     let cred: Option<Cred> = sqlx::query_as(
         "SELECT u.id, u.tenant_id, u.subject, u.active, u.email, u.display_name, c.password_hash, c.must_change
          FROM users u JOIN user_credentials c ON c.tenant_id = u.tenant_id AND c.user_id = u.id
-         WHERE lower(u.email) = $1 AND u.issuer = $2",
+         WHERE lower(u.email) = $1 AND u.issuer = $2
+           AND ($3::text IS NULL OR u.tenant_id = (SELECT id FROM tenants WHERE slug = $3))",
     )
     .bind(&email)
     .bind(signer.issuer())
+    .bind(req.organisation.map(|o| o.trim().to_lowercase()))
     .fetch_optional(pool)
     .await?;
     // An unknown email is checked against a dummy hash of the same cost, so the two paths take the same time.
@@ -863,5 +871,10 @@ pub async fn reset_with_token(
     Ok(())
 }
 
+mod signup;
+pub use signup::*;
+
+#[cfg(test)]
+mod signup_tests;
 #[cfg(test)]
 mod tests;

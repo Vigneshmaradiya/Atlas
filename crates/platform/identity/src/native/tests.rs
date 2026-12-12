@@ -55,6 +55,7 @@ async fn sign_in(pool: &PgPool, email: &str, password: &str) -> Result<Issued> {
             password,
             new_password: None,
             remember: false,
+            organisation: None,
         },
         &ctx(),
     )
@@ -97,7 +98,8 @@ async fn right_password_signs_in_and_every_failure_looks_the_same(pool: PgPool) 
                 email: "ann@acme.test",
                 password: PASSWORD,
                 new_password: None,
-                remember: false
+                remember: false,
+                organisation: None,
             },
             &ctx()
         )
@@ -146,6 +148,7 @@ async fn five_failures_lock_the_account_even_for_the_right_password_and_for_unkn
             password: PASSWORD,
             new_password: None,
             remember: false,
+            organisation: None,
         },
         &other_ip,
     )
@@ -171,6 +174,7 @@ async fn thirty_failures_from_one_ip_block_that_ip(pool: PgPool) {
             password: PASSWORD,
             new_password: None,
             remember: false,
+            organisation: None,
         },
         &blocked,
     )
@@ -197,6 +201,7 @@ async fn the_address_limit_is_skipped_when_the_address_is_only_a_proxy(pool: PgP
             password: PASSWORD,
             new_password: None,
             remember: false,
+            organisation: None,
         },
         &behind_proxy,
     )
@@ -392,6 +397,7 @@ async fn a_temporary_password_cannot_sign_in_until_a_new_one_is_chosen(pool: PgP
         password: "temp-pass-0123456",
         new_password: Some(new),
         remember: true,
+        organisation: None,
     };
     assert!(matches!(
         login(&pool, &signer(), with("short"), &ctx()).await,

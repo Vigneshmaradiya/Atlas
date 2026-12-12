@@ -83,11 +83,23 @@ async function failure(res: Response): Promise<AuthFailure> {
 }
 
 /** Native sign-in. Throws AuthFailure. `newPassword` completes a first sign-in with a temporary password. */
-export async function signIn(email: string, password: string, remember: boolean, newPassword?: string) {
+export async function signIn(email: string, password: string, remember: boolean, newPassword?: string, organisation?: string) {
   const res = await fetch('/api/auth/login', {
     method: 'POST', credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, remember, new_password: newPassword }),
+    body: JSON.stringify({ email, password, remember, new_password: newPassword, organisation }),
+  })
+  if (!res.ok) throw await failure(res)
+  apply(await res.json() as Issued)
+}
+
+export type SignUpInput = { organisation: string; slug: string; admin_name: string; email: string; password: string; invite_code?: string; website?: string }
+/** Creates an organisation and signs its first administrator in (ADR 0047). Throws AuthFailure. */
+export async function signUp(input: SignUpInput) {
+  const res = await fetch('/api/signup', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
   })
   if (!res.ok) throw await failure(res)
   apply(await res.json() as Issued)

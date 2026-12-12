@@ -99,6 +99,8 @@ export default function Users() {
   const [password, setPassword] = useState<{ who: string; value: string }>()
   const [linkFor, setLinkFor] = useState<{ who: string; value: string }>()
   const native = useAuth().mode === 'native'
+  const [view, setView] = useState('people') // 'people' or 'pending' (people who asked to join by email domain, ADR 0047)
+  const pending = useQuery({ queryKey: ['join-requests'], enabled: canWrite && native, queryFn: () => ok(api.GET('/join-requests')) })
 
   const [tab, setTab] = useState('') // '', 'active' or 'inactive'
   const [offset, setOffset] = useState(0)
@@ -155,11 +157,12 @@ export default function Users() {
     <div className="space-y-6">
       <PageHeader title="Users" description="People in your organisation and what each may do. Changes take effect immediately."
         actions={canWrite && <Button onClick={() => setCreating(true)}>Add user</Button>} />
-      <DataGrid caption="Users" columns={columns} rows={users.data?.items} getRowId={(u) => u.id} loading={users.isFetching} error={users.error} onRetry={() => users.refetch()}
+      {canWrite && native && <StatusTabs label="Users view" tabs={[{ value: 'people', label: 'People' }, { value: 'pending', label: 'Pending', count: pending.data?.length ?? 0 }]} value={view} onChange={setView} />}
+      {view === 'pending' ? <PendingList /> : <DataGrid caption="Users" columns={columns} rows={users.data?.items} getRowId={(u) => u.id} loading={users.isFetching} error={users.error} onRetry={() => users.refetch()}
         sort={sort} onSortChange={resetPage(setSort)} page={users.data && { offset, limit, total: users.data.total }} onPageChange={setOffset} onLimitChange={resetPage(setLimit)}
         tabs={users.data && <StatusTabs label="User status" tabs={tabs} value={tab} onChange={resetPage(setTab)} />}
         empty={<EmptyState title="No users match" hint="Try a different search." />}
-        toolbar={<SearchField label="Search users" placeholder="Search name or email" value={q} onSearch={resetPage(setQ)} />} />
+        toolbar={<SearchField label="Search users" placeholder="Search name or email" value={q} onSearch={resetPage(setQ)} />} />}
 
       {creating && roles.data && <CreateUser roles={roles.data} onClose={() => setCreating(false)}
         onCreated={(u, pw) => { setCreating(false); setPassword({ who: u.display_name ?? u.email ?? 'user', value: pw }); void refresh() }} />}
@@ -266,5 +269,33 @@ function Toggle({ user, onClose, onDone }: { user: User; onClose: () => void; on
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  )
+}
+
+/** People who asked to join from the organisation's address. Approving makes the user with the default role. */
+function PendingList() {
+  const qc = useQueryClient()
+  const list = useQuery({ queryKey: ['join-requests'], queryFn: () => ok(api.GET('/join-requests')) })
+  const after = () => { void qc.invalidateQueries({ queryKey: ['join-requests'] }); void qc.invalidateQueries({ queryKey: ['users'] }) }
+  const approve = useMutation({
+    mutationFn: (id: string) => api.POST('/join-requests/{id}/approve', { params: { path: { id } } }).then((r) => { if (!r.response.ok) throw new Error((r.error as { error?: { message?: string } } | undefined)?.error?.message ?? 'Could not approve'); }),
+    onSuccess: () => { toast.success('Approved: they can sign in now'); after() },
+    onError: (e) => toast.error(e.message),
+  })
+  const reject = useMutation({
+    mutationFn: (id: string) => api.POST('/join-requests/{id}/reject', { params: { path: { id } } }),
+    onSuccess: () => { toast.success('Request declined'); after() },
+  })
+  if (!list.data?.length) return <EmptyState title="Nobody is waiting" hint="Requests appear here when someone asks to join from your organisation's address (Administration > Organisation sets who may)." />
+  return (
+    <ul className="divide-y rounded-xl border bg-card" aria-label="Pending requests">
+      {list.data.map((r) => (
+        <li key={r.id} className="flex flex-wrap items-center gap-3 p-4">
+          <div className="min-w-0 flex-1"><span className="font-medium">{r.display_name}</span><p className="text-sm text-muted-foreground">{r.email}</p></div>
+          <Button size="sm" aria-label={`Approve ${r.email}`} disabled={approve.isPending} onClick={() => approve.mutate(r.id)}>Approve</Button>
+          <Button size="sm" variant="outline" aria-label={`Decline ${r.email}`} disabled={reject.isPending} onClick={() => reject.mutate(r.id)}>Decline</Button>
+        </li>
+      ))}
+    </ul>
   )
 }

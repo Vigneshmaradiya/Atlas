@@ -1,0 +1,104 @@
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { api } from '@/api/client'
+import { AuthFailure, signUp } from '@/auth-client'
+import { Splash } from '@/shell/Gate'
+import { AuthShell, Field, PasswordField, POLICY_HINT } from './parts'
+
+/** The same lower-case suggestion the server makes (crates/platform/identity/src/org.rs), so the field fills in as you type. */
+const suggest = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 40).replace(/-+$/, '')
+
+type Check = { state: 'idle' | 'checking' | 'ok' | 'bad'; text?: string }
+
+/** "Create your organisation" (ADR 0047): organisation name, its address, the first administrator. Then the setup wizard. */
+export default function SignupPage() {
+  const navigate = useNavigate()
+  const cfg = useQuery({ queryKey: ['signup-config'], retry: false, queryFn: async () => (await api.GET('/signup/config')).data ?? null })
+  const [org, setOrg] = useState('')
+  const [slug, setSlug] = useState('')
+  const [slugEdited, setSlugEdited] = useState(false)
+  const [admin, setAdmin] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [website, setWebsite] = useState('') // honeypot: people never see it
+  const [check, setCheck] = useState<Check>({ state: 'idle' })
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string>()
+  const latest = useRef(0)
+
+  // Live availability, a short moment after the last keystroke. Only the newest answer is used.
+  useEffect(() => {
+    if (!slug) { setCheck({ state: 'idle' }); return }
+    setCheck({ state: 'checking' })
+    const id = ++latest.current
+    const t = setTimeout(async () => {
+      const { data } = await api.GET('/signup/slug-available', { params: { query: { slug } } }).catch(() => ({ data: undefined }))
+      if (id !== latest.current) return
+      setCheck(!data ? { state: 'idle' } : data.available ? { state: 'ok', text: 'This address is free.' } : { state: 'bad', text: data.reason ?? 'This address cannot be used.' })
+    }, 300)
+    return () => clearTimeout(t)
+  }, [slug])
+
+  if (cfg.isPending) return <Splash />
+  if (!cfg.data) {
+    return (
+      <AuthShell title="Create your organisation">
+        <p>This Atlas does not offer sign-up (it signs people in with another identity service).</p>
+        <Link className="auth-foot" to="/">Back</Link>
+      </AuthShell>
+    )
+  }
+  if (!cfg.data.open) {
+    return (
+      <AuthShell title="Sign-up is closed">
+        <p>Organisations on this installation are created by its administrator. If your organisation already uses Atlas, sign in at its own address.</p>
+        <Link className="auth-foot" to="/sign-in">Sign in</Link>
+      </AuthShell>
+    )
+  }
+  const base = cfg.data.base_domain
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (pending) return
+    setPending(true)
+    setError(undefined)
+    try {
+      await signUp({ organisation: org, slug, admin_name: admin, email, password, invite_code: code || undefined, website })
+      navigate('/setup', { replace: true }) // the setup wizard creates the first company
+    } catch (err) {
+      setError(err instanceof AuthFailure ? (err.code === 'rate_limited' ? 'Too many attempts. Wait a while, then try again.' : err.message) : 'Atlas could not reach the server. Check your connection and try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <AuthShell title="Create your organisation">
+      <form onSubmit={submit}>
+        <Field label="Organisation name" name="organisation" autoComplete="organization" autoFocus required maxLength={200} value={org}
+          onChange={(e) => { setOrg(e.target.value); if (!slugEdited) setSlug(suggest(e.target.value)) }} />
+        <Field label="Address" name="slug" autoComplete="off" required minLength={3} maxLength={40} spellCheck={false} value={slug} describedBy="signup-slug"
+          invalid={check.state === 'bad'} onChange={(e) => { setSlugEdited(true); setSlug(e.target.value.toLowerCase()) }} />
+        <p id="signup-slug" className="auth-hint" role="status">
+          {base ? `${slug || 'your-address'}.${base}` : 'Lowercase letters, digits and hyphens.'}
+          {check.state === 'checking' && ' Checking…'}
+          {check.text && ` ${check.text}`}
+        </p>
+        <Field label="Your name" name="name" autoComplete="name" required maxLength={100} value={admin} onChange={(e) => setAdmin(e.target.value)} />
+        <Field label="Email" type="email" name="username" autoComplete="username" inputMode="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <PasswordField label="Password" name="new-password" autoComplete="new-password" required minLength={10} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} describedBy="signup-hint" />
+        <p id="signup-hint" className="auth-hint">{POLICY_HINT}</p>
+        {cfg.data.invite_code_required && <Field label="Invitation code" name="invite" autoComplete="off" required value={code} onChange={(e) => setCode(e.target.value)} />}
+        <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px' }}>
+          <label>Website<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
+        </div>
+        {error && <p role="alert" className="auth-error">{error}</p>}
+        <button type="submit" className="btn" disabled={pending || check.state === 'bad'} aria-busy={pending}>{pending ? 'Creating…' : 'Create organisation'}</button>
+      </form>
+      <Link className="auth-foot" to="/sign-in">Already have an account? Sign in</Link>
+    </AuthShell>
+  )
+}

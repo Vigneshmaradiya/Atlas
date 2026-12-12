@@ -10,6 +10,7 @@ atlas-administration = { path = "../administration" }
 atlas-audit = { version = "0.1.0", path = "../../platform/audit" }
 atlas-errors = { version = "0.1.0", path = "../../platform/errors" }
 atlas-finance = { path = "../finance" }
+atlas-identity = { path = "../../platform/identity" }
 atlas-master-data = { path = "../master-data" }
 atlas-organisation = { path = "../organisation" }
 chrono = { version = "0.4.45", features = ["serde"] }

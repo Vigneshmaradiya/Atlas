@@ -33,6 +33,8 @@ pub struct NativeState {
     pub cookie_path: String,
     /// How many proxies in front of the API append to X-Forwarded-For (0: none, so the header is not believed).
     pub trusted_proxies: usize,
+    /// Organisations, sign-up and addresses (ADR 0047).
+    pub org: crate::signup::OrgConfig,
 }
 
 /// The caller, from a verified bearer token. The tenant comes from the `users` row, never the token.

@@ -31,6 +31,20 @@ A new organisation's first administrator comes from `./scripts/create-first-admi
 Rotating the signing key: replace the file and restart the API; people stay signed in (refresh tokens do not depend on the key) and the new `kid` is
 published at `/.well-known/jwks.json`. `ATLAS_PUBLIC_URL` is the token issuer: do not change it once users exist.
 
+## Organisations and addresses (ADR 0047)
+
+With native sign-in, anyone can create an organisation in the browser when `ATLAS_SIGNUP=open` (the default is `closed`; the very first
+organisation of an empty install is always allowed). Each organisation has an address: with `ATLAS_BASE_DOMAIN=localhost`,
+`http://localhost:5173/signup` creates `acme` and `http://acme.localhost:5173` is its own sign-in page (browsers resolve `*.localhost` to
+your machine, and `next.config.ts` allows those hosts in dev):
+
+```sh
+ATLAS_BASE_DOMAIN=localhost ATLAS_SIGNUP=open cargo run -p atlas-api   # plus the native settings above
+```
+
+Administration > Organisation shows the address, custom domains (DNS TXT proof, or `scripts/verify-domain.sh` without DNS) and the email-domain
+join rules. More in `docs/deploy/organisations.md`.
+
 Dev logins (Keycloak username, or in native mode the email `alice@acme.test`, `bob@globex.test`, `carol@acme.test`): `alice` / `alice-dev` (tenant Acme, role admin), `bob` / `bob-dev` (tenant Globex, role viewer), `carol` / `carol-dev` (tenant Acme, role admin; exists so someone other than alice can approve alice's purchase orders). An already-running Keycloak only reads the realm file on first start, so add carol through its admin API or run `./scripts/reset-dev-db.sh` and recreate the Keycloak volume.
 Keycloak admin console: http://localhost:8080 (`admin` / `admin_dev`). All of these are throwaway dev values.
 

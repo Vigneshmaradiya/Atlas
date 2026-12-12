@@ -15,6 +15,11 @@ x-api-env: &api-env
   OIDC_JWKS_URL: http://keycloak:8080/realms/atlas/protocol/openid-connect/certs
   ATLAS_PROVISION_CLIENT_ID: atlas-provisioner
   ATLAS_PROVISION_CLIENT_SECRET: ${ATLAS_PROVISION_CLIENT_SECRET:?run scripts/install.sh}
+  # Organisations and addresses (ADR 0047); used when the API runs with native sign-in.
+  ATLAS_BASE_DOMAIN: ${ATLAS_BASE_DOMAIN:-}
+  ATLAS_SIGNUP: ${ATLAS_SIGNUP:-closed}
+  ATLAS_SIGNUP_CODE: ${ATLAS_SIGNUP_CODE:-}
+  ATLAS_SIGNUP_LIMIT_PER_DAY: ${ATLAS_SIGNUP_LIMIT_PER_DAY:-200}
 
 services:
   postgres:
