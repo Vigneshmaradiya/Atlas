@@ -8,11 +8,11 @@ async function signOut(page: Page) {
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible() // back on the front page
 }
 
-test('a password with spaces is kept exactly, "keep me signed in" is on, and Enter signs in from the field and from the Show button', async ({ browser }) => {
+test('a password takes no spaces, "keep me signed in" is on, and Enter signs in from the field and from the Show button', async ({ browser }) => {
   const admin = await loginAs(browser, 'carol', 'carol-dev')
   const email = `spaces.${Date.now()}@acme.test`
   const temporary = await addUser(admin, 'Sam Spaces', email)
-  const secret = '  two  spaces and a tail   ' // leading, double and trailing spaces are all part of the password
+  const secret = 'no-spaces-in-this-one'
 
   const ctx = await browser.newContext()
   const page = await ctx.newPage()
@@ -37,12 +37,11 @@ test('a password with spaces is kept exactly, "keep me signed in" is on, and Ent
   await expect(nav(page)).toBeVisible()
   await signOut(page)
 
-  // The same words without the outer spaces are a different password.
+  // Spaces typed or pasted are dropped, so the field holds the same text either way.
   await page.goto('/sign-in')
   await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(secret.trim())
-  await page.getByLabel('Password', { exact: true }).press('Enter')
-  await expect(page.locator('p[role="alert"]')).toContainText('not right')
+  await page.getByLabel('Password', { exact: true }).pressSequentially('no-spaces in-this one')
+  await expect(page.getByLabel('Password', { exact: true })).toHaveValue('no-spacesin-thisone')
   await page.getByLabel('Password', { exact: true }).fill(secret)
   await page.getByLabel('Password', { exact: true }).press('Enter') // Enter in the field
   await expect(nav(page)).toBeVisible()

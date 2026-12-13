@@ -32,7 +32,10 @@ export function Field({ label, describedBy, invalid, ...props }: { label: string
 }
 
 /** A password field with a show/hide button. The button is named "Show password" so the field itself is "Password". */
-export function PasswordField({ label, describedBy, invalid, ...props }: { label: string; describedBy?: string; invalid?: boolean } & React.InputHTMLAttributes<HTMLInputElement>) {
+/** Passwords carry no spaces: typed or pasted whitespace is dropped before the form sees it. */
+export const stripSpaces = (e: React.ChangeEvent<HTMLInputElement>) => { e.target.value = e.target.value.replace(/\s/g, '') }
+
+export function PasswordField({ label, describedBy, invalid, onChange, ...props }: { label: string; describedBy?: string; invalid?: boolean } & React.InputHTMLAttributes<HTMLInputElement>) {
   const id = useId()
   const [shown, setShown] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -40,7 +43,8 @@ export function PasswordField({ label, describedBy, invalid, ...props }: { label
     <div className="auth-field">
       <label htmlFor={id}>{label}</label>
       <div className="auth-pw">
-        <input ref={input} id={id} className="auth-input" type={shown ? 'text' : 'password'} aria-describedby={describedBy} aria-invalid={invalid || undefined} {...props} />
+        <input ref={input} id={id} className="auth-input" type={shown ? 'text' : 'password'} aria-describedby={describedBy} aria-invalid={invalid || undefined} {...props}
+          onKeyDown={(e) => { if (e.key === ' ') e.preventDefault() }} onChange={(e) => { stripSpaces(e); onChange?.(e) }} />
         <button type="button" className="auth-toggle" aria-pressed={shown} aria-label={shown ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`} onClick={() => { setShown((s) => !s); input.current?.focus() }}
           // Enter on the toggle submits the form like Enter in the field (Space still toggles).
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); input.current?.form?.requestSubmit() } }}>
@@ -51,4 +55,4 @@ export function PasswordField({ label, describedBy, invalid, ...props }: { label
   )
 }
 
-export const POLICY_HINT = 'At least 10 characters. Do not use your email address or name.'
+export const POLICY_HINT = 'At least 10 characters, no spaces. Do not use your email address or name.'

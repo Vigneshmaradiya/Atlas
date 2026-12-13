@@ -3,7 +3,7 @@ import { loginAs, pickCurrency } from './auth.js'
 
 // Multi-currency (ADR 0057). Rates are daily reference rates; nothing here calls the ECB (the fetch is opt-in and never runs in tests).
 
-const PASSWORD = 'a long passphrase for tests'
+const PASSWORD = 'a-long-passphrase-for-tests'
 
 test('a new organisation picks its currency from the list, changes its base currency, adds a rate and converts', async ({ page }) => {
   const slug = `fx${Date.now().toString(36)}`

@@ -14,9 +14,14 @@ test('the sign-in page is Atlas’s own, gives one generic error and is built fo
   await page.getByRole('button', { name: 'Show password' }).click()
   await expect(password).toHaveAttribute('type', 'text')
 
+  // Spaces cannot be typed or pasted into a password.
+  await password.pressSequentially('ab cd')
+  await expect(password).toHaveValue('abcd')
+  await password.fill('')
+
   // Wrong password and unknown email read the same, and Enter submits.
   await page.getByLabel('Email').fill('alice@acme.test')
-  await password.fill('not the right one')
+  await password.fill('not-the-right-one')
   await password.press('Enter')
   const alert = page.locator('p[role="alert"]')
   await expect(alert).toContainText('email or password is not right')
@@ -33,8 +38,8 @@ test('forgot password answers the same for any address and points to the adminis
   await page.getByRole('button', { name: 'Get a reset link' }).click()
   await expect(page.getByRole('status')).toContainText('If that address has an account')
   await page.goto('/reset-password?token=nonsense')
-  await page.getByLabel('New password', { exact: true }).fill('a perfectly fine passphrase')
-  await page.getByLabel('Confirm new password', { exact: true }).fill('a perfectly fine passphrase')
+  await page.getByLabel('New password', { exact: true }).fill('a-perfectly-fine-passphrase')
+  await page.getByLabel('Confirm new password', { exact: true }).fill('a-perfectly-fine-passphrase')
   await page.getByRole('button', { name: 'Set password' }).click()
   await expect(page.locator('p[role="alert"]')).toContainText('not valid or has expired')
 })
@@ -51,7 +56,7 @@ test('a new person chooses a password, manages sessions, and an administrator’
   await eve.getByRole('button', { name: 'Sign in' }).click()
   await submitSignIn(eve, email, temporary)
   await expect(eve.getByRole('heading', { name: 'Choose your password' })).toBeVisible()
-  await chooseOwnPassword(eve, 'first chosen passphrase')
+  await chooseOwnPassword(eve, 'first-chosen-passphrase')
   await expect(eve.getByRole('navigation', { name: 'Main' })).toBeVisible()
 
   // She stays signed in across a reload (silent refresh from the cookie), then reaches her sessions.
@@ -62,12 +67,12 @@ test('a new person chooses a password, manages sessions, and an administrator’
   await expect(eve.getByText('This device')).toBeVisible()
 
   // Changing the password needs the current one.
-  await eve.getByLabel('Current password').fill('wrong current password')
-  await eve.getByLabel('New password', { exact: true }).fill('second chosen passphrase')
-  await eve.getByLabel('Confirm new password').fill('second chosen passphrase')
+  await eve.getByLabel('Current password').fill('wrong-current-password')
+  await eve.getByLabel('New password', { exact: true }).fill('second-chosen-passphrase')
+  await eve.getByLabel('Confirm new password').fill('second-chosen-passphrase')
   await eve.getByRole('button', { name: 'Change password' }).click()
   await expect(eve.locator('p[role="alert"]')).toContainText('current password is not right')
-  await eve.getByLabel('Current password').fill('first chosen passphrase')
+  await eve.getByLabel('Current password').fill('first-chosen-passphrase')
   await eve.getByRole('button', { name: 'Change password' }).click()
   await expect(eve.getByText('Password changed')).toBeVisible()
 
@@ -90,18 +95,18 @@ test('a new person chooses a password, manages sessions, and an administrator’
   await admin.getByRole('button', { name: 'Done' }).click()
 
   await eve.goto(new URL(link).pathname + new URL(link).search)
-  await eve.getByLabel('New password', { exact: true }).fill('third chosen passphrase')
-  await eve.getByLabel('Confirm new password', { exact: true }).fill('third chosen passphrase')
+  await eve.getByLabel('New password', { exact: true }).fill('third-chosen-passphrase')
+  await eve.getByLabel('Confirm new password', { exact: true }).fill('third-chosen-passphrase')
   await eve.getByRole('button', { name: 'Set password' }).click()
   await expect(eve.getByRole('status')).toContainText('ready')
   await eve.goto(new URL(link).pathname + new URL(link).search)
-  await eve.getByLabel('New password', { exact: true }).fill('fourth chosen passphrase')
-  await eve.getByLabel('Confirm new password', { exact: true }).fill('fourth chosen passphrase')
+  await eve.getByLabel('New password', { exact: true }).fill('fourth-chosen-passphrase')
+  await eve.getByLabel('Confirm new password', { exact: true }).fill('fourth-chosen-passphrase')
   await eve.getByRole('button', { name: 'Set password' }).click()
   await expect(eve.locator('p[role="alert"]')).toContainText('not valid or has expired')
 
   await eve.goto('/sign-in')
-  await submitSignIn(eve, email, 'third chosen passphrase')
+  await submitSignIn(eve, email, 'third-chosen-passphrase')
   await expect(eve.getByRole('button', { name: /Account menu for Eve/ })).toBeVisible()
 
   await evCtx.close()

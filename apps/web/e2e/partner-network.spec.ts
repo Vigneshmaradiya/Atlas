@@ -4,7 +4,7 @@ import { pickCurrency } from './auth.js'
 // Partner network (ADR 0052): two organisations that sign up on their own, connect, and exchange a purchase order, its
 // confirmation, a ship notice and an invoice. Needs the API from scripts/e2e-isolated.sh (open sign-up).
 
-const PASSWORD = 'a long passphrase for tests'
+const PASSWORD = 'a-long-passphrase-for-tests'
 const run = Date.now().toString(36)
 
 /** The setup wizard that follows sign-up: the first radio is the Trading pack (purchasing, sales, stock, accounts). */

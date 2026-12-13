@@ -4,7 +4,7 @@ import { pickCurrency } from './auth.js'
 // Self-service organisations and per-organisation addresses (ADR 0047). Needs the API from scripts/e2e-isolated.sh
 // (native sign-in, ATLAS_BASE_DOMAIN=localhost, ATLAS_SIGNUP=open). Chrome resolves *.localhost to loopback.
 
-const PASSWORD = 'a long passphrase for tests'
+const PASSWORD = 'a-long-passphrase-for-tests'
 /** `<slug>.localhost` on the same port as the web server under test. */
 const at = (baseURL: string | undefined, slug: string, path: string) => `http://${slug}.localhost:${new URL(baseURL ?? 'http://localhost:5173').port}${path}`
 

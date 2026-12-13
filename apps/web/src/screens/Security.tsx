@@ -1,3 +1,4 @@
+import { stripSpaces } from '@/screens/auth/parts'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
@@ -40,9 +41,9 @@ export default function Security({ embedded = false }: { embedded?: boolean }) {
       {!embedded && <PageHeader title="Password and sessions" description="Choose a new password, and see every place you are signed in." />}
       <form onSubmit={submit} className="space-y-4" aria-labelledby="pw-h">
         <h2 id="pw-h" className="text-lg font-semibold">Change password</h2>
-        <div className="space-y-1.5"><Label htmlFor="pw-cur">Current password</Label><Input id="pw-cur" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} required /></div>
-        <div className="space-y-1.5"><Label htmlFor="pw-new">New password</Label><Input id="pw-new" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} minLength={10} maxLength={128} required aria-describedby="pw-hint" /></div>
-        <div className="space-y-1.5"><Label htmlFor="pw-conf">Confirm new password</Label><Input id="pw-conf" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={10} maxLength={128} required aria-describedby="pw-hint" /></div>
+        <div className="space-y-1.5"><Label htmlFor="pw-cur">Current password</Label><Input id="pw-cur" type="password" autoComplete="current-password" value={current} onKeyDown={(e) => { if (e.key === ' ') e.preventDefault() }} onChange={(e) => { stripSpaces(e); setCurrent(e.target.value) }} required /></div>
+        <div className="space-y-1.5"><Label htmlFor="pw-new">New password</Label><Input id="pw-new" type="password" autoComplete="new-password" value={next} onKeyDown={(e) => { if (e.key === ' ') e.preventDefault() }} onChange={(e) => { stripSpaces(e); setNext(e.target.value) }} minLength={10} maxLength={128} required aria-describedby="pw-hint" /></div>
+        <div className="space-y-1.5"><Label htmlFor="pw-conf">Confirm new password</Label><Input id="pw-conf" type="password" autoComplete="new-password" value={confirm} onKeyDown={(e) => { if (e.key === ' ') e.preventDefault() }} onChange={(e) => { stripSpaces(e); setConfirm(e.target.value) }} minLength={10} maxLength={128} required aria-describedby="pw-hint" /></div>
         <p id="pw-hint" className="text-sm text-muted-foreground">At least 10 characters. Do not use your email address or name. Your other devices are signed out when you change it.</p>
         {mismatch && <p role="alert" className="text-sm text-destructive">The two new passwords are not the same.</p>}
         {change.error && <p role="alert" className="text-sm text-destructive">{change.error.message}</p>}
