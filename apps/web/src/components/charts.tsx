@@ -65,8 +65,10 @@ function smooth(pts: [number, number][]) {
   let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`
   for (let i = 0; i < pts.length - 1; i++) {
     const p0 = pts[i - 1] ?? pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] ?? p2
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]
-    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]
+    // The control points stay between the two neighbouring values, so a curve never dips below a flat zero or above a peak.
+    const lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1])
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, Math.min(hi, Math.max(lo, p1[1] + (p2[1] - p0[1]) / 6))]
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, Math.min(hi, Math.max(lo, p2[1] - (p3[1] - p1[1]) / 6))]
     d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`
   }
   return d
@@ -114,10 +116,11 @@ export function LineChart({ series, xLabels, caption, format = String, className
   const n = Math.max(1, ...series.map((s) => s.values.length))
   const all = series.flatMap((s) => s.values)
   const max = Math.max(1, ...all), min = Math.min(0, ...all)
-  const H = 220, L = 40, R = 12, T = 16, B = 28
+  const H = 232, L = 40, R = 12, T = 16, B = 40
   const x = (i: number) => (n < 2 ? (L + W - R) / 2 : L + (i / (n - 1)) * (W - L - R))
   const y = (v: number) => T + (1 - (v - min) / (max - min || 1)) * (H - T - B)
-  const ticks = [0, 1, 2, 3].map((t) => min + ((max - min) * t) / 3)
+  // Four evenly spaced ticks, rounded; when the range is small they collapse to whole numbers with no repeats.
+  const ticks = [...new Set([0, 1, 2, 3].map((t) => Math.round(min + ((max - min) * t) / 3)))]
   const at = (i: number) => Math.max(0, Math.min(n - 1, i))
   return (
     <figure className={cn('space-y-3', className)}>
@@ -129,10 +132,10 @@ export function LineChart({ series, xLabels, caption, format = String, className
           {ticks.map((t) => (
             <g key={t}>
               <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} strokeDasharray="4 5" className="stroke-border" strokeWidth="1" />
-              <text x={L - 10} y={y(t) + 4} textAnchor="end" fontSize="11" className="fill-muted-foreground tabular-nums">{format(Math.round(t))}</text>
+              <text x={L - 10} y={y(t) + 4} textAnchor="end" fontSize="11" className="fill-muted-foreground tabular-nums">{format(t)}</text>
             </g>
           ))}
-          {xLabels.map((l, i) => (i % Math.ceil(n / 8) === 0 ? <text key={l + i} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" className="fill-muted-foreground">{l}</text> : null))}
+          {xLabels.map((l, i) => (i % Math.ceil(n / 8) === 0 ? <text key={l + i} x={x(i)} y={H - 10} textAnchor="middle" fontSize="11" className="fill-muted-foreground">{l}</text> : null))}
           {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} strokeDasharray="3 4" className="stroke-muted-foreground" strokeWidth="1" />}
           {series.map((s) => {
             const tone = s.tone ?? 'ink'
