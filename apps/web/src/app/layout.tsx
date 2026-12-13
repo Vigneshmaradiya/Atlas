@@ -5,7 +5,7 @@ import '@/index.css'
 // eslint-disable-next-line react-refresh/only-export-components -- Next.js requires this export from the layout file
 export const metadata: Metadata = {
   title: 'Atlas ERP',
-  icons: { icon: '/favicon.svg', apple: '/apple-touch-icon.png' },
+  icons: { icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico', sizes: '48x48' }], apple: '/apple-touch-icon.png' },
   other: { 'color-scheme': 'light dark' },
 }
 
