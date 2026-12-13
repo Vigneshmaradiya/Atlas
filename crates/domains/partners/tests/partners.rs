@@ -168,6 +168,7 @@ async fn approved_po(pool: &PgPool, w: &W) -> Uuid {
         &mut tx,
         &act(w.user),
         PurchaseOrderInput {
+            exchange_rate: None,
             supplier_id: w.supplier,
             warehouse_id: w.warehouse,
             currency: None,
@@ -589,6 +590,7 @@ async fn only_an_active_link_can_send_and_sending_twice_writes_once(pool: PgPool
         &mut tx,
         &act(a.user),
         PurchaseOrderInput {
+            exchange_rate: None,
             supplier_id: a.supplier,
             warehouse_id: a.warehouse,
             currency: None,

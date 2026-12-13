@@ -68,6 +68,9 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
     )
     .await
     .unwrap();
+    atlas_currency::set_base_currency(&mut tx, &a, co.id, "EUR")
+        .await
+        .unwrap();
     apply_template(&mut tx, &a, co.id).await.unwrap();
     let header: Uuid = sqlx::query_scalar("SELECT id FROM accounts WHERE code = '2000'")
         .fetch_one(&mut *tx)
@@ -183,6 +186,7 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
         &mut tx,
         &a,
         atlas_procurement::PurchaseOrderInput {
+            exchange_rate: None,
             supplier_id: sup.id,
             warehouse_id: wh.id,
             currency: Some("EUR".into()),
@@ -273,6 +277,7 @@ fn inv_input(
     due: &str,
 ) -> InvoiceInput {
     InvoiceInput {
+        exchange_rate: None,
         purchase_order_id: w.po,
         supplier_invoice_number: number.into(),
         invoice_date: date(inv_date),
@@ -1093,4 +1098,156 @@ async fn supplier_invoice_tax_code_debits_input_tax_and_cancel_mirrors(pool: PgP
         .unwrap();
     let rl = r.lines.iter().find(|l| l.account_id == w.bank).unwrap();
     assert_eq!((rl.debit, rl.credit), (d("0"), d("12")));
+}
+
+/// ADR 0057: a USD order and invoice for a GBP company post in GBP; goods received clear GRNI at the ORDER's rate, the rest at the invoice's.
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_foreign_currency_supplier_invoice_posts_in_the_base_currency(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    atlas_currency::set_base_currency(&mut tx, &act(w.alice), w.company, "GBP")
+        .await
+        .unwrap();
+    let wh: Uuid = sqlx::query_scalar("SELECT id FROM warehouses LIMIT 1")
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    let product: Uuid = sqlx::query_scalar("SELECT id FROM products LIMIT 1")
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    // 100 x 2.00 USD, ad-hoc tax 10%, ordered at 0.85 GBP per USD.
+    let po = atlas_procurement::create(
+        &mut tx,
+        &act(w.alice),
+        atlas_procurement::PurchaseOrderInput {
+            exchange_rate: Some(d("0.85")),
+            supplier_id: w.supplier,
+            warehouse_id: wh,
+            currency: Some("USD".into()),
+            expected_date: None,
+            notes: None,
+            extensions: None,
+            lines: vec![atlas_procurement::NewLine {
+                product_id: product,
+                quantity: d("100"),
+                unit_price: d("2"),
+                tax_rate: Some(d("10")),
+                unit_id: None,
+                extensions: None,
+                tax_code_id: None,
+                tax_group_id: None,
+            }],
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (po.header.exchange_rate, po.header.base_currency.as_str()),
+        (d("0.85"), "GBP")
+    );
+    assert_eq!(po.base_total, d("220.00") * d("0.85")); // (200 + 20 tax) * 0.85 = 187.00
+    atlas_procurement::approve(&mut tx, &act(w.bob), po.header.id)
+        .await
+        .unwrap();
+    atlas_procurement::receive(
+        &mut tx,
+        &act(w.alice),
+        po.header.id,
+        "key-fx",
+        atlas_procurement::ReceiptInput {
+            notes: None,
+            lines: vec![atlas_procurement::ReceiptLineInput {
+                purchase_order_line_id: po.lines[0].id,
+                quantity: d("60"),
+            }],
+        },
+    )
+    .await
+    .unwrap();
+    // Stock was valued in the base currency: this receipt 60 x 2.00 x 0.85 = 102.00, plus the 120.00 of the fixture's own receipt.
+    let value: Decimal = sqlx::query_scalar(
+        "SELECT COALESCE(sum(value), 0) FROM stock_movements WHERE source_type = 'goods_receipt'",
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .unwrap();
+    assert_eq!(value, d("222.00"));
+    let po = atlas_procurement::get(&mut tx, po.header.id).await.unwrap();
+    let f = PoFacts {
+        purchase_order_id: po.header.id,
+        company_id: po.header.company_id,
+        supplier_id: po.header.supplier_id,
+        currency: po.header.currency.clone(),
+        status: po.header.status.clone(),
+        lines: po
+            .lines
+            .iter()
+            .map(|l| PoFact {
+                line_no: l.line_no,
+                product_id: l.product_id,
+                ordered: l.quantity,
+                received: l.received_quantity / l.uom_factor,
+                unit_price: l.unit_price,
+                tax_rate: l.tax_rate,
+                tax_code_id: None,
+                tax_group_id: None,
+            })
+            .collect(),
+    };
+    // The invoice is entered at 0.90 (the supplier's day): 60 x 2.00 + 10% = 132.00 USD = 118.80 GBP.
+    let mut inp = inv_input(&w, "FX-1", "60", "2", "2026-01-10", "2026-02-10");
+    inp.purchase_order_id = po.header.id;
+    inp.exchange_rate = Some(d("0.90"));
+    let inv = create_invoice(&mut tx, &act(w.alice), inp, &f)
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            inv.header.total,
+            inv.header.base_total,
+            inv.header.base_currency.as_str()
+        ),
+        (d("132"), d("118.80"), "GBP")
+    );
+    let posted = post_invoice(&mut tx, &act(w.bob), inv.header.id, &f, None, false)
+        .await
+        .unwrap();
+    let e = journal::get(&mut tx, posted.header.journal_entry_id.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(e.header.currency, "GBP");
+    let of = |acct: Uuid| {
+        e.lines
+            .iter()
+            .find(|l| l.account_id == acct)
+            .map(|l| (l.debit, l.credit))
+    };
+    // GRNI clears at the order's rate (120 x 0.85); the payable is the invoice's (132 x 0.90); expense takes the rest,
+    // including the 6.00 GBP difference between the two rates (no exchange difference is recognised, ADR 0057).
+    assert_eq!(of(w.grni), Some((d("102.00"), d("0"))));
+    assert_eq!(of(w.payable), Some((d("0"), d("118.80"))));
+    assert_eq!(of(w.expense), Some((d("16.80"), d("0"))));
+    let (dr, cr): (Decimal, Decimal) = (
+        e.lines.iter().map(|l| l.debit).sum(),
+        e.lines.iter().map(|l| l.credit).sum(),
+    );
+    assert_eq!(dr, cr);
+    // Paying it is not built: refused.
+    let err = create_payment(
+        &mut tx,
+        &act(w.alice),
+        PaymentInput {
+            supplier_id: w.supplier,
+            payment_date: date("2026-01-20"),
+            reference: None,
+            allocations: vec![AllocationInput {
+                invoice_id: inv.header.id,
+                amount: d("10"),
+            }],
+        },
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
 }

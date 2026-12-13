@@ -560,6 +560,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{id}/base-currency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets a company's base (ledger) currency. 409 once it posted entries in another currency. Needs `currency.write`. */
+        put: operations["set_base_currency"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cost-centre-report": {
         parameters: {
             query?: never;
@@ -605,6 +622,136 @@ export interface paths {
         get?: never;
         /** Replaces name, parent, responsible user and active flag. A move that would make a cost centre its own ancestor is 422. Needs `cost_centre.write`. */
         put: operations["update_cost_centre"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/currencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The ISO 4217 catalogue: code, name, symbol and minor units. Global reference data. Needs `currency.read`. */
+        get: operations["list_currencies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/currencies/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Converts an amount at the rate of a date, rounded half away from zero to the target currency's minor units. Needs `currency.read`. */
+        get: operations["convert_currency"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/currencies/document-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets the exchange rate of a DRAFT document (purchase order, quotation, sales order, customer or supplier invoice); frozen after
+         *     that. Needs the document's own write permission.
+         */
+        put: operations["set_document_rate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/currencies/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fetches the ECB daily reference rates now (even when the automatic update is off: someone asked). A failure is recorded and
+         *     returned as `status: error`, not as an HTTP error. Needs `currency.write`.
+         */
+        post: operations["fetch_exchange_rates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/currencies/rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rate to turn `from` into `to` on `date`: direct, inverse, or triangulated (see ADR 0057). 422 when none exists on or
+         *     before the date. Daily reference rates, not real-time. Needs `currency.read`.
+         */
+        get: operations["get_exchange_rate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/currencies/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stored exchange rates, newest first. 1 unit of `from_currency` = `rate` units of `to_currency`. Needs `currency.read`. */
+        get: operations["list_exchange_rates"];
+        put?: never;
+        /** Adds a manual rate (rates are append-only; the newest row of a day wins). Needs `currency.write`. */
+        post: operations["add_exchange_rate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/currencies/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the daily ECB fetch is on, and what the last attempt did. Needs `currency.read`. */
+        get: operations["get_currency_settings"];
+        /** Switches the daily fetch of ECB reference rates on or off (default off: nothing calls out unless asked). Needs `currency.write`. */
+        put: operations["set_currency_settings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4481,6 +4628,15 @@ export interface components {
              */
             total: number;
         };
+        BaseCurrency: {
+            base_currency: string;
+            /** Format: uuid */
+            company_id: string;
+        };
+        BaseCurrencyInput: {
+            /** @description A code from the catalogue. */
+            currency: string;
+        };
         BillingLine: {
             delivered: string;
             /** Format: uuid */
@@ -4692,6 +4848,8 @@ export interface components {
             label: string;
         };
         Company: {
+            /** @description The ledger currency (ADR 0057). */
+            base_currency: string;
             /** Format: uuid */
             id: string;
             name: string;
@@ -4738,6 +4896,19 @@ export interface components {
             line_no: number;
             /** @description 0 to the ordered quantity. */
             quantity: string;
+        };
+        Conversion: {
+            amount: string;
+            /** @description `amount * rate`, rounded half away from zero to the minor units of `to_currency`. */
+            converted: string;
+            /** Format: date */
+            date: string;
+            from_currency: string;
+            path: string;
+            rate: string;
+            /** Format: date */
+            rate_date: string;
+            to_currency: string;
         };
         /** @description What a requisition does not know and the order needs. */
         ConvertInput: {
@@ -4880,6 +5051,35 @@ export interface components {
             temporary_password: string;
             user: components["schemas"]["UserRow"];
         };
+        Currency: {
+            code: string;
+            /**
+             * Format: int32
+             * @description ISO 4217 minor units: JPY 0, EUR 2, KWD 3.
+             */
+            minor_units: number;
+            name: string;
+            symbol: string;
+        };
+        CurrencySettings: {
+            /** @description Whether the worker fetches the ECB daily reference rates for this organisation. Default false. */
+            auto_update: boolean;
+            /** Format: date-time */
+            last_attempt_at?: string | null;
+            last_message?: string | null;
+            /**
+             * Format: date
+             * @description The date of the rates the last good fetch stored.
+             */
+            last_rate_date?: string | null;
+            /** @description `ok` or `error`; empty before the first attempt. */
+            last_status?: string | null;
+            /** Format: date-time */
+            last_success_at?: string | null;
+        };
+        CurrencySettingsInput: {
+            auto_update: boolean;
+        };
         CurrencyTotal: {
             credit: string;
             currency: string;
@@ -4910,6 +5110,10 @@ export interface components {
             taxes: components["schemas"]["LineTaxRow"][];
         };
         CustomerInvoiceHeader: {
+            /** @description The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057). */
+            base_currency: string;
+            /** @description `total * exchange_rate`, rounded to the base currency's minor units. */
+            base_total: string;
             /** Format: uuid */
             company_id: string;
             /** Format: date-time */
@@ -4924,6 +5128,7 @@ export interface components {
             customer_name: string;
             /** Format: date */
             due_date: string;
+            exchange_rate: string;
             /** Format: uuid */
             id: string;
             /** Format: date */
@@ -4966,6 +5171,8 @@ export interface components {
              * @description On or after the invoice date; default the invoice date plus the customer's payment terms.
              */
             due_date?: string | null;
+            /** @description 1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it. */
+            exchange_rate?: string | null;
             /** Format: date */
             invoice_date: string;
             lines: components["schemas"]["CustomerInvoiceLineInput"][];
@@ -5253,6 +5460,11 @@ export interface components {
             /** @description 1-500 characters. */
             reason: string;
         };
+        /**
+         * @description Documents that carry an exchange rate.
+         * @enum {string}
+         */
+        DocKind: "purchase_order" | "quotation" | "sales_order" | "customer_invoice" | "supplier_invoice";
         DocumentJournal: {
             /** @description posting or reversal. */
             direction: string;
@@ -5263,6 +5475,16 @@ export interface components {
             journal_entry_id: string;
             number: string;
             total: string;
+        };
+        DocumentRate: {
+            rate: string;
+        };
+        DocumentRateInput: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["DocKind"];
+            /** @description 1 document-currency unit in base-currency units. */
+            rate: string;
         };
         DomainInput: {
             /** @description For example `erp.acme.com`. */
@@ -5438,6 +5660,18 @@ export interface components {
             /** @description Permission needed to run it (the list's own read permission). */
             permission: string;
         };
+        FetchOutcome: {
+            message: string;
+            /** Format: date */
+            rate_date?: string | null;
+            /** @description `ok` or `error`. */
+            status: string;
+            /**
+             * Format: int32
+             * @description How many new rate rows were stored (rates already stored are skipped).
+             */
+            stored: number;
+        };
         FieldDef: {
             active: boolean;
             /** @description `supplier` or `product`. */
@@ -5566,12 +5800,14 @@ export interface components {
         Header: {
             /** Format: uuid */
             approved_by?: string | null;
+            base_currency: string;
             /** Format: uuid */
             company_id: string;
             company_name: string;
             /** Format: uuid */
             created_by: string;
             currency: string;
+            exchange_rate: string;
             /** Format: date */
             expected_date?: string | null;
             /** @description Custom field values by key (ADR 0014); definitions come from `GET /custom-fields?entity=purchase_order`. */
@@ -5807,6 +6043,10 @@ export interface components {
             taxes: components["schemas"]["LineTaxRow"][];
         };
         InvoiceHeader: {
+            /** @description The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057). */
+            base_currency: string;
+            /** @description `total * exchange_rate`, rounded to the base currency's minor units. */
+            base_total: string;
             /**
              * Format: uuid
              * @description The reversing journal entry written on cancellation.
@@ -5825,6 +6065,7 @@ export interface components {
             currency: string;
             /** Format: date */
             due_date: string;
+            exchange_rate: string;
             /** Format: uuid */
             id: string;
             /** Format: date */
@@ -5868,6 +6109,8 @@ export interface components {
              * @description On or after the invoice date.
              */
             due_date: string;
+            /** @description 1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it. */
+            exchange_rate?: string | null;
             /** Format: date */
             invoice_date: string;
             lines: components["schemas"]["InvoiceLineInput"][];
@@ -6386,6 +6629,9 @@ export interface components {
             status: string;
         };
         OrderHeader: {
+            base_currency: string;
+            /** @description `total * exchange_rate` in the base currency, rounded to its minor units. */
+            base_total: string;
             /** Format: uuid */
             company_id: string;
             /** Format: uuid */
@@ -6399,6 +6645,7 @@ export interface components {
             customer_name: string;
             /** Format: date */
             delivery_date?: string | null;
+            exchange_rate: string;
             /** Format: uuid */
             id: string;
             notes?: string | null;
@@ -6416,12 +6663,14 @@ export interface components {
             warehouse_id: string;
         };
         OrderInput: {
-            /** @description 3-letter code, default INR. */
+            /** @description 3-letter code from the catalogue; default is the company's base currency. */
             currency?: string | null;
             /** Format: uuid */
             customer_id: string;
             /** Format: date */
             delivery_date?: string | null;
+            /** @description 1 unit of the order currency in base-currency units (ADR 0057); default: the stored rate on or before today. */
+            exchange_rate?: string | null;
             lines: components["schemas"]["SalesLineInput"][];
             notes?: string | null;
             /** @description Set the stock aside for this order when it is confirmed. Default false. */
@@ -6895,6 +7144,8 @@ export interface components {
             slug: string;
         };
         PurchaseOrder: components["schemas"]["Header"] & {
+            /** @description `total * exchange_rate` in the company's base currency, rounded to its minor units. */
+            base_total: string;
             lines: components["schemas"]["Line"][];
             /** @description Sum of line totals, before tax. */
             subtotal: string;
@@ -6904,8 +7155,10 @@ export interface components {
         };
         /** @description The editable content of a purchase order (used to create it and to replace a draft's content). */
         PurchaseOrderInput: {
-            /** @description ISO currency code, default `INR`. */
+            /** @description ISO currency code from the catalogue; default is the company's base currency. */
             currency?: string | null;
+            /** @description 1 unit of the order currency in base-currency units (ADR 0057). Default: the stored rate on or before today. Draft only. */
+            exchange_rate?: string | null;
             /** Format: date */
             expected_date?: string | null;
             /**
@@ -6930,6 +7183,9 @@ export interface components {
             lines: components["schemas"]["SalesLine"][];
         };
         QuotationHeader: {
+            base_currency: string;
+            /** @description `total * exchange_rate` in the base currency, rounded to its minor units. */
+            base_total: string;
             /** Format: uuid */
             company_id: string;
             /** Format: uuid */
@@ -6938,6 +7194,7 @@ export interface components {
             /** Format: uuid */
             customer_id: string;
             customer_name: string;
+            exchange_rate: string;
             /** Format: uuid */
             id: string;
             notes?: string | null;
@@ -6959,10 +7216,12 @@ export interface components {
             warehouse_id: string;
         };
         QuotationInput: {
-            /** @description 3-letter code, default INR. */
+            /** @description 3-letter code from the catalogue; default is the company's base currency. */
             currency?: string | null;
             /** Format: uuid */
             customer_id: string;
+            /** @description 1 unit of the quotation currency in base-currency units (ADR 0057); default: the stored rate on or before today. */
+            exchange_rate?: string | null;
             lines: components["schemas"]["SalesLineInput"][];
             notes?: string | null;
             /**
@@ -6984,6 +7243,44 @@ export interface components {
             offset: number;
             /** Format: int64 */
             total: number;
+        };
+        /** @description What a lookup found. */
+        Quote: {
+            from_currency: string;
+            /** @description `same`, `direct`, `inverse`, or `via EUR` / `via <base>` (each leg direct or inverse). */
+            path: string;
+            /** @description 1 unit of `from_currency` in `to_currency`, at full precision. */
+            rate: string;
+            /**
+             * Format: date
+             * @description The date of the (oldest) stored rate behind it; never later than the requested date.
+             */
+            rate_date: string;
+            to_currency: string;
+        };
+        Rate: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by?: string | null;
+            from_currency: string;
+            /** Format: uuid */
+            id: string;
+            /** @description 1 unit of `from_currency` is this many units of `to_currency`. */
+            rate: string;
+            /** Format: date */
+            rate_date: string;
+            /** @description `manual` or `ecb`. */
+            source: string;
+            to_currency: string;
+        };
+        RateInput: {
+            from_currency: string;
+            /** @description 1 unit of `from_currency` is this many units of `to_currency`; positive, at most 10 decimal places. */
+            rate: string;
+            /** Format: date */
+            rate_date: string;
+            to_currency: string;
         };
         ReceiptAllocationInput: {
             /**
@@ -7793,8 +8090,13 @@ export interface components {
             warehouse_id?: string | null;
         };
         Summary: {
+            /** @description The company's base currency and the order's rate to it (1 order-currency unit in base units), ADR 0057. */
+            base_currency: string;
+            /** @description `total * exchange_rate` in the base currency, rounded to its minor units. */
+            base_total: string;
             company_name: string;
             currency: string;
+            exchange_rate: string;
             /** Format: uuid */
             id: string;
             number: string;
@@ -10016,6 +10318,72 @@ export interface operations {
             };
         };
     };
+    set_base_currency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Company id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BaseCurrencyInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseCurrency"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_cost_centre_report: {
         parameters: {
             query: {
@@ -10207,6 +10575,406 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_currencies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Currency"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    convert_currency: {
+        parameters: {
+            query: {
+                /** @description The amount in `from`; a decimal such as `100.50`. */
+                amount: string;
+                from: string;
+                to: string;
+                /** @description The rate on or before this day; default today. */
+                date?: string;
+                /** @description Also triangulate through this company's base currency (then EUR). */
+                company_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversion"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_document_rate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentRateInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRate"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    fetch_exchange_rates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FetchOutcome"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_exchange_rate: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                /** @description The rate on or before this day; default today. */
+                date?: string;
+                /** @description Also triangulate through this company's base currency (then EUR). */
+                company_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quote"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_exchange_rates: {
+        parameters: {
+            query?: {
+                from_currency?: string;
+                to_currency?: string;
+                /** @description Only rates dated on or after this day. */
+                date_from?: string;
+                /** @description Only rates dated on or before this day. */
+                date_to?: string;
+                /** @description At most this many rows, newest first (default 200, at most 1000). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rate"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_exchange_rate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rate"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_currency_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrencySettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_currency_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrencySettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrencySettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

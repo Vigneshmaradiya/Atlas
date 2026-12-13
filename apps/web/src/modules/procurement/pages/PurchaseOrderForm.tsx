@@ -16,6 +16,9 @@ import { Label } from '@/components/ui/label'
 import { noTax, pickOf, taxBody, type TaxPick } from '@/components/tax-pick'
 import { TaxSelect } from '@/components/tax-select'
 import { message } from '@/lib/errors'
+import { CurrencySelect } from '@/components/currency-select'
+import { RateField } from '@/components/rate-field'
+import { useBaseCurrency } from '@/lib/currencies'
 
 type Input_ = components['schemas']['PurchaseOrderInput']
 type Row = { product_id: string; unit_id: string; quantity: string; unit_price: string; tax_rate: string; tax: TaxPick; ext: CustomValues; extOriginal?: unknown }
@@ -51,7 +54,9 @@ export default function PurchaseOrderForm() {
 
   const [supplierId, setSupplierId] = useState('')
   const [warehouseId, setWarehouseId] = useState('')
-  const [currency, setCurrency] = useState('INR')
+  const [currency, setCurrency] = useState('')
+  const [rate, setRate] = useState('')
+  const base = useBaseCurrency()
   const [expected, setExpected] = useState('')
   const [notes, setNotes] = useState('')
   const [rows, setRows] = useState<Row[]>([blankRow])
@@ -83,6 +88,7 @@ export default function PurchaseOrderForm() {
     setSupplierId(o.supplier_id)
     setWarehouseId(o.warehouse_id)
     setCurrency(o.currency)
+    setRate(o.currency === o.base_currency ? '' : o.exchange_rate)
     setExpected(o.expected_date ?? '')
     setNotes(o.notes ?? '')
     setRows(o.lines.map((l) => ({ product_id: l.product_id, unit_id: l.unit_id, quantity: l.quantity, unit_price: l.unit_price, tax_rate: l.tax_rate === '0' || l.tax_rate === '0.00' ? '' : l.tax_rate, tax: pickOf(l), ext: {}, extOriginal: l.extensions })))
@@ -106,7 +112,8 @@ export default function PurchaseOrderForm() {
       const body: Input_ = {
         supplier_id: supplierId || suppliers.data?.find((s) => s.active)?.id || '',
         warehouse_id: warehouseId || warehouses.data?.find((w) => w.active)?.id || '',
-        currency,
+        currency: currency || null,
+        exchange_rate: currency && currency !== base ? rate || null : null,
         expected_date: expected || null,
         notes: notes || null,
         extensions: extensionsBody(defs.data, ext, existing.data?.extensions),
@@ -171,8 +178,9 @@ export default function PurchaseOrderForm() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="po-cur">Currency</Label>
-            <Input id="po-cur" value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+            <CurrencySelect id="po-cur" label="Currency" base={base} value={currency || base || ''} onChange={(c) => { setCurrency(c); setRate(''); setTouched(true) }} />
           </div>
+          <RateField currency={currency || base || ''} base={base} value={rate} onChange={(v) => { setRate(v); setTouched(true) }} id="po-rate" />
           <div className="space-y-1.5">
             <Label htmlFor="po-exp">Expected by</Label>
             <Input id="po-exp" type="date" value={expected} onChange={(e) => setExpected(e.target.value)} />

@@ -44,6 +44,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(_) => {}
                 Err(e) => tracing::error!(error = %e, "due-invoice sweep failed"),
             }
+            match atlas_worker::fetch_rates(
+                &pool,
+                chrono::Utc::now().date_naive(),
+                &atlas_currency::ecb::url_from_env(),
+            )
+            .await
+            {
+                Ok(n) if n > 0 => tracing::info!(organisations = n, "daily exchange rates stored"),
+                Ok(_) => {}
+                Err(e) => tracing::error!(error = %e, "exchange rate fetch failed"),
+            }
             match atlas_worker::purge_idempotency(&pool).await {
                 Ok(n) if n > 0 => tracing::info!(purged = n, "expired idempotency keys"),
                 Ok(_) => {}

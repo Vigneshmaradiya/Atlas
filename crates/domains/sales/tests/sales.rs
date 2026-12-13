@@ -143,6 +143,7 @@ async fn on_hand(pool: &PgPool, w: &W) -> Decimal {
 
 fn order_input(w: &W, qty: &str, price: &str, reserve: bool) -> OrderInput {
     OrderInput {
+        exchange_rate: None,
         customer_id: w.customer,
         warehouse_id: w.warehouse,
         currency: None,
@@ -198,6 +199,7 @@ async fn quotation_becomes_an_order_once(pool: PgPool) {
         &mut tx,
         &a,
         QuotationInput {
+            exchange_rate: Some(d("83.5")),
             customer_id: w.customer,
             warehouse_id: w.warehouse,
             currency: Some("usd".into()),
@@ -235,6 +237,7 @@ async fn quotation_becomes_an_order_once(pool: PgPool) {
         &a,
         q.header.id,
         QuotationInput {
+            exchange_rate: None,
             customer_id: w.customer,
             warehouse_id: w.warehouse,
             currency: None,
@@ -268,6 +271,7 @@ async fn quotation_becomes_an_order_once(pool: PgPool) {
 
     // Rejected and expired are end states.
     let mk = |notes: &str| QuotationInput {
+        exchange_rate: None,
         customer_id: w.customer,
         warehouse_id: w.warehouse,
         currency: None,
@@ -328,6 +332,7 @@ async fn quotation_becomes_an_order_once(pool: PgPool) {
         &mut tx,
         &a,
         QuotationInput {
+            exchange_rate: None,
             valid_until: Some(chrono::NaiveDate::from_ymd_opt(2000, 1, 1).unwrap()),
             ..mk("p")
         },

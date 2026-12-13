@@ -1,4 +1,4 @@
-import { Blocks, Fingerprint, Building2, Handshake, Landmark, Download, Palette, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook, Workflow } from 'lucide-react'
+import { Blocks, Coins, Fingerprint, Building2, Handshake, Landmark, Download, Palette, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook, Workflow } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -12,6 +12,7 @@ export const administration: ModuleManifest = {
       { to: '/organisation', label: 'Organisation', icon: Landmark, permission: 'organisation.manage', keywords: 'name address domain subdomain slug url custom join email domains sign-up' },
       { to: '/partners', space: ['administration', 'buying', 'selling'], label: 'Partners', icon: Handshake, permission: 'partner.read', keywords: 'connected companies suppliers customers invite network trading partner revoke' },
       { to: '/companies', label: 'Companies', icon: Building2, permission: 'company.read', keywords: 'legal entity' },
+      { to: '/currencies', space: ['administration', 'accounting'], label: 'Currencies', icon: Coins, permission: 'currency.read', keywords: 'exchange rates base currency ecb convert iso 4217 foreign fx euro dollar' },
       { to: '/users', label: 'Users', icon: UsersIcon, permission: 'user.read', keywords: 'people accounts roles access admin invite' },
       { to: '/invitations', label: 'Invitations', icon: MailPlus, permission: 'invitation.write', keywords: 'invite email link join team' },
       { to: '/roles', label: 'Roles', icon: ShieldCheck, permission: 'role.read', keywords: 'permissions access custom' },
@@ -32,6 +33,7 @@ export const administration: ModuleManifest = {
     { path: 'invitations', page: lazy(() => import('./pages/Invitations')) },
     { path: 'partners', page: lazy(() => import('./pages/Partners')) },
     { path: 'companies', page: lazy(() => import('./pages/Companies')) },
+    { path: 'currencies', page: lazy(() => import('./pages/Currencies')) },
     { path: 'roles', page: lazy(() => import('./pages/Roles')) },
     { path: 'custom-fields', page: lazy(() => import('./pages/CustomFields')) },
     { path: 'branding', page: lazy(() => import('./pages/Branding')) },

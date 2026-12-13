@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { fxFacts, SetRate } from '@/components/doc-rate'
 
 type Line = components['schemas']['InvoiceLine']
 type MatchLine = components['schemas']['MatchLine']
@@ -74,6 +75,7 @@ export default function SupplierInvoiceDetail() {
       <RecordHeader title={h.number} meta={<StatusBadge status={h.status} />}
         actions={<>
           <PrintButton label={`Supplier invoice ${h.number}`} />
+          {draft && can('supplier_invoice.write') && <SetRate kind="supplier_invoice" id={id} current={h.exchange_rate} currency={h.currency} base={h.base_currency} queryKeys={[['supplier-invoice', id]]} />}
           {draft && can('supplier_invoice.post') && <Button disabled={post.isPending || (!!mismatch && !reason.trim())} onClick={() => post.mutate()}>Post</Button>}
           {h.status === 'posted' && can('supplier_invoice.post') && <Button variant="outline" disabled={cancel.isPending} onClick={() => cancel.mutate()}>Cancel invoice</Button>}
         </>}
@@ -86,6 +88,7 @@ export default function SupplierInvoiceDetail() {
           { label: 'Subtotal', value: `${h.subtotal} ${h.currency}` },
           { label: 'Tax', value: `${h.tax_total} ${h.currency}` },
           { label: 'Total', value: `${h.total} ${h.currency}` },
+          ...fxFacts(h),
           { label: 'Paid', value: h.paid },
           { label: 'Open', value: h.open },
           { label: 'Entered', value: formatDateTime(h.created_at) },

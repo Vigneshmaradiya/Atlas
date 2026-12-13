@@ -46,3 +46,12 @@ export async function addUser(admin: Page, name: string, email: string): Promise
   await admin.getByRole('button', { name: 'Done' }).click()
   return temporary
 }
+
+/** Chooses a currency in a CurrencySelect: types the code to filter, then clicks the option ("GBP - Pound Sterling (£)"). */
+export async function pickCurrency(page: Page, label: string, code: string, scope: Pick<Page, 'getByRole'> = page) {
+  const box = scope.getByRole('combobox', { name: label, exact: true })
+  await box.click()
+  await box.fill(code)
+  await page.getByRole('option', { name: new RegExp(`^${code} - `) }).first().click()
+  await expect(box).toHaveValue(new RegExp(`^${code} - `))
+}

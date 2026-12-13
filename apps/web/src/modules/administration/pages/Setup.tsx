@@ -9,6 +9,7 @@ import { ErrorState, PageHeader, TableSkeleton } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { CurrencySelect } from '@/components/currency-select'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -32,7 +33,7 @@ function Wizard({ onDone }: { onDone: () => void }) {
         <div className="space-y-1.5"><Label htmlFor="s-name">Organisation name</Label><Input id="s-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required /></div>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5"><Label htmlFor="s-country">Country (2 letters)</Label><Input id="s-country" value={country} onChange={(e) => setCountry(e.target.value)} minLength={2} maxLength={2} placeholder="GB" required /></div>
-          <div className="space-y-1.5"><Label htmlFor="s-currency">Currency (3 letters)</Label><Input id="s-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} minLength={3} maxLength={3} placeholder="GBP" required /></div>
+          <div className="space-y-1.5"><Label htmlFor="s-currency">Currency</Label><CurrencySelect id="s-currency" label="Currency" value={currency} onChange={setCurrency} /></div>
           <div className="space-y-1.5">
             <Label htmlFor="s-month">Fiscal year starts</Label>
             <select id="s-month" value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-9 w-full rounded-md border bg-background px-2 text-sm">

@@ -73,6 +73,9 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
     )
     .await
     .unwrap();
+    atlas_currency::set_base_currency(&mut tx, &a, co.id, "USD")
+        .await
+        .unwrap();
     apply_template(&mut tx, &a, co.id).await.unwrap();
     let mut ids = Vec::new();
     for code in ["1100", "1200", "4100"] {
@@ -183,6 +186,7 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
         &mut tx,
         &a,
         OrderInput {
+            exchange_rate: None,
             customer_id: cu.id,
             warehouse_id: wh.id,
             currency: Some("USD".into()),
@@ -290,6 +294,7 @@ async fn facts(pool: &PgPool, w: &W) -> SoFacts {
 
 fn input(w: &W, dl: Uuid, qty: &str, rate: Option<&str>) -> CustomerInvoiceInput {
     CustomerInvoiceInput {
+        exchange_rate: None,
         sales_order_id: w.order,
         invoice_date: date("2026-01-10"),
         due_date: None,
@@ -763,4 +768,121 @@ async fn another_tenant_sees_and_changes_nothing(pool: PgPool) {
     let f = facts(&pool, &a).await;
     let err = create_invoice(&mut tx, &act(b.alice), input(&a, d1, "1", None), &f).await;
     assert!(err.is_err());
+}
+
+/// ADR 0057: an invoice in USD for a company whose base is EUR posts in EUR from the invoice's frozen rate, balanced.
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_foreign_currency_invoice_posts_in_the_base_currency_and_balances(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    // The order is USD; the company's ledger currency becomes EUR (nothing is posted yet).
+    {
+        let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+        atlas_currency::set_base_currency(&mut tx, &act(w.alice), w.company, "EUR")
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+    }
+    let d1 = deliver(&pool, &w, "6").await;
+    // 3 x 5.00 = 15.00 plus 7% carried as data = 16.05 USD, at 0.9137 EUR per USD.
+    let f = facts(&pool, &w).await;
+    let mut inp = input(&w, d1, "3", Some("7"));
+    inp.exchange_rate = Some(d("0.9137"));
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let inv = create_invoice(&mut tx, &act(w.alice), inp, &f)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let h = &inv.header;
+    assert_eq!(
+        (h.currency.as_str(), h.base_currency.as_str()),
+        ("USD", "EUR")
+    );
+    assert_eq!(
+        (h.total, h.exchange_rate, h.base_total),
+        (d("16.05"), d("0.9137"), d("14.66"))
+    );
+    let posted = post_inv(&pool, &w, h.id, w.bob).await.unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let je = journal::get(&mut tx, posted.header.journal_entry_id.unwrap())
+        .await
+        .unwrap();
+    // The entry is in the company's currency, 16.05 * 0.9137 = 14.664885 -> 14.66, and balances exactly.
+    assert_eq!(je.header.currency, "EUR");
+    let debit: Decimal = je.lines.iter().map(|l| l.debit).sum();
+    let credit: Decimal = je.lines.iter().map(|l| l.credit).sum();
+    assert_eq!((debit, credit), (d("14.66"), d("14.66")));
+    // The document keeps its own amounts and rate; the rate is frozen.
+    assert_eq!(
+        (posted.header.total, posted.header.currency.as_str()),
+        (d("16.05"), "USD")
+    );
+    assert!(
+        sqlx::query("UPDATE customer_invoices SET exchange_rate = 2 WHERE id = $1")
+            .bind(h.id)
+            .execute(&mut *tx)
+            .await
+            .is_err()
+    );
+    drop(tx);
+    // Collecting a foreign-currency invoice is not built: refused, not mispriced.
+    let err = receipt(&pool, &w, h.id, "5").await.unwrap_err();
+    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+    // The void mirrors the base-currency entry.
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let v = void_invoice(
+        &mut tx,
+        &act(w.carol),
+        h.id,
+        VoidInput {
+            entry_date: Some(date("2026-01-15")),
+        },
+    )
+    .await
+    .unwrap();
+    let rev = journal::get(&mut tx, v.header.void_entry_id.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(rev.header.currency, "EUR");
+}
+
+/// A foreign draft whose rate was never set (still 1) is not posted; setting it on the draft fixes that, and a posted one is frozen.
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_foreign_invoice_at_rate_one_is_refused_at_posting(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    {
+        let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+        atlas_currency::set_base_currency(&mut tx, &act(w.alice), w.company, "EUR")
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+    }
+    let d1 = deliver(&pool, &w, "6").await;
+    let inv = invoice(&pool, &w, d1, "3", None).await.unwrap();
+    assert_eq!(inv.header.exchange_rate, Decimal::ONE);
+    let err = post_inv(&pool, &w, inv.header.id, w.bob).await.unwrap_err();
+    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let r = atlas_currency::set_document_rate(
+        &mut tx,
+        &act(w.alice),
+        atlas_currency::DocKind::CustomerInvoice,
+        inv.header.id,
+        d("0.9"),
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(r, d("0.9"));
+    let posted = post_inv(&pool, &w, inv.header.id, w.bob).await.unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let err = atlas_currency::set_document_rate(
+        &mut tx,
+        &act(w.alice),
+        atlas_currency::DocKind::CustomerInvoice,
+        posted.header.id,
+        d("0.8"),
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
 }

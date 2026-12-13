@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useCompany } from '../CompanyPicker'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { CurrencySelect } from '@/components/currency-select'
+import { useBaseCurrency } from '@/lib/currencies'
 
 type Row = components['schemas']['ArStatementRow']
 
@@ -33,21 +35,23 @@ export default function CustomerStatement() {
   const options = (customers.data ?? []).map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))
   const [picked, setPicked] = useState('')
   const customerId = picked || options[0]?.value || ''
-  const [currency, setCurrency] = useState('INR')
+  const [currency, setCurrency] = useState('')
   const [from, setFrom] = useState(() => `${new Date().getFullYear()}-01-01`)
   const [to, setTo] = useState(today)
-  const valid = /^[A-Z]{3}$/.test(currency) && from <= to
+  const base = useBaseCurrency(companyId)
+  const ccy = currency || base || ''
+  const valid = /^[A-Z]{3}$/.test(ccy) && from <= to
   const customerName = options.find((o) => o.value === customerId)?.label ?? ''
   const q = useQuery({
-    queryKey: ['customer-statement', customerId, companyId, currency, from, to], enabled: !!customerId && !!companyId && valid,
-    queryFn: () => ok(api.GET('/customers/{id}/statement', { params: { path: { id: customerId }, query: { company_id: companyId, currency, from, to } } })),
+    queryKey: ['customer-statement', customerId, companyId, ccy, from, to], enabled: !!customerId && !!companyId && valid,
+    queryFn: () => ok(api.GET('/customers/{id}/statement', { params: { path: { id: customerId }, query: { company_id: companyId, currency: ccy, from, to } } })),
   })
   return (
     <div className="space-y-6">
       <PageHeader title="Customer statement" description="Posted invoices add to what the customer owes; receipts and voids take it off. One currency at a time." actions={<>{picker}{q.data && <PrintButton label={`Statement ${customerName}`} />}</>} />
       <div className="flex flex-wrap items-end gap-4">
         <OptionSelect label="Customer" className="w-64" value={customerId} onChange={setPicked} options={options} />
-        <div className="space-y-1.5"><Label htmlFor="st-cur">Currency</Label><Input id="st-cur" className="w-24" maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} /></div>
+        <div className="space-y-1.5"><Label htmlFor="st-cur">Currency</Label><CurrencySelect id="st-cur" label="Currency" className="w-72" base={base} value={ccy} onChange={setCurrency} /></div>
         <div className="space-y-1.5"><Label htmlFor="st-from">From</Label><Input id="st-from" type="date" className="w-44" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
         <div className="space-y-1.5"><Label htmlFor="st-to">To</Label><Input id="st-to" type="date" className="w-44" value={to} onChange={(e) => setTo(e.target.value)} /></div>
       </div>

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { CurrencySelect } from '@/components/currency-select'
 
 type Row = { min: string; role: string }
 type Policy = components['schemas']['PolicyView']
@@ -63,7 +64,7 @@ function RequisitionPolicyForm({ policy }: { policy: components['schemas']['Requ
           <Input id="rp-min" inputMode="decimal" value={min} className="w-40 tabular-nums" onChange={(e) => setMin(e.target.value)} />
         </label>
         <label className="space-y-1 text-sm">Currency
-          <Input id="rp-currency" value={currency} maxLength={3} className="w-20 uppercase" onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+          <CurrencySelect id="rp-currency" label="Currency" className="w-56" value={currency} onChange={setCurrency} />
         </label>
         <Button type="submit" disabled={save.isPending}>Save requisition policy</Button>
         {policy.min_amount && <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>Restore default</Button>}
@@ -102,7 +103,7 @@ function PolicyForm({ policy, roles }: { policy: Policy; roles: components['sche
           </div>
           <div className="flex items-center gap-2">
             <label htmlFor="ap-currency" className="text-sm">Currency</label>
-            <Input id="ap-currency" value={currency} maxLength={3} className="w-20 uppercase" onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+            <CurrencySelect id="ap-currency" label="Currency" className="w-56" value={currency} onChange={setCurrency} />
           </div>
         </div>
         <div aria-hidden className={cn('grid gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground', columns)}>

@@ -298,6 +298,7 @@ async fn conversion_makes_one_draft_order_and_cancelling_it_gives_the_requisitio
         &act(w.user),
         order.header.id,
         atlas_procurement::PurchaseOrderInput {
+            exchange_rate: None,
             notes: Some("changed".into()),
             ..input(&w, vec![line_po(&w)])
         },

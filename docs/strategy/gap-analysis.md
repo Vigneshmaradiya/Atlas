@@ -36,7 +36,7 @@ internal), and e-mail goes to an outbox table with no sending. An auditor, a cus
 
 | id | Package |
 |---|---|
-| Q1 | Multi-currency: currencies, daily rates, document and company currency, realised and unrealised revaluation |
+| Q1 | Multi-currency: currencies, daily rates, document and company currency, realised and unrealised revaluation. **Foundation done (ADR 0057):** ISO 4217 list, base currency per company, daily ECB reference rates (opt-in) and manual rates, `exchange_rate` on orders and invoices, invoices post in the base currency. **Not built:** realised and unrealised exchange differences, revaluation, foreign-currency payments and receipts, foreign-currency reports |
 | Q2 | Fiscal calendar and fiscal years per company, period close checklist (feeds O2) |
 | Q3 | Internationalisation: translations, right-to-left layout, locale number and date formats, per-user language |
 | Q4 | Chart of accounts and tax packs per country (VAT, GST with split components, sales tax, withholding) on the existing tax engine |

@@ -14,6 +14,9 @@ import { Label } from '@/components/ui/label'
 import { noTax, pickOf, taxBody, type TaxPick } from '@/components/tax-pick'
 import { TaxSelect } from '@/components/tax-select'
 import { message } from '@/lib/errors'
+import { CurrencySelect } from '@/components/currency-select'
+import { RateField } from '@/components/rate-field'
+import { useBaseCurrency } from '@/lib/currencies'
 
 type Kind = 'quotation' | 'order'
 type Row = { product_id: string; quantity: string; unit_price: string; tax: TaxPick }
@@ -46,7 +49,9 @@ export default function SalesDocForm({ kind }: { kind: Kind }) {
   const activeProducts = products.data?.filter((p) => p.active) ?? []
   const [customerId, setCustomerId] = useState('')
   const [warehouseId, setWarehouseId] = useState('')
-  const [currency, setCurrency] = useState('INR')
+  const [currency, setCurrency] = useState('')
+  const [rate, setRate] = useState('')
+  const base = useBaseCurrency()
   const [date, setDate] = useState('') // valid until (quotation) or delivery date (order)
   const [notes, setNotes] = useState('')
   const [reserve, setReserve] = useState(false)
@@ -56,7 +61,7 @@ export default function SalesDocForm({ kind }: { kind: Kind }) {
   useEffect(() => {
     const e = existing.data
     if (!e || loaded) return
-    setCustomerId(e.customer_id); setWarehouseId(e.warehouse_id); setCurrency(e.currency); setNotes(e.notes ?? '')
+    setCustomerId(e.customer_id); setWarehouseId(e.warehouse_id); setCurrency(e.currency); setRate(e.currency === e.base_currency ? '' : e.exchange_rate); setNotes(e.notes ?? '')
     setDate(('valid_until' in e ? e.valid_until : 'delivery_date' in e ? e.delivery_date : '') ?? '')
     if ('reserve_stock' in e) setReserve(e.reserve_stock)
     setRows(e.lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: l.unit_price, tax: pickOf(l) })))
@@ -76,7 +81,7 @@ export default function SalesDocForm({ kind }: { kind: Kind }) {
 
   const save = useMutation({
     mutationFn: async () => {
-      const common = { customer_id: customer, warehouse_id: warehouse, currency, notes: notes || null, lines: lines() }
+      const common = { customer_id: customer, warehouse_id: warehouse, currency: currency || null, exchange_rate: currency && currency !== base ? rate || null : null, notes: notes || null, lines: lines() }
       const res = kind === 'quotation'
         ? await (id ? api.PUT('/quotations/{id}', { params: { path: { id } }, body: { ...common, valid_until: date || null } }) : api.POST('/quotations', { body: { ...common, valid_until: date || null } }))
         : await (id ? api.PUT('/sales-orders/{id}', { params: { path: { id } }, body: { ...common, delivery_date: date || null, reserve_stock: reserve } }) : api.POST('/sales-orders', { body: { ...common, delivery_date: date || null, reserve_stock: reserve } }))
@@ -112,8 +117,9 @@ export default function SalesDocForm({ kind }: { kind: Kind }) {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="sd-currency">Currency</Label>
-            <Input id="sd-currency" value={currency} maxLength={3} pattern="[A-Za-z]{3}" required onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+            <CurrencySelect id="sd-currency" label="Currency" base={base} value={currency || base || ''} onChange={(c) => { setCurrency(c); setRate(''); setTouched(true) }} />
           </div>
+          <RateField currency={currency || base || ''} base={base} value={rate} onChange={(v) => { setRate(v); setTouched(true) }} id="sd-rate" />
           <div className="space-y-1.5">
             <Label htmlFor="sd-date">{kind === 'quotation' ? 'Valid until' : 'Delivery date'}</Label>
             <Input id="sd-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -148,7 +154,7 @@ export default function SalesDocForm({ kind }: { kind: Kind }) {
           </div>
         ))}
         {/* An estimate while typing: the server computes the real total (each line rounded to 2 places). */}
-        <p className="text-xs text-muted-foreground">Quantities are in the product's own unit. Estimated total {total.toFixed(2)} {currency} before tax. Pick a tax code or group per line; the server computes the tax (inclusive codes treat the price as gross), or the product's default applies.</p>
+        <p className="text-xs text-muted-foreground">Quantities are in the product's own unit. Estimated total {total.toFixed(2)} {currency || base} before tax. Pick a tax code or group per line; the server computes the tax (inclusive codes treat the price as gross), or the product's default applies.</p>
       </section>
       {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
       {failed && <p role="alert" className="text-sm text-destructive">Could not load the form. Reload the page to try again.</p>}

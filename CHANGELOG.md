@@ -9,6 +9,7 @@ Atlas has not had a tagged release yet; this is what exists today.
 
 ### Added
 
+- Multi-currency foundation (ADR 0057, migration 0059): ISO 4217 currency list with a searchable `CurrencySelect`, a base currency per company, append-only exchange rates (daily ECB reference rates, opt-in fetch by the worker or Fetch now, or manual entry), a documented triangulation rule, `GET /currencies/convert`, an `exchange_rate` on purchase orders, quotations, sales orders and invoices, foreign-currency invoices posted to the ledger in the base currency, base equivalents in lists and detail pages, Administration > Currencies, permissions `currency.read` and `currency.write`. Rates are daily reference rates, not real-time. Not built: realised and unrealised exchange differences, revaluation, paying or collecting foreign-currency invoices, foreign-currency reports.
 - Multi-tenant ERP core on Rust (Axum, SQLx, Postgres with row-level security) and a React web app: master data, inventory with
   ledgered stock movements, procurement (requisitions, purchase orders, receipts), sales (quotations, orders, deliveries),
   finance (chart of accounts, journals, periods, accounts payable and receivable), controlling (cost centres, budgets),
@@ -28,3 +29,4 @@ Atlas has not had a tagged release yet; this is what exists today.
 ### Upgrade notes
 
 - Migrations are forward-only. The migration baseline is 0054: migrations after it follow the expand/contract rules.
+- Migration 0059 (multi-currency): each company's base currency starts as its most common journal currency (INR when it has none). Documents that were already past draft before the upgrade keep exchange rate 1, and a rate cannot change once a document leaves draft. Later receipts on such a foreign-currency order value stock at 1, and its invoices default to 1, are refused at posting until the draft invoice has its rate set (Set exchange rate), and the gap between the goods-received clearing at 1 and the payable at the real rate lands in the expense line. Creating a document in a foreign currency with no stored or entered rate now fails with a clear message instead of silently using 1.

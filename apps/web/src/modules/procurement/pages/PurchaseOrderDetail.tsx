@@ -22,6 +22,7 @@ import ReceiveGoods from './ReceiveGoods'
 import { PartnerStatus } from './PartnerStatus'
 import { partnerSummary, usePoPartner, type ShipSuggestion } from '@/lib/po-partner'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { fxFacts } from '@/components/doc-rate'
 
 type Order = components['schemas']['PurchaseOrder']
 type Line = Order['lines'][number]
@@ -145,6 +146,7 @@ export default function PurchaseOrderDetail() {
           { label: 'Deliver to warehouse', value: o.warehouse_code },
           { label: 'Order date', value: formatDate(o.order_date) },
           { label: 'Expected by', value: o.expected_date ? formatDate(o.expected_date) : 'Not set' },
+          ...fxFacts(o),
           ...(partnerSummary(partner.data) ? [{ label: 'Supplier on Atlas', value: partnerSummary(partner.data) }] : []),
         ]} />
 

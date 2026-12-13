@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatDate, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { fxFacts } from '@/components/doc-rate'
 
 type Line = components['schemas']['SalesLine']
 type Delivery = components['schemas']['DeliveryHeader']
@@ -108,6 +109,7 @@ export default function SalesOrderDetail() {
           { label: 'Ship from warehouse', value: o.warehouse_code },
           { label: 'Order date', value: formatDate(o.order_date) },
           { label: 'Delivery date', value: o.delivery_date ? formatDate(o.delivery_date) : 'Not set' },
+          ...fxFacts(o),
           { label: 'Stock', value: o.reserve_stock ? 'Reserved on confirm' : 'Not reserved' },
           ...(billing.data ? [{ label: 'Invoicing', value: <StatusBadge status={billing.data.status} /> }] : []),
           ...(o.quotation_id ? [{ label: 'From', value: <Link className="underline-offset-4 hover:underline" to={`/quotations/${o.quotation_id}`}>Quotation</Link> }] : []),

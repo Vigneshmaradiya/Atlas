@@ -71,6 +71,9 @@ async fn world(pool: &PgPool, name: &str) -> W {
     )
     .await
     .unwrap();
+    atlas_currency::set_base_currency(&mut tx, &a, co.id, "EUR")
+        .await
+        .unwrap();
     apply_template(&mut tx, &a, co.id).await.unwrap();
     let header: Uuid = sqlx::query_scalar("SELECT id FROM accounts WHERE code = '2000'")
         .fetch_one(&mut *tx)
@@ -245,6 +248,7 @@ async fn receive(pool: &PgPool, w: &W, qty: &str, price: &str) -> (Uuid, Uuid) {
         &mut tx,
         &a,
         atlas_procurement::PurchaseOrderInput {
+            exchange_rate: None,
             supplier_id: w.supplier,
             warehouse_id: w.wh,
             currency: Some("EUR".into()),
@@ -318,6 +322,7 @@ async fn deliver(pool: &PgPool, w: &W, qty: &str) -> Uuid {
         &mut tx,
         &a,
         OrderInput {
+            exchange_rate: None,
             customer_id: w.customer,
             warehouse_id: w.wh,
             currency: Some("EUR".into()),
@@ -660,6 +665,7 @@ async fn supplier_invoice_clears_what_the_receipt_credited(pool: PgPool) {
         &mut tx,
         &act(w.alice),
         atlas_finance::ap::InvoiceInput {
+            exchange_rate: None,
             purchase_order_id: po,
             supplier_invoice_number: "INV-1".into(),
             invoice_date: Utc::now().date_naive(),

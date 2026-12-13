@@ -206,6 +206,10 @@ pub struct CustomerInvoiceInput {
     pub invoice_date: NaiveDate,
     /// On or after the invoice date; default the invoice date plus the customer's payment terms.
     pub due_date: Option<NaiveDate>,
+    /// 1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it.
+    #[serde(default)]
+    #[schema(value_type = Option<String>)]
+    pub exchange_rate: Option<Decimal>,
     pub lines: Vec<CustomerInvoiceLineInput>,
 }
 
@@ -222,6 +226,11 @@ pub struct CustomerInvoiceHeader {
     pub invoice_date: NaiveDate,
     pub due_date: NaiveDate,
     pub currency: String,
+    /// The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057).
+    pub base_currency: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub exchange_rate: Decimal,
     /// draft, posted or void.
     pub status: String,
     /// For a posted invoice: unpaid, partially_paid or paid, from posted receipts. Empty otherwise.
@@ -235,6 +244,10 @@ pub struct CustomerInvoiceHeader {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub total: Decimal,
+    /// `total * exchange_rate`, rounded to the base currency's minor units.
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub base_total: Decimal,
     /// Sum of posted receipts allocated to this invoice.
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
@@ -335,15 +348,17 @@ pub struct CustomerInvoiceListParams {
 macro_rules! select {
     () => {
         "SELECT i.id, i.company_id, i.number, i.customer_id, cu.name AS customer_name, i.sales_order_id,
-        so.number AS sales_order_number, i.invoice_date, i.due_date, i.currency, i.status,
+        so.number AS sales_order_number, i.invoice_date, i.due_date, i.currency, co.base_currency, i.exchange_rate, i.status,
         CASE WHEN i.status <> 'posted' THEN NULL WHEN pd.paid >= i.total THEN 'paid'
              WHEN pd.paid > 0 THEN 'partially_paid' ELSE 'unpaid' END AS payment_status,
-        i.subtotal, i.tax_total, i.total, pd.paid,
+        i.subtotal, i.tax_total, i.total, round(i.total * i.exchange_rate, bc.minor_units) AS base_total, pd.paid,
         CASE WHEN i.status = 'posted' THEN i.total - pd.paid ELSE 0 END AS open,
         i.created_by, i.created_at, i.posted_by, i.posted_at, i.journal_entry_id, i.voided_by, i.voided_at, i.void_entry_id, i.credit_note_number
    FROM customer_invoices i
    JOIN customers cu ON cu.tenant_id = i.tenant_id AND cu.id = i.customer_id
    JOIN sales_orders so ON so.tenant_id = i.tenant_id AND so.id = i.sales_order_id
+   JOIN companies co ON co.tenant_id = i.tenant_id AND co.id = i.company_id
+   JOIN currencies bc ON bc.code = co.base_currency
    CROSS JOIN LATERAL (SELECT COALESCE(sum(a.amount), 0) AS paid FROM receipt_allocations a
         JOIN customer_receipts r ON r.tenant_id = a.tenant_id AND r.id = a.receipt_id
         WHERE a.tenant_id = i.tenant_id AND a.invoice_id = i.id AND r.status = 'posted') pd"
@@ -468,11 +483,24 @@ pub async fn create_invoice(
     if due < input.invoice_date {
         return Err(bad("due date must not be before the invoice date"));
     }
+    let order_rate: Decimal =
+        sqlx::query_scalar("SELECT exchange_rate FROM sales_orders WHERE id = $1")
+            .bind(facts.sales_order_id)
+            .fetch_one(&mut *c)
+            .await?;
+    let rate = crate::fx::invoice_rate(
+        c,
+        facts.company_id,
+        &facts.currency,
+        order_rate,
+        input.exchange_rate,
+    )
+    .await?;
     let number = crate::fiscal::draft_number(c).await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO customer_invoices (tenant_id, company_id, number, customer_id, sales_order_id, invoice_date, due_date,
-           currency, subtotal, tax_total, total, created_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           currency, subtotal, tax_total, total, created_by, exchange_rate)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
          RETURNING id",
     )
     .bind(facts.company_id)
@@ -486,6 +514,7 @@ pub async fn create_invoice(
     .bind(tax)
     .bind(subtotal + tax)
     .bind(actor.user_id)
+    .bind(rate)
     .fetch_one(&mut *c)
     .await?;
     for (i, (f, rate, _)) in rows.iter().enumerate() {
@@ -721,15 +750,15 @@ pub async fn post_invoice(
         description: Some(format!("customer invoice {number}")),
         cost_centre_id: None,
     }];
-    if h.total - coded > Decimal::ZERO {
-        lines.push(LineInput {
-            account_id: map.revenue,
-            debit: Decimal::ZERO,
-            credit: h.total - coded,
-            description: Some("revenue".into()),
-            cost_centre_id: None,
-        });
-    }
+    // The revenue line always exists here (index 1); it carries the rounding remainder when the invoice is converted to the
+    // base currency, and an empty one is dropped.
+    lines.push(LineInput {
+        account_id: map.revenue,
+        debit: Decimal::ZERO,
+        credit: (h.total - coded).max(Decimal::ZERO),
+        description: Some("revenue".into()),
+        cost_centre_id: None,
+    });
     for t in &tax_lines {
         lines.push(LineInput {
             account_id: t.account_id,
@@ -739,10 +768,21 @@ pub async fn post_invoice(
             cost_centre_id: None,
         });
     }
+    // Posted in the company base currency from the invoice's frozen rate (ADR 0057).
+    let base = atlas_currency::base_currency(c, h.company_id).await?;
+    atlas_currency::check_postable_rate(&h.currency, &base, h.exchange_rate)?;
+    let (currency, lines) = crate::fx::to_base_entry(
+        c,
+        h.company_id,
+        &h.currency,
+        lines.into_iter().map(|l| (l, h.exchange_rate)).collect(),
+        1,
+    )
+    .await?;
     let entry = EntryInput {
         company_id: h.company_id,
         entry_date: h.invoice_date,
-        currency: h.currency.clone(),
+        currency,
         memo: Some(format!("Customer invoice {number}")),
         lines,
     };
@@ -1040,6 +1080,12 @@ async fn check_allocations(
             .ok_or_else(|| bad("an invoice does not exist"))?;
         if co != company || cu != customer {
             return Err(bad("an invoice belongs to another customer or company"));
+        }
+        let base = atlas_currency::base_currency(c, company).await?;
+        if cur != base {
+            return Err(ApiError::Conflict(format!(
+                "an invoice is in {cur} and the company's base currency is {base}: collecting foreign-currency invoices is not built yet (ADR 0057)"
+            )));
         }
         if st != "posted" {
             return Err(ApiError::Conflict(format!(

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useMe } from '@/shell/me'
 import { useCompany } from '../../finance/CompanyPicker'
+import { CurrencySelect } from '@/components/currency-select'
 
 type Header = components['schemas']['BudgetHeader']
 const AMOUNT = '[0-9]+(\\.[0-9]{1,4})?'
@@ -83,7 +84,7 @@ export default function Budgets() {
       <FormDialog title="New budget version" open={open} onOpenChange={setOpen} onSubmit={() => save.mutate()} pending={save.isPending} error={save.error} submitLabel="Save budget" disabled={centreOptions.length === 0 || accountOptions.length === 0}>
         <Field label="Cost centre"><OptionSelect label="Cost centre" className="w-full" value={costCentre || centreOptions[0]?.value || ''} onChange={setCostCentre} options={centreOptions} /></Field>
         <Field label="Fiscal year" htmlFor="bd-year"><Input id="bd-year" required inputMode="numeric" pattern="[0-9]{4}" value={fiscalYear} onChange={(e) => setFiscalYear(e.target.value)} /></Field>
-        <Field label="Currency" htmlFor="bd-cur"><Input id="bd-cur" required maxLength={3} pattern="[A-Za-z]{3}" value={currency} onChange={(e) => setCurrency(e.target.value)} /></Field>
+        <Field label="Currency" htmlFor="bd-cur"><CurrencySelect id="bd-cur" label="Currency" value={currency} onChange={setCurrency} /></Field>
         <Field label="Note" htmlFor="bd-note"><Input id="bd-note" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         {lines.map((l, i) => (
           <div key={i} className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2">

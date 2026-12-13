@@ -229,6 +229,7 @@ pub async fn apply(
         atlas_organisation::NewCompany { name: name.clone() },
     )
     .await?;
+    atlas_currency::set_base_currency(&mut *c, actor, company.id, &currency).await?;
     atlas_finance::apply_template(&mut *c, actor, company.id).await?;
     let periods = year_periods(
         Utc::now().date_naive(),

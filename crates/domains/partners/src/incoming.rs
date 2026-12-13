@@ -125,6 +125,7 @@ pub(crate) async fn draft_invoice(
         supplier_invoice_number: p.invoice_number.clone(),
         invoice_date: p.invoice_date,
         due_date: p.due_date,
+        exchange_rate: None,
         lines: p
             .lines
             .iter()

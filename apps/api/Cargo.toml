@@ -28,6 +28,7 @@ atlas-partners = { version = "0.1.0", path = "../../crates/domains/partners" }
 atlas-procurement = { version = "0.1.0", path = "../../crates/domains/procurement" }
 atlas-sales = { version = "0.1.0", path = "../../crates/domains/sales" }
 atlas-tax = { version = "0.1.0", path = "../../crates/domains/tax" }
+atlas-currency = { version = "0.1.0", path = "../../crates/domains/currency" }
 axum = "0.8.9"
 rust_decimal = "1.43.0"
 serde = { version = "1.0.229", features = ["derive"] }

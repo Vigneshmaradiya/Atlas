@@ -2248,6 +2248,98 @@
         ]
       }
     },
+    "/companies/{id}/base-currency": {
+      "put": {
+        "tags": [
+          "currencies"
+        ],
+        "summary": "Sets a company's base (ledger) currency. 409 once it posted entries in another currency. Needs `currency.write`.",
+        "operationId": "set_base_currency",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Company id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseCurrencyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaseCurrency"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/cost-centre-report": {
       "get": {
         "tags": [
@@ -2525,6 +2617,612 @@
             }
           },
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/currencies": {
+      "get": {
+        "tags": [
+          "currencies"
+        ],
+        "summary": "The ISO 4217 catalogue: code, name, symbol and minor units. Global reference data. Needs `currency.read`.",
+        "operationId": "list_currencies",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Currency"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/currencies/convert": {
+      "get": {
+        "tags": [
+          "currencies"
+        ],
+        "summary": "Converts an amount at the rate of a date, rounded half away from zero to the target currency's minor units. Needs `currency.read`.",
+        "operationId": "convert_currency",
+        "parameters": [
+          {
+            "name": "amount",
+            "in": "query",
+            "description": "The amount in `from`; a decimal such as `100.50`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "description": "The rate on or before this day; default today.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "company_id",
+            "in": "query",
+            "description": "Also triangulate through this company's base currency (then EUR).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversion"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/currencies/document-rate": {
+      "put": {
+        "tags": [
+          "currencies"
+        ],
+        "summary": "Sets the exchange rate of a DRAFT document (purchase order, quotation, sales order, customer or supplier invoice); frozen after\nthat. Needs the document's own write permission.",
+        "operationId": "set_document_rate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentRateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentRate"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/currencies/fetch": {
+      "post": {
+        "tags": [
+          "currencies"
+        ],
+        "summary": "Fetches the ECB daily reference rates now (even when the automatic update is off: someone asked). A failure is recorded and\nreturned as `status: error`, not as an HTTP error. Needs `currency.write`.",
+        "operationId": "fetch_exchange_rates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FetchOutcome"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/currencies/rate": {
+      "get": {
+        "tags": [
+          "currencies"
+        ],
+        "summary": "The rate to turn `from` into `to` on `date`: direct, inverse, or triangulated (see ADR 0057). 422 when none exists on or\nbefore the date. Daily reference rates, not real-time. Needs `currency.read`.",
+        "operationId": "get_exchange_rate",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "description": "The rate on or before this day; default today.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "company_id",
+            "in": "query",
+            "description": "Also triangulate through this company's base currency (then EUR).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/currencies/rates": {
+      "get": {
+        "tags": [
+          "currencies"
+        ],
+        "summary": "Stored exchange rates, newest first. 1 unit of `from_currency` = `rate` units of `to_currency`. Needs `currency.read`.",
+        "operationId": "list_exchange_rates",
+        "parameters": [
+          {
+            "name": "from_currency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to_currency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "description": "Only rates dated on or after this day.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "description": "Only rates dated on or before this day.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most this many rows, newest first (default 200, at most 1000).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Rate"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "currencies"
+        ],
+        "summary": "Adds a manual rate (rates are append-only; the newest row of a day wins). Needs `currency.write`.",
+        "operationId": "add_exchange_rate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rate"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/currencies/settings": {
+      "get": {
+        "tags": [
+          "currencies"
+        ],
+        "summary": "Whether the daily ECB fetch is on, and what the last attempt did. Needs `currency.read`.",
+        "operationId": "get_currency_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrencySettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "currencies"
+        ],
+        "summary": "Switches the daily fetch of ECB reference rates on or off (default off: nothing calls out unless asked). Needs `currency.write`.",
+        "operationId": "set_currency_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurrencySettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrencySettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -20475,6 +21173,34 @@
           }
         }
       },
+      "BaseCurrency": {
+        "type": "object",
+        "required": [
+          "company_id",
+          "base_currency"
+        ],
+        "properties": {
+          "base_currency": {
+            "type": "string"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "BaseCurrencyInput": {
+        "type": "object",
+        "required": [
+          "currency"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "A code from the catalogue."
+          }
+        }
+      },
       "BillingLine": {
         "type": "object",
         "required": [
@@ -21075,9 +21801,14 @@
         "type": "object",
         "required": [
           "id",
-          "name"
+          "name",
+          "base_currency"
         ],
         "properties": {
+          "base_currency": {
+            "type": "string",
+            "description": "The ledger currency (ADR 0057)."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -21187,6 +21918,48 @@
           "quantity": {
             "type": "string",
             "description": "0 to the ordered quantity."
+          }
+        }
+      },
+      "Conversion": {
+        "type": "object",
+        "required": [
+          "amount",
+          "from_currency",
+          "to_currency",
+          "date",
+          "rate",
+          "rate_date",
+          "path",
+          "converted"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "converted": {
+            "type": "string",
+            "description": "`amount * rate`, rounded half away from zero to the minor units of `to_currency`."
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "from_currency": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "string"
+          },
+          "rate_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "to_currency": {
+            "type": "string"
           }
         }
       },
@@ -21633,6 +22406,89 @@
           }
         }
       },
+      "Currency": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "symbol",
+          "minor_units"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "minor_units": {
+            "type": "integer",
+            "format": "int32",
+            "description": "ISO 4217 minor units: JPY 0, EUR 2, KWD 3."
+          },
+          "name": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        }
+      },
+      "CurrencySettings": {
+        "type": "object",
+        "required": [
+          "auto_update"
+        ],
+        "properties": {
+          "auto_update": {
+            "type": "boolean",
+            "description": "Whether the worker fetches the ECB daily reference rates for this organisation. Default false."
+          },
+          "last_attempt_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_rate_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The date of the rates the last good fetch stored."
+          },
+          "last_status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`ok` or `error`; empty before the first attempt."
+          },
+          "last_success_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "CurrencySettingsInput": {
+        "type": "object",
+        "required": [
+          "auto_update"
+        ],
+        "properties": {
+          "auto_update": {
+            "type": "boolean"
+          }
+        }
+      },
       "CurrencyTotal": {
         "type": "object",
         "required": [
@@ -21748,16 +22604,27 @@
           "invoice_date",
           "due_date",
           "currency",
+          "base_currency",
+          "exchange_rate",
           "status",
           "subtotal",
           "tax_total",
           "total",
+          "base_total",
           "paid",
           "open",
           "created_by",
           "created_at"
         ],
         "properties": {
+          "base_currency": {
+            "type": "string",
+            "description": "The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057)."
+          },
+          "base_total": {
+            "type": "string",
+            "description": "`total * exchange_rate`, rounded to the base currency's minor units."
+          },
           "company_id": {
             "type": "string",
             "format": "uuid"
@@ -21790,6 +22657,9 @@
           "due_date": {
             "type": "string",
             "format": "date"
+          },
+          "exchange_rate": {
+            "type": "string"
           },
           "id": {
             "type": "string",
@@ -21898,6 +22768,13 @@
             ],
             "format": "date",
             "description": "On or after the invoice date; default the invoice date plus the customer's payment terms."
+          },
+          "exchange_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it."
           },
           "invoice_date": {
             "type": "string",
@@ -22771,6 +23648,17 @@
           }
         }
       },
+      "DocKind": {
+        "type": "string",
+        "description": "Documents that carry an exchange rate.",
+        "enum": [
+          "purchase_order",
+          "quotation",
+          "sales_order",
+          "customer_invoice",
+          "supplier_invoice"
+        ]
+      },
       "DocumentJournal": {
         "type": "object",
         "required": [
@@ -22802,6 +23690,38 @@
           },
           "total": {
             "type": "string"
+          }
+        }
+      },
+      "DocumentRate": {
+        "type": "object",
+        "required": [
+          "rate"
+        ],
+        "properties": {
+          "rate": {
+            "type": "string"
+          }
+        }
+      },
+      "DocumentRateInput": {
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "rate"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/DocKind"
+          },
+          "rate": {
+            "type": "string",
+            "description": "1 document-currency unit in base-currency units."
           }
         }
       },
@@ -23363,6 +24283,36 @@
           }
         }
       },
+      "FetchOutcome": {
+        "type": "object",
+        "required": [
+          "status",
+          "message",
+          "stored"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "rate_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "description": "`ok` or `error`."
+          },
+          "stored": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many new rate rows were stored (rates already stored are skipped).",
+            "minimum": 0
+          }
+        }
+      },
       "FieldDef": {
         "type": "object",
         "required": [
@@ -23747,6 +24697,8 @@
           "number",
           "status",
           "currency",
+          "base_currency",
+          "exchange_rate",
           "company_id",
           "company_name",
           "supplier_id",
@@ -23765,6 +24717,9 @@
             ],
             "format": "uuid"
           },
+          "base_currency": {
+            "type": "string"
+          },
           "company_id": {
             "type": "string",
             "format": "uuid"
@@ -23777,6 +24732,9 @@
             "format": "uuid"
           },
           "currency": {
+            "type": "string"
+          },
+          "exchange_rate": {
             "type": "string"
           },
           "expected_date": {
@@ -24515,16 +25473,27 @@
           "invoice_date",
           "due_date",
           "currency",
+          "base_currency",
+          "exchange_rate",
           "status",
           "subtotal",
           "tax_total",
           "total",
+          "base_total",
           "paid",
           "open",
           "created_by",
           "created_at"
         ],
         "properties": {
+          "base_currency": {
+            "type": "string",
+            "description": "The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057)."
+          },
+          "base_total": {
+            "type": "string",
+            "description": "`total * exchange_rate`, rounded to the base currency's minor units."
+          },
           "cancel_entry_id": {
             "type": [
               "string",
@@ -24565,6 +25534,9 @@
           "due_date": {
             "type": "string",
             "format": "date"
+          },
+          "exchange_rate": {
+            "type": "string"
           },
           "id": {
             "type": "string",
@@ -24669,6 +25641,13 @@
             "type": "string",
             "format": "date",
             "description": "On or after the invoice date."
+          },
+          "exchange_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it."
           },
           "invoice_date": {
             "type": "string",
@@ -26184,6 +27163,8 @@
           "number",
           "status",
           "currency",
+          "base_currency",
+          "exchange_rate",
           "company_id",
           "customer_id",
           "customer_name",
@@ -26192,9 +27173,17 @@
           "order_date",
           "reserve_stock",
           "created_by",
-          "total"
+          "total",
+          "base_total"
         ],
         "properties": {
+          "base_currency": {
+            "type": "string"
+          },
+          "base_total": {
+            "type": "string",
+            "description": "`total * exchange_rate` in the base currency, rounded to its minor units."
+          },
           "company_id": {
             "type": "string",
             "format": "uuid"
@@ -26232,6 +27221,9 @@
               "null"
             ],
             "format": "date"
+          },
+          "exchange_rate": {
+            "type": "string"
           },
           "id": {
             "type": "string",
@@ -26289,7 +27281,7 @@
               "string",
               "null"
             ],
-            "description": "3-letter code, default INR."
+            "description": "3-letter code from the catalogue; default is the company's base currency."
           },
           "customer_id": {
             "type": "string",
@@ -26301,6 +27293,13 @@
               "null"
             ],
             "format": "date"
+          },
+          "exchange_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "1 unit of the order currency in base-currency units (ADR 0057); default: the stored rate on or before today."
           },
           "lines": {
             "type": "array",
@@ -27680,9 +28679,14 @@
               "lines",
               "subtotal",
               "tax_total",
-              "total"
+              "total",
+              "base_total"
             ],
             "properties": {
+              "base_total": {
+                "type": "string",
+                "description": "`total * exchange_rate` in the company's base currency, rounded to its minor units."
+              },
               "lines": {
                 "type": "array",
                 "items": {
@@ -27718,7 +28722,14 @@
               "string",
               "null"
             ],
-            "description": "ISO currency code, default `INR`."
+            "description": "ISO currency code from the catalogue; default is the company's base currency."
+          },
+          "exchange_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "1 unit of the order currency in base-currency units (ADR 0057). Default: the stored rate on or before today. Draft only."
           },
           "expected_date": {
             "type": [
@@ -27790,6 +28801,8 @@
           "number",
           "status",
           "currency",
+          "base_currency",
+          "exchange_rate",
           "company_id",
           "customer_id",
           "customer_name",
@@ -27797,9 +28810,17 @@
           "warehouse_code",
           "quote_date",
           "created_by",
-          "total"
+          "total",
+          "base_total"
         ],
         "properties": {
+          "base_currency": {
+            "type": "string"
+          },
+          "base_total": {
+            "type": "string",
+            "description": "`total * exchange_rate` in the base currency, rounded to its minor units."
+          },
           "company_id": {
             "type": "string",
             "format": "uuid"
@@ -27816,6 +28837,9 @@
             "format": "uuid"
           },
           "customer_name": {
+            "type": "string"
+          },
+          "exchange_rate": {
             "type": "string"
           },
           "id": {
@@ -27879,11 +28903,18 @@
               "string",
               "null"
             ],
-            "description": "3-letter code, default INR."
+            "description": "3-letter code from the catalogue; default is the company's base currency."
           },
           "customer_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "exchange_rate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "1 unit of the quotation currency in base-currency units (ADR 0057); default: the stored rate on or before today."
           },
           "lines": {
             "type": "array",
@@ -27938,6 +28969,110 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Quote": {
+        "type": "object",
+        "description": "What a lookup found.",
+        "required": [
+          "from_currency",
+          "to_currency",
+          "rate",
+          "rate_date",
+          "path"
+        ],
+        "properties": {
+          "from_currency": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "`same`, `direct`, `inverse`, or `via EUR` / `via <base>` (each leg direct or inverse)."
+          },
+          "rate": {
+            "type": "string",
+            "description": "1 unit of `from_currency` in `to_currency`, at full precision."
+          },
+          "rate_date": {
+            "type": "string",
+            "format": "date",
+            "description": "The date of the (oldest) stored rate behind it; never later than the requested date."
+          },
+          "to_currency": {
+            "type": "string"
+          }
+        }
+      },
+      "Rate": {
+        "type": "object",
+        "required": [
+          "id",
+          "from_currency",
+          "to_currency",
+          "rate",
+          "rate_date",
+          "source",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "from_currency": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rate": {
+            "type": "string",
+            "description": "1 unit of `from_currency` is this many units of `to_currency`."
+          },
+          "rate_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "source": {
+            "type": "string",
+            "description": "`manual` or `ecb`."
+          },
+          "to_currency": {
+            "type": "string"
+          }
+        }
+      },
+      "RateInput": {
+        "type": "object",
+        "required": [
+          "from_currency",
+          "to_currency",
+          "rate",
+          "rate_date"
+        ],
+        "properties": {
+          "from_currency": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "string",
+            "description": "1 unit of `from_currency` is this many units of `to_currency`; positive, at most 10 decimal places."
+          },
+          "rate_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "to_currency": {
+            "type": "string"
           }
         }
       },
@@ -30384,17 +31519,31 @@
           "number",
           "status",
           "currency",
+          "base_currency",
+          "exchange_rate",
           "company_name",
           "supplier_name",
           "warehouse_code",
           "order_date",
-          "total"
+          "total",
+          "base_total"
         ],
         "properties": {
+          "base_currency": {
+            "type": "string",
+            "description": "The company's base currency and the order's rate to it (1 order-currency unit in base units), ADR 0057."
+          },
+          "base_total": {
+            "type": "string",
+            "description": "`total * exchange_rate` in the base currency, rounded to its minor units."
+          },
           "company_name": {
             "type": "string"
           },
           "currency": {
+            "type": "string"
+          },
+          "exchange_rate": {
             "type": "string"
           },
           "id": {

@@ -196,6 +196,12 @@ async fn check_allocations(
         if co != company || su != supplier {
             return Err(bad("an invoice belongs to another supplier or company"));
         }
+        let base = atlas_currency::base_currency(c, company).await?;
+        if cur != base {
+            return Err(ApiError::Conflict(format!(
+                "an invoice is in {cur} and the company's base currency is {base}: paying foreign-currency invoices is not built yet (ADR 0057)"
+            )));
+        }
         if st != "posted" {
             return Err(ApiError::Conflict(format!(
                 "an invoice is {st}, only posted invoices are paid"

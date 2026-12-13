@@ -8,6 +8,7 @@ import { MessageStrip, PageHeader, StatusBadge } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { CurrencySelect } from '@/components/currency-select'
 
 type Row = { no: string; supplier: string; date: string; status: string; total: string }
 const ROWS: Row[] = [
@@ -79,7 +80,7 @@ export default function DesignSystem() {
           <Field label="Supplier" htmlFor="d-s"><OptionSelect label="Supplier" value="a" onChange={() => {}} className="w-full" options={[{ value: 'a', label: 'Northwind Fasteners' }, { value: 'b', label: 'Harbor Steel' }]} /></Field>
           <Field label="Order date" htmlFor="d-d" hint="Defaults to today"><Input id="d-d" defaultValue="2026-12-07" /></Field>
           <Field label="Reference" htmlFor="d-r"><Input id="d-r" placeholder="Your own number" /></Field>
-          <Field label="Currency" htmlFor="d-c" hint="Three letters, for example INR"><Input id="d-c" defaultValue="INR" /></Field>
+          <Field label="Currency" htmlFor="d-c" hint="Searchable, from the ISO 4217 list"><CurrencySelect id="d-c" label="Currency" value="INR" onChange={() => {}} /></Field>
           <div className="sm:col-span-2"><Field label="Notes" htmlFor="d-n"><Textarea id="d-n" rows={2} /></Field></div>
         </FormGrid>
         <div className="mt-4 flex justify-end gap-2 border-t pt-4"><Button variant="ghost">Cancel</Button><Button>Save</Button></div>

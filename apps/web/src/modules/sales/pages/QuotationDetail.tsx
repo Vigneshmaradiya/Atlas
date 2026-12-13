@@ -12,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { formatDate, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
+import { fxFacts } from '@/components/doc-rate'
 
 type Line = components['schemas']['SalesLine']
 type Step = 'send' | 'accept' | 'reject' | 'expire'
@@ -69,6 +70,7 @@ export default function QuotationDetail() {
           { label: 'Ship from warehouse', value: r.warehouse_code },
           { label: 'Quotation date', value: formatDate(r.quote_date) },
           { label: 'Valid until', value: r.valid_until ? formatDate(r.valid_until) : 'Not set' },
+          ...fxFacts(r),
         ]} />
       {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
       {r.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{r.notes}</p>}

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { pickCurrency } from './auth.js'
 
 // Self-service organisations and per-organisation addresses (ADR 0047). Needs the API from scripts/e2e-isolated.sh
 // (native sign-in, ATLAS_BASE_DOMAIN=localhost, ATLAS_SIGNUP=open). Chrome resolves *.localhost to loopback.
@@ -30,7 +31,7 @@ test('sign up, run the wizard, sign out, then sign in on the organisation’s ow
   const wizard = page.getByRole('form', { name: 'Set up your organisation' })
   await wizard.getByLabel('Organisation name').fill(`Acme ${slug} Ltd`)
   await wizard.getByLabel('Country (2 letters)').fill('GB')
-  await wizard.getByLabel('Currency (3 letters)').fill('GBP')
+  await pickCurrency(page, 'Currency', 'GBP', wizard)
   await wizard.getByRole('radio').first().check()
   await wizard.getByRole('button', { name: 'Set up my organisation' }).click()
   await expect(wizard).toHaveCount(0)

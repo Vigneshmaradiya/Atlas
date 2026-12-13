@@ -27,8 +27,12 @@ pub struct OrderInput {
     pub customer_id: Uuid,
     /// The warehouse the goods ship from; fixes the company.
     pub warehouse_id: Uuid,
-    /// 3-letter code, default INR.
+    /// 3-letter code from the catalogue; default is the company's base currency.
     pub currency: Option<String>,
+    /// 1 unit of the order currency in base-currency units (ADR 0057); default: the stored rate on or before today.
+    #[serde(default)]
+    #[schema(value_type = Option<String>)]
+    pub exchange_rate: Option<Decimal>,
     pub delivery_date: Option<NaiveDate>,
     pub notes: Option<String>,
     /// Set the stock aside for this order when it is confirmed. Default false.
@@ -49,6 +53,10 @@ pub struct OrderHeader {
     /// draft, confirmed, partially_delivered, delivered or cancelled.
     pub status: String,
     pub currency: String,
+    pub base_currency: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub exchange_rate: Decimal,
     pub company_id: Uuid,
     pub customer_id: Uuid,
     pub customer_name: String,
@@ -65,6 +73,10 @@ pub struct OrderHeader {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub total: Decimal,
+    /// `total * exchange_rate` in the base currency, rounded to its minor units.
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub base_total: Decimal,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -84,11 +96,14 @@ pub struct OrderPage {
 
 macro_rules! select {
     () => {
-        "SELECT o.id, o.number, o.status, o.currency, o.company_id, o.customer_id, cu.name AS customer_name,
+        "SELECT o.id, o.number, o.status, o.currency, co.base_currency, o.exchange_rate, o.company_id, o.customer_id, cu.name AS customer_name,
                 o.warehouse_id, w.code AS warehouse_code, o.quotation_id, o.order_date, o.delivery_date, o.notes,
                 o.reserve_stock, o.created_by, o.confirmed_by, o.credit_override_reason,
-                (SELECT COALESCE(sum(l.line_total), 0) FROM sales_order_lines l WHERE l.sales_order_id = o.id) AS total
+                t.total, round(t.total * o.exchange_rate, bc.minor_units) AS base_total
            FROM sales_orders o
+           JOIN companies co ON co.tenant_id = o.tenant_id AND co.id = o.company_id
+           JOIN currencies bc ON bc.code = co.base_currency
+           CROSS JOIN LATERAL (SELECT COALESCE(sum(l.line_total), 0) AS total FROM sales_order_lines l WHERE l.sales_order_id = o.id) t
            JOIN customers cu ON cu.tenant_id = o.tenant_id AND cu.id = o.customer_id
            JOIN warehouses w ON w.tenant_id = o.tenant_id AND w.id = o.warehouse_id"
     };
@@ -102,7 +117,9 @@ pub async fn create(
     validate_lines(&input.lines)?;
     let (currency, notes) = clean_header(input.currency.as_deref(), input.notes.as_deref())?;
     let company = check_refs(c, input.customer_id, input.warehouse_id, &input.lines).await?;
-    insert(c, actor, company, &input, &currency, &notes, None).await
+    let (currency, rate) =
+        crate::resolve_currency(c, company, currency, input.exchange_rate, None).await?;
+    insert(c, actor, company, &input, (&currency, rate), &notes, None).await
 }
 
 async fn insert(
@@ -110,14 +127,14 @@ async fn insert(
     actor: &Actor<'_>,
     company: Uuid,
     input: &OrderInput,
-    currency: &str,
+    (currency, rate): (&str, Decimal),
     notes: &Option<String>,
     quotation_id: Option<Uuid>,
 ) -> Result<Order, ApiError> {
     let number = atlas_inventory::next_number(c, company, "sales_order", "SO").await?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO sales_orders (tenant_id, number, company_id, customer_id, warehouse_id, quotation_id, currency, delivery_date, notes, reserve_stock, created_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+        "INSERT INTO sales_orders (tenant_id, number, company_id, customer_id, warehouse_id, quotation_id, currency, delivery_date, notes, reserve_stock, created_by, exchange_rate)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
     )
     .bind(&number)
     .bind(company)
@@ -129,6 +146,7 @@ async fn insert(
     .bind(notes)
     .bind(input.reserve_stock.unwrap_or(false))
     .bind(actor.user_id)
+    .bind(rate)
     .fetch_one(&mut *c)
     .await?;
     insert_lines(
@@ -184,6 +202,7 @@ pub async fn from_quotation(
         customer_id: q.header.customer_id,
         warehouse_id: q.header.warehouse_id,
         currency: Some(q.header.currency.clone()),
+        exchange_rate: Some(q.header.exchange_rate),
         delivery_date: None,
         notes: q.header.notes.clone(),
         reserve_stock: None,
@@ -205,7 +224,7 @@ pub async fn from_quotation(
         actor,
         company,
         &input,
-        &q.header.currency,
+        (&q.header.currency, q.header.exchange_rate),
         &q.header.notes,
         Some(quotation_id),
     )
@@ -294,13 +313,20 @@ pub async fn update_draft(
             "the warehouse must belong to the order's company".into(),
         ));
     }
+    let stored: (String, Decimal) =
+        sqlx::query_as("SELECT currency, exchange_rate FROM sales_orders WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *c)
+            .await?;
+    let (currency, rate) =
+        crate::resolve_currency(c, company, currency, input.exchange_rate, Some(stored)).await?;
     sqlx::query("DELETE FROM sales_order_lines WHERE sales_order_id = $1")
         .bind(id)
         .execute(&mut *c)
         .await?;
     sqlx::query(
         "UPDATE sales_orders SET customer_id = $2, warehouse_id = $3, currency = $4, delivery_date = $5, notes = $6,
-                reserve_stock = $7, updated_at = now() WHERE id = $1",
+                reserve_stock = $7, exchange_rate = $8, updated_at = now() WHERE id = $1",
     )
     .bind(id)
     .bind(input.customer_id)
@@ -309,6 +335,7 @@ pub async fn update_draft(
     .bind(input.delivery_date)
     .bind(&notes)
     .bind(input.reserve_stock.unwrap_or(false))
+    .bind(rate)
     .execute(&mut *c)
     .await?;
     insert_lines(

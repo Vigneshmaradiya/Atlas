@@ -19,8 +19,12 @@ pub struct QuotationInput {
     pub customer_id: Uuid,
     /// The warehouse the goods would ship from; fixes the company.
     pub warehouse_id: Uuid,
-    /// 3-letter code, default INR.
+    /// 3-letter code from the catalogue; default is the company's base currency.
     pub currency: Option<String>,
+    /// 1 unit of the quotation currency in base-currency units (ADR 0057); default: the stored rate on or before today.
+    #[serde(default)]
+    #[schema(value_type = Option<String>)]
+    pub exchange_rate: Option<Decimal>,
     /// Last day the offer can be accepted.
     pub valid_until: Option<NaiveDate>,
     pub notes: Option<String>,
@@ -34,6 +38,10 @@ pub struct QuotationHeader {
     /// draft, sent, accepted, rejected or expired.
     pub status: String,
     pub currency: String,
+    pub base_currency: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub exchange_rate: Decimal,
     pub company_id: Uuid,
     pub customer_id: Uuid,
     pub customer_name: String,
@@ -48,6 +56,10 @@ pub struct QuotationHeader {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub total: Decimal,
+    /// `total * exchange_rate` in the base currency, rounded to its minor units.
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub base_total: Decimal,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -67,11 +79,14 @@ pub struct QuotationPage {
 
 macro_rules! select {
     () => {
-        "SELECT q.id, q.number, q.status, q.currency, q.company_id, q.customer_id, cu.name AS customer_name,
+        "SELECT q.id, q.number, q.status, q.currency, co.base_currency, q.exchange_rate, q.company_id, q.customer_id, cu.name AS customer_name,
                 q.warehouse_id, w.code AS warehouse_code, q.quote_date, q.valid_until, q.notes, q.created_by,
                 (SELECT so.id FROM sales_orders so WHERE so.quotation_id = q.id) AS sales_order_id,
-                (SELECT COALESCE(sum(l.line_total), 0) FROM quotation_lines l WHERE l.quotation_id = q.id) AS total
+                t.total, round(t.total * q.exchange_rate, bc.minor_units) AS base_total
            FROM quotations q
+           JOIN companies co ON co.tenant_id = q.tenant_id AND co.id = q.company_id
+           JOIN currencies bc ON bc.code = co.base_currency
+           CROSS JOIN LATERAL (SELECT COALESCE(sum(l.line_total), 0) AS total FROM quotation_lines l WHERE l.quotation_id = q.id) t
            JOIN customers cu ON cu.tenant_id = q.tenant_id AND cu.id = q.customer_id
            JOIN warehouses w ON w.tenant_id = q.tenant_id AND w.id = q.warehouse_id"
     };
@@ -85,10 +100,12 @@ pub async fn create(
     validate_lines(&input.lines)?;
     let (currency, notes) = clean_header(input.currency.as_deref(), input.notes.as_deref())?;
     let company = check_refs(c, input.customer_id, input.warehouse_id, &input.lines).await?;
+    let (currency, rate) =
+        crate::resolve_currency(c, company, currency, input.exchange_rate, None).await?;
     let number = atlas_inventory::next_number(c, company, "quotation", "QT").await?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO quotations (tenant_id, number, company_id, customer_id, warehouse_id, currency, valid_until, notes, created_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+        "INSERT INTO quotations (tenant_id, number, company_id, customer_id, warehouse_id, currency, valid_until, notes, created_by, exchange_rate)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
     )
     .bind(&number)
     .bind(company)
@@ -98,6 +115,7 @@ pub async fn create(
     .bind(input.valid_until)
     .bind(&notes)
     .bind(actor.user_id)
+    .bind(rate)
     .fetch_one(&mut *c)
     .await
     .map_err(date_error)?;
@@ -214,12 +232,19 @@ pub async fn update_draft(
             "the warehouse must belong to the quotation's company".into(),
         ));
     }
+    let stored: (String, Decimal) =
+        sqlx::query_as("SELECT currency, exchange_rate FROM quotations WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *c)
+            .await?;
+    let (currency, rate) =
+        crate::resolve_currency(c, company, currency, input.exchange_rate, Some(stored)).await?;
     sqlx::query("DELETE FROM quotation_lines WHERE quotation_id = $1")
         .bind(id)
         .execute(&mut *c)
         .await?;
     sqlx::query(
-        "UPDATE quotations SET customer_id = $2, warehouse_id = $3, currency = $4, valid_until = $5, notes = $6, updated_at = now() WHERE id = $1",
+        "UPDATE quotations SET customer_id = $2, warehouse_id = $3, currency = $4, valid_until = $5, notes = $6, exchange_rate = $7, updated_at = now() WHERE id = $1",
     )
     .bind(id)
     .bind(input.customer_id)
@@ -227,6 +252,7 @@ pub async fn update_draft(
     .bind(&currency)
     .bind(input.valid_until)
     .bind(&notes)
+    .bind(rate)
     .execute(&mut *c)
     .await
     .map_err(date_error)?;

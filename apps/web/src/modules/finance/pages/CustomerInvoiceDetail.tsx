@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { fxFacts, SetRate } from '@/components/doc-rate'
 
 type Line = components['schemas']['CustomerInvoiceLine']
 
@@ -66,6 +67,7 @@ export default function CustomerInvoiceDetail() {
       <RecordHeader title={h.number} meta={<StatusBadge status={h.payment_status ?? h.status} />}
         actions={<>
           <PrintButton label={`Invoice ${h.number}`} />
+          {h.status === 'draft' && can('customer_invoice.write') && <SetRate kind="customer_invoice" id={id} current={h.exchange_rate} currency={h.currency} base={h.base_currency} queryKeys={[['customer-invoice', id]]} />}
           {h.status === 'draft' && can('customer_invoice.post') && <Button disabled={post.isPending} onClick={() => post.mutate()}>Post</Button>}
           {h.status === 'posted' && can('customer_invoice.post') && <Button variant="outline" disabled={voidIt.isPending} onClick={() => voidIt.mutate()}>Void invoice</Button>}
         </>}
@@ -77,6 +79,7 @@ export default function CustomerInvoiceDetail() {
           { label: 'Subtotal', value: `${h.subtotal} ${h.currency}` },
           { label: 'Tax', value: `${h.tax_total} ${h.currency}` },
           { label: 'Total', value: `${h.total} ${h.currency}` },
+          ...fxFacts(h),
           { label: 'Paid', value: h.paid },
           { label: 'Open', value: h.open },
           { label: 'Entered', value: formatDateTime(h.created_at) },

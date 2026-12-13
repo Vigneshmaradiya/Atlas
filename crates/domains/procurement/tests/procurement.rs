@@ -121,6 +121,7 @@ async fn invalid_input_is_rejected(pool: PgPool) {
         (
             "bad currency",
             PurchaseOrderInput {
+                exchange_rate: None,
                 currency: Some("rupee".into()),
                 ..input(&w, vec![line(w.p1, "1", "1")])
             },
@@ -128,6 +129,7 @@ async fn invalid_input_is_rejected(pool: PgPool) {
         (
             "unknown supplier",
             PurchaseOrderInput {
+                exchange_rate: None,
                 supplier_id: Uuid::new_v4(),
                 ..input(&w, vec![line(w.p1, "1", "1")])
             },
@@ -135,6 +137,7 @@ async fn invalid_input_is_rejected(pool: PgPool) {
         (
             "unknown warehouse",
             PurchaseOrderInput {
+                exchange_rate: None,
                 warehouse_id: Uuid::new_v4(),
                 ..input(&w, vec![line(w.p1, "1", "1")])
             },
@@ -178,6 +181,7 @@ async fn lifecycle_and_frozen_lines(pool: PgPool) {
         &a,
         id,
         PurchaseOrderInput {
+            exchange_rate: None,
             notes: Some(" rush ".into()),
             ..input(&w, vec![line(w.p2, "2", "7.5")])
         },
@@ -311,6 +315,7 @@ async fn tenants_cannot_see_or_use_each_others_orders(pool: PgPool) {
         &mut tx,
         &actor(&b),
         PurchaseOrderInput {
+            exchange_rate: None,
             supplier_id: a.supplier,
             ..input(&b, vec![line(b.p1, "1", "1")])
         },
@@ -321,6 +326,7 @@ async fn tenants_cannot_see_or_use_each_others_orders(pool: PgPool) {
         &mut tx,
         &actor(&b),
         PurchaseOrderInput {
+            exchange_rate: None,
             warehouse_id: a.warehouse,
             ..input(&b, vec![line(b.p1, "1", "1")])
         },
@@ -655,6 +661,7 @@ async fn each_company_in_a_tenant_has_its_own_numbers_ledger_and_stock(pool: PgP
         .await
         .unwrap();
     let in2 = PurchaseOrderInput {
+        exchange_rate: None,
         warehouse_id: wh2,
         ..input(&w, vec![line(w.p1, "10", "1")])
     };

@@ -108,21 +108,8 @@ pub async fn defaults(c: &mut PgConnection, company_id: Uuid) -> Result<RuleDefa
     let grni = ap::get_account_settings(c, company_id)
         .await?
         .grni_account_id;
-    let currency: Option<String> =
-        sqlx::query_scalar("SELECT currency FROM posting_rules WHERE company_id = $1 LIMIT 1")
-            .bind(company_id)
-            .fetch_optional(&mut *c)
-            .await?;
-    let currency = match currency {
-        Some(c) => c,
-        None => sqlx::query_scalar(
-            "SELECT currency FROM journal_entries WHERE company_id = $1 ORDER BY created_at DESC LIMIT 1",
-        )
-        .bind(company_id)
-        .fetch_optional(&mut *c)
-        .await?
-        .unwrap_or_else(|| "EUR".into()),
-    };
+    // Stock entries are in the company's base currency (ADR 0057); the currency stored on a rule is no longer used for new entries.
+    let currency = atlas_currency::base_currency(c, company_id).await?;
     let rule = |kind: &str, d: Option<Uuid>, k: Option<Uuid>| DefaultRule {
         event_kind: kind.into(),
         debit_account_id: d,
@@ -427,9 +414,10 @@ pub async fn post_event(
         // Swapped: what the original debited is credited.
         (k.account_id, d.account_id, orig.header.currency.clone())
     } else {
-        let Some((d, k, cur)) = rule else {
+        let Some((d, k, _)) = rule else {
             return Ok(None);
         };
+        let cur = atlas_currency::base_currency(c, company).await?;
         // A count loss runs the other way round.
         if amount.is_sign_negative() {
             amount = -amount;

@@ -25,6 +25,7 @@ const COLUMNS: GridColumn<Order>[] = [
   { id: 'date', header: 'Date', kind: 'date', sortable: true, value: (o) => o.order_date },
   { id: 'status', header: 'Status', sortable: true, value: (o) => o.status, render: (o) => <StatusBadge status={o.status} /> },
   { id: 'total', header: 'Total (incl. tax)', kind: 'money', sortable: true, value: (o) => o.total, currency: (o) => o.currency },
+  { id: 'base_total', header: 'In base currency', kind: 'money', value: (o) => o.base_total, currency: (o) => o.base_currency },
 ]
 
 export default function PurchaseOrders() {

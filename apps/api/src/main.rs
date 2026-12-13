@@ -6,6 +6,7 @@ mod auth;
 mod branding;
 mod controlling;
 mod counts;
+mod currencies;
 mod custom_fields;
 mod customers;
 mod exports;
@@ -93,6 +94,8 @@ async fn request_id(req: Request, next: Next) -> Response {
         procurement::list, procurement::counts, procurement::get, procurement::create, procurement::update,
         approvals::inbox, approvals::send_back, approvals::progress, approvals::get_policy, approvals::put_policy,
         workflows::list, workflows::publish, workflows::deactivate, workflows::explain, workflows::timeline, workflows::decide,
+        currencies::list, currencies::list_rates, currencies::add_rate, currencies::get_rate, currencies::convert,
+        currencies::get_settings, currencies::put_settings, currencies::fetch_now, currencies::set_base, currencies::set_document_rate,
         tax::get_settings, tax::put_settings, tax::list_codes, tax::create_code, tax::update_code, tax::list_code_accounts, tax::set_code_account,
         tax::list_groups, tax::create_group, tax::update_group, tax::list_presets, tax::load_presets, tax::get_exemption, tax::set_exemption,
         tax::get_product_defaults, tax::set_product_defaults, tax::summary, tax::summary_documents,
@@ -257,7 +260,10 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_tax::TaxCodeAccount, atlas_tax::TaxCodeAccountInput, atlas_tax::TaxGroup, atlas_tax::TaxGroupInput, atlas_tax::TaxGroupPatch,
         atlas_tax::GroupMember, atlas_tax::Preset, atlas_tax::ExemptionInput, atlas_tax::Exemption, atlas_tax::ProductDefaults,
         atlas_tax::ProductDefaultsInput, atlas_tax::LineTaxRow, atlas_tax::report::TaxSummary, atlas_tax::report::TaxSummaryRow,
-        atlas_tax::report::TaxDocumentRow, tax::PresetLoad
+        atlas_tax::report::TaxDocumentRow, tax::PresetLoad,
+        atlas_currency::Currency, atlas_currency::Rate, atlas_currency::RateInput, atlas_currency::Quote, atlas_currency::Conversion,
+        atlas_currency::CurrencySettings, atlas_currency::CurrencySettingsInput, atlas_currency::DocKind, atlas_currency::ecb::FetchOutcome,
+        currencies::BaseCurrencyInput, currencies::BaseCurrency, currencies::DocumentRateInput, currencies::DocumentRate
     )),
     modifiers(&BearerAuth)
 )]
@@ -704,6 +710,26 @@ fn routes(state: AppState) -> Router {
             .route(
                 "/tax/settings",
                 get(tax::get_settings).put(tax::put_settings),
+            )
+            .route("/currencies", get(currencies::list))
+            .route(
+                "/currencies/rates",
+                get(currencies::list_rates).post(currencies::add_rate),
+            )
+            .route("/currencies/rate", get(currencies::get_rate))
+            .route("/currencies/convert", get(currencies::convert))
+            .route(
+                "/currencies/settings",
+                get(currencies::get_settings).put(currencies::put_settings),
+            )
+            .route("/currencies/fetch", post(currencies::fetch_now))
+            .route(
+                "/currencies/document-rate",
+                axum::routing::put(currencies::set_document_rate),
+            )
+            .route(
+                "/companies/{id}/base-currency",
+                axum::routing::put(currencies::set_base),
             )
             .route("/tax/codes", get(tax::list_codes).post(tax::create_code))
             .route("/tax/codes/{id}", patch(tax::update_code))

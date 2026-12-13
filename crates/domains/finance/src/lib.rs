@@ -13,6 +13,7 @@ use uuid::Uuid;
 pub mod ap;
 pub mod ar;
 pub mod fiscal;
+pub mod fx;
 pub mod journal;
 pub mod payments;
 pub mod stock_posting;

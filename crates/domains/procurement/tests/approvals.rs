@@ -82,6 +82,7 @@ async fn order(pool: &PgPool, w: &W, qty: &str, currency: Option<&str>) -> Uuid 
     let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
     let mut i = input(w, vec![line(w.p1, qty, "100")]);
     i.currency = currency.map(Into::into);
+    i.exchange_rate = currency.map(|_| "2".parse().unwrap());
     let id = create(&mut tx, &actor(w), i).await.unwrap().header.id;
     tx.commit().await.unwrap();
     id

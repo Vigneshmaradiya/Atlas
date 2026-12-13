@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useMe } from '@/shell/me'
+import { CurrencySelect } from '@/components/currency-select'
 
 type Definition = components['schemas']['DefinitionView']
 type Role = components['schemas']['RoleRow']
@@ -132,7 +133,7 @@ function TypeEditor({ type, versions }: { type: (typeof TYPES)[number]; versions
                     <Input aria-label={`Step ${n} amount from`} inputMode="decimal" disabled={i === 0} value={i === 0 ? '' : r.min} placeholder={i === 0 ? 'Always' : 'No minimum'} className="w-32 tabular-nums" onChange={(e) => set(i, { min: e.target.value })} />
                   </label>
                   <label className="space-y-1 text-xs text-muted-foreground">Currency
-                    <Input aria-label={`Step ${n} currency`} disabled={i === 0} value={r.currency} maxLength={3} className="w-20 uppercase" onChange={(e) => set(i, { currency: e.target.value.toUpperCase() })} />
+                    <CurrencySelect label={`Step ${n} currency`} disabled={i === 0} className="w-56" value={r.currency} onChange={(c) => set(i, { currency: c })} />
                   </label>
                   <OptionSelect label={`Step ${n} company`} className="w-44" value={i === 0 ? NONE : r.company} onChange={(company) => set(i, { company })} options={companyOptions} />
                   <OptionSelect label={`Step ${n} warehouse`} className="w-40" value={i === 0 ? NONE : r.warehouse} onChange={(warehouse) => set(i, { warehouse })} options={warehouseOptions} />
@@ -190,7 +191,7 @@ function Explainer({ type, active }: { type: (typeof TYPES)[number]; active: boo
           <Input id="wf-amount" inputMode="decimal" value={amount} className="w-40 tabular-nums" onChange={(e) => setAmount(e.target.value)} />
         </label>
         <label className="space-y-1 text-sm">Currency
-          <Input id="wf-currency" value={currency} maxLength={3} className="w-20 uppercase" onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
+          <CurrencySelect id="wf-currency" label="Currency" className="w-56" value={currency} onChange={setCurrency} />
         </label>
         <Button type="submit" variant="outline" disabled={!active || run.isPending}>Explain</Button>
       </form>

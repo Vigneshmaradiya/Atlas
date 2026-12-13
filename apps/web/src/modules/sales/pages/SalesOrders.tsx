@@ -24,6 +24,7 @@ const COLUMNS: GridColumn<Row>[] = [
   { id: 'date', header: 'Date', kind: 'date', value: (r) => r.order_date },
   { id: 'status', header: 'Status', value: (r) => r.status, render: (r) => <StatusBadge status={r.status} /> },
   { id: 'total', header: 'Total', kind: 'money', value: (r) => r.total, currency: (r) => r.currency },
+  { id: 'base_total', header: 'In base currency', kind: 'money', value: (r) => r.base_total, currency: (r) => r.base_currency },
 ]
 
 export default function SalesOrders() {

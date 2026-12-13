@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
 import { useCompany } from '../CompanyPicker'
+import { CurrencySelect } from '@/components/currency-select'
+import { useBaseCurrency } from '@/lib/currencies'
 
 type Row = { account_id: string; debit: string; credit: string; cost_centre_id: string }
 const blankRow: Row = { account_id: '', debit: '', credit: '', cost_centre_id: '' }
@@ -33,7 +35,8 @@ export default function JournalForm() {
   })
   const centreOptions = [{ value: '', label: 'No cost centre' }, ...(centres.data ?? []).filter((c) => c.active).map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))]
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
-  const [currency, setCurrency] = useState('EUR')
+  const [currency, setCurrency] = useState('')
+  const base = useBaseCurrency(companyId)
   const [memo, setMemo] = useState('')
   const [rows, setRows] = useState<Row[]>([blankRow, blankRow])
   const options = (accounts.data ?? []).filter((a) => a.postable && a.active).map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))
@@ -44,7 +47,7 @@ export default function JournalForm() {
 
   const save = useMutation({
     mutationFn: () => ok(api.POST('/journal-entries', { body: {
-      company_id: companyId, entry_date: date, currency: currency.toUpperCase(), memo: memo || null,
+      company_id: companyId, entry_date: date, currency: currency || base || '', memo: memo || null,
       lines: rows.map((r) => ({ account_id: r.account_id || options[0]?.value || '', debit: r.debit || '0', credit: r.credit || '0', cost_centre_id: r.cost_centre_id || null })),
     } })),
     onSuccess: async (e) => { await qc.invalidateQueries({ queryKey: ['journal-entries'] }); navigate(`/journal-entries/${e.header.id}`) },
@@ -58,7 +61,7 @@ export default function JournalForm() {
         <h2 id="je-details" className="text-base font-semibold">Details</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5"><Label htmlFor="je-date">Date</Label><Input id="je-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></div>
-          <div className="space-y-1.5"><Label htmlFor="je-cur">Currency</Label><Input id="je-cur" required maxLength={3} pattern="[A-Za-z]{3}" value={currency} onChange={(e) => setCurrency(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label htmlFor="je-cur">Currency</Label><CurrencySelect id="je-cur" label="Currency" base={base} value={currency || base || ''} onChange={setCurrency} /></div>
           <div className="space-y-1.5"><Label htmlFor="je-memo">Memo</Label><Input id="je-memo" maxLength={200} value={memo} onChange={(e) => setMemo(e.target.value)} /></div>
         </div>
       </section>

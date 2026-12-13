@@ -49,8 +49,12 @@ pub struct PurchaseOrderInput {
     pub supplier_id: Uuid,
     /// The order's company is the warehouse's company.
     pub warehouse_id: Uuid,
-    /// ISO currency code, default `INR`.
+    /// ISO currency code from the catalogue; default is the company's base currency.
     pub currency: Option<String>,
+    /// 1 unit of the order currency in base-currency units (ADR 0057). Default: the stored rate on or before today. Draft only.
+    #[serde(default)]
+    #[schema(value_type = Option<String>)]
+    pub exchange_rate: Option<Decimal>,
     pub expected_date: Option<NaiveDate>,
     pub notes: Option<String>,
     /// Custom field values by key (ADR 0014), validated against the tenant's `purchase_order` definitions. On an edit they
@@ -114,6 +118,11 @@ pub struct Summary {
     /// draft, approved, partially_received, received or cancelled.
     pub status: String,
     pub currency: String,
+    /// The company's base currency and the order's rate to it (1 order-currency unit in base units), ADR 0057.
+    pub base_currency: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub exchange_rate: Decimal,
     pub company_name: String,
     pub supplier_name: String,
     pub warehouse_code: String,
@@ -121,6 +130,10 @@ pub struct Summary {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub total: Decimal,
+    /// `total * exchange_rate` in the base currency, rounded to its minor units.
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub base_total: Decimal,
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
@@ -129,6 +142,10 @@ pub struct Header {
     pub number: String,
     pub status: String,
     pub currency: String,
+    pub base_currency: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub exchange_rate: Decimal,
     pub company_id: Uuid,
     pub company_name: String,
     pub supplier_id: Uuid,
@@ -161,6 +178,10 @@ pub struct PurchaseOrder {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub total: Decimal,
+    /// `total * exchange_rate` in the company's base currency, rounded to its minor units.
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub base_total: Decimal,
 }
 
 fn bad(msg: impl Into<String>) -> ApiError {
@@ -168,7 +189,7 @@ fn bad(msg: impl Into<String>) -> ApiError {
 }
 
 /// Checks the shape of the input; existence/activeness of referenced records is checked in the DB.
-fn validate(input: &PurchaseOrderInput) -> Result<(String, Option<String>), ApiError> {
+fn validate(input: &PurchaseOrderInput) -> Result<(Option<String>, Option<String>), ApiError> {
     if input.lines.is_empty() || input.lines.len() > MAX_LINES {
         return Err(bad(format!("an order needs 1-{MAX_LINES} lines")));
     }
@@ -196,13 +217,11 @@ fn validate(input: &PurchaseOrderInput) -> Result<(String, Option<String>), ApiE
             return Err(bad(format!("line {n}: product appears twice")));
         }
     }
-    let currency = input
-        .currency
-        .as_deref()
-        .unwrap_or("INR")
-        .trim()
-        .to_uppercase();
-    if currency.len() != 3 || !currency.chars().all(|c| c.is_ascii_uppercase()) {
+    let currency = input.currency.as_deref().map(|c| c.trim().to_uppercase());
+    if currency
+        .as_ref()
+        .is_some_and(|c| c.len() != 3 || !c.chars().all(|c| c.is_ascii_uppercase()))
+    {
         return Err(bad("currency must be a 3-letter code"));
     }
     let notes = input
@@ -380,6 +399,35 @@ async fn insert_lines(
     Ok(())
 }
 
+/// The order's currency (default: the company's base) and its frozen rate to the base currency (ADR 0057). On an edit, `keep` is
+/// the stored (currency, rate): they stay unless the currency changed or a rate was typed.
+async fn resolve_currency(
+    c: &mut PgConnection,
+    company: Uuid,
+    currency: Option<String>,
+    explicit: Option<Decimal>,
+    keep: Option<(String, Decimal)>,
+) -> Result<(String, Decimal), ApiError> {
+    let currency = match currency {
+        Some(cur) => cur,
+        None => atlas_currency::base_currency(c, company).await?,
+    };
+    if let Some((cur, rate)) = keep {
+        if cur == currency && explicit.is_none() {
+            return Ok((cur, rate));
+        }
+    }
+    let rate = atlas_currency::document_rate(
+        c,
+        company,
+        &currency,
+        chrono::Utc::now().date_naive(),
+        explicit,
+    )
+    .await?;
+    Ok((currency, rate))
+}
+
 pub async fn create(
     c: &mut PgConnection,
     actor: &Actor<'_>,
@@ -387,14 +435,16 @@ pub async fn create(
 ) -> Result<PurchaseOrder, ApiError> {
     let (currency, notes) = validate(&input)?;
     let company = check_references(c, &input).await?;
+    let (currency, rate) =
+        resolve_currency(c, company, currency, input.exchange_rate, None).await?;
     let number = next_number(c, company, "purchase_order", "PO").await?;
     let given = input.extensions.clone().unwrap_or_default();
     let extensions =
         atlas_master_data::custom_fields::merge_extensions(c, "purchase_order", &given, None)
             .await?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO purchase_orders (tenant_id, number, company_id, supplier_id, warehouse_id, currency, expected_date, notes, created_by, extensions)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+        "INSERT INTO purchase_orders (tenant_id, number, company_id, supplier_id, warehouse_id, currency, expected_date, notes, created_by, extensions, exchange_rate)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
     )
     .bind(&number)
     .bind(company)
@@ -405,6 +455,7 @@ pub async fn create(
     .bind(&notes)
     .bind(actor.user_id)
     .bind(&extensions)
+    .bind(rate)
     .fetch_one(&mut *c)
     .await?;
     insert_lines(c, id, input.supplier_id, &input.lines).await?;
@@ -423,7 +474,7 @@ pub async fn create(
 
 macro_rules! header_select {
     () => {
-        "SELECT po.id, po.number, po.status, po.currency, po.company_id, co.name AS company_name, po.supplier_id, s.name AS supplier_name,
+        "SELECT po.id, po.number, po.status, po.currency, co.base_currency, po.exchange_rate, po.company_id, co.name AS company_name, po.supplier_id, s.name AS supplier_name,
                 po.warehouse_id, w.code AS warehouse_code, po.order_date, po.expected_date, po.notes,
                 po.created_by, po.approved_by, po.extensions
          FROM purchase_orders po
@@ -455,12 +506,18 @@ pub async fn get(c: &mut PgConnection, id: Uuid) -> Result<PurchaseOrder, ApiErr
     .await?;
     let subtotal: Decimal = lines.iter().map(|l| l.line_total).sum();
     let tax_total: Decimal = lines.iter().map(|l| l.tax_amount).sum();
+    let base_total = atlas_currency::to_base(
+        subtotal + tax_total,
+        header.exchange_rate,
+        atlas_currency::minor_units(c, &header.base_currency).await?,
+    );
     Ok(PurchaseOrder {
         header,
         lines,
         subtotal,
         tax_total,
         total: subtotal + tax_total,
+        base_total,
     })
 }
 
@@ -552,7 +609,7 @@ pub async fn list(c: &mut PgConnection, p: &ListParams) -> Result<SummaryPage, A
         Some("company") => format!("company_name {direction}"),
         Some("supplier") => format!("supplier_name {direction}"),
         Some("status") => format!("po.status {direction}"),
-        Some("total") => format!("total {direction}"),
+        Some("total") => format!("t.total {direction}"),
         Some(_) => return Err(bad("unknown sort column")),
     };
     let pattern = atlas_errors::validate::like_pattern(p.q.as_deref());
@@ -568,10 +625,12 @@ pub async fn list(c: &mut PgConnection, p: &ListParams) -> Result<SummaryPage, A
     .fetch_one(&mut *c)
     .await?;
     let sql = format!(
-        "SELECT po.id, po.number, po.status, po.currency, co.name AS company_name, s.name AS supplier_name, w.code AS warehouse_code, po.order_date,
-                COALESCE((SELECT sum(l.line_total + l.tax_amount) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id), 0) AS total
+        "SELECT po.id, po.number, po.status, po.currency, co.base_currency, po.exchange_rate, co.name AS company_name, s.name AS supplier_name,
+                w.code AS warehouse_code, po.order_date, t.total, round(t.total * po.exchange_rate, bc.minor_units) AS base_total
          FROM purchase_orders po
          JOIN companies co ON co.tenant_id = po.tenant_id AND co.id = po.company_id
+         JOIN currencies bc ON bc.code = co.base_currency
+         CROSS JOIN LATERAL (SELECT COALESCE(sum(l.line_total + l.tax_amount), 0) AS total FROM purchase_order_lines l WHERE l.purchase_order_id = po.id) t
          JOIN suppliers s ON s.tenant_id = po.tenant_id AND s.id = po.supplier_id
          JOIN warehouses w ON w.tenant_id = po.tenant_id AND w.id = po.warehouse_id
          WHERE ($1::text IS NULL OR po.number ILIKE $1 OR s.name ILIKE $1)
@@ -619,6 +678,13 @@ pub async fn update_draft(
     // Judged before the update below: the edit itself moves `updated_at`, which ends the "sent back" state.
     let was_sent_back = approvals::is_sent_back(c, id).await?;
     let company = check_references(c, &input).await?;
+    let stored: (String, Decimal) =
+        sqlx::query_as("SELECT currency, exchange_rate FROM purchase_orders WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *c)
+            .await?;
+    let (currency, rate) =
+        resolve_currency(c, company, currency, input.exchange_rate, Some(stored)).await?;
     let given = input.extensions.clone().unwrap_or_default();
     let current: serde_json::Value =
         sqlx::query_scalar("SELECT extensions FROM purchase_orders WHERE id = $1")
@@ -635,7 +701,7 @@ pub async fn update_draft(
     atlas_master_data::custom_fields::check_required(c, "purchase_order", &extensions).await?;
     sqlx::query(
         "UPDATE purchase_orders SET company_id = $2, supplier_id = $3, warehouse_id = $4, currency = $5,
-                expected_date = $6, notes = $7, extensions = $8, updated_at = now() WHERE id = $1",
+                expected_date = $6, notes = $7, extensions = $8, exchange_rate = $9, updated_at = now() WHERE id = $1",
     )
     .bind(id)
     .bind(company)
@@ -645,6 +711,7 @@ pub async fn update_draft(
     .bind(input.expected_date)
     .bind(&notes)
     .bind(&extensions)
+    .bind(rate)
     .execute(&mut *c)
     .await?;
     sqlx::query("DELETE FROM purchase_order_lines WHERE purchase_order_id = $1")
@@ -955,6 +1022,12 @@ pub async fn receive(
         }
     }
 
+    // Stock is valued in the company's base currency: the order's frozen rate turns its price into it (ADR 0057).
+    let po_rate: Decimal =
+        sqlx::query_scalar("SELECT exchange_rate FROM purchase_orders WHERE id = $1")
+            .bind(purchase_order_id)
+            .fetch_one(&mut *c)
+            .await?;
     let number = next_number(c, company_id, "goods_receipt", "GR").await?;
     let receipt_id: Uuid = sqlx::query_scalar(
         "INSERT INTO goods_receipts (tenant_id, number, company_id, purchase_order_id, warehouse_id, notes, received_by)
@@ -1004,7 +1077,7 @@ pub async fn receive(
             },
             None,
             atlas_inventory::Cost::Total(
-                (qty * price * ordered / base).round_dp_with_strategy(
+                (qty * price * ordered / base * po_rate).round_dp_with_strategy(
                     2,
                     rust_decimal::RoundingStrategy::MidpointAwayFromZero,
                 ),

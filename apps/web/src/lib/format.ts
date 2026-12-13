@@ -1,11 +1,28 @@
 // Money and quantities arrive from the API as exact decimal strings. They are only formatted here, never added up.
-const money = (currency: string) => new Intl.NumberFormat('en-IN', { style: 'currency', currency, minimumFractionDigits: 2 })
+// ISO 4217 minor units, the same numbers the server rounds to (JPY 0, EUR 2, KWD 3). Every other currency has 2.
+const ZERO_DECIMALS = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'ISK', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'])
+const THREE_DECIMALS = new Set(['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'])
+export const minorUnits = (currency: string) => (ZERO_DECIMALS.has(currency) ? 0 : THREE_DECIMALS.has(currency) ? 3 : 2)
 
-/** "₹1,23,456.78" from an API decimal string. Falls back to the raw text if it is not a number. */
+const formatters = new Map<string, Intl.NumberFormat>()
+const money = (currency: string) => {
+  let f = formatters.get(currency)
+  if (!f) {
+    const d = minorUnits(currency)
+    try { f = new Intl.NumberFormat('en-IN', { style: 'currency', currency, minimumFractionDigits: d, maximumFractionDigits: d }) } catch { f = new Intl.NumberFormat('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }) }
+    formatters.set(currency, f)
+  }
+  return f
+}
+
+/** "₹1,23,456.78" from an API decimal string, with the currency's own decimals (JPY 0, KWD 3). Falls back to the raw text if it is not a number. */
 export function formatMoney(value: string, currency = 'INR'): string {
   const n = Number(value)
   return Number.isFinite(n) ? money(currency).format(n) : value
 }
+
+/** An exchange rate as the server sent it, without trailing zeros: "92.4251". */
+export const formatRate = (rate: string) => (Number.isFinite(Number(rate)) ? String(Number(rate)) : rate)
 
 export const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 export const formatDateTime = (iso: string) =>

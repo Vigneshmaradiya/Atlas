@@ -839,6 +839,7 @@ pub async fn convert(
             supplier_id: input.supplier_id,
             warehouse_id: req.header.warehouse_id,
             currency: input.currency,
+            exchange_rate: None,
             expected_date: input.expected_date.or(req.header.needed_by),
             notes: input
                 .notes

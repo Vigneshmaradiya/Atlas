@@ -291,6 +291,10 @@ pub struct InvoiceInput {
     pub invoice_date: NaiveDate,
     /// On or after the invoice date.
     pub due_date: NaiveDate,
+    /// 1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it.
+    #[serde(default)]
+    #[schema(value_type = Option<String>)]
+    pub exchange_rate: Option<Decimal>,
     pub lines: Vec<InvoiceLineInput>,
 }
 
@@ -308,6 +312,11 @@ pub struct InvoiceHeader {
     pub invoice_date: NaiveDate,
     pub due_date: NaiveDate,
     pub currency: String,
+    /// The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057).
+    pub base_currency: String,
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub exchange_rate: Decimal,
     /// draft, posted or cancelled.
     pub status: String,
     #[serde(with = "rust_decimal::serde::str")]
@@ -320,6 +329,10 @@ pub struct InvoiceHeader {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub total: Decimal,
+    /// `total * exchange_rate`, rounded to the base currency's minor units.
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub base_total: Decimal,
     /// Sum of posted payments allocated to this invoice.
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
@@ -397,14 +410,16 @@ pub struct InvoiceListParams {
 macro_rules! select {
     () => {
         "SELECT i.id, i.company_id, i.number, i.supplier_id, s.name AS supplier_name, i.supplier_invoice_number,
-        i.purchase_order_id, po.number AS purchase_order_number, i.invoice_date, i.due_date, i.currency, i.status,
-        i.subtotal, i.tax_total, i.total, pd.paid,
+        i.purchase_order_id, po.number AS purchase_order_number, i.invoice_date, i.due_date, i.currency, co.base_currency, i.exchange_rate, i.status,
+        i.subtotal, i.tax_total, i.total, round(i.total * i.exchange_rate, bc.minor_units) AS base_total, pd.paid,
         CASE WHEN i.status = 'posted' THEN i.total - pd.paid ELSE 0 END AS open,
         i.created_by, i.created_at, i.posted_by, i.posted_at, i.journal_entry_id, i.match_override_reason,
         i.match_overridden_by, i.cancelled_by, i.cancelled_at, i.cancel_entry_id
    FROM supplier_invoices i
    JOIN suppliers s ON s.tenant_id = i.tenant_id AND s.id = i.supplier_id
    JOIN purchase_orders po ON po.tenant_id = i.tenant_id AND po.id = i.purchase_order_id
+   JOIN companies co ON co.tenant_id = i.tenant_id AND co.id = i.company_id
+   JOIN currencies bc ON bc.code = co.base_currency
    CROSS JOIN LATERAL (SELECT COALESCE(sum(a.amount), 0) AS paid FROM payment_allocations a
         JOIN supplier_payments p ON p.tenant_id = a.tenant_id AND p.id = a.payment_id
         WHERE a.tenant_id = i.tenant_id AND a.invoice_id = i.id AND p.status = 'posted') pd"
@@ -515,11 +530,24 @@ pub async fn create_invoice(
             "this supplier already has an invoice with that number".into(),
         ));
     }
+    let order_rate: Decimal =
+        sqlx::query_scalar("SELECT exchange_rate FROM purchase_orders WHERE id = $1")
+            .bind(facts.purchase_order_id)
+            .fetch_one(&mut *c)
+            .await?;
+    let rate = crate::fx::invoice_rate(
+        c,
+        facts.company_id,
+        &facts.currency,
+        order_rate,
+        input.exchange_rate,
+    )
+    .await?;
     let number = crate::fiscal::draft_number(c).await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO supplier_invoices (tenant_id, company_id, number, supplier_id, supplier_invoice_number, purchase_order_id,
-           invoice_date, due_date, currency, subtotal, tax_total, total, created_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+           invoice_date, due_date, currency, subtotal, tax_total, total, created_by, exchange_rate)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          RETURNING id",
     )
     .bind(facts.company_id)
@@ -534,6 +562,7 @@ pub async fn create_invoice(
     .bind(tax)
     .bind(subtotal + tax)
     .bind(actor.user_id)
+    .bind(rate)
     .fetch_one(&mut *c)
     .await?;
     for (i, l) in input.lines.iter().enumerate() {
@@ -915,41 +944,59 @@ pub async fn post_invoice(
         atlas_tax::postings(c, atlas_tax::Doc::SupplierInvoice, id, h.company_id).await?;
     let coded: Decimal = tax_lines.iter().map(|t| t.amount).sum();
     let expense = h.total - grni - coded;
+    // Lines carry their own rate: goods received were valued at the order's rate, so GRNI clears at it; everything else uses
+    // the invoice's. Purchase expense (index 1) takes the rounding remainder, and any rate difference, in the base currency (ADR 0057).
+    let order_rate: Decimal =
+        sqlx::query_scalar("SELECT exchange_rate FROM purchase_orders WHERE id = $1")
+            .bind(h.purchase_order_id)
+            .fetch_one(&mut *c)
+            .await?;
     let mut lines = Vec::new();
-    for (acct, amt, what) in [
-        (map.grni, grni, "goods received not invoiced"),
-        (map.expense, expense, "purchase expense"),
+    for (acct, amt, what, rate) in [
+        (map.grni, grni, "goods received not invoiced", order_rate),
+        (map.expense, expense, "purchase expense", h.exchange_rate),
     ] {
-        if amt > Decimal::ZERO {
-            lines.push(LineInput {
+        lines.push((
+            LineInput {
                 account_id: acct.expect("checked by require_mapping"),
-                debit: amt,
+                debit: amt.max(Decimal::ZERO),
                 credit: Decimal::ZERO,
                 description: Some(what.into()),
                 cost_centre_id: None,
-            });
-        }
+            },
+            rate,
+        ));
     }
     for t in &tax_lines {
-        lines.push(LineInput {
-            account_id: t.account_id,
-            debit: t.amount,
-            credit: Decimal::ZERO,
-            description: Some(format!("input tax {}", t.code)),
-            cost_centre_id: None,
-        });
+        lines.push((
+            LineInput {
+                account_id: t.account_id,
+                debit: t.amount,
+                credit: Decimal::ZERO,
+                description: Some(format!("input tax {}", t.code)),
+                cost_centre_id: None,
+            },
+            h.exchange_rate,
+        ));
     }
-    lines.push(LineInput {
-        account_id: map.payable,
-        debit: Decimal::ZERO,
-        credit: h.total,
-        description: Some(format!("supplier invoice {}", h.supplier_invoice_number)),
-        cost_centre_id: None,
-    });
+    lines.push((
+        LineInput {
+            account_id: map.payable,
+            debit: Decimal::ZERO,
+            credit: h.total,
+            description: Some(format!("supplier invoice {}", h.supplier_invoice_number)),
+            cost_centre_id: None,
+        },
+        h.exchange_rate,
+    ));
+    let base = atlas_currency::base_currency(c, h.company_id).await?;
+    atlas_currency::check_postable_rate(&h.currency, &base, h.exchange_rate)?;
+    let (currency, lines) =
+        crate::fx::to_base_entry(c, h.company_id, &h.currency, lines, 1).await?;
     let entry = EntryInput {
         company_id: h.company_id,
         entry_date: h.invoice_date,
-        currency: h.currency.clone(),
+        currency,
         memo: Some(format!("Supplier invoice {number}")),
         lines,
     };

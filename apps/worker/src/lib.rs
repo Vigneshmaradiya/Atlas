@@ -60,6 +60,55 @@ pub async fn sweep_due(pool: &PgPool, today: chrono::NaiveDate) -> Result<u64, S
     Ok(sent)
 }
 
+/// The opt-in daily fetch of ECB reference rates (ADR 0057). One network call for everybody, and only when some organisation has the
+/// switch on and has not fetched successfully today (UTC); then each such organisation stores the rows in its own transaction.
+/// A failure is recorded on each organisation's settings (visible on the Currencies page) and retried by the next sweep.
+/// Returns how many organisations were updated. Safe to run as often as you like.
+pub async fn fetch_rates(
+    pool: &PgPool,
+    today: chrono::NaiveDate,
+    url: &str,
+) -> Result<u32, String> {
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    sqlx::query("SET LOCAL ROLE atlas_worker")
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    let tenants: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants")
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    tx.commit().await.map_err(|e| e.to_string())?;
+    let mut due = Vec::new();
+    for t in tenants {
+        let mut tx = begin_tenant(pool, t).await.map_err(|e| e.to_string())?;
+        if atlas_currency::ecb::due(&mut tx, today)
+            .await
+            .map_err(|e| format!("{e:?}"))?
+        {
+            due.push(t);
+        }
+        tx.commit().await.map_err(|e| e.to_string())?;
+    }
+    if due.is_empty() {
+        return Ok(0);
+    }
+    // No transaction is open while the network is used.
+    let got = atlas_currency::ecb::fetch(url).await;
+    let mut updated = 0;
+    for t in due {
+        let mut tx = begin_tenant(pool, t).await.map_err(|e| e.to_string())?;
+        let out = atlas_currency::ecb::apply(&mut tx, None, got.clone())
+            .await
+            .map_err(|e| format!("{e:?}"))?;
+        tx.commit().await.map_err(|e| e.to_string())?;
+        if out.status == "ok" {
+            updated += 1;
+        }
+    }
+    Ok(updated)
+}
+
 /// Deletes every tenant's expired idempotency keys (generic ones live 24 h). Tenant by tenant through `begin_tenant`,
 /// because the worker role has no policy on that table. Returns how many rows went.
 pub async fn purge_idempotency(pool: &PgPool) -> Result<u64, String> {

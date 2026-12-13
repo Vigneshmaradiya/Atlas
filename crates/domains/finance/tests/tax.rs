@@ -91,6 +91,9 @@ async fn world(pool: &PgPool, name: &str) -> W {
     )
     .await
     .unwrap();
+    atlas_currency::set_base_currency(&mut tx, &a, co.id, "USD")
+        .await
+        .unwrap();
     apply_template(&mut tx, &a, co.id).await.unwrap();
     let header: Uuid = sqlx::query_scalar("SELECT id FROM accounts WHERE code = '2000'")
         .fetch_one(&mut *tx)
@@ -291,6 +294,7 @@ async fn order(pool: &PgPool, w: &W, price: &str, code: Option<&str>, group: Opt
         &mut tx,
         &a,
         OrderInput {
+            exchange_rate: None,
             customer_id: w.customer,
             warehouse_id: w.warehouse,
             currency: Some("USD".into()),
@@ -392,6 +396,7 @@ async fn invoice(pool: &PgPool, w: &W, o: &Doc, dl: Uuid, rate: Option<&str>) ->
         &mut tx,
         &act(w.alice),
         CustomerInvoiceInput {
+            exchange_rate: None,
             sales_order_id: o.order,
             invoice_date: date("2026-01-10"),
             due_date: None,
@@ -655,6 +660,7 @@ async fn posting_needs_a_tax_account_and_codes_must_fit_the_side(pool: PgPool) {
             &mut tx,
             &act(w.alice),
             OrderInput {
+                exchange_rate: None,
                 customer_id: w.customer,
                 warehouse_id: w.warehouse,
                 currency: None,
@@ -687,6 +693,7 @@ async fn posting_needs_a_tax_account_and_codes_must_fit_the_side(pool: PgPool) {
         &mut tx,
         &act(w.alice),
         OrderInput {
+            exchange_rate: None,
             customer_id: w.customer,
             warehouse_id: w.warehouse,
             currency: None,
@@ -760,6 +767,7 @@ async fn rounding_mode_changes_how_a_purchase_order_rounds_and_inclusive_is_refu
         );
     }
     let po = |code: &str| atlas_procurement::PurchaseOrderInput {
+        exchange_rate: None,
         supplier_id: sup.id,
         warehouse_id: w.warehouse,
         currency: Some("USD".into()),

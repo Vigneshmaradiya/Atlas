@@ -13,6 +13,8 @@ use uuid::Uuid;
 pub struct Company {
     pub id: Uuid,
     pub name: String,
+    /// The ledger currency (ADR 0057).
+    pub base_currency: String,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -23,7 +25,7 @@ pub struct NewCompany {
 
 pub async fn list_companies(c: &mut PgConnection) -> Result<Vec<Company>, ApiError> {
     Ok(
-        sqlx::query_as("SELECT id, name FROM companies ORDER BY name")
+        sqlx::query_as("SELECT id, name, base_currency FROM companies ORDER BY name")
             .fetch_all(c)
             .await?,
     )
@@ -37,7 +39,7 @@ pub async fn create_company(
     let name = validate::name(&input.name, 200)?;
     let company: Company = sqlx::query_as(
         "INSERT INTO companies (tenant_id, name)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1) RETURNING id, name",
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1) RETURNING id, name, base_currency",
     )
     .bind(&name)
     .fetch_one(&mut *c)

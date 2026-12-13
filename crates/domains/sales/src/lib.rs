@@ -127,13 +127,16 @@ pub(crate) fn validate_lines(lines: &[SalesLineInput]) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// Currency (default INR, as purchasing) and trimmed notes.
+/// Currency (None: the company's base currency, see [`resolve_currency`]) and trimmed notes.
 pub(crate) fn clean_header(
     currency: Option<&str>,
     notes: Option<&str>,
-) -> Result<(String, Option<String>), ApiError> {
-    let currency = currency.unwrap_or("INR").trim().to_uppercase();
-    if currency.len() != 3 || !currency.chars().all(|c| c.is_ascii_uppercase()) {
+) -> Result<(Option<String>, Option<String>), ApiError> {
+    let currency = currency.map(|c| c.trim().to_uppercase());
+    if currency
+        .as_ref()
+        .is_some_and(|c| c.len() != 3 || !c.chars().all(|c| c.is_ascii_uppercase()))
+    {
         return Err(bad("currency must be a 3-letter code"));
     }
     let notes = notes
@@ -144,6 +147,35 @@ pub(crate) fn clean_header(
         return Err(bad("notes must be at most 1000 characters"));
     }
     Ok((currency, notes))
+}
+
+/// The document's currency (default: the company's base) and its frozen rate to the base currency (ADR 0057). On an edit, `keep`
+/// is the stored (currency, rate): they stay unless the currency changed or a rate was typed.
+pub(crate) async fn resolve_currency(
+    c: &mut PgConnection,
+    company: Uuid,
+    currency: Option<String>,
+    explicit: Option<Decimal>,
+    keep: Option<(String, Decimal)>,
+) -> Result<(String, Decimal), ApiError> {
+    let currency = match currency {
+        Some(cur) => cur,
+        None => atlas_currency::base_currency(c, company).await?,
+    };
+    if let Some((cur, rate)) = keep {
+        if cur == currency && explicit.is_none() {
+            return Ok((cur, rate));
+        }
+    }
+    let rate = atlas_currency::document_rate(
+        c,
+        company,
+        &currency,
+        chrono::Utc::now().date_naive(),
+        explicit,
+    )
+    .await?;
+    Ok((currency, rate))
 }
 
 /// The customer, warehouse and products must exist (RLS hides other tenants') and be active. Returns the warehouse's company.

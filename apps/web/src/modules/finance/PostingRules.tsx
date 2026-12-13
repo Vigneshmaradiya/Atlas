@@ -5,9 +5,9 @@ import { api } from '@/api/client'
 import { ok } from '@/api/call'
 import { OptionSelect } from '@/components/controls'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
+import { useBaseCurrency } from '@/lib/currencies'
 
 const NONE = 'none'
 // goods_issue_production is accepted by the server but no flow uses it yet (ADR 0041), so it is not offered.
@@ -26,7 +26,7 @@ export function PostingRules({ companyId }: { companyId: string }) {
   const me = useMe()
   const canWrite = me.can('posting_rule.write')
   const [edits, setEdits] = useState<Record<string, Pair>>({})
-  const [currency, setCurrency] = useState<string | null>(null)
+  const base = useBaseCurrency(companyId)
 
   const accounts = useQuery({
     queryKey: ['accounts', companyId], enabled: !!companyId,
@@ -41,14 +41,13 @@ export function PostingRules({ companyId }: { companyId: string }) {
     return { debit: r?.debit_account_id ?? NONE, credit: r?.credit_account_id ?? NONE }
   }
   const pair = (kind: string): Pair => edits[kind] ?? saved(kind)
-  const ccy = currency ?? rules.data?.[0]?.currency ?? 'EUR'
+  const ccy = base ?? rules.data?.[0]?.currency ?? 'EUR'
   const options = [{ value: NONE, label: 'Not set' }, ...(accounts.data ?? []).filter((a) => a.postable && a.active && !a.requires_cost_centre).map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))]
 
   const suggest = useMutation({
     mutationFn: () => ok(api.GET('/posting-rules/defaults', { params: { query: { company_id: companyId } } })),
     onSuccess: (d) => {
       setEdits(Object.fromEntries(d.rules.map((r) => [r.event_kind, { debit: r.debit_account_id ?? NONE, credit: r.credit_account_id ?? NONE }])))
-      setCurrency(d.currency)
     },
   })
   const save = useMutation({
@@ -61,7 +60,7 @@ export function PostingRules({ companyId }: { companyId: string }) {
     } })),
     onSuccess: async () => {
       toast.success('Posting rules saved')
-      setEdits({}); setCurrency(null)
+      setEdits({})
       await qc.invalidateQueries({ queryKey: ['posting-rules'] })
     },
   })
@@ -93,9 +92,9 @@ export function PostingRules({ companyId }: { companyId: string }) {
         ))}
       </div>
       <div className="max-w-xs space-y-1.5">
-        <Label htmlFor="pr-currency">Ledger currency</Label>
-        <Input id="pr-currency" maxLength={3} pattern="[A-Z]{3}" value={ccy} onChange={(e) => setCurrency(e.target.value.toUpperCase())} />
-        <p className="text-xs text-muted-foreground">Three capital letters. Stock costs are taken to be in this currency; nothing is converted.</p>
+        <Label>Ledger currency</Label>
+        <p className="text-sm font-medium" data-testid="ledger-currency">{ccy}</p>
+        <p className="text-xs text-muted-foreground">Stock entries are always posted in the company's base currency. Change it under Administration &gt; Currencies.</p>
       </div>
       {(save.error || suggest.error) && <p role="alert" className="text-sm text-destructive">{(save.error ?? suggest.error)?.message}</p>}
       <div className="flex justify-end">

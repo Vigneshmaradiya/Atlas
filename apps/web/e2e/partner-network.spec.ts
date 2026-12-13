@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
+import { pickCurrency } from './auth.js'
 
 // Partner network (ADR 0052): two organisations that sign up on their own, connect, and exchange a purchase order, its
 // confirmation, a ship notice and an invoice. Needs the API from scripts/e2e-isolated.sh (open sign-up).
@@ -12,7 +13,7 @@ async function finishWizard(page: Page, name: string) {
   const wizard = page.getByRole('form', { name: 'Set up your organisation' })
   await wizard.getByLabel('Organisation name').fill(name)
   await wizard.getByLabel('Country (2 letters)').fill('GB')
-  await wizard.getByLabel('Currency (3 letters)').fill('GBP')
+  await pickCurrency(page, 'Currency', 'GBP', wizard)
   await wizard.getByRole('radio').first().check()
   await wizard.getByRole('button', { name: 'Set up my organisation' }).click()
   await expect(wizard).toHaveCount(0)
