@@ -46,7 +46,7 @@ html[data-theme="dark"] .landing {
 .landing h2 { font-size: var(--lp-text-section); max-width: 20ch; }
 .landing h3 { font-size: var(--lp-text-title); font-family: var(--lp-font-body); font-weight: 500; letter-spacing: 0; line-height: 1.25; }
 .landing li { list-style: none; }
-.landing p { text-wrap: pretty; color: var(--lp-color-muted); max-width: 60ch; }
+.landing p:not(.landing-preview p) { text-wrap: pretty; color: var(--lp-color-muted); max-width: 60ch; }
 .landing .lead { font-size: var(--lp-text-lead); line-height: 1.45; color: var(--lp-color-ink-2); max-width: 44ch; }
 .landing .container { width: 100%; max-width: var(--lp-container); margin-inline: auto; padding-inline: var(--lp-gutter); }
 .landing section { padding-block: var(--lp-section-gap) 0; }
@@ -65,8 +65,7 @@ html[data-theme="dark"] .landing {
 .landing .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 26px; border-radius: var(--lp-radius-pill); border: 1px solid var(--lp-color-accent); background: var(--lp-color-accent); color: var(--lp-color-accent-ink); font: 600 1rem var(--lp-font-body); cursor: pointer; box-shadow: var(--lp-shadow); transition: background-color 150ms ease-out, border-color 150ms ease-out, transform 150ms ease-out; }
 .landing .btn:hover { background: color-mix(in oklab, var(--lp-color-accent) 86%, var(--lp-color-paper)); }
 .landing .btn:active { transform: translateY(1px); }
-.landing .shot { margin-top: 72px; border: 1px solid var(--lp-color-rule); border-radius: var(--lp-radius-card); overflow: hidden; background: var(--lp-color-paper-2); box-shadow: var(--lp-shadow); }
-.landing .shot img { width: 100%; height: auto; }
+.landing .shot { margin-top: 72px; }
 
 /* two-column heads */
 .landing .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--lp-gap); align-items: start; }
@@ -102,15 +101,11 @@ html[data-theme="dark"] .landing {
 .landing .intro { margin-top: 20px; }
 
 /* module grid */
-.landing .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
-.landing .grid > li { background: var(--lp-color-paper-2); border-radius: 20px; box-shadow: var(--lp-shadow); padding: 28px; display: grid; gap: 12px; align-content: start; }
+.landing .lp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
+.landing .lp-grid > li { background: var(--lp-color-paper-2); border-radius: 20px; box-shadow: var(--lp-shadow); padding: 28px; display: grid; gap: 12px; align-content: start; }
 .landing .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .landing .card-head h3 { color: var(--lp-color-ink); }
 .landing .chip.is-found { background: transparent; color: var(--lp-color-ink-2); }
-.landing .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--lp-gap); margin-top: 48px; }
-.landing .gallery figure { margin: 0; border-radius: 20px; overflow: hidden; background: var(--lp-color-paper-2); box-shadow: var(--lp-shadow); }
-.landing .gallery img { width: 100%; height: auto; display: block; }
-.landing .gallery figcaption { padding: 12px 16px; font-size: 0.875rem; color: var(--lp-color-muted); border-top: 1px solid var(--lp-color-rule); }
 
 /* document chains */
 .landing .chains { display: grid; gap: 40px; }
@@ -129,15 +124,14 @@ html[data-theme="dark"] .landing {
 @media (max-width: 60rem) {
   .landing { --lp-gutter: 24px; --lp-section-gap: 96px; }
   .landing .split { grid-template-columns: minmax(0, 1fr); gap: 40px; }
-  .landing .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .landing .gallery { grid-template-columns: minmax(0, 1fr); }
-}
+  .landing .lp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 @media (max-width: 40rem) {
   .landing { --lp-gutter: 16px; --lp-section-gap: 72px; }
   .landing .nav ul { display: none; }
   .landing .panels { grid-template-columns: minmax(0, 1fr); }
   .landing .panels > li, .landing .panels > li:first-child { padding: 28px 20px; }
-  .landing .grid { grid-template-columns: minmax(0, 1fr); }
+  .landing .lp-grid { grid-template-columns: minmax(0, 1fr); }
   .landing .actions, .landing .btn { width: 100%; }
   .landing .btn { justify-content: center; }
   .landing .chain ol { flex-direction: column; align-items: stretch; gap: 24px; }

@@ -6,7 +6,6 @@ import { api } from '@/api/client'
 import { ok } from '@/api/call'
 import type { components } from '@/api/schema'
 import { MessageStrip, PageHeader, Section } from '@/components/page'
-import { fieldClass } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -15,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatDateTime } from '@/lib/format'
 import { GuidePanel } from '@/components/guide'
 import { imports as guide } from '@/help/integrations'
+import { OptionSelect } from '@/components/controls'
 
 type Report = components['schemas']['ImportReport']
 type Record_ = components['schemas']['ImportRecord']
@@ -96,7 +96,6 @@ function downloadTemplate(entity: string) {
 }
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/[\s-]+/g, '_')
-const selectCls = fieldClass
 
 function History() {
   const q = useQuery({ queryKey: ['imports'], queryFn: () => ok(api.GET('/imports')) })
@@ -179,9 +178,7 @@ export default function Imports() {
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-56 space-y-1.5">
             <Label htmlFor="imp-entity">Data</Label>
-            <select id="imp-entity" className={selectCls} value={entity} onChange={(e) => { setEntity(e.target.value); setText(''); setMap({}); reset() }}>
-              {Object.entries(ENTITIES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-            </select>
+            <OptionSelect label="Data" className="w-full" value={entity} onChange={(v) => { setEntity(v); setText(''); setMap({}); reset() }} options={Object.entries(ENTITIES).map(([k, v]) => ({ value: k, label: v.label }))} />
           </div>
           <Button variant="outline" onClick={() => downloadTemplate(entity)}><Download className="size-4" aria-hidden />Download template</Button>
         </div>
@@ -209,11 +206,7 @@ export default function Imports() {
             {header.map((h, i) => (
               <div key={i} className="flex items-center gap-2">
                 <Label htmlFor={`imp-map-${i}`} className="w-40 shrink-0 truncate font-mono text-xs" title={h}>{h || `(column ${i + 1})`}</Label>
-                <select id={`imp-map-${i}`} aria-label={`Field for column ${h}`} className={selectCls} value={map[i] ?? ''}
-                  onChange={(e) => { setMap({ ...map, [i]: e.target.value }); reset() }}>
-                  <option value="">Ignore this column</option>
-                  {options(h).map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
+                <OptionSelect label={`Field for column ${h}`} className="w-full" value={map[i] ?? ''} onChange={(v) => { setMap({ ...map, [i]: v }); reset() }} options={[{ value: '', label: 'Ignore this column' }, ...options(h).map((o) => ({ value: o, label: o }))]} />
               </div>))}
           </div>
           {missing.length > 0 && <MessageStrip tone="warning">Not matched yet: {missing.map((f) => f.name).join(', ')}.</MessageStrip>}

@@ -8,9 +8,10 @@ import { ErrorState, MessageStrip, PageHeader, TableSkeleton } from '@/component
 import { Field } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { fieldClass, Input } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { GuidePanel } from '@/components/guide'
 import { ai as guide } from '@/help/integrations'
+import { OptionSelect } from '@/components/controls'
 
 type Settings = components['schemas']['Settings']
 type Input = components['schemas']['SettingsInput']
@@ -54,9 +55,7 @@ function Form({ settings, example }: { settings: Settings; example: boolean }) {
         <Badge variant={settings.enabled ? 'success' : 'neutral'}>{settings.enabled ? 'On' : 'Off'}</Badge>
       </label>
       <Field label="Provider" htmlFor="ai-provider">
-        <select id="ai-provider" className={fieldClass} value={form.provider} onChange={(e) => set('provider', e.target.value)}>
-          {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select>
+        <OptionSelect label="Provider" className="w-full" value={form.provider} onChange={(v) => set('provider', v)} options={PROVIDERS.map((p) => ({ value: p.id, label: p.label }))} />
       </Field>
       <Field label="Endpoint" htmlFor="ai-url" hint="The base address of an OpenAI-compatible chat API, for example https://api.example.com/v1. For Anthropic, leave empty to use https://api.anthropic.com.">
         <Input id="ai-url" value={form.base_url ?? ''} onChange={(e) => set('base_url', e.target.value)} placeholder="https://" />

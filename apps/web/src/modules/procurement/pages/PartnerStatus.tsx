@@ -38,7 +38,7 @@ export function PartnerStatus({ id, status, onSuggest }: { id: string; status: s
         {send.error && <p role="alert" className="text-sm text-destructive">{send.error.message}</p>}
         {!p.sent && p.connected && status !== 'approved' && <p className="text-sm text-muted-foreground">Once the order is approved you can send it to the supplier from here.</p>}
         {p.events.length > 0 && (
-          <ol aria-label="Supplier timeline" className="divide-y rounded-xl border bg-card text-sm">
+          <ol aria-label="Supplier timeline" className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70 text-sm">
             {p.events.map((e, i) => { const x = describe(e); return (
               <li key={i} className="flex flex-wrap items-start justify-between gap-2 px-4 py-3">
                 <span><span className="font-medium">{x.title}</span>{x.body && <span className="block text-muted-foreground">{x.body}</span>}

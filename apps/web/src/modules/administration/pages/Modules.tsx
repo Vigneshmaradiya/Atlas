@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { GuidePanel, HelpHint } from '@/components/guide'
 import { modules as guide } from '@/help/organisation'
+import { CodeChip } from '@/components/cells'
 
 type Module = components['schemas']['ModuleRow']
 
@@ -53,7 +54,7 @@ export default function Modules() {
       {modules.error && <ErrorState error={modules.error} onRetry={() => modules.refetch()} />}
       {modules.isPending && <TableSkeleton rows={4} cols={2} />}
       {modules.data?.length === 0 && <EmptyState title="No modules" />}
-      <ul className="divide-y rounded-xl border bg-card">
+      <ul className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
         {modules.data?.map((m) => (
           <li key={m.id} className="flex flex-wrap items-center gap-4 p-4">
             <div className="min-w-0 flex-1">
@@ -71,13 +72,13 @@ export default function Modules() {
       </ul>
       <section aria-labelledby="coming" className="space-y-3">
         <h2 id="coming" className="text-base font-semibold">Coming</h2>
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
           {COMING.map((c) => (
             <li key={c.code} className="flex flex-wrap items-center gap-4 p-4">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{c.name}</span>
-                  <span className="font-mono text-xs text-muted-foreground">{c.code}</span>
+                  <CodeChip>{c.code}</CodeChip>
                   <Badge variant="neutral">Coming</Badge>
                 </div>
                 <p className="text-sm text-muted-foreground">{c.about}</p>

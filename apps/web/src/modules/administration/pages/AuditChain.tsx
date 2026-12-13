@@ -37,7 +37,7 @@ export default function AuditChain() {
       {status.error && <ErrorState error={status.error} onRetry={() => status.refetch()} />}
       {status.isPending && <TableSkeleton rows={3} cols={4} />}
       {status.data?.length === 0 && <EmptyState title="Nothing chained yet" hint="A chain starts with the first posting or audit entry after this feature was installed." />}
-      <ul className="divide-y rounded-xl border bg-card">
+      <ul className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
         {status.data?.map((c) => (
           <li key={c.chain} className="space-y-1 p-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -60,7 +60,7 @@ export default function AuditChain() {
           <>
             <Badge variant={numbering.data.ok ? 'success' : 'destructive'}>{numbering.data.ok ? 'No gaps or duplicates' : 'Exceptions found'}</Badge>
             {numbering.data.series.length === 0 && <EmptyState title="No numbered documents yet" hint="A series starts with the first document posted into a fiscal year." />}
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
               {numbering.data.series.map((s) => (
                 <li key={`${s.company_id}-${s.fiscal_year}-${s.doc_type}`} className="flex flex-wrap items-center gap-2 p-3 text-sm">
                   <span className="font-medium">{s.company_name} {s.fiscal_year} {s.doc_type.replace('_', ' ')}</span>

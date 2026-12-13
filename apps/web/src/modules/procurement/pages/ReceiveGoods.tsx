@@ -14,6 +14,7 @@ import { RelatedDocuments } from '@/components/related-documents'
 import { useStockJournalDocs } from '@/components/stock-journals'
 import { formatDateTime } from '@/lib/format'
 import type { ShipSuggestion } from '@/lib/po-partner'
+import { ProductCell } from '@/components/cells'
 
 type Order = components['schemas']['PurchaseOrder']
 type Receipt = components['schemas']['GoodsReceipt']
@@ -102,13 +103,13 @@ export default function ReceiveGoods({ order, suggested }: { order: Order; /** W
     <div className="space-y-8">
       {canReceive && (
         <Section title="Receive goods" description="Quantities are in the product's own unit. Leave a line empty if nothing arrived for it.">
-          <form onSubmit={submit} className="space-y-4 rounded-xl border bg-card p-4">
+          <form onSubmit={submit} className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
             <div className="space-y-2">
               {order.lines.map((l) => {
                 const left = Number(l.base_quantity) - Number(l.received_quantity) // display only; the server decides
                 return (
                   <div key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto_7rem] items-center gap-4 border-b pb-2 text-sm last:border-0 last:pb-0">
-                    <span className="min-w-0 truncate">{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span>
+                    <ProductCell name={l.product_name} sku={l.sku} />
                     <span className="text-muted-foreground">{left > 0 ? `${left} ${l.base_unit_code} left` : 'Fully received'}</span>
                     <Input aria-label={`Receive quantity ${l.line_no}`} placeholder="Quantity" inputMode="decimal" pattern="[0-9]+(\.[0-9]{1,4})?"
                       disabled={left <= 0} value={qty[l.id] ?? ''} onChange={(e) => setQty({ ...qty, [l.id]: e.target.value })} />

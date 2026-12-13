@@ -1,6 +1,7 @@
 import { Plus, Search, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Donut, LineChart, Sparkline, BarList } from '@/components/charts'
+import { CodeChip, EntityCell, ProductCell } from '@/components/cells'
 import { DateField, OptionSelect, SearchField } from '@/components/controls'
 import { CurrencySelect } from '@/components/currency-select'
 import { DataGrid } from '@/components/data-grid/DataGrid'
@@ -125,6 +126,14 @@ function Specimen() {
           <Avatar name="Alice Admin" /><AvatarGroup names={['Alice Admin', 'Bob Buyer', 'Carol Clerk', 'Dana Dev', 'Eve Ops']} />
         </div>
         <Card><CardHeader><CardTitle>A card</CardTitle></CardHeader><CardContent className="text-muted-foreground">White, 20px radius, a soft shadow. Sits in a Panel or on the ground.</CardContent></Card>
+      </Block>
+
+      <Block title="Name and code" rule="A name with its code as a small chip, never a run-on grey mono string. The name truncates with the full text on hover; the chip never wraps.">
+        <div className="flex flex-wrap items-center gap-6">
+          <ProductCell name="M8 hex nut, zinc plated" sku="NUT-M8" /><ProductCell name="Harbor Steel" sku="HS-01" avatar /><EntityCell codeFirst code="4010" name="Sales revenue" />
+          <span className="text-sm">Posted <CodeChip>PO-000104</CodeChip></span>
+          <div className="w-40"><ProductCell name="A very long product name that has to truncate" sku="LONG-1" /></div>
+        </div>
       </Block>
 
       <Block title="Tabs" rule="Pill tabs: the active one is the black pill. Status tabs carry counts.">

@@ -9,12 +9,13 @@ import { ErrorState, Section } from '@/components/page'
 import { RecordHeader } from '@/components/record'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
+import { ProductCell } from '@/components/cells'
 
 type Line = components['schemas']['TransferLine']
 
 const COLUMNS: GridColumn<Line>[] = [
   { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
-  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
+  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <ProductCell name={l.product_name} sku={l.sku} /> },
   { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => `${l.quantity} ${l.unit_code}` },
 ]
 
@@ -33,7 +34,7 @@ export default function StockTransferDetail() {
           { label: 'To warehouse', value: r.to_warehouse_code },
           { label: 'Posted', value: formatDateTime(r.created_at) },
         ]} />
-      {r.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{r.notes}</p>}
+      {r.notes && <p className="rounded-card bg-muted px-5 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{r.notes}</p>}
       <Section title="Items" description={`${r.lines.length} ${r.lines.length === 1 ? 'line' : 'lines'}`}>
         <DataGrid caption="Transfer items" columns={COLUMNS} rows={r.lines} getRowId={(l) => String(l.line_no)} columnPicker={false} />
       </Section>

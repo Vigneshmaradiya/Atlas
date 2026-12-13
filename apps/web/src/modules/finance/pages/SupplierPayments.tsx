@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
 import { Field } from '@/components/form'
 import { useCompany } from '../CompanyPicker'
+import { CodeChip } from '@/components/cells'
 
 type Payment = components['schemas']['PaymentHeader']
 
@@ -70,7 +71,7 @@ export default function SupplierPayments() {
     <div className="space-y-6">
       <PageHeader title="Payments" description="Pay posted supplier invoices in full or in part. Posting writes the journal entry (payable against bank) and must be done by someone other than the person who entered the payment." actions={picker && <Field label="Company" className="w-60">{picker}</Field>} />
       {can('payment.write') && (
-        <form onSubmit={submit} className="space-y-4 rounded-xl border bg-card p-4">
+        <form onSubmit={submit} className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
           <h2 className="text-base font-semibold">New payment</h2>
           {suppliers.length === 0 ? <p className="text-sm text-muted-foreground">No posted invoices are open.</p> : (
             <>
@@ -81,7 +82,7 @@ export default function SupplierPayments() {
               </div>
               {mine.map((i) => (
                 <div key={i.id} className="grid grid-cols-[minmax(0,1fr)_9rem_auto] items-center gap-3 text-sm">
-                  <span><span className="font-mono text-xs text-muted-foreground">{i.number}</span> {i.supplier_invoice_number}, due {i.due_date}, open {i.open} {i.currency}</span>
+                  <span><CodeChip>{i.number}</CodeChip> {i.supplier_invoice_number}, due {i.due_date}, open {i.open} {i.currency}</span>
                   <Input aria-label={`Amount for ${i.number}`} placeholder="Amount" inputMode="decimal" pattern={AMOUNT} value={amounts[i.id] ?? ''} onChange={(e) => setAmounts((a) => ({ ...a, [i.id]: e.target.value }))} />
                   <Button type="button" variant="ghost" size="sm" onClick={() => setAmounts((a) => ({ ...a, [i.id]: i.open }))}>Pay in full</Button>
                 </div>

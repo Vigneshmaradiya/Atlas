@@ -9,6 +9,7 @@ import type { GridColumn } from '@/components/data-grid/types'
 import { OptionSelect } from '@/components/controls'
 import { FilterBar, FilterField } from '@/components/filter-bar'
 import { EmptyState, PageHeader, Section } from '@/components/page'
+import { ProductCell } from '@/components/cells'
 
 type Row = components['schemas']['ValuationRow']
 type Recon = components['schemas']['Reconciliation']
@@ -16,7 +17,7 @@ type Recon = components['schemas']['Reconciliation']
 const COLUMNS: GridColumn<Row>[] = [
   { id: 'company', header: 'Company', value: (r) => r.company_name },
   { id: 'warehouse', header: 'Warehouse', value: (r) => r.warehouse_code },
-  { id: 'product', header: 'Product', value: (r) => r.product_name, render: (r) => <span>{r.product_name} <span className="font-mono text-xs text-muted-foreground">{r.sku}</span></span> },
+  { id: 'product', header: 'Product', value: (r) => r.product_name, render: (r) => <ProductCell name={r.product_name} sku={r.sku} /> },
   { id: 'qty', header: 'Quantity', kind: 'number', value: (r) => `${r.quantity} ${r.unit_code}` },
   { id: 'avg', header: 'Average cost', kind: 'number', value: (r) => r.average_cost },
   { id: 'value', header: 'Value', kind: 'number', value: (r) => r.value },

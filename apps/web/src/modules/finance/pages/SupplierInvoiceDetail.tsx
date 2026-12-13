@@ -98,7 +98,7 @@ export default function SupplierInvoiceDetail() {
         ]} />
       {(post.error || cancel.error) && <p role="alert" className="text-sm text-destructive">{(post.error ?? cancel.error)?.message}</p>}
       <ApprovalTimeline docType="supplier_invoice" id={id} actions={draft && can('supplier_invoice.post')} />
-      {h.match_override_reason && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Match overridden: </span>{h.match_override_reason}</p>}
+      {h.match_override_reason && <p className="rounded-card bg-muted px-5 py-3 text-sm"><span className="text-muted-foreground">Match overridden: </span>{h.match_override_reason}</p>}
       <Section title="Lines" description={`${lines.length} lines`}>
         <DataGrid caption="Invoice lines" columns={LINES} rows={lines} getRowId={(l) => String(l.line_no)} columnPicker={false} />
       </Section>

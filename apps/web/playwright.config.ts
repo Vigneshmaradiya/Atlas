@@ -13,6 +13,8 @@ export default defineConfig({
     channel: 'chrome',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // Magic UI animations stop for visitors who ask for less motion; tests never wait on them.
+    reducedMotion: 'reduce',
   },
   // Posting rules are company-wide and change what every stock movement needs (an open period), so the spec that
   // switches them on runs after everything else. The tax spec changes the tenant-wide rounding mode, so it runs there too.

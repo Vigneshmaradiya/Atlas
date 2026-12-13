@@ -14,12 +14,13 @@ import { formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { fxFacts, SetRate } from '@/components/doc-rate'
+import { ProductCell } from '@/components/cells'
 
 type Line = components['schemas']['CustomerInvoiceLine']
 
 const LINES: GridColumn<Line>[] = [
   { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
-  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
+  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <ProductCell name={l.product_name} sku={l.sku} /> },
   { id: 'delivery', header: 'Delivery', kind: 'mono', value: (l) => l.delivery_number, render: (l) => <Link className="underline-offset-4 hover:underline" to={`/deliveries/${l.delivery_id}`}>{l.delivery_number}</Link> },
   { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => l.quantity },
   { id: 'price', header: 'Unit price', kind: 'number', value: (l) => l.unit_price },

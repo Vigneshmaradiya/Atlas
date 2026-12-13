@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
+import { ProductCell } from '@/components/cells'
 
 type Line = components['schemas']['CountLine']
 
@@ -63,7 +64,7 @@ export default function StockCountDetail() {
 
   const columns: GridColumn<Line>[] = [
     { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
-    { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
+    { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <ProductCell name={l.product_name} sku={l.sku} /> },
     { id: 'expected', header: 'Books say', kind: 'number', value: (l) => `${l.expected_quantity} ${l.unit_code}` },
     { id: 'counted', header: 'Counted', kind: 'number', value: (l) => l.counted_quantity ?? '',
       render: (l) => isOpen && can('stock.count')
@@ -89,7 +90,7 @@ export default function StockCountDetail() {
           { label: 'Opened', value: formatDateTime(c.created_at) },
           ...(c.posted_at ? [{ label: 'Posted', value: formatDateTime(c.posted_at) }] : []),
         ]} />
-      {c.reason && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Reason </span>{c.reason}</p>}
+      {c.reason && <p className="rounded-card bg-muted px-5 py-3 text-sm"><span className="text-muted-foreground">Reason </span>{c.reason}</p>}
       {isOpen && dirty && <MessageStrip tone="warning" title="Unsaved counts">Save the counts before posting.</MessageStrip>}
       {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
       <Section title="Items" description={`${c.lines.length} ${c.lines.length === 1 ? 'line' : 'lines'}. Differences are added to the stock that is there when the count is posted.`}>

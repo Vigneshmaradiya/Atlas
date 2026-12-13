@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
 import { Field } from '@/components/form'
 import { useCompany } from '../CompanyPicker'
+import { EntityCell } from '@/components/cells'
 
 type Code = components['schemas']['TaxCode']
 const RATE = '[0-9]{1,3}(\\.[0-9]{1,4})?'
@@ -85,7 +86,7 @@ export default function TaxCodes() {
         description="Standard 20%, Reduced 5%, Zero 0% and Exempt, each as an output (sales) and an input (purchases) code. Existing codes are never changed.">
         <DataGrid caption="Tax codes" columns={columns} rows={codes.data} getRowId={(c) => c.id} loading={codes.isFetching} error={codes.error} onRetry={() => codes.refetch()} columnPicker={false}
           empty={<EmptyState title="No tax codes yet" hint="Create one below, or load the illustrative presets." />} />
-        <form onSubmit={submit} className="space-y-4 rounded-xl border bg-card p-4" aria-label="New tax code">
+        <form onSubmit={submit} className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4" aria-label="New tax code">
           <h3 className="text-sm font-semibold">New tax code</h3>
           <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
             <div className="space-y-1.5"><Label htmlFor="tc-code">Code</Label><Input id="tc-code" required maxLength={20} value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} /></div>
@@ -105,7 +106,7 @@ export default function TaxCodes() {
         {(codes.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">Create a tax code first.</p>}
         <div className="grid gap-3 sm:grid-cols-2">
           {(codes.data ?? []).map((c) => (
-            <div key={c.id} className="space-y-1.5 rounded-lg border bg-card p-3">
+            <div key={c.id} className="space-y-1.5 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-3">
               <Label>{c.code} <span className="text-muted-foreground">({c.kind})</span></Label>
               <OptionSelect label={`Account for ${c.code}`} className="w-full" value={accountFor(c.id)} onChange={(v) => v !== NONE && mapAccount.mutate({ id: c.id, account_id: v })}
                 options={[{ value: NONE, label: 'Not set' }, ...(accounts.data ?? []).filter((a) => a.account_type === (c.kind === 'output' ? 'liability' : 'asset') && a.postable && a.active).map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))]} />
@@ -116,10 +117,10 @@ export default function TaxCodes() {
 
       <Section title="Groups" description="Several codes of one kind on one line, added together or compounding (each tax is charged on the amount plus the taxes before it).">
         <ul className="space-y-1 text-sm" aria-label="Tax groups">
-          {(groups.data ?? []).map((x) => <li key={x.id}><span className="font-mono">{x.code}</span> {x.name}: {x.members.map((m) => `${m.code} ${m.rate}%`).join(x.compounding ? ' then ' : ' + ')} ({x.kind}, {x.compounding ? 'compounding' : 'additive'})</li>)}
+          {(groups.data ?? []).map((x) => <li key={x.id}><EntityCell codeFirst code={x.code} name={x.name} />: {x.members.map((m) => `${m.code} ${m.rate}%`).join(x.compounding ? ' then ' : ' + ')} ({x.kind}, {x.compounding ? 'compounding' : 'additive'})</li>)}
           {groups.data?.length === 0 && <li className="text-muted-foreground">No groups yet.</li>}
         </ul>
-        <form onSubmit={submitGroup} className="space-y-4 rounded-xl border bg-card p-4" aria-label="New tax group">
+        <form onSubmit={submitGroup} className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4" aria-label="New tax group">
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5"><Label htmlFor="tg-code">Group code</Label><Input id="tg-code" required maxLength={20} value={g.code} onChange={(e) => setG({ ...g, code: e.target.value })} /></div>
             <div className="space-y-1.5"><Label htmlFor="tg-name">Name</Label><Input id="tg-name" required maxLength={100} value={g.name} onChange={(e) => setG({ ...g, name: e.target.value })} /></div>
@@ -178,7 +179,7 @@ function Exemptions({ canWrite, codes }: { canWrite: boolean; codes: Code[] }) {
   return (
     <>
       <Section title="Exemptions" description="An exempt customer or supplier gets no tax on new documents. A reason is required.">
-        <div className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-4">
+        <div className="grid gap-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4 sm:grid-cols-4">
           <OptionSelect label="Party type" className="w-full" value={party} onChange={(v) => { setParty(v as 'customer' | 'supplier'); setPartyId('') }} options={[{ value: 'customer', label: 'Customer' }, { value: 'supplier', label: 'Supplier' }]} />
           <OptionSelect label="Party" className="w-full" value={id} onChange={setPartyId} options={list.map((p) => ({ value: p.id, label: `${p.name} (${p.code})` }))} />
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={exempt} onChange={(e) => setExempt(e.target.checked)} />Exempt</label>
@@ -188,7 +189,7 @@ function Exemptions({ canWrite, codes }: { canWrite: boolean; codes: Code[] }) {
         </div>
       </Section>
       <Section title="Product defaults" description="Used by document lines that name no tax. A product is sold with its output code and bought with its input code.">
-        <div className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-4">
+        <div className="grid gap-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4 sm:grid-cols-4">
           <OptionSelect label="Product" className="w-full" value={pid} onChange={(v) => { setProductId(v); setOut(null); setInp(null) }} options={(products.data ?? []).map((p) => ({ value: p.id, label: `${p.name} (${p.sku})` }))} />
           <OptionSelect label="Default output code" className="w-full" value={outV} onChange={setOut} options={codeOptions('output')} />
           <OptionSelect label="Default input code" className="w-full" value={inV} onChange={setInp} options={codeOptions('input')} />

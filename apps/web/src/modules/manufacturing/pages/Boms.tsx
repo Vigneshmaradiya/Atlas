@@ -13,6 +13,8 @@ import { EmptyState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useMe } from '@/shell/me'
+import { ProductCell } from '@/components/cells'
+import { EntityCell } from '@/components/cells'
 
 type Header = components['schemas']['BomHeader']
 const QTY = '[0-9]+(\\.[0-9]{1,4})?'
@@ -52,7 +54,7 @@ export default function Boms() {
   const setLine = (i: number, patch: Partial<typeof blank>) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, ...patch } : x)))
 
   const columns: GridColumn<Header>[] = [
-    { id: 'product', header: 'Finished product', value: (b) => b.product_name, render: (b) => <span>{b.product_name} <span className="font-mono text-xs text-muted-foreground">{b.sku}</span></span> },
+    { id: 'product', header: 'Finished product', value: (b) => b.product_name, render: (b) => <ProductCell name={b.product_name} sku={b.sku} /> },
     { id: 'ver', header: 'Version', kind: 'number', value: (b) => String(b.version) },
     { id: 'current', header: 'Current', value: (b) => (b.current ? 'Current' : 'Superseded') },
     { id: 'lines', header: 'Components', kind: 'number', value: (b) => String(b.line_count) },
@@ -67,10 +69,10 @@ export default function Boms() {
       <DataGrid caption="Bills of materials" columns={columns} rows={list.data} getRowId={(b) => b.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         empty={<EmptyState title="No bills of materials yet" hint="Add one for a finished product, then plan production orders from it." />} />
       {detail.data && (
-        <section aria-label="BOM components" className="space-y-1 rounded-xl border bg-card p-4 text-sm">
+        <section aria-label="BOM components" className="space-y-1 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4 text-sm">
           <h2 className="text-base font-semibold">{detail.data.header.sku}, version {detail.data.header.version}</h2>
           <ul>{detail.data.lines.map((l) => (
-            <li key={l.component_product_id}><span className="font-mono">{l.sku}</span> {l.product_name}: <span className="tabular-nums font-semibold">{l.quantity_per}</span> {l.unit_code}, scrap {l.scrap_percent}%</li>
+            <li key={l.component_product_id}><EntityCell codeFirst code={l.sku} name={l.product_name} />: <span className="tabular-nums font-semibold">{l.quantity_per}</span> {l.unit_code}, scrap {l.scrap_percent}%</li>
           ))}</ul>
         </section>
       )}

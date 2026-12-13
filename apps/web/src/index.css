@@ -12,6 +12,11 @@
 @custom-variant dark (&:is([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
+    /* Magic UI (MIT) animations, as the registry items declare them */
+    --animate-shiny-text: shiny-text 8s infinite;
+    --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
+    --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+    --animate-shine: shine var(--duration) infinite linear;
     --font-heading: var(--font-sans);
     --font-display: var(--font-manrope), 'Manrope', ui-sans-serif, system-ui, sans-serif;
     --font-sans: var(--font-manrope), 'Manrope', ui-sans-serif, system-ui, sans-serif;
@@ -82,6 +87,8 @@
 :root, [data-theme="light"] {
     color-scheme: light;
     /* Type scale (px): 12 caption, 14 body and labels, 16 lead, 20 section title, 24 and 32 page title, 44 numeral. */
+    /* One inner gutter for every card: toolbar, header, rows, empty and loading states and pager share these edges. A table cell pads 1rem, so the header pill sits (gutter - 1rem) in and its text lands on the gutter. */
+    --panel-pad: 1.5rem;
     --control-md: 2.75rem;   /* 44px: every input, select, button and filter */
     --control-sm: 2.25rem;   /* 36px: dense grids and toolbars */
     --radius: 1rem;
@@ -233,3 +240,9 @@
     }
   }
 }
+
+/* Magic UI keyframes (MIT, registry source unchanged). Every animation is also switched off by the reduced-motion block above. */
+@keyframes shiny-text { 0%, 90%, 100% { background-position: calc(-100% - var(--shiny-width)) 0; } 30%, 60% { background-position: calc(100% + var(--shiny-width)) 0; } }
+@keyframes shimmer-slide { to { transform: translate(calc(100cqw - 100%), 0); } }
+@keyframes spin-around { 0% { transform: translateZ(0) rotate(0); } 15%, 35% { transform: translateZ(0) rotate(90deg); } 65%, 85% { transform: translateZ(0) rotate(270deg); } 100% { transform: translateZ(0) rotate(360deg); } }
+@keyframes shine { 0% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } to { background-position: 0% 0%; } }

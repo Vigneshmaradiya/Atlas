@@ -52,7 +52,7 @@ export default function Notifications() {
         <Button size="sm" variant={unreadOnly ? 'outline' : 'secondary'} aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>All</Button>
         <Button size="sm" variant={unreadOnly ? 'secondary' : 'outline'} aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>Unread{unread > 0 ? ` (${unread})` : ''}</Button>
       </div>
-      <section aria-label="Notifications" className="overflow-hidden rounded-xl border bg-card">
+      <section aria-label="Notifications" className="overflow-hidden rounded-card bg-card shadow-soft ring-1 ring-border/70">
         {list.error ? <ErrorState error={list.error} onRetry={() => void list.refetch()} className="m-3" /> :
           list.isPending ? <div className="space-y-3 p-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div> :
           list.data.items.length === 0 ? <EmptyState icon={<Bell className="size-5" aria-hidden />} title={unreadOnly ? 'Nothing unread' : 'No notifications yet'} hint="You will be told here when something needs you." className="m-3 border-0" /> : (

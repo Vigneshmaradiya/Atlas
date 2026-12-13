@@ -1,11 +1,16 @@
+import { lazy, Suspense } from 'react'
 import { useNavigate } from 'react-router'
 import { beginSignIn } from '@/auth-client'
 import '@/landing.css'
 import { LogoMark } from '@/shell/Logo'
+import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text'
+import { DotPattern } from '@/components/magicui/dot-pattern'
+import { ShimmerButton } from '@/components/magicui/shimmer-button'
 
 // The public front page, shown to signed-out visitors. Facts here are what is merged on main today; the roadmap
 // separates what is built from what is planned (ADR 0014, docs/strategy/roadmap.md). No metrics, quotes, logos,
 // compliance or comparison claims: none exist. Keep README.md and this list in step.
+const LandingPreview = lazy(() => import('./LandingPreview'))
 const REPO = 'https://github.com/Vigneshmaradiya/atlas'
 type Status = 'Working' | 'Foundation'
 const MODULES: { name: string; text: string; status: Status }[] = [
@@ -28,11 +33,6 @@ const SETUP = [
   { h: 'Import your data', p: 'Bring suppliers, products and customers in from CSV, checked row by row before anything is written.' },
   { h: 'Place the first order', p: 'Raise a purchase order, have a colleague approve it, receive it, and watch stock and the ledger follow.' },
 ]
-const SHOTS = [
-  { src: '/shots/stock.png', alt: 'The Atlas warehouse overview with the Inventory menu open.', cap: 'Stock overview' },
-  { src: '/shots/trial-balance.png', alt: 'The Atlas trial balance page with the Finance menu open.', cap: 'Trial balance' },
-  { src: '/shots/production.png', alt: 'The Atlas production orders page with the Manufacturing menu open.', cap: 'Production orders' },
-]
 const PLANNED = ['Workflow designer', 'Localisation packs, one country at a time', 'Tax engine and banking', 'HR and payroll', 'Maintenance', 'Industry packs']
 
 export default function Landing() {
@@ -51,40 +51,31 @@ export default function Landing() {
       </header>
 
       <main>
-        <section className="hero container">
+        <section className="hero container relative">
+          <DotPattern aria-hidden className="-z-10 [mask-image:radial-gradient(520px_circle_at_30%_30%,white,transparent)]" />
           <div className="hero-text">
             <h1>One record for buying, stock, selling and the books.</h1>
             <p className="lead">Atlas is an open-source ERP you run yourself, built to cover the same ground as the large suites over time.</p>
             <div className="actions">
-              <button type="button" className="btn" onClick={() => beginSignIn(navigate)}>Sign in</button>
+              <ShimmerButton type="button" background="var(--lp-color-accent)" shimmerColor="var(--lp-color-accent-ink)" className="min-h-11 px-6 font-semibold" onClick={() => beginSignIn(navigate)}>Sign in</ShimmerButton>
               <button type="button" className="btn btn-ghost" onClick={() => navigate('/signup')}>Create your organisation</button>
               <a className="btn btn-ghost" href={`${REPO}/blob/main/docs/operations/install.md`}>Run it yourself</a>
             </div>
-            <p className="note">Early stage. Not yet declared ready for production use.</p>
+            <p className="note"><AnimatedShinyText>Early stage. Not yet declared ready for production use.</AnimatedShinyText></p>
           </div>
           <div className="shot">
-            <img src="/shots/home.png" width="1440" height="900" alt="The Atlas home page: counts of orders to approve and goods to receive, the buy-to-pay and quote-to-deliver flow, and a menu of every module." fetchPriority="high" />
+            <Suspense fallback={<div className="min-h-[30rem]" aria-hidden />}><LandingPreview /></Suspense>
           </div>
         </section>
 
         <section id="modules" className="container">
           <h2>What works today.</h2>
           <p className="intro">Working means built and covered by automated tests. Foundation means a first slice whose domain rules are neutral defaults, still awaiting an expert reviewer.</p>
-          <ul className="grid">
+          <ul className="lp-grid">
             {MODULES.map((m) => (
               <li key={m.name}>
                 <div className="card-head"><h3>{m.name}</h3><span className={`chip ${m.status === 'Working' ? 'is-live' : 'is-found'}`}>{m.status}</span></div>
                 <p>{m.text}</p>
-              </li>
-            ))}
-          </ul>
-          <ul className="gallery">
-            {SHOTS.map((s) => (
-              <li key={s.src}>
-                <figure>
-                  <img src={s.src} width="1440" height="900" alt={s.alt} loading="lazy" decoding="async" />
-                  <figcaption>{s.cap}, a new organisation with no data yet</figcaption>
-                </figure>
               </li>
             ))}
           </ul>

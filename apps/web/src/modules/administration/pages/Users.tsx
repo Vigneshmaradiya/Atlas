@@ -32,7 +32,7 @@ function RolePicker({ roles, value, onChange }: { roles: Role[]; value: string[]
     <fieldset className="grid gap-2 sm:grid-cols-2">
       <legend className="col-span-full mb-1 text-sm font-medium">Roles</legend>
       {roles.map((r) => (
-        <div key={r.id} className="flex items-start gap-3 rounded-md border p-3 transition-colors hover:bg-accent/50 has-[:checked]:border-ring/70">
+        <div key={r.id} className="flex items-start gap-3 rounded-dense border p-3 transition-colors hover:bg-accent/50 has-[:checked]:border-ring/70">
           <Checkbox id={`role-${r.id}`} aria-label={r.name} checked={value.includes(r.id)} onCheckedChange={(c) => onChange(c ? [...value, r.id] : value.filter((v) => v !== r.id))} />
           <Label htmlFor={`role-${r.id}`} className="grid cursor-pointer gap-0.5 font-normal">
             <span className="font-medium capitalize">{r.name}</span>
@@ -56,7 +56,7 @@ function LinkDialog({ who, link, onClose }: { who: string; link: string; onClose
           <DialogDescription>Send this link to them now. It works once, for 30 minutes, and replaces any earlier link. They choose their own password with it.</DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-2">
-          <code aria-label="Reset link" className="flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-xs break-all select-all">{link}</code>
+          <code aria-label="Reset link" className="flex-1 rounded-dense bg-muted px-3 py-2 font-mono text-xs break-all select-all">{link}</code>
           <Button variant="outline" onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true))}>
             {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}{copied ? 'Copied' : 'Copy'}
           </Button>
@@ -77,7 +77,7 @@ function PasswordDialog({ who, password, onClose }: { who: string; password: str
           <DialogDescription>Give this to them now. It is shown once and is not stored. They must choose their own password when they first sign in.</DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-2">
-          <code aria-label="Temporary password" className="flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-sm select-all">{password}</code>
+          <code aria-label="Temporary password" className="flex-1 rounded-dense bg-muted px-3 py-2 font-mono text-sm select-all">{password}</code>
           <Button variant="outline" onClick={() => void navigator.clipboard.writeText(password).then(() => setCopied(true))}>
             {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}{copied ? 'Copied' : 'Copy'}
           </Button>
@@ -290,7 +290,7 @@ function PendingList() {
   })
   if (!list.data?.length) return <EmptyState title="Nobody is waiting" hint="Requests appear here when someone asks to join from your organisation's address (Administration > Organisation sets who may)." />
   return (
-    <ul className="divide-y rounded-xl border bg-card" aria-label="Pending requests">
+    <ul className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70" aria-label="Pending requests">
       {list.data.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center gap-3 p-4">
           <div className="min-w-0 flex-1"><span className="font-medium">{r.display_name}</span><p className="text-sm text-muted-foreground">{r.email}</p></div>

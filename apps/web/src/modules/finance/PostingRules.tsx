@@ -66,7 +66,7 @@ export function PostingRules({ companyId }: { companyId: string }) {
   })
 
   return (
-    <section aria-labelledby="fs-posting" className="space-y-4 rounded-xl border bg-card p-4">
+    <section aria-labelledby="fs-posting" className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 id="fs-posting" className="text-base font-semibold">Stock posting rules</h2>

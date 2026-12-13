@@ -13,13 +13,14 @@ import { PrintButton, PrintSheet } from '@/components/print'
 import { formatDate, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { fxFacts } from '@/components/doc-rate'
+import { ProductCell } from '@/components/cells'
 
 type Line = components['schemas']['SalesLine']
 type Step = 'send' | 'accept' | 'reject' | 'expire'
 
 const lineColumns = (currency: string): GridColumn<Line>[] => [
   { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
-  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
+  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <ProductCell name={l.product_name} sku={l.sku} /> },
   { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => `${l.quantity} ${l.unit_code}` },
   { id: 'price', header: 'Unit price', kind: 'money', value: (l) => l.unit_price, currency: () => currency },
   { id: 'total', header: 'Line total', kind: 'money', value: (l) => l.line_total, currency: () => currency },
@@ -73,7 +74,7 @@ export default function QuotationDetail() {
           ...fxFacts(r),
         ]} />
       {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
-      {r.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{r.notes}</p>}
+      {r.notes && <p className="rounded-card bg-muted px-5 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{r.notes}</p>}
       <Section title="Items" description={`${r.lines.length} ${r.lines.length === 1 ? 'line' : 'lines'}. Tax per line is computed by the server; an inclusive price is gross.`}>
         <DataGrid caption="Quotation items" columns={lineColumns(r.currency)} rows={r.lines} getRowId={(l) => l.id} columnPicker={false} />
       </Section>

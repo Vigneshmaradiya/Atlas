@@ -25,6 +25,9 @@ import { useMe } from '@/shell/me'
 import { useSpace } from '@/shell/space'
 import { spaceById } from '@/shell/spaces'
 import { visibleNav } from '@/shell/nav'
+import { useReducedMotion } from 'motion/react'
+import { AnimatedCircularProgressBar } from '@/components/magicui/animated-circular-progress-bar'
+import { AnimatedList } from '@/components/magicui/animated-list'
 
 /** One figure of the strip: a label, the number, and what it counts. The whole cell opens the list behind it. */
 export function Kpi({ to, label, value, note, attention, hero }: { to: string; icon?: ReactNode; label: string; value?: number | null; note: string; attention?: boolean; /** The one gradient tile of the page. */ hero?: boolean }) {
@@ -58,6 +61,7 @@ export function SetupCard() {
   const done = status.data.items.length - left.length
   return (
     <section aria-label="Setup checklist" className="flex flex-wrap items-center gap-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
+      <AnimatedCircularProgressBar value={Math.round((done / status.data.items.length) * 100)} gaugePrimaryColor="var(--primary)" gaugeSecondaryColor="var(--muted)" aria-label={`${done} of ${status.data.items.length} setup steps done`} className="size-16 text-sm" />
       <div className="min-w-0 flex-1">
         <h2 className="text-base font-semibold tracking-tight">Finish setting up Atlas ({done} of {status.data.items.length} done)</h2>
         <p className="text-sm text-muted-foreground">Next: {left[0].label}{left.length > 1 ? `, and ${left.length - 1} more` : ''}.</p>
@@ -169,6 +173,7 @@ export function QuickCreate({ space }: { space?: SpaceId }) {
 export function MyWork({ s, space }: { s?: Summary; space?: SpaceId }) {
   const { can } = useMe()
   const { one, all } = useMarkRead()
+  const still = useReducedMotion()
   const unread = useQuery({ queryKey: ['notifications', 'home'], staleTime: 30_000,
     queryFn: () => ok(api.GET('/notifications', { params: { query: { unread: true, limit: 5 } } })) })
   const queue = s ? ([
@@ -201,7 +206,8 @@ export function MyWork({ s, space }: { s?: Summary; space?: SpaceId }) {
           )}
           {unread.data && unread.data.items.length > 0 && (
             <ul className="divide-y">
-              {unread.data.items.map((n) => <li key={n.id}><NotificationRow n={n} onOpen={() => one.mutate(n.id)} /></li>)}
+              {still ? unread.data.items.map((n) => <li key={n.id}><NotificationRow n={n} onOpen={() => one.mutate(n.id)} /></li>)
+                : <AnimatedList delay={150}>{[...unread.data.items].reverse().map((n) => <li key={n.id} className="list-none"><NotificationRow n={n} onOpen={() => one.mutate(n.id)} /></li>)}</AnimatedList>}
             </ul>
           )}
           {queue.length === 0 && (unread.data?.items.length ?? 0) === 0 && (

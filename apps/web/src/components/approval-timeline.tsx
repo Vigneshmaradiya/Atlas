@@ -28,7 +28,7 @@ export function ApprovalTimeline({ docType, id, actions = false, onDecided }: { 
   const t = q.data?.timeline
   if (!t) return null
   return (
-    <section aria-label="Approval timeline" className="space-y-3 rounded-lg border px-4 py-3 text-sm">
+    <section aria-label="Approval timeline" className="space-y-3 rounded-card border px-4 py-3 text-sm">
       <h2 className="font-semibold">Approval workflow <span className="font-normal text-muted-foreground">version {t.version}, {t.status.replace('_', ' ')}</span></h2>
       <ol className="space-y-2">
         {t.steps.map((s) => (

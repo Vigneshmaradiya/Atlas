@@ -165,7 +165,7 @@ export default function PurchaseOrderForm() {
         description="Orders start as drafts. Someone other than you approves them before goods can be received." />
       {existing.error && <ErrorState error={existing.error} onRetry={() => existing.refetch()} />}
 
-      <section aria-labelledby="po-details" className="space-y-4 rounded-xl border bg-card p-4">
+      <section aria-labelledby="po-details" className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <h2 id="po-details" className="text-base font-semibold">Order details</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5 sm:col-span-2">
@@ -193,7 +193,7 @@ export default function PurchaseOrderForm() {
         <CustomFieldInputs defs={defs.data} values={ext} onChange={(v) => { setTouched(true); setExt(v) }} />
       </section>
 
-      <section aria-labelledby="po-items" className="space-y-3 rounded-xl border bg-card p-4">
+      <section aria-labelledby="po-items" className="space-y-3 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <div className="flex items-center justify-between gap-3">
           <h2 id="po-items" className="text-base font-semibold">Items</h2>
           <Button type="button" variant="outline" size="sm" onClick={() => { setTouched(true); setRows((rs) => [...rs, blankRow]) }}><Plus className="size-4" aria-hidden />Add line</Button>
@@ -202,7 +202,7 @@ export default function PurchaseOrderForm() {
           <span>#</span><span>Product</span><span>Unit</span><span>Quantity</span><span>Unit price</span><span>Tax %</span><span />
         </div>
         {rows.map((r, i) => (
-          <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-lg border bg-background p-3 transition-colors hover:border-ring/50 focus-within:border-ring lg:grid-cols-[2rem_minmax(0,1fr)_6rem_7rem_8rem_5.5rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0 lg:hover:border-0">
+          <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-dense border bg-background p-3 transition-colors hover:border-ring/50 focus-within:border-ring lg:grid-cols-[2rem_minmax(0,1fr)_6rem_7rem_8rem_5.5rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0 lg:hover:border-0">
             <span className="hidden text-sm tabular-nums text-muted-foreground lg:block">{i + 1}</span>
             <div className="col-span-2 lg:col-span-1">
               <OptionSelect label={`Product ${i + 1}`} className="w-full" value={r.product_id || productOptions[0]?.value || ''} onChange={(v) => setRow(i, { product_id: v, unit_id: '' })} options={productOptions} />

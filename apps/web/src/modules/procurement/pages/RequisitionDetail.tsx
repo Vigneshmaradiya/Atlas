@@ -20,13 +20,14 @@ import { ApprovalTimeline } from '@/components/approval-timeline'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
+import { ProductCell } from '@/components/cells'
 
 type Req = components['schemas']['Requisition']
 type Line = Req['lines'][number]
 
 const COLUMNS: GridColumn<Line>[] = [
   { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
-  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
+  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <ProductCell name={l.product_name} sku={l.sku} /> },
   { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => `${l.quantity} ${l.unit_code}` },
   { id: 'notes', header: 'Note', value: (l) => l.notes ?? '' },
 ]
@@ -126,7 +127,7 @@ export default function RequisitionDetail() {
         <MessageStrip tone="warning" title={`Rejected, ${r.decided_at ? formatDateTime(r.decided_at) : ''}`}>{r.decision_reason}</MessageStrip>
       )}
       {r.status !== 'draft' && (
-        <section aria-label="Approval progress" className="rounded-lg border px-4 py-3 text-sm">
+        <section aria-label="Approval progress" className="rounded-card border px-4 py-3 text-sm">
           <h2 className="font-semibold">Approval {r.approvals.length} of {r.approvals_required}</h2>
           <ol className="mt-2 space-y-1">
             {Array.from({ length: r.approvals_required }, (_, i) => {
@@ -143,7 +144,7 @@ export default function RequisitionDetail() {
       {r.status !== 'draft' && <ApprovalTimeline docType="requisition" id={id} />}
       {act.error && <p role="alert" className="text-sm text-destructive">{act.error.message}</p>}
       <AnchorBar items={[{ id: 'items', label: 'Items' }]} title={<>{r.number} <StatusBadge status={r.status} /></>} />
-      {r.reason && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Reason </span>{r.reason}</p>}
+      {r.reason && <p className="rounded-card bg-muted px-5 py-3 text-sm"><span className="text-muted-foreground">Reason </span>{r.reason}</p>}
 
       <div id="items" className="scroll-mt-14">
         <Section title="Items" description={`${r.lines.length} ${r.lines.length === 1 ? 'line' : 'lines'}`}>

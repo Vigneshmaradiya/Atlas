@@ -12,12 +12,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { EntityCell } from '@/components/cells'
 
 type Line = components['schemas']['EntryLine']
 
 const COLUMNS: GridColumn<Line>[] = [
   { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
-  { id: 'account', header: 'Account', value: (l) => `${l.account_code} ${l.account_name}`, render: (l) => <span><span className="font-mono text-xs text-muted-foreground">{l.account_code}</span> {l.account_name}</span> },
+  { id: 'account', header: 'Account', value: (l) => `${l.account_code} ${l.account_name}`, render: (l) => <EntityCell codeFirst code={l.account_code} name={l.account_name} /> },
   { id: 'debit', header: 'Debit', kind: 'number', value: (l) => (Number(l.debit) > 0 ? l.debit : '') },
   { id: 'credit', header: 'Credit', kind: 'number', value: (l) => (Number(l.credit) > 0 ? l.credit : '') },
   { id: 'desc', header: 'Description', value: (l) => l.description ?? '' },
@@ -60,7 +61,7 @@ export default function JournalDetail() {
           ...(h.reversed_by_id ? [{ label: 'Reversed by', value: link(h.reversed_by_id, 'reversing entry') }] : []),
         ]} />
       {(post.error || reverse.error) && <p role="alert" className="text-sm text-destructive">{(post.error ?? reverse.error)?.message}</p>}
-      {h.memo && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Memo </span>{h.memo}</p>}
+      {h.memo && <p className="rounded-card bg-muted px-5 py-3 text-sm"><span className="text-muted-foreground">Memo </span>{h.memo}</p>}
       <Section title="Lines" description={`${lines.length} lines, ${debit.toFixed(2)} ${h.currency} each side`}>
         <DataGrid caption="Journal lines" columns={COLUMNS} rows={lines} getRowId={(l) => String(l.line_no)} columnPicker={false} />
       </Section>

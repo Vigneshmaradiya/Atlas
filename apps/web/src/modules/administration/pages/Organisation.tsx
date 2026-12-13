@@ -7,10 +7,11 @@ import type { components } from '@/api/schema'
 import { ErrorState, MessageStrip, PageHeader, Section, TableSkeleton } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { fieldClass, Input } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { GuidePanel } from '@/components/guide'
 import { organisation as guide } from '@/help/organisation'
+import { OptionSelect } from '@/components/controls'
 
 type View = components['schemas']['OrganisationView']
 type Domain = components['schemas']['DomainView']
@@ -81,7 +82,7 @@ function Domains({ v, onChanged }: { v: View; onChanged: () => void }) {
   })
   return (
     <Section title="Your own domain" description="Optional. Use an address of your own, such as erp.acme.com, by proving you control it.">
-      <ul className="max-w-3xl divide-y rounded-xl border bg-card" aria-label="Custom domains">
+      <ul className="max-w-3xl divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70" aria-label="Custom domains">
         {v.domains.length === 0 && <li className="p-4 text-sm text-muted-foreground">No custom domains yet.</li>}
         {v.domains.map((d) => (
           <li key={d.id} className="space-y-2 p-4">
@@ -127,21 +128,14 @@ function Joining({ v, roles, onSaved }: { v: View; roles: components['schemas'][
       <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} className="max-w-xl space-y-4" aria-label="Joining rules">
         <div className="space-y-1.5">
           <Label htmlFor="j-policy">Who may join</Label>
-          <select id="j-policy" value={policy} onChange={(e) => setPolicy(e.target.value)} className={fieldClass}>
-            <option value="none">Nobody: people are invited</option>
-            <option value="request">People ask, an administrator approves</option>
-            <option value="auto" disabled={!v.auto_join_available}>People join by themselves</option>
-          </select>
+          <OptionSelect label="Who may join" className="w-full" value={policy} onChange={setPolicy} options={[{ value: 'none', label: 'Nobody: people are invited' }, { value: 'request', label: 'People ask, an administrator approves' }, { value: 'auto', label: 'People join by themselves', disabled: !v.auto_join_available }]} />
           {!v.auto_join_available && <p className="text-sm text-muted-foreground">Joining by themselves needs email verification, and this installation cannot send email yet.</p>}
         </div>
         {policy !== 'none' && <>
           <div className="space-y-1.5"><Label htmlFor="j-domains">Email domains</Label><Input id="j-domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com, acme.co.uk" /></div>
           <div className="space-y-1.5">
             <Label htmlFor="j-role">Role for people who join</Label>
-            <select id="j-role" value={role} onChange={(e) => setRole(e.target.value)} required className={fieldClass + " capitalize"}>
-              <option value="">Choose a role</option>
-              {offered.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
+            <OptionSelect label="Role" className="w-full capitalize" value={role} onChange={setRole} options={[{ value: '', label: 'Choose a role' }, ...offered.map((r) => ({ value: r.id, label: r.name }))]} />
           </div>
         </>}
         {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}

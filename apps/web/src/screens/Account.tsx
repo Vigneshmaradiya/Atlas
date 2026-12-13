@@ -5,10 +5,11 @@ import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
-import { fieldClass, Input } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import Security from '@/screens/Security'
 import { useMe, type Me } from '@/shell/me'
+import { OptionSelect } from '@/components/controls'
 
 /** Your own profile (name, language), then your password and sessions. Reached from the user menu. */
 export default function Account() {
@@ -38,9 +39,7 @@ function ProfileForm({ me }: { me: Me }) {
         <div className="space-y-1.5"><Label htmlFor="prof-name">Display name</Label><Input id="prof-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required /></div>
         <div className="space-y-1.5">
           <Label htmlFor="prof-lang">Language</Label>
-          <select id="prof-lang" value={language} onChange={(e) => setLanguage(e.target.value)} className={fieldClass}>
-            <option value="en">English</option>
-          </select>
+          <OptionSelect label="Language" className="w-full" value={language} onChange={setLanguage} options={[{ value: 'en', label: 'English' }]} />
           <p className="text-sm text-muted-foreground">English is the only language Atlas has today. Your choice is saved, so other languages apply to you when they arrive.</p>
         </div>
         {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}

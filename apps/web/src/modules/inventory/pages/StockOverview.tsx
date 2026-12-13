@@ -5,11 +5,12 @@ import type { components } from '@/api/schema'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { EmptyState, PageHeader } from '@/components/page'
+import { EntityCell } from '@/components/cells'
 
 type Row = components['schemas']['WarehouseOverview']
 
 const COLUMNS: GridColumn<Row>[] = [
-  { id: 'warehouse', header: 'Warehouse', value: (r) => r.warehouse_code, render: (r) => <span>{r.warehouse_name} <span className="font-mono text-xs text-muted-foreground">{r.warehouse_code}</span></span> },
+  { id: 'warehouse', header: 'Warehouse', value: (r) => r.warehouse_code, render: (r) => <EntityCell name={r.warehouse_name} code={r.warehouse_code} /> },
   { id: 'company', header: 'Company', value: (r) => r.company_name },
   { id: 'products', header: 'Products held', kind: 'number', value: (r) => r.products },
   { id: 'on_hand', header: 'On hand', kind: 'number', value: (r) => r.on_hand },

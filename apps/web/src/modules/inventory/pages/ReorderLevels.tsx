@@ -13,11 +13,12 @@ import { EmptyState, Section } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useMe } from '@/shell/me'
+import { ProductCell } from '@/components/cells'
 
 type Low = components['schemas']['LowStock']
 
 const COLUMNS: GridColumn<Low>[] = [
-  { id: 'product', header: 'Product', sortable: true, value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
+  { id: 'product', header: 'Product', sortable: true, value: (l) => l.product_name, render: (l) => <ProductCell name={l.product_name} sku={l.sku} /> },
   { id: 'warehouse', header: 'Warehouse', kind: 'mono', sortable: true, value: (l) => l.warehouse_code },
   { id: 'qty', header: 'On hand', kind: 'number', value: (l) => l.quantity, render: (l) => <span className="font-medium text-destructive">{l.quantity} {l.unit_code}</span> },
   { id: 'level', header: 'Reorder level', kind: 'number', value: (l) => l.level, render: (l) => `${l.level} ${l.unit_code}` },

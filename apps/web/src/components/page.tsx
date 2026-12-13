@@ -117,12 +117,16 @@ function NotFound({ className }: { className?: string }) {
 }
 
 /** Placeholder rows while a table loads (keeps the layout from jumping). */
-export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: number }) {
+/** Same template as a DataGrid: a header pill, then rows of the same height with cells padded like real cells, so nothing jumps when data arrives. */
+export function TableSkeleton({ rows = 5, cols = 4, dense = false }: { rows?: number; cols?: number; dense?: boolean }) {
   return (
-    <div className="space-y-2" role="status" aria-label="Loading">
+    <div role="status" aria-label="Loading">
+      <div className="flex h-(--control-sm) items-center gap-4 rounded-pill bg-grid-head px-4">
+        {Array.from({ length: cols }, (_, c) => <Skeleton key={c} className="h-3 flex-1 bg-muted-foreground/15" />)}
+      </div>
       {Array.from({ length: rows }, (_, r) => (
-        <div key={r} className="flex gap-4">
-          {Array.from({ length: cols }, (_, c) => <Skeleton key={c} className="h-11 flex-1" />)}
+        <div key={r} className={cn('flex items-center gap-4 border-b border-border/60 px-4', dense ? 'h-9' : 'h-14')}>
+          {Array.from({ length: cols }, (_, c) => <Skeleton key={c} className="h-4 flex-1" />)}
         </div>
       ))}
     </div>

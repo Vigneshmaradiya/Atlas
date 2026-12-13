@@ -104,7 +104,7 @@ export default function SalesDocForm({ kind }: { kind: Kind }) {
   return (
     <form onSubmit={submit} onInput={() => setTouched(true)} className="space-y-6 pb-24">
       <PageHeader title={`${id ? 'Edit' : 'New'} ${w.title}`} description={w.description} />
-      <section aria-labelledby="sd-details" className="space-y-4 rounded-xl border bg-card p-4">
+      <section aria-labelledby="sd-details" className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <h2 id="sd-details" className="text-base font-semibold">Details</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -136,13 +136,13 @@ export default function SalesDocForm({ kind }: { kind: Kind }) {
           )}
         </div>
       </section>
-      <section aria-labelledby="sd-items" className="space-y-3 rounded-xl border bg-card p-4">
+      <section aria-labelledby="sd-items" className="space-y-3 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <div className="flex items-center justify-between gap-3">
           <h2 id="sd-items" className="text-base font-semibold">Items</h2>
           <Button type="button" variant="outline" size="sm" onClick={() => { setTouched(true); setRows((rs) => [...rs, blankRow]) }}><Plus className="size-4" aria-hidden />Add line</Button>
         </div>
         {rows.map((r, i) => (
-          <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-lg border bg-background p-3 lg:grid-cols-[2rem_minmax(0,1fr)_8rem_8rem_11rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0">
+          <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-dense border bg-background p-3 lg:grid-cols-[2rem_minmax(0,1fr)_8rem_8rem_11rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0">
             <span className="hidden text-sm tabular-nums text-muted-foreground lg:block">{i + 1}</span>
             <div className="col-span-2 lg:col-span-1">
               <OptionSelect label={`Product ${i + 1}`} className="w-full" value={r.product_id || productOptions[0]?.value || ''} onChange={(v) => setRow(i, { product_id: v })} options={productOptions} />

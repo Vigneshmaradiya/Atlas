@@ -13,12 +13,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { fieldClass, Input } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
 import { AccessSummary } from './AccessSummary'
 import { GuidePanel, HelpHint } from '@/components/guide'
 import { roles as guide } from '@/help/people'
+import { OptionSelect } from '@/components/controls'
 
 type Role = components['schemas']['RoleRow']
 type Draft = { id?: string; name: string; permissions: string[] }
@@ -38,7 +39,7 @@ function PermissionPicker({ catalogue, held, value, onChange }: { catalogue: str
       <legend className="mb-1 text-sm font-medium">Permissions</legend>
       <div className="grid max-h-[50vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
         {groups.map(([group, codes]) => (
-          <div key={group} className="rounded-md border p-3">
+          <div key={group} className="rounded-dense border p-3">
             <div className="mb-2 text-sm font-medium">{pretty(group)}</div>
             <div className="space-y-1.5">
               {codes.map((code) => (
@@ -105,13 +106,11 @@ export default function Roles() {
       {roles.data && roles.data.length > 0 && (() => {
         const role = roles.data.find((r) => r.id === seen) ?? roles.data[0]
         return (
-          <section aria-label="What this role sees" className="space-y-3 rounded-xl border bg-card p-4">
+          <section aria-label="What this role sees" className="space-y-3 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-semibold">What this role sees</h2>
               <Label className="flex items-center gap-2 font-normal">Role
-                <select value={role.id} onChange={(e) => setSeen(e.target.value)} className={fieldClass + " capitalize"}>
-                  {roles.data.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                </select>
+                <OptionSelect label="Role" className="capitalize" value={role.id} onChange={setSeen} options={roles.data.map((r) => ({ value: r.id, label: r.name }))} />
               </Label>
             </div>
             <AccessSummary permissions={role.permissions} modules={me?.modules ?? []} />

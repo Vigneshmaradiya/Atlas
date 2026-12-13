@@ -35,7 +35,7 @@ function SecretDialog({ secret, onClose }: { secret: string; onClose: () => void
           <DialogDescription>Copy it now. It is shown once. Your receiver uses it to check that a call really came from Atlas.</DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-2">
-          <code aria-label="Signing secret" className="min-w-0 flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-sm break-all select-all">{secret}</code>
+          <code aria-label="Signing secret" className="min-w-0 flex-1 rounded-dense bg-muted px-3 py-2 font-mono text-sm break-all select-all">{secret}</code>
           <Button variant="outline" onClick={() => void navigator.clipboard.writeText(secret).then(() => setCopied(true))}>
             {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}{copied ? 'Copied' : 'Copy'}
           </Button>

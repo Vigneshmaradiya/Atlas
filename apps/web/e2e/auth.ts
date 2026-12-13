@@ -55,3 +55,9 @@ export async function pickCurrency(page: Page, label: string, code: string, scop
   await page.getByRole('option', { name: new RegExp(`^${code} - `) }).first().click()
   await expect(box).toHaveValue(new RegExp(`^${code} - `))
 }
+
+/** Chooses an option in one of Atlas's own selects (a combobox with a popup list); the native selectOption does not apply to them. */
+export async function pick(page: Page, label: string, option: string | RegExp, scope: Pick<Page, 'getByRole'> = page) {
+  await scope.getByRole('combobox', { name: label, exact: true }).click()
+  await page.getByRole('option', { name: option, exact: typeof option === 'string' }).click()
+}

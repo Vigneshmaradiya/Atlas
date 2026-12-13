@@ -6,13 +6,14 @@ import type { components } from '@/api/schema'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { EmptyState, PageHeader, StatusBadge } from '@/components/page'
+import { ProductCell } from '@/components/cells'
 
 type Row = components['schemas']['ShortageRow']
 
 const COLUMNS: GridColumn<Row>[] = [
   { id: 'order', header: 'Order', kind: 'mono', value: (r) => r.order_number, render: (r) => <Link className="font-medium underline-offset-4 hover:underline" to={`/production-orders/${r.order_id}`}>{r.order_number}</Link> },
   { id: 'status', header: 'Status', value: (r) => r.order_status, render: (r) => <StatusBadge status={r.order_status} /> },
-  { id: 'product', header: 'Component', value: (r) => r.product_name, render: (r) => <span>{r.product_name} <span className="font-mono text-xs text-muted-foreground">{r.sku}</span></span> },
+  { id: 'product', header: 'Component', value: (r) => r.product_name, render: (r) => <ProductCell name={r.product_name} sku={r.sku} /> },
   { id: 'wh', header: 'Warehouse', kind: 'mono', value: (r) => r.warehouse_code },
   { id: 'remaining', header: 'Still needed', kind: 'number', value: (r) => `${r.remaining} ${r.unit_code}` },
   { id: 'onhand', header: 'On hand', kind: 'number', value: (r) => `${r.on_hand} ${r.unit_code}` },

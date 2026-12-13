@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { noTax, taxBody, type TaxPick } from '@/components/tax-pick'
 import { TaxSelect } from '@/components/tax-select'
+import { ProductCell } from '@/components/cells'
 
 const AMOUNT = '[0-9]+(\\.[0-9]{1,4})?'
 const today = () => new Date().toISOString().slice(0, 10)
@@ -45,7 +46,7 @@ export default function SupplierInvoiceForm() {
   return (
     <form onSubmit={submit} className="space-y-6 pb-24">
       <PageHeader title="New supplier invoice" description="Saved as a draft. Posting runs the three-way match against the order and receipts. Tax comes from the order line, or pick an input tax code or group on a line. Coded tax is booked to its input tax account when the invoice is posted." />
-      <section aria-labelledby="si-details" className="space-y-4 rounded-xl border bg-card p-4">
+      <section aria-labelledby="si-details" className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <h2 id="si-details" className="text-base font-semibold">Details</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <OptionSelect label="Purchase order" className="w-full" value={poId} onChange={(v) => { setPicked(v); setQty({}); setPrice({}); setTax({}) }} options={options} />
@@ -54,12 +55,12 @@ export default function SupplierInvoiceForm() {
           <div className="space-y-1.5"><Label htmlFor="si-due">Due date</Label><Input id="si-due" type="date" required min={invoiceDate} value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
         </div>
       </section>
-      <section aria-labelledby="si-lines" className="space-y-3 rounded-xl border bg-card p-4">
+      <section aria-labelledby="si-lines" className="space-y-3 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <h2 id="si-lines" className="text-base font-semibold">Lines</h2>
         <p className="text-sm text-muted-foreground">Fill in the quantity for each order line the invoice covers. Leave the others empty.</p>
         {(po.data?.lines ?? []).map((l) => (
-          <div key={l.line_no} className="grid grid-cols-2 items-center gap-3 rounded-lg border bg-background p-3 lg:grid-cols-[minmax(0,1fr)_8rem_9rem_9rem_11rem]">
-            <div className="col-span-2 text-sm lg:col-span-1"><span className="font-mono text-xs text-muted-foreground">{l.sku}</span> {l.product_name}
+          <div key={l.line_no} className="grid grid-cols-2 items-center gap-3 rounded-dense border bg-background p-3 lg:grid-cols-[minmax(0,1fr)_8rem_9rem_9rem_11rem]">
+            <div className="col-span-2 text-sm lg:col-span-1"><ProductCell name={l.product_name} sku={l.sku} />
               <div className="text-xs text-muted-foreground">Ordered {l.quantity} {l.unit_code}, received {l.received_quantity} {l.base_unit_code}, price {l.unit_price}</div></div>
             <span className="hidden text-sm text-muted-foreground lg:block">Line {l.line_no}</span>
             <Input aria-label={`Quantity line ${l.line_no}`} placeholder="Quantity" inputMode="decimal" pattern={AMOUNT} value={qty[l.line_no] ?? ''} onChange={(e) => setQty((q) => ({ ...q, [l.line_no]: e.target.value }))} />

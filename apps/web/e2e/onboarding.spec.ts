@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs, submitSignIn } from './auth.js'
+import { loginAs, pick, submitSignIn } from './auth.js'
 
 test('an administrator sees the setup checklist and invites a person, who accepts the link and signs in', async ({ browser }) => {
   const admin = await loginAs(browser, 'carol', 'carol-dev')
@@ -14,7 +14,7 @@ test('an administrator sees the setup checklist and invites a person, who accept
   await nav.getByRole('link', { name: 'Invitations' }).click()
   const email = `nina.${Date.now()}@acme.test`
   await admin.getByLabel('Email').fill(email)
-  await admin.getByLabel('Role').selectOption({ label: 'viewer' })
+  await pick(admin, 'Role', 'viewer')
   await admin.getByRole('button', { name: 'Create invitation' }).click()
   const link = await admin.locator('code[aria-label="Invitation link"]').innerText()
   expect(link).toContain('/accept-invite?token=')
@@ -23,7 +23,7 @@ test('an administrator sees the setup checklist and invites a person, who accept
 
   // The same email cannot be invited twice while one is open.
   await admin.getByLabel('Email').fill(email)
-  await admin.getByLabel('Role').selectOption({ label: 'viewer' })
+  await pick(admin, 'Role', 'viewer')
   await admin.getByRole('button', { name: 'Create invitation' }).click()
   await expect(admin.getByText(/open invitation/)).toBeVisible()
 

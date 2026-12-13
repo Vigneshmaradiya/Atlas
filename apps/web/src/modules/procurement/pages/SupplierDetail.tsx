@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ConnectionBadge, InviteButton } from '@/components/partner'
 import { linkOf, usePartnerLinks } from '@/lib/partner'
 import { useMe } from '@/shell/me'
+import { CodeChip } from '@/components/cells'
 
 export default function SupplierDetail() {
   const { id } = useParams()
@@ -42,7 +43,7 @@ export default function SupplierDetail() {
   if (!s) return suppliers.isPending ? <Skeleton className="h-40 w-full" /> : <EmptyState title="Supplier not found" hint="It may belong to another organisation or no longer exist." />
   return (
     <div className="space-y-6">
-      <RecordHeader title={s.name} meta={<><span className="font-mono text-sm text-muted-foreground">{s.code}</span><ActiveBadge active={s.active} /></>}
+      <RecordHeader title={s.name} meta={<><CodeChip>{s.code}</CodeChip><ActiveBadge active={s.active} /></>}
         actions={<>{canWrite && <Button onClick={open}>Edit supplier</Button>}{s.active && <InviteButton kind="supplier" party={s} link={link} />}</>} />
       <RecordSection title="Details"><Details items={[{ label: 'Code', value: s.code }, { label: 'Name', value: s.name }, { label: 'Email', value: s.email }, { label: 'Phone', value: s.phone }, ...(partners.data ? [{ label: 'Atlas connection', value: <ConnectionBadge link={link} /> }] : [])]} /></RecordSection>
       <RecordSection title="Custom fields"><CustomFieldDetails defs={defs.data} extensions={s.extensions} /></RecordSection>

@@ -10,6 +10,7 @@ import { AuthShell } from '@/screens/auth/parts'
 import { Splash } from '@/shell/Gate'
 import { MeProvider } from '@/shell/MeProvider'
 import { useMe } from '@/shell/me'
+import { OptionSelect } from '@/components/controls'
 
 type Preview = components['schemas']['PartnerPreview']
 
@@ -42,10 +43,7 @@ function Decide({ token, p }: { token: string; p: Preview }) {
         <>
           <div className="auth-field">
             <label htmlFor="partner-record">Which of your records is {p.inviter_name}?</label>
-            <select id="partner-record" className="auth-input" value={choice} onChange={(e) => setChoice(e.target.value)}>
-              <option value="">Create a new {kind} named {p.inviter_name}</option>
-              {(records.data ?? []).map((r) => <option key={r.id} value={r.id}>{r.name} ({r.code})</option>)}
-            </select>
+            <OptionSelect label={`Which of your records is ${p.inviter_name}?`} className="w-full" value={choice} onChange={setChoice} options={[{ value: '', label: `Create a new ${kind} named ${p.inviter_name}` }, ...(records.data ?? []).map((r) => ({ value: r.id, label: `${r.name} (${r.code})` }))]} />
           </div>
           {accept.error && <p role="alert" className="auth-error">{accept.error.message}</p>}
           <button type="button" className="btn" disabled={accept.isPending} aria-busy={accept.isPending} onClick={() => accept.mutate()}>Accept as {me?.tenant_name}</button>

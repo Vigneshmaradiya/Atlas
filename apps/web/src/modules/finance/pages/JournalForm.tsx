@@ -58,7 +58,7 @@ export default function JournalForm() {
   return (
     <form onSubmit={submit} className="space-y-6 pb-24">
       <PageHeader title="New journal entry" description="Saved as a draft. Debits must equal credits. Someone other than you posts it." actions={picker && <Field label="Company" className="w-60">{picker}</Field>} />
-      <section aria-labelledby="je-details" className="space-y-4 rounded-xl border bg-card p-4">
+      <section aria-labelledby="je-details" className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <h2 id="je-details" className="text-base font-semibold">Details</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5"><Label htmlFor="je-date">Date</Label><Input id="je-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></div>
@@ -66,13 +66,13 @@ export default function JournalForm() {
           <div className="space-y-1.5"><Label htmlFor="je-memo">Memo</Label><Input id="je-memo" maxLength={200} value={memo} onChange={(e) => setMemo(e.target.value)} /></div>
         </div>
       </section>
-      <section aria-labelledby="je-lines" className="space-y-3 rounded-xl border bg-card p-4">
+      <section aria-labelledby="je-lines" className="space-y-3 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <div className="flex items-center justify-between gap-3">
           <h2 id="je-lines" className="text-base font-semibold">Lines</h2>
           <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, blankRow])}><Plus className="size-4" aria-hidden />Add line</Button>
         </div>
         {rows.map((r, i) => (
-          <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-lg border bg-background p-3 lg:grid-cols-[2rem_minmax(0,1fr)_14rem_9rem_9rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0">
+          <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-dense border bg-background p-3 lg:grid-cols-[2rem_minmax(0,1fr)_14rem_9rem_9rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0">
             <span className="hidden text-sm tabular-nums text-muted-foreground lg:block">{i + 1}</span>
             <div className="col-span-2 lg:col-span-1">
               <OptionSelect label={`Account ${i + 1}`} className="w-full" value={r.account_id || options[0]?.value || ''} onChange={(v) => setRow(i, { account_id: v })} options={options} />

@@ -55,7 +55,7 @@ export default function Security({ embedded = false }: { embedded?: boolean }) {
           <Button variant="outline" onClick={() => setAsking(true)}>Sign out everywhere</Button>
         </div>
         {sessions.error && <p role="alert" className="text-sm text-destructive">{sessions.error.message}</p>}
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y rounded-card border">
           {sessions.data?.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
               <span className="min-w-0">

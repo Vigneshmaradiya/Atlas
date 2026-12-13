@@ -166,14 +166,14 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
   const last = page ? Math.min(page.offset + page.limit, page.total) : 0
 
   const count = page?.total ?? rows?.length
-  const bare = 'mx-5 mb-5'
+  const bare = 'mx-(--panel-pad) mb-(--panel-pad)'
   return (
-    <div className="overflow-hidden rounded-card bg-card shadow-soft ring-1 ring-border/70">
+    <div data-grid className="overflow-hidden rounded-card bg-card shadow-soft ring-1 ring-border/70">
       {tabs}
-      {toolbar && <div className="flex flex-wrap items-center gap-3 px-5 pt-5">{toolbar}</div>}
-      {(title || actions || columnPicker) && <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-5 py-3">
-        <p className="flex items-center gap-2.5 text-base font-semibold tracking-tight">{title ?? caption}{count !== undefined && <span className="inline-flex h-6 items-center rounded-pill bg-muted px-2.5 text-xs font-semibold text-muted-foreground tabular-nums">{count.toLocaleString("en-IN")}</span>}</p>
-        <div className="flex items-center gap-2">
+      {toolbar && <div className="flex flex-wrap items-center gap-3 px-(--panel-pad) pt-(--panel-pad)">{toolbar}</div>}
+      {<div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-(--panel-pad) py-3">
+        <p data-grid-title className="flex items-center gap-2.5 text-base font-semibold tracking-tight">{title ?? caption}{count !== undefined && <span className="inline-flex h-6 items-center rounded-pill bg-muted px-2.5 text-xs font-semibold text-muted-foreground tabular-nums">{count.toLocaleString("en-IN")}</span>}</p>
+        <div data-grid-actions className="flex items-center gap-2">
           {actions}
           {exportAll && <Button variant="secondary" size="sm" disabled={exporting || !rows?.length} onClick={() => void exportCsv()}><Download className="size-4" aria-hidden />{exporting ? 'Exporting' : 'Export'}</Button>}
            <Button variant="secondary" size="icon-sm" aria-pressed={dense} aria-label="Compact rows" title={dense ? 'Switch to comfortable rows' : 'Switch to compact rows'} onClick={toggleDense}>
@@ -208,16 +208,16 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
       </FormDialog>
 
       {bulk && picked.size > 0 && (
-        <div role="region" aria-label="Selected rows" className="mx-5 mb-2 flex flex-wrap items-center gap-3 rounded-pill bg-muted px-4 py-1.5 text-sm">
+        <div role="region" aria-label="Selected rows" className="mx-(--panel-pad) mb-2 flex flex-wrap items-center gap-3 rounded-pill bg-muted px-4 py-1.5 text-sm">
           <span className="font-medium tabular-nums">{picked.size} selected</span>
           {bulk(data.filter((r) => picked.has(getRowId(r))), () => setPicked(new Set()))}
           <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())}>Clear</Button>
         </div>
       )}
-      {error ? <ErrorState error={error} onRetry={onRetry} className={bare} /> : loading && !rows ? <div className="px-5 pb-5"><TableSkeleton cols={Math.max(visible.length, 3)} /></div> : rows && rows.length === 0 ? (
-        empty ?? <EmptyState title="Nothing to show" className={bare} />
+      {error ? <ErrorState error={error} onRetry={onRetry} className={bare} /> : loading && !rows ? <div className="px-[calc(var(--panel-pad)-1rem)] pb-3"><TableSkeleton cols={Math.max(visible.length, 3)} dense={dense} /></div> : rows && rows.length === 0 ? (
+        <div className={bare}>{empty ?? <EmptyState title="Nothing to show" />}</div>
       ) : (
-        <div className={cn('max-h-[70vh] overflow-auto px-3 pb-3 transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
+        <div className={cn('max-h-[70vh] overflow-auto px-[calc(var(--panel-pad)-1rem)] pb-3 transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
           <Table>
             <caption className="sr-only">{caption}</caption>
             <TableHeader className="sticky top-0 z-10 bg-card">
@@ -264,7 +264,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
       )}
 
       {page && page.total > 0 && !error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-1 pb-4 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-(--panel-pad) pt-1 pb-4 text-sm text-muted-foreground">
           <span aria-live="polite">{first} to {last} of {page.total}</span>
           <div className="flex items-center gap-3">
             {onLimitChange && (

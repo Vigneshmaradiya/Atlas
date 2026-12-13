@@ -17,7 +17,7 @@ export default function Help() {
     <div className="space-y-8">
       <PageHeader title="Help" description="What each page is for and how to set it up. Every page also has a guide at its top that you can close." />
       <Section title={gettingStarted.title} description={gettingStarted.intro}>
-        <ol aria-label={gettingStarted.title} className="divide-y rounded-xl border bg-card">
+        <ol aria-label={gettingStarted.title} className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
           {gettingStarted.steps.map((s, i) => (
             <li key={s.title} className="flex gap-3 px-4 py-3">
               <span className="w-6 shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
@@ -38,7 +38,7 @@ export default function Help() {
         {groups.map((g) => (
           <section key={g.label} aria-label={g.label} className="space-y-2">
             <h3 className="text-sm font-semibold text-muted-foreground">{g.label}</h3>
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
               {g.topics.map((t) => (
                 <li key={t.id} className="px-4 py-3 text-sm">
                   <Link to={t.path} className="font-medium underline-offset-4 hover:underline">{t.title}</Link>

@@ -13,6 +13,7 @@ import { StatusTabs } from '@/components/status-tabs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useMe } from '@/shell/me'
+import { ProductCell } from '@/components/cells'
 
 type Row = components['schemas']['ProductionOrder']
 const STATUSES = ['draft', 'released', 'in_progress', 'completed', 'cancelled']
@@ -55,7 +56,7 @@ export default function ProductionOrders() {
 
   const columns: GridColumn<Row>[] = [
     { id: 'number', header: 'Number', kind: 'mono', value: (r) => r.number, render: (r) => <Link className="font-medium underline-offset-4 hover:underline" to={`/production-orders/${r.id}`}>{r.number}</Link> },
-    { id: 'product', header: 'Product', value: (r) => r.product_name, render: (r) => <span>{r.product_name} <span className="font-mono text-xs text-muted-foreground">{r.sku}</span></span> },
+    { id: 'product', header: 'Product', value: (r) => r.product_name, render: (r) => <ProductCell name={r.product_name} sku={r.sku} /> },
     { id: 'planned', header: 'Planned', kind: 'number', value: (r) => `${r.quantity_planned} ${r.unit_code}` },
     { id: 'produced', header: 'Produced', kind: 'number', value: (r) => `${r.quantity_produced} ${r.unit_code}` },
     { id: 'warehouse', header: 'Component warehouse', kind: 'mono', value: (r) => r.warehouse_code },

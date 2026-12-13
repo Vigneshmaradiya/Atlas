@@ -18,7 +18,7 @@ function Tile({ r }: { r: Saved }) {
   })
   const chart = (['bar', 'line', 'donut'].includes(r.chart_type) ? r.chart_type : 'bar') as ChartType
   return (
-    <section aria-label={r.name} className="overflow-hidden rounded-xl border bg-card">
+    <section aria-label={r.name} className="overflow-hidden rounded-card bg-card shadow-soft ring-1 ring-border/70">
       <header className="flex min-h-12 items-center justify-between border-b px-4">
         <h3 className="truncate text-sm font-semibold">{r.name}</h3>
         <Link to="/reports" className="text-sm text-muted-foreground hover:text-foreground">Open</Link>

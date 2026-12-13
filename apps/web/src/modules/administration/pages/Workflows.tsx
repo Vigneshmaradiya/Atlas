@@ -154,7 +154,7 @@ function TypeEditor({ type, versions }: { type: (typeof TYPES)[number]; versions
       <Section title="Start from an example" description="Each fills in the steps below. Nothing is saved until you activate.">
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {TEMPLATES.map((t) => (
-            <li key={t.name} className="flex flex-col justify-between gap-3 rounded-xl border bg-card p-3">
+            <li key={t.name} className="flex flex-col justify-between gap-3 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-3">
               <div><p className="text-sm font-medium">{t.name}</p><p className="text-xs text-muted-foreground">{t.about}</p></div>
               <Button type="button" variant="outline" size="sm" className="self-start" disabled={roles.isPending || companies.isPending || warehouses.isPending} aria-label={`Use this example: ${t.name}`} onClick={() => applyTemplate(t)}>Use this example</Button>
             </li>
@@ -167,7 +167,7 @@ function TypeEditor({ type, versions }: { type: (typeof TYPES)[number]; versions
           : `No workflow is active for ${type.label.toLowerCase()}s: the built-in approval rules apply${type.id === 'purchase_order' || type.id === 'requisition' ? ' (see Approval policy)' : ''}.`}
         {active && (type.id === 'purchase_order' || type.id === 'requisition') && ' While it is on, the Approval policy rules are not used for this document type.'}
       </MessageStrip>
-      <form noValidate onSubmit={(e) => { e.preventDefault(); publish.mutate() }} className="overflow-hidden rounded-xl border bg-card">
+      <form noValidate onSubmit={(e) => { e.preventDefault(); publish.mutate() }} className="overflow-hidden rounded-card bg-card shadow-soft ring-1 ring-border/70">
         <div className="border-b px-4 py-3">
           <h2 className="text-sm font-semibold">Steps ({rows.length})</h2>
           <p className="text-xs text-muted-foreground">Steps run in order. A step with a condition is skipped for documents that do not meet it. All of a step's conditions must match for it to apply.</p>

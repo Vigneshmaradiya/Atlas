@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { useMe } from '@/shell/me'
 import { useCompany } from '../../finance/CompanyPicker'
 import { CurrencySelect } from '@/components/currency-select'
+import { EntityCell } from '@/components/cells'
 
 type Header = components['schemas']['BudgetHeader']
 const AMOUNT = '[0-9]+(\\.[0-9]{1,4})?'
@@ -76,9 +77,9 @@ export default function Budgets() {
       <DataGrid caption="Budgets" columns={columns} rows={list.data} getRowId={(b) => b.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         empty={<EmptyState title="No budgets yet" hint="Add a cost centre first, then a budget for it." />} />
       {detail.data && (
-        <section aria-label="Budget lines" className="space-y-1 rounded-xl border bg-card p-4 text-sm">
+        <section aria-label="Budget lines" className="space-y-1 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4 text-sm">
           <h2 className="text-base font-semibold">{detail.data.header.cost_centre_code} {detail.data.header.fiscal_year}, version {detail.data.header.version}</h2>
-          <ul>{detail.data.lines.map((l) => <li key={l.account_id}><span className="font-mono">{l.account_code}</span> {l.account_name}: <span className="tabular-nums font-semibold">{l.amount}</span> {detail.data?.header.currency}</li>)}</ul>
+          <ul>{detail.data.lines.map((l) => <li key={l.account_id}><EntityCell codeFirst code={l.account_code} name={l.account_name} />: <span className="tabular-nums font-semibold">{l.amount}</span> {detail.data?.header.currency}</li>)}</ul>
         </section>
       )}
       <FormDialog title="New budget version" open={open} onOpenChange={setOpen} onSubmit={() => save.mutate()} pending={save.isPending} error={save.error} submitLabel="Save budget" disabled={centreOptions.length === 0 || accountOptions.length === 0}>

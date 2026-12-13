@@ -74,7 +74,7 @@ export default function FinanceSettings() {
       <PageHeader title="Finance settings" description="Which accounts supplier and customer invoices, payments and receipts post to, and how far a supplier invoice may differ from the order and receipts."
         actions={picker && <Field label="Company" className="w-60">{picker}</Field>} />
       <GuidePanel topic={guide} />
-      <section aria-labelledby="fs-accounts" className="space-y-4 rounded-xl border bg-card p-4">
+      <section aria-labelledby="fs-accounts" className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <h2 id="fs-accounts" className="text-base font-semibold">Account mapping</h2>
         <p className="text-xs text-muted-foreground">Each list shows only active accounts you can post to, of the type that slot needs (the server checks the same rule), so a missing account usually has the wrong type or is a header.</p>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -90,7 +90,7 @@ export default function FinanceSettings() {
           ))}
         </div>
       </section>
-      <section aria-labelledby="fs-match" className="space-y-4 rounded-xl border bg-card p-4">
+      <section aria-labelledby="fs-match" className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <h2 id="fs-match" className="text-base font-semibold">Three-way match</h2>
         <div className="max-w-xs space-y-1.5">
           <Label htmlFor="fs-tolerance">Match tolerance (%)</Label>

@@ -29,13 +29,13 @@ export function GuidePanel({ topic, onUseExample, className }: { topic: HelpTopi
   return (
     <section aria-label={`Guide: ${topic.title}`} className={cn('rounded-card bg-card shadow-soft ring-1 ring-border/70', className)}>
       <button type="button" aria-expanded={!collapsed} aria-controls={id} onClick={toggle}
-        className="flex w-full items-center gap-3 rounded-card px-5 py-3 text-left text-sm font-semibold outline-offset-[-2px] transition-colors hover:bg-muted/50">
+        className="flex w-full items-center gap-3 rounded-card px-(--panel-pad) py-3 text-left text-sm font-semibold outline-offset-[-2px] transition-colors hover:bg-muted/50">
         <span className="grid size-8 shrink-0 place-items-center rounded-full bg-info-soft text-info" aria-hidden><Lightbulb className="size-4" /></span>
         <span className="flex-1">Guide: {topic.title}</span>
         <span className="text-xs font-normal text-muted-foreground">{collapsed ? 'Show' : 'Hide'}</span>
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !collapsed && 'rotate-180')} aria-hidden />
       </button>
-      <div id={id} hidden={collapsed} className="space-y-3 px-5 pt-1 pb-5">
+      <div id={id} hidden={collapsed} className="space-y-3 px-(--panel-pad) pt-1 pb-(--panel-pad)">
         <p className="max-w-3xl text-sm">{topic.purpose}{topic.notBuilt && <> <strong className="font-medium">Not built yet:</strong> {topic.notBuilt}</>}</p>
         <Tabs defaultValue="how">
           <TabsList>

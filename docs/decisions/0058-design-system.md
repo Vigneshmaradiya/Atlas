@@ -30,9 +30,19 @@ their inputs, a select with no label, mixed control heights, raw address slugs i
    persists), plus the axe sweep in light and dark.
 6. **Accessibility.** AA contrast in both themes; text sits on opaque `--card`, glass is only for large surfaces; a visible 2px focus
    ring; 44px targets; trend direction is always also written; every chart has a table reading; `prefers-reduced-motion` honoured.
-7. **No new dependency.** Magic UI (MIT) and `motion` were considered and not used: the few effects needed are CSS only and
-   reduced-motion safe, so there is no bundle cost and no licence notice to carry. If Magic UI code is copied later, add its MIT
-   notice and use only our tokens.
+7. **Magic UI and one dependency, `motion`.** The owner asked for Magic UI components. The registry source (MIT,
+   `apps/www/public/r/<name>.json`) is copied into `apps/web/src/components/magicui/` unchanged except for hard-coded colours, which
+   become tokens, and the keyframes it declares, which are in `index.css`. Used: NumberTicker (key-figure numerals), BorderBeam (the one
+   gradient hero tile on a page), AnimatedCircularProgressBar (setup progress on Home), AnimatedList (unread items on Home), BlurFade
+   (a 200ms entrance when a page opens), ShimmerButton, AnimatedShinyText, DotPattern and ShineBorder (landing only). Not used, with
+   the reason: BentoGrid (its card needs `Button asChild` and a hard link, which our Base UI button and router do not offer, and its
+   hover-reveal call to action does not suit a dense app), AnimatedThemeToggler (drives a `dark` class; ours is a three-way menu on
+   `data-theme`), ScrollProgress (listens to the window, but the page scrolls inside `main`), AvatarCircles (needs photographs;
+   Atlas keeps none), Marquee, Globe, Ripple, Confetti and the like (continuous motion has no place on data screens).
+   **Magic UI has no select, input, table, dialog, tabs, checkbox or form**, so those stay Base UI primitives styled with our tokens.
+   `motion` is the only new dependency (bundle impact not measured yet; it is imported only by these files). Every animation honours `prefers-reduced-motion`: `MotionConfig reducedMotion="user"` at the root, and the
+   components that animate values or opacity render their plain form for visitors who ask for less motion. Playwright runs with
+   `reducedMotion: 'reduce'`, so tests never wait on an animation. The MIT notice is in `THIRD_PARTY_NOTICES.md`.
 
 ## Consequences
 

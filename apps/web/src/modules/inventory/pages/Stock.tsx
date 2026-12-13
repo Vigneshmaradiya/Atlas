@@ -13,11 +13,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import ReorderLevels from './ReorderLevels'
+import { ProductCell } from '@/components/cells'
 
 type Balance = components['schemas']['Balance']
 type Movement = components['schemas']['Movement']
 
-const product = (name: string, sku: string) => <span>{name} <span className="font-mono text-xs text-muted-foreground">{sku}</span></span>
+const product = (name: string, sku: string) => <ProductCell name={name} sku={sku} />
 
 const BALANCE_COLUMNS: GridColumn<Balance>[] = [
   { id: 'product', header: 'Product', sortable: true, value: (b) => b.product_name, render: (b) => product(b.product_name, b.sku) },

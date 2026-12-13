@@ -33,7 +33,7 @@ export default function StockCountForm() {
   return (
     <form onSubmit={submit} className="space-y-6 pb-24">
       <PageHeader title="New stock count" description="Lists every product with stock in the warehouse and notes what the books say now. You then enter what you find." />
-      <section aria-labelledby="sc-details" className="space-y-4 rounded-xl border bg-card p-4">
+      <section aria-labelledby="sc-details" className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <h2 id="sc-details" className="text-base font-semibold">Count details</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { loginAs } from './auth.js'
+import { loginAs, pick } from './auth.js'
 import { APPS, SPACES, accessFor } from '../src/shell/spaces'
 
 // The built-in roles of database/migrations/0051 (atlas_seed_standard_roles): '@read' is every *.read permission.
@@ -67,7 +67,7 @@ test('Roles explains what a role sees and Users explains why an app is missing',
   const page = await loginAs(browser, 'alice', 'alice-dev')
   await page.goto('/roles')
   const panel = page.getByRole('region', { name: 'What this role sees' })
-  await panel.getByLabel('Role').selectOption({ label: 'buyer' })
+  await pick(page, 'Role', 'buyer', panel)
   await expect(panel.getByRole('region', { name: 'Spaces' }).getByText('Buying')).toBeVisible()
   await expect(panel.getByRole('region', { name: 'Spaces' }).getByText('Accounting')).toHaveCount(0)
 

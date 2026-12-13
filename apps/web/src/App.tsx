@@ -1,5 +1,6 @@
 import { retryRead } from '@/api/call'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MotionConfig } from 'motion/react'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { useAuth } from '@/auth-context'
@@ -61,7 +62,7 @@ function Authenticated() {
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <MotionConfig reducedMotion="user"><QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
           <Route path="/accept-invite" element={<AcceptInvite />} />
@@ -74,6 +75,6 @@ export default function App() {
           <Route path="*" element={<AuthProvider><Authenticated /></AuthProvider>} />
         </Routes>
       </BrowserRouter>
-    </QueryClientProvider>
+    </QueryClientProvider></MotionConfig>
   )
 }

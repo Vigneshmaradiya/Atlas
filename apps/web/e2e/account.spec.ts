@@ -28,7 +28,7 @@ test('the profile page edits the display name and language, and lists sessions w
   await expect(name).not.toHaveValue('')
   const original = await name.inputValue()
   await name.fill('Bob Renamed')
-  await expect(page.getByLabel('Language')).toHaveValue('en')
+  await expect(page.getByRole('combobox', { name: 'Language' })).toContainText('English')
   await page.getByRole('button', { name: 'Save profile' }).click()
   await expect(page.getByText('Profile saved')).toBeVisible()
   await page.reload()

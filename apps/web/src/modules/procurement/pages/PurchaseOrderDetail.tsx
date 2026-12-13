@@ -23,6 +23,7 @@ import { PartnerStatus } from './PartnerStatus'
 import { partnerSummary, usePoPartner, type ShipSuggestion } from '@/lib/po-partner'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { fxFacts } from '@/components/doc-rate'
+import { ProductCell } from '@/components/cells'
 
 type Order = components['schemas']['PurchaseOrder']
 type Line = Order['lines'][number]
@@ -36,7 +37,7 @@ const STEPS = [
 ]
 
 function Stepper({ status }: { status: string }) {
-  if (status === 'cancelled') return <p className="rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-2.5 text-sm text-destructive">This order was cancelled. No further changes are possible.</p>
+  if (status === 'cancelled') return <p className="rounded-card border border-destructive/30 bg-destructive-soft px-4 py-2.5 text-sm text-destructive">This order was cancelled. No further changes are possible.</p>
   const current = Math.max(0, STEPS.findIndex((s) => s.status === status))
   return (
     <ol aria-label="Order progress" className="flex flex-wrap items-center gap-x-2 gap-y-2 text-sm">
@@ -61,7 +62,7 @@ function Stepper({ status }: { status: string }) {
 
 const lineColumns = (currency: string, defs?: FieldDef[]): GridColumn<Line>[] => [
   { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
-  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
+  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <ProductCell name={l.product_name} sku={l.sku} /> },
   { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => `${l.quantity} ${l.unit_code}`,
     render: (l) => <span>{l.quantity} {l.unit_code}{l.unit_code !== l.base_unit_code && <span className="block text-xs text-muted-foreground">= {l.base_quantity} {l.base_unit_code}</span>}</span> },
   { id: 'received', header: 'Received', kind: 'number', value: (l) => `${l.received_quantity} ${l.base_unit_code}` },
@@ -184,7 +185,7 @@ export default function PurchaseOrderDetail() {
         <RecordSection title="Custom fields"><CustomFieldDetails defs={defs.data} extensions={o.extensions} /></RecordSection>
       )}
 
-      {o.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{o.notes}</p>}
+      {o.notes && <p className="rounded-card bg-muted px-5 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{o.notes}</p>}
 
       </div>
 

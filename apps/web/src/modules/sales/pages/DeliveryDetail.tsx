@@ -17,11 +17,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { ProductCell } from '@/components/cells'
 
 type Line = components['schemas']['DeliveryLine']
 
 const COLUMNS: GridColumn<Line>[] = [
-  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <span>{l.product_name} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
+  { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <ProductCell name={l.product_name} sku={l.sku} /> },
   { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => l.quantity },
 ]
 
@@ -64,7 +65,7 @@ export default function DeliveryDetail() {
           ...(invoicing ? [{ label: 'Invoicing', value: <StatusBadge status={invoicing} /> }] : []),
         ]} />
       {r.reversal_reason && <MessageStrip tone="warning" title={`Reversed ${r.reversed_at ? formatDateTime(r.reversed_at) : ''}`}>{r.reversal_reason}. The stock went back into the warehouse.</MessageStrip>}
-      {r.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{r.notes}</p>}
+      {r.notes && <p className="rounded-card bg-muted px-5 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{r.notes}</p>}
       <Section title="Items" description="What left the warehouse.">
         <DataGrid caption="Delivery items" columns={COLUMNS} rows={r.lines} getRowId={(l) => l.sales_order_line_id} columnPicker={false} />
       </Section>

@@ -38,7 +38,7 @@ export function FilterBar({ children, actions, label = 'Filters', className }: {
   className?: string
 }) {
   return (
-    <div role="group" data-filter-bar aria-label={label} className={cn('flex flex-wrap items-start gap-x-4 gap-y-4 rounded-card bg-card p-4 shadow-soft ring-1 ring-border/70 sm:p-5', className)}>
+    <div role="group" data-filter-bar aria-label={label} className={cn('flex flex-wrap items-start gap-x-4 gap-y-4 rounded-card bg-card p-5 shadow-soft ring-1 ring-border/70 sm:p-(--panel-pad)', className)}>
       {children}
       {actions && <div className="flex flex-wrap items-center gap-2 pt-[1.625rem] sm:ml-auto">{actions}</div>}
     </div>

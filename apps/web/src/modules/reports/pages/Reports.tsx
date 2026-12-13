@@ -137,7 +137,7 @@ export default function Reports() {
             {saved.isPending ? <Skeleton className="h-16 w-full" /> : saved.error ? <ErrorState error={saved.error} onRetry={() => void saved.refetch()} /> : saved.data.length === 0 ? (
               <EmptyState title="No saved reports yet" hint="Run a report and choose Save report, or start from an example." className="py-6" />
             ) : (
-              <ul className="divide-y rounded-xl border bg-card">
+              <ul className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
                 {saved.data.map((r) => (
                   <li key={r.id} className="flex items-center gap-2 px-3 py-2 text-sm">
                     <button type="button" className="min-w-0 flex-1 truncate text-left font-medium hover:underline" onClick={() => load(r.definition as Def, asChart(r.chart_type), r)}>{r.name}</button>
@@ -161,7 +161,7 @@ export default function Reports() {
       )}
 
       <Section title="Report builder">
-        <div className="space-y-5 rounded-xl border bg-card p-4">
+        <div className="space-y-5 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
           {catalogue.isPending ? <Skeleton className="h-24 w-full" /> : datasets.length === 0 ? (
             <EmptyState title="No datasets available" hint="Ask an administrator for read access to a module, such as purchasing or finance." className="border-0" />
           ) : (

@@ -18,6 +18,7 @@ import { RelatedDocuments } from '@/components/related-documents'
 import { useStockJournalDocs } from '@/components/stock-journals'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { ProductCell } from '@/components/cells'
 
 type Component = components['schemas']['ProductionOrderComponent']
 type Completion = components['schemas']['Completion']
@@ -66,7 +67,7 @@ export default function ProductionOrderDetail() {
   const canComplete = can('production_order.complete') && ['released', 'in_progress'].includes(o.status)
 
   const componentColumns: GridColumn<Component>[] = [
-    { id: 'product', header: 'Component', value: (c) => c.product_name, render: (c) => <span>{c.product_name} <span className="font-mono text-xs text-muted-foreground">{c.sku}</span></span> },
+    { id: 'product', header: 'Component', value: (c) => c.product_name, render: (c) => <ProductCell name={c.product_name} sku={c.sku} /> },
     { id: 'per', header: 'Per unit', kind: 'number', value: (c) => `${c.quantity_per} ${c.unit_code}` },
     { id: 'scrap', header: 'Scrap %', kind: 'number', value: (c) => c.scrap_percent },
     { id: 'required', header: 'Required', kind: 'number', value: (c) => `${c.required} ${c.unit_code}` },
@@ -83,7 +84,7 @@ export default function ProductionOrderDetail() {
         <Button size="sm" variant="ghost" disabled={reverse.isPending} aria-label={`Reverse completion ${c.seq}`} onClick={() => reverse.mutate(c.id)}>Reverse</Button>) } satisfies GridColumn<Completion>] : []),
   ]
   const shortColumns: GridColumn<Short>[] = [
-    { id: 'product', header: 'Component', value: (s) => s.product_name, render: (s) => <span>{s.product_name} <span className="font-mono text-xs text-muted-foreground">{s.sku}</span></span> },
+    { id: 'product', header: 'Component', value: (s) => s.product_name, render: (s) => <ProductCell name={s.product_name} sku={s.sku} /> },
     { id: 'remaining', header: 'Still needed', kind: 'number', value: (s) => `${s.remaining} ${s.unit_code}` },
     { id: 'free', header: 'Free stock', kind: 'number', value: (s) => `${s.free} ${s.unit_code}` },
     { id: 'short', header: 'Short by', kind: 'number', value: (s) => `${s.shortage} ${s.unit_code}` },

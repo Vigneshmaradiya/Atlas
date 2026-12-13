@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDate, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
+import { ProductCell } from '@/components/cells'
 
 type Order = components['schemas']['IncomingOrder']
 type Line = Order['lines'][number]
@@ -58,7 +59,7 @@ export default function IncomingOrderDetail() {
   const money = (v: string) => formatMoney(v, o.currency)
   const columns: GridColumn<Line>[] = [
     { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
-    { id: 'item', header: 'Item', value: (l) => l.description, render: (l) => <span>{l.description} <span className="font-mono text-xs text-muted-foreground">{l.sku}</span></span> },
+    { id: 'item', header: 'Item', value: (l) => l.description, render: (l) => <ProductCell name={l.description} sku={l.sku} /> },
     { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => `${l.quantity} ${l.unit}` },
     { id: 'price', header: 'Unit price', kind: 'money', value: (l) => l.unit_price, currency: () => o.currency },
     { id: 'cq', header: 'Confirmed', kind: 'number', value: (l) => (l.confirmed_quantity ? `${l.confirmed_quantity} ${l.unit}` : '') },
@@ -78,7 +79,7 @@ export default function IncomingOrderDetail() {
           ...(o.shipped_at ? [{ label: 'Shipped', value: formatDate(o.shipped_at) }] : []), ...(o.invoiced_at ? [{ label: 'Invoiced', value: formatDate(o.invoiced_at) }] : [])]} />
       {o.status === 'received' && <MessageStrip tone="info" title="This order needs your answer">Confirm the quantities and dates you can deliver, or reject it with a reason. Your customer sees the answer on their purchase order.</MessageStrip>}
       {o.status === 'rejected' && <MessageStrip tone="warning" title="You rejected this order">{o.reject_reason}</MessageStrip>}
-      {o.notes && <p className="rounded-lg bg-muted px-4 py-3 text-sm"><span className="text-muted-foreground">Customer notes </span>{o.notes}</p>}
+      {o.notes && <p className="rounded-card bg-muted px-5 py-3 text-sm"><span className="text-muted-foreground">Customer notes </span>{o.notes}</p>}
       <Section title="Items" description={`${o.lines.length} ${o.lines.length === 1 ? 'line' : 'lines'}, as your customer ordered them`}>
         <DataGrid caption="Incoming order items" columns={columns} rows={o.lines} getRowId={(l) => String(l.line_no)} />
       </Section>

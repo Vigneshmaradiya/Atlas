@@ -7,11 +7,12 @@ import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { ErrorState, PageHeader, TableSkeleton } from '@/components/page'
 import { Button } from '@/components/ui/button'
-import { fieldClass, Input } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { CurrencySelect } from '@/components/currency-select'
 import { GuidePanel } from '@/components/guide'
 import { setup as guide } from '@/help/organisation'
+import { OptionSelect } from '@/components/controls'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -29,7 +30,7 @@ function Wizard({ onDone }: { onDone: () => void }) {
   })
   const submit = (e: FormEvent) => { e.preventDefault(); apply.mutate() }
   return (
-    <form onSubmit={submit} className="max-w-2xl space-y-6 rounded-xl border bg-card p-6" aria-label="Set up your organisation">
+    <form onSubmit={submit} className="max-w-2xl space-y-6 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-6" aria-label="Set up your organisation">
       <section className="space-y-4">
         <h2 className="text-base font-semibold">1. Your organisation</h2>
         <div className="space-y-1.5"><Label htmlFor="s-name">Organisation name</Label><Input id="s-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required /></div>
@@ -38,9 +39,7 @@ function Wizard({ onDone }: { onDone: () => void }) {
           <div className="space-y-1.5"><Label htmlFor="s-currency">Currency</Label><CurrencySelect id="s-currency" label="Currency" value={currency} onChange={setCurrency} /></div>
           <div className="space-y-1.5">
             <Label htmlFor="s-month">Fiscal year starts</Label>
-            <select id="s-month" value={month} onChange={(e) => setMonth(Number(e.target.value))} className={fieldClass}>
-              {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-            </select>
+            <OptionSelect label="Fiscal year starts" className="w-full" value={String(month)} onChange={(v) => setMonth(Number(v))} options={MONTHS.map((m, i) => ({ value: String(i + 1), label: m }))} />
           </div>
         </div>
       </section>
@@ -49,7 +48,7 @@ function Wizard({ onDone }: { onDone: () => void }) {
         {packs.error && <ErrorState error={packs.error} onRetry={() => packs.refetch()} />}
         <div className="grid gap-3 sm:grid-cols-2">
           {packs.data?.map((p) => (
-            <label key={p.id} className="flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors hover:bg-accent/50 has-[:checked]:border-ring/70">
+            <label key={p.id} className="flex cursor-pointer gap-3 rounded-dense border p-3 transition-colors hover:bg-accent/50 has-[:checked]:border-ring/70">
               <input type="radio" name="pack" value={p.id} checked={pack === p.id} onChange={() => setPack(p.id)} className="mt-1" required />
               <span className="grid gap-0.5">
                 <span className="font-medium">{p.label}</span>
@@ -81,7 +80,7 @@ export default function Setup() {
       {status.data && (
         <section aria-label="Setup checklist" className="max-w-2xl">
           {status.data.complete && <p className="mb-3 text-sm text-muted-foreground">Everything is done.</p>}
-          <ol className="divide-y rounded-xl border bg-card">
+          <ol className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
             {status.data.items.map((i) => (
               <li key={i.key} className="flex items-center gap-3 p-4">
                 {i.done ? <Check className="size-4 text-success" aria-label="Done" /> : <Circle className="size-4 text-muted-foreground" aria-label="To do" />}

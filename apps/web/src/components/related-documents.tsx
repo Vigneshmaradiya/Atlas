@@ -26,7 +26,7 @@ function Group({ title, docs }: { title: string; docs: RelatedDoc[] }) {
 export function RelatedDocuments({ before = [], after = [] }: { before?: RelatedDoc[]; after?: RelatedDoc[] }) {
   if (before.length === 0 && after.length === 0) return null
   return (
-    <section aria-labelledby="related-docs" className="space-y-3 rounded-xl border bg-card p-4">
+    <section aria-labelledby="related-docs" className="space-y-3 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
       <h2 id="related-docs" className="text-base font-semibold">Related documents</h2>
       <div className="flex flex-wrap gap-6">
         <Group title="Came from" docs={before} />

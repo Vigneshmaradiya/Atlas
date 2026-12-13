@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { loginAs } from './auth.js'
+import { loginAs, pick } from './auth.js'
 
 // Written against the dev admin user (alice has every permission). Not yet run.
 test('cost centres are imported from CSV and the suppliers export downloads with formulas defused', async ({ browser }) => {
@@ -8,7 +8,7 @@ test('cost centres are imported from CSV and the suppliers export downloads with
   const stamp = Date.now().toString().slice(-8)
 
   await alice.goto('/imports')
-  await alice.getByLabel('Data', { exact: true }).selectOption('cost-centres')
+  await pick(alice, 'Data', 'Cost centres')
   await expect(alice.getByText(/A parent cost centre must be listed earlier/)).toBeVisible()
   await alice.getByLabel('Or paste it here (first line is the header)').fill(
     `code,name,parent_code\nX${stamp},Imported ${stamp},\nY${stamp},Child ${stamp},X${stamp}\n`)

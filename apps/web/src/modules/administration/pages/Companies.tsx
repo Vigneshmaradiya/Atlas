@@ -10,10 +10,11 @@ import type { GridColumn } from '@/components/data-grid/types'
 import { Field, FormDialog } from '@/components/form'
 import { EmptyState, PageHeader, StatusBadge } from '@/components/page'
 import { Button } from '@/components/ui/button'
-import { fieldClass, Input } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { useMe } from '@/shell/me'
 import { GuidePanel } from '@/components/guide'
 import { companies as guide } from '@/help/organisation'
+import { OptionSelect } from '@/components/controls'
 
 type Company = components['schemas']['Company']
 type FiscalYear = components['schemas']['FiscalYear']
@@ -87,9 +88,7 @@ export default function Companies() {
       </div>
       <FormDialog title="New fiscal year" description="Leave the dates empty to follow on from the company's latest year (one year long)." open={yearOpen} onOpenChange={setYearOpen} onSubmit={() => addYear.mutate()} pending={addYear.isPending} error={addYear.error} submitLabel="Add fiscal year">
         <Field label="Company" htmlFor="fy-company">
-          <select id="fy-company" required className={fieldClass} value={yf.company} onChange={(e) => setYf({ ...yf, company: e.target.value })}>
-            {companies.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <OptionSelect label="Company" className="w-full" value={yf.company} onChange={(v) => setYf({ ...yf, company: v })} options={(companies.data ?? []).map((c) => ({ value: c.id, label: c.name }))} />
         </Field>
         <Field label="Label" htmlFor="fy-label"><Input id="fy-label" maxLength={20} placeholder="2026 or 2026-27" value={yf.label} onChange={(e) => setYf({ ...yf, label: e.target.value })} /></Field>
         <Field label="From" htmlFor="fy-start"><Input id="fy-start" type="date" value={yf.start} onChange={(e) => setYf({ ...yf, start: e.target.value })} /></Field>
