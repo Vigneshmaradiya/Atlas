@@ -17,6 +17,8 @@ import { formatMoney } from '@/lib/format'
 import { ConnectionBadge, InviteButton } from '@/components/partner'
 import { linkOf, usePartnerLinks } from '@/lib/partner'
 import { useMe } from '@/shell/me'
+import { GuidePanel } from '@/components/guide'
+import { customers as guide } from '@/help/lists'
 
 type Customer = components['schemas']['Customer']
 const blank = { code: '', name: '', email: '', phone: '', terms: '0', limit: '' }
@@ -97,10 +99,11 @@ export default function Customers() {
     <div className="space-y-6">
       <PageHeader title="Customers" description="Who you sell to, with payment terms and an optional credit limit that sales orders are checked against."
         actions={canWrite && <Button onClick={() => openDialog('new')}>Add customer</Button>} />
+      <GuidePanel topic={guide} onUseExample={canWrite ? () => { save.reset(); setForm({ ...blank, code: 'CUS-001', name: 'Globex Ltd', terms: '30', limit: '50000.00' }); setEditing('new') } : undefined} />
       <DataGrid caption="Customers" columns={columns} exportAll={exportAll} rows={customers.data?.items} getRowId={(c) => c.id} loading={customers.isFetching} error={customers.error} onRetry={() => customers.refetch()}
         page={customers.data && { offset, limit, total: customers.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
         tabs={<StatusTabs label="Customer status" tabs={tabs} value={tab} onChange={reset(setTab)} />}
-        empty={<EmptyState title={q || tab ? 'No customers match' : 'No customers yet'} hint={q || tab ? 'Try a different search or tab.' : canWrite ? 'Add the first one to start quoting and selling.' : undefined} />}
+        empty={<EmptyState title={q || tab ? 'No customers match' : 'No customers yet'} hint={q || tab ? 'Try a different search or tab.' : canWrite ? 'A customer is who you sell to, with payment terms and an optional credit limit. Add the first one before quoting or selling.' : undefined} action={!q && !tab && canWrite ? <Button variant="outline" onClick={() => openDialog('new')}>Add the first customer</Button> : undefined} />}
         toolbar={<SearchField label="Search customers" placeholder="Search code, name or email" value={q} onSearch={reset(setQ)} />} />
       <FormDialog title={editing === 'new' ? 'Add customer' : 'Edit customer'} open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} onSubmit={() => save.mutate()}
         pending={save.isPending} error={save.error} submitLabel={editing === 'new' ? 'Add customer' : 'Save'}>

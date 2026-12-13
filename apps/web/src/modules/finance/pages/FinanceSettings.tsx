@@ -11,6 +11,8 @@ import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
 import { useCompany } from '../CompanyPicker'
 import { PostingRules } from '../PostingRules'
+import { GuidePanel } from '@/components/guide'
+import { postingRules as guide } from '@/help/finance'
 
 const NONE = 'none'
 // Each mapping needs a posting account of one type (the server checks the same rule).
@@ -70,8 +72,10 @@ export default function FinanceSettings() {
     <form onSubmit={submit} className="space-y-6">
       <PageHeader title="Finance settings" description="Which accounts supplier and customer invoices, payments and receipts post to, and how far a supplier invoice may differ from the order and receipts."
         actions={picker} />
+      <GuidePanel topic={guide} />
       <section aria-labelledby="fs-accounts" className="space-y-4 rounded-xl border bg-card p-4">
         <h2 id="fs-accounts" className="text-base font-semibold">Account mapping</h2>
+        <p className="text-xs text-muted-foreground">Each list shows only active accounts you can post to, of the type that slot needs (the server checks the same rule), so a missing account usually has the wrong type or is a header.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {SLOTS.map((s) => (
             <div key={s.key} className="space-y-1.5">

@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { authedFetch, useBranding, useLogoUrl } from '@/lib/branding'
 import { useMe } from '@/shell/me'
+import { GuidePanel } from '@/components/guide'
+import { branding as guide } from '@/help/organisation'
 
 type Branding = components['schemas']['Branding']
 
@@ -56,13 +58,13 @@ function Logo({ branding, canWrite }: { branding: Branding; canWrite: boolean })
   )
 }
 
-function Form({ branding, canWrite }: { branding: Branding; canWrite: boolean }) {
+function Form({ branding, canWrite, example }: { branding: Branding; canWrite: boolean; example: boolean }) {
   const qc = useQueryClient()
   const [f, setF] = useState({
     legal_name: branding.legal_name, address: branding.address_lines.join('\n'), tax_number: branding.tax_number, footer_text: branding.footer_text,
     accent_colour: branding.accent_colour, show_logo_in_shell: branding.show_logo_in_shell,
   })
-  const [texts, setTexts] = useState<Record<string, string>>(branding.doc_texts)
+  const [texts, setTexts] = useState<Record<string, string>>(() => (example ? { ...branding.doc_texts, customer_invoice: 'Payment within 30 days of the invoice date. Late payment bears interest of 1% per month.' } : branding.doc_texts))
   const save = useMutation({
     mutationFn: () => ok(api.PUT('/branding', { body: {
       legal_name: f.legal_name, address_lines: f.address.split('\n'), tax_number: f.tax_number, footer_text: f.footer_text,
@@ -118,13 +120,15 @@ function Form({ branding, canWrite }: { branding: Branding; canWrite: boolean })
 export default function BrandingPage() {
   const { can } = useMe()
   const q = useBranding()
+  const [example, setExample] = useState(0) // each use of the guide's example rebuilds the form from the example text
   const canWrite = can('branding.write')
   return (
     <div className="space-y-6">
       <PageHeader title="Branding" description="How your organisation appears on printed documents. Use the Print button on a document, then choose Save as PDF to make a file." />
+      <GuidePanel topic={guide} onUseExample={canWrite ? () => setExample(example + 1) : undefined} />
       {q.error && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {q.isPending && <TableSkeleton rows={4} cols={2} />}
-      {q.data && <div className="space-y-6"><Logo branding={q.data} canWrite={canWrite} /><Form key={q.data.legal_name + q.data.accent_colour + JSON.stringify(q.data.doc_texts)} branding={q.data} canWrite={canWrite} /></div>}
+      {q.data && <div className="space-y-6"><Logo branding={q.data} canWrite={canWrite} /><Form key={q.data.legal_name + q.data.accent_colour + JSON.stringify(q.data.doc_texts) + example} example={example > 0} branding={q.data} canWrite={canWrite} /></div>}
     </div>
   )
 }

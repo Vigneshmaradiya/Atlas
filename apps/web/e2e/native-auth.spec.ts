@@ -75,7 +75,11 @@ test('a new person chooses a password, manages sessions, and an administrator’
   await eve.getByRole('button', { name: 'Sign out everywhere' }).first().click()
   await eve.getByRole('alertdialog').getByRole('button', { name: 'Sign out everywhere' }).click()
   await expect(eve.getByRole('button', { name: 'Sign in' })).toBeVisible()
-  await eve.reload()
+  // Not reload(): signing out ends in window.location.assign('/'), which can still be in flight and makes reload() fail
+  // with ERR_ABORTED. Wait for it to land, then load the page afresh.
+  await eve.waitForURL((u) => u.pathname === '/')
+  await eve.waitForLoadState('load')
+  await eve.goto('/')
   await expect(eve.getByRole('button', { name: 'Sign in' })).toBeVisible()
 
   // The administrator copies a one-time reset link; it sets a password once and then is dead.

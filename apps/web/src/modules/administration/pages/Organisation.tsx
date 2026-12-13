@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { GuidePanel } from '@/components/guide'
+import { organisation as guide } from '@/help/organisation'
 
 type View = components['schemas']['OrganisationView']
 type Domain = components['schemas']['DomainView']
@@ -24,6 +26,7 @@ export default function Organisation() {
   return (
     <div className="space-y-8">
       <PageHeader title="Organisation" description="Your organisation's name, address and how people join it." />
+      <GuidePanel topic={guide} />
       <Details key={q.data.slug ?? 'none'} v={q.data} onSaved={refresh} />
       <Domains v={q.data} onChanged={refresh} />
       <Joining v={q.data} roles={roles.data ?? []} onSaved={refresh} />

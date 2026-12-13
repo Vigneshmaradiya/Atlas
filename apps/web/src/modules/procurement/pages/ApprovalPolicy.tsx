@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { CurrencySelect } from '@/components/currency-select'
+import { WhyLocked, GuidePanel } from '@/components/guide'
+import { approvalPolicy as guide } from '@/help/finance'
 
 type Row = { min: string; role: string }
 type Policy = components['schemas']['PolicyView']
@@ -91,6 +93,7 @@ function PolicyForm({ policy, roles }: { policy: Policy; roles: components['sche
   return (
     <div className="space-y-5">
       <PageHeader title="Approval policy" description="Who must approve a purchase order, by its size. Steps run in order and each person decides at most one step of an order." />
+      <GuidePanel topic={guide} onUseExample={() => { setCurrency('EUR'); setRows([{ min: '0', role: ANYONE }, { min: '5000', role: roles.find((r) => r.name === 'admin' && r.permissions.includes('purchase_order.approve'))?.id ?? ANYONE }]) }} />
       <MessageStrip tone={policy.is_default ? 'info' : 'success'}>
         {policy.is_default ? 'No policy is set, so one approval by anyone who can approve, other than the order’s creator, is enough.'
           : 'Orders are approved in the steps below. An order in another currency than the policy’s needs every step.'}
@@ -121,6 +124,7 @@ function PolicyForm({ policy, roles }: { policy: Policy; roles: components['sche
             </li>
           ))}
         </ol>
+        <WhyLocked className="border-t px-4 py-2">Step 1 starts at 0 because it applies to every order, so no order can be approved by nobody. The amounts of later steps must rise, which is why only the last step can be removed. If a workflow is active for purchase orders, it replaces this policy.</WhyLocked>
         {save.error && <MessageStrip tone="error" className="m-3">{save.error.message}</MessageStrip>}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-3">
           <Button type="button" variant="outline" disabled={rows.length >= 10} onClick={() => setRows([...rows, { min: '', role: ANYONE }])}><Plus className="size-4" aria-hidden />Add step</Button>

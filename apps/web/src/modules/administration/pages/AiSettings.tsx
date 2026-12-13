@@ -9,6 +9,8 @@ import { Field } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { GuidePanel } from '@/components/guide'
+import { ai as guide } from '@/help/integrations'
 
 type Settings = components['schemas']['Settings']
 type Input = components['schemas']['SettingsInput']
@@ -25,9 +27,9 @@ const toInput = (s: Settings): Input => ({
   max_tokens: s.max_tokens, user_hourly_limit: s.user_hourly_limit,
 })
 
-function Form({ settings }: { settings: Settings }) {
+function Form({ settings, example }: { settings: Settings; example: boolean }) {
   const qc = useQueryClient()
-  const [form, setForm] = useState<Input>(toInput(settings))
+  const [form, setForm] = useState<Input>(() => (example ? { ...toInput(settings), monthly_request_cap: 500, user_hourly_limit: 20, max_tokens: 1024 } : toInput(settings)))
   const set = <K extends keyof Input>(k: K, v: Input[K]) => setForm((f) => ({ ...f, [k]: v }))
   const save = useMutation({
     mutationFn: () => ok(api.PUT('/ai/settings', { body: form })),
@@ -87,12 +89,14 @@ function Form({ settings }: { settings: Settings }) {
 
 export default function AiSettings() {
   const q = useQuery({ queryKey: ['ai-settings'], queryFn: () => ok(api.GET('/ai/settings')) })
+  const [example, setExample] = useState(0) // each use of the guide's example starts the form again from the example values
   return (
     <div className="space-y-6">
       <PageHeader title="AI assistant" description="An optional assistant that answers questions from the records each person can already see. It never changes data." />
+      <GuidePanel topic={guide} onUseExample={() => setExample(example + 1)} />
       {q.error && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {q.isPending && <TableSkeleton rows={4} cols={2} />}
-      {q.data && <Form settings={q.data} />}
+      {q.data && <Form key={example} settings={q.data} example={example > 0} />}
     </div>
   )
 }

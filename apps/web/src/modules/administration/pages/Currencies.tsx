@@ -15,6 +15,8 @@ import { Label } from '@/components/ui/label'
 import { useCurrencies } from '@/lib/currencies'
 import { formatDateTime, formatRate } from '@/lib/format'
 import { useMe } from '@/shell/me'
+import { WhyLocked, GuidePanel } from '@/components/guide'
+import { currencies as guide } from '@/help/organisation'
 
 type Rate = components['schemas']['Rate']
 type Company = components['schemas']['Company']
@@ -42,6 +44,7 @@ function BaseCurrency({ company, canWrite }: { company: Company; canWrite: boole
       <div className="min-w-48"><span className="text-sm font-medium">{company.name}</span></div>
       <div className="w-80"><CurrencySelect label={`Base currency of ${company.name}`} base={company.base_currency} value={code} onChange={setCode} disabled={!canWrite} /></div>
       {canWrite && <Button variant="outline" disabled={save.isPending || code === company.base_currency} onClick={() => save.mutate()}>Save</Button>}
+      <WhyLocked className="basis-full">The base currency cannot be changed once entries exist in another currency. If you try, the server refuses and says why.</WhyLocked>
       {save.error && <p role="alert" className="basis-full text-sm text-destructive">{save.error.message}</p>}
     </div>
   )
@@ -115,6 +118,7 @@ export default function Currencies() {
     <div className="space-y-8">
       <PageHeader title="Currencies" description="The ISO 4217 list, each company's base currency, and the exchange rates used to turn foreign-currency documents into it. Rates are daily reference rates, updated on ECB working days; they are not real-time."
         actions={canWrite && <Button onClick={() => { add.reset(); setOpen(true) }}>Add a rate</Button>} />
+      <GuidePanel topic={guide} onUseExample={canWrite ? () => { add.reset(); setForm({ from: 'USD', to: 'EUR', rate: '0.9215', date: '2026-03-02' }); setOpen(true) } : undefined} />
 
       <Section title="Base currency" description="The currency a company keeps its books in. Foreign-currency invoices post to the ledger in it, from the rate frozen on the document.">
         <div className="space-y-3">{companies.data?.map((c) => <BaseCurrency key={`${c.id}:${c.base_currency}`} company={c} canWrite={canWrite} />)}</div>

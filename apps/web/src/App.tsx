@@ -14,6 +14,7 @@ import SignupPage from '@/screens/auth/SignupPage'
 import Dashboard from '@/screens/Dashboard'
 import Notifications from '@/screens/Notifications'
 import Account from '@/screens/Account'
+import Help from '@/screens/Help'
 import Security from '@/screens/Security'
 import { MODULES } from '@/modules'
 import { AppShell } from '@/shell/AppShell'
@@ -38,6 +39,7 @@ function AppRoutes() {
         ))}
         <Route path="account" element={<CrashGuard><Account /></CrashGuard>} />
         <Route path="account/security" element={<CrashGuard><Security /></CrashGuard>} />
+        <Route path="help" element={<CrashGuard><Help /></CrashGuard>} />
         <Route path="notifications" element={<CrashGuard><Notifications /></CrashGuard>} />
         <Route path="design" element={<Suspense fallback={<Splash />}><DesignSystem /></Suspense>} />
         <Route path="*" element={<NotFound />} />

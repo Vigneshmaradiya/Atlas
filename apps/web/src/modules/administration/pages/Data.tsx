@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { download } from '@/lib/csv'
+import { GuidePanel } from '@/components/guide'
+import { data as guide } from '@/help/integrations'
 
 /** Administration > Data: what can be taken out as CSV (and a pointer to bringing data in). */
 export default function Data() {
@@ -34,6 +36,7 @@ export default function Data() {
   return (
     <div className="space-y-6">
       <PageHeader title="Data" description="Take your data out as CSV, or bring it in. Exports run on the server, show only what you may read and are recorded in the audit log." />
+      <GuidePanel topic={guide} />
 
       <Section title="Import" description="Suppliers, customers, products, the chart of accounts, cost centres, opening stock, bills of materials and opening balances.">
         <Button variant="outline" onClick={() => navigate('/imports')}><FileUp className="size-4" aria-hidden />Open data import</Button>

@@ -20,6 +20,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
 import { AccessSummary } from './AccessSummary'
+import { GuidePanel } from '@/components/guide'
+import { users as guide } from '@/help/people'
 
 type User = components['schemas']['UserRow']
 type Role = components['schemas']['RoleRow']
@@ -92,6 +94,7 @@ export default function Users() {
   const canWrite = can('user.write')
   const [q, setQ] = useState('')
   const [creating, setCreating] = useState(false)
+  const [example, setExample] = useState(false) // the guide's example fills the Add user dialog
   const [editing, setEditing] = useState<User>()
   const [toggling, setToggling] = useState<User>()
   const [viewing, setViewing] = useState<User>()
@@ -154,7 +157,8 @@ export default function Users() {
   return (
     <div className="space-y-6">
       <PageHeader title="Users" description="People in your organisation and what each may do. Changes take effect immediately."
-        actions={canWrite && <Button onClick={() => setCreating(true)}>Add user</Button>} />
+        actions={canWrite && <Button onClick={() => { setExample(false); setCreating(true) }}>Add user</Button>} />
+      <GuidePanel topic={guide} onUseExample={canWrite ? () => { setExample(true); setCreating(true) } : undefined} />
       {canWrite && <StatusTabs label="Users view" tabs={[{ value: 'people', label: 'People' }, { value: 'pending', label: 'Pending', count: pending.data?.length ?? 0 }]} value={view} onChange={setView} />}
       {view === 'pending' ? <PendingList /> : <DataGrid caption="Users" columns={columns} rows={users.data?.items} getRowId={(u) => u.id} loading={users.isFetching} error={users.error} onRetry={() => users.refetch()}
         sort={sort} onSortChange={resetPage(setSort)} page={users.data && { offset, limit, total: users.data.total }} onPageChange={setOffset} onLimitChange={resetPage(setLimit)}
@@ -162,7 +166,7 @@ export default function Users() {
         empty={<EmptyState title="No users match" hint="Try a different search." />}
         toolbar={<SearchField label="Search users" placeholder="Search name or email" value={q} onSearch={resetPage(setQ)} />} />}
 
-      {creating && roles.data && <CreateUser roles={roles.data} onClose={() => setCreating(false)}
+      {creating && roles.data && <CreateUser roles={roles.data} example={example} onClose={() => setCreating(false)}
         onCreated={(u, pw) => { setCreating(false); setPassword({ who: u.display_name ?? u.email ?? 'user', value: pw }); void refresh() }} />}
       {editing && roles.data && <EditRoles user={editing} roles={roles.data} onClose={() => setEditing(undefined)} onSaved={() => { setEditing(undefined); toast.success('Roles updated'); void refresh() }} />}
       {viewing && roles.data && <EffectiveAccess user={viewing} roles={roles.data} onClose={() => setViewing(undefined)} />}
@@ -173,10 +177,10 @@ export default function Users() {
   )
 }
 
-function CreateUser({ roles, onClose, onCreated }: { roles: Role[]; onClose: () => void; onCreated: (u: User, password: string) => void }) {
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [ids, setIds] = useState<string[]>([])
+function CreateUser({ roles, example, onClose, onCreated }: { roles: Role[]; example: boolean; onClose: () => void; onCreated: (u: User, password: string) => void }) {
+  const [name, setName] = useState(example ? 'Marta Keller' : '')
+  const [email, setEmail] = useState(example ? 'marta@acme.example' : '')
+  const [ids, setIds] = useState<string[]>(() => (example ? roles.filter((r) => r.name === 'storekeeper').map((r) => r.id) : []))
   const create = useMutation({
     mutationFn: () => ok(api.POST('/users', { body: { display_name: name, email, role_ids: ids } })),
     onSuccess: (r) => onCreated(r.user, r.temporary_password),

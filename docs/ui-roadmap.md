@@ -34,6 +34,24 @@ Each phase is one or two pull requests, checked in light and dark at 1440 and 12
 6. **Power features** (keyboard done for lists): `/` focuses search, `j` and `k` move a row highlight, Enter opens the row. Export of the current view is built (Suppliers, Products, Purchase orders: every row matching the search and filters, visible columns, up to 5,000, formulas defused). Bulk select is built in the grid, with activate and deactivate on Suppliers and Products (one call per row, each audited, a partial failure is reported). Still to do: group by, bulk actions on other lists, a single transactional bulk endpoint if a list needs all-or-nothing.
 7. **Resume the product backlog**: send back with a reason is done (ADR 0017 amendment, migration 0022). Next: custom fields on purchase orders, then signed webhooks. Sales and Finance only after a domain-review ADR.
 
+## Guidance: every page ships with a guide
+
+A screen that only works if you already know the rules is unfinished. Every new page, and every control that is locked,
+forced or "the first one is special", explains itself where it appears.
+
+- **Words are data.** Write the page's topic in `apps/web/src/help/<topic>.ts` (a `HelpTopic`: purpose, 3 to 5 "how it works"
+  points, numbered set-up steps, one worked example with real-looking values, and `notBuilt` when part of it does not exist).
+  Register it in `help/index.ts`; that also adds it to `/help` (user menu, Help), which is searchable. The files import
+  nothing, so they can be translated and reused by docs.
+- **Show it with `<GuidePanel topic={...} />`** right under the `PageHeader`. It opens the first time and remembers, per
+  person and per browser, if it was closed. Keep each view under about 120 words (`e2e/help-topics.spec.ts` checks it).
+  Where the page has a form, pass `onUseExample` so the example button fills the form without saving it.
+- **Empty lists use `EmptyState`**: say what the thing is for, and offer the first action. Give that action a name that
+  differs from the header button ("Add the first supplier" versus "Add supplier"), so tests and screen readers can tell them apart.
+- **Explain the locks.** Use `HelpHint` (a small question mark with a short popover) next to a confusing label, and
+  `WhyLocked` under a control that cannot change ("Why is this fixed?"). Do not leave a dead control without a reason.
+- **Be true.** Read the code or the ADR for each claim. Say plainly when something is not built yet.
+
 ## Open questions
 
 - Saved views: per user in the database (needs a migration and an ADR) or local to the browser first? Recommended: database, since views are shared by link.

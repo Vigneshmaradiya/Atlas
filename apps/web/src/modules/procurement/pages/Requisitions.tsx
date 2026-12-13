@@ -12,6 +12,8 @@ import { SearchField } from '@/components/controls'
 import { StatusTabs } from '@/components/status-tabs'
 import { useMe } from '@/shell/me'
 import type { components } from '@/api/schema'
+import { GuidePanel } from '@/components/guide'
+import { requisitions as guide } from '@/help/lists'
 
 type Row = components['schemas']['RequisitionSummary']
 const STATUSES = ['draft', 'submitted', 'approved', 'rejected', 'converted', 'cancelled']
@@ -49,6 +51,7 @@ export default function Requisitions() {
     <div className="space-y-6">
       <PageHeader title="Requisitions" description="Internal requests to buy. An approved one becomes a purchase order."
         actions={can('requisition.write') && <Button render={<Link to="/requisitions/new" />}>New requisition</Button>} />
+      <GuidePanel topic={guide} />
       <DataGrid
         caption="Requisitions"
         exportAll={exportAll}
@@ -61,7 +64,8 @@ export default function Requisitions() {
         page={list.data && { offset, limit, total: list.data.total }}
         onPageChange={setOffset}
         onLimitChange={reset(setLimit)}
-        empty={<EmptyState title="No requisitions match" hint="Try a different search or another status tab." />}
+        empty={q || status ? <EmptyState title="No requisitions match" hint="Try a different search or another status tab." />
+          : <EmptyState title="No requisitions yet" hint="A requisition is an internal request to buy. Once it is approved you convert it into a purchase order." action={can('requisition.write') ? <Button variant="outline" render={<Link to="/requisitions/new" />}>Create the first requisition</Button> : undefined} />}
         tabs={<StatusTabs label="Requisition status" tabs={tabs} value={status} onChange={reset(setStatus)} />}
         toolbar={<SearchField label="Search requisitions" placeholder="Search number" value={q} onSearch={reset(setQ)} />}
       />

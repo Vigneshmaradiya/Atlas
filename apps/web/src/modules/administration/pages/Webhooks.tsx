@@ -16,6 +16,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatDateTime } from '@/lib/format'
+import { GuidePanel } from '@/components/guide'
+import { webhooks as guide } from '@/help/integrations'
 
 type Endpoint = components['schemas']['Endpoint']
 type Delivery = components['schemas']['Delivery']
@@ -119,6 +121,7 @@ export default function Webhooks() {
     <div className="space-y-6">
       <PageHeader title="Webhooks" description="Tell other systems when something happens in Atlas. Each call is signed so the receiver can trust it, and failed calls are retried."
         actions={<Button onClick={() => { save.reset(); setDraft(blank) }}>Add endpoint</Button>} />
+      <GuidePanel topic={guide} onUseExample={() => { save.reset(); setDraft({ url: 'https://wms.example.com/hooks/atlas', description: 'Warehouse system', events: ['purchase_order.approved'] }) }} />
       <MessageStrip tone="info" title="Verify every call">
         Each request carries an <code className="font-mono">Atlas-Signature</code> header: <code className="font-mono">t=&lt;time&gt;,v1=&lt;HMAC-SHA256 of "time.body" with your secret&gt;</code>.
         Reject calls with an old time, and use <code className="font-mono">Atlas-Event-Id</code> to ignore a call you already handled.

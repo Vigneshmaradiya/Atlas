@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { CurrencySelect } from '@/components/currency-select'
+import { GuidePanel } from '@/components/guide'
+import { setup as guide } from '@/help/organisation'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
@@ -72,6 +74,7 @@ export default function Setup() {
   return (
     <div className="space-y-6">
       <PageHeader title="Setup" description="What your organisation still needs before it is ready for daily work. It is worked out from your real data, so it is always current." />
+      <GuidePanel topic={guide} />
       {status.error && <ErrorState error={status.error} onRetry={() => status.refetch()} />}
       {status.isPending && <TableSkeleton rows={4} cols={2} />}
       {status.data?.needs_company && <Wizard onDone={() => void refresh()} />}

@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button'
 import { SearchField } from '@/components/controls'
 import { StatusTabs } from '@/components/status-tabs'
 import type { components } from '@/api/schema'
+import { GuidePanel } from '@/components/guide'
+import { purchaseOrders as guide } from '@/help/lists'
 
 type Order = components['schemas']['Summary']
 const STATUSES = ['draft', 'approved', 'partially_received', 'received', 'cancelled']
@@ -62,6 +64,7 @@ export default function PurchaseOrders() {
     <div className="space-y-6">
       <PageHeader title="Purchase orders" description="Orders to suppliers, from draft to received."
         actions={<Button render={<Link to="/purchase-orders/new" />}>New purchase order</Button>} />
+      <GuidePanel topic={guide} />
       <DataGrid
         caption="Purchase orders"
         exportAll={exportAll}
@@ -76,7 +79,8 @@ export default function PurchaseOrders() {
         page={orders.data && { offset, limit, total: orders.data.total }}
         onPageChange={setOffset}
         onLimitChange={reset(setLimit)}
-        empty={<EmptyState title="No purchase orders match" hint="Try a different search or another status tab." />}
+        empty={q || status ? <EmptyState title="No purchase orders match" hint="Try a different search or another status tab." />
+          : <EmptyState title="No purchase orders yet" hint="A purchase order asks a supplier for goods. Add a supplier and a product first. Someone other than you approves the order, then you receive the goods." action={<Button variant="outline" render={<Link to="/purchase-orders/new" />}>Create the first purchase order</Button>} />}
         tabs={counts.data && <StatusTabs label="Order status" tabs={tabs} value={status} onChange={reset(setStatus)} />}
         toolbar={<>
           <SearchField label="Search purchase orders" placeholder="Search number or supplier" value={q} onSearch={reset(setQ)} />

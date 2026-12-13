@@ -71,6 +71,7 @@ export function PostingRules({ companyId }: { companyId: string }) {
         <div className="space-y-1">
           <h2 id="fs-posting" className="text-base font-semibold">Stock posting rules</h2>
           <p className="max-w-2xl text-sm text-muted-foreground">Choose accounts to post stock movements to the ledger, at moving-average cost, in the same step as the movement. Leave a row on Not set to post nothing for it. Posting needs an open fiscal period covering today.</p>
+          <p className="max-w-2xl text-xs text-muted-foreground"><span className="font-medium">Why are some accounts missing, and why did a row not save?</span> Only active accounts you can post to are listed, and accounts that require a cost centre are left out. A row is saved only when both its debit and credit account are chosen; a row with just one side is dropped, not saved half-way.</p>
         </div>
         <Button type="button" variant="outline" disabled={!canWrite || suggest.isPending || !companyId} onClick={() => suggest.mutate()}>Suggest from starter chart</Button>
       </div>

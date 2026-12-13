@@ -12,6 +12,8 @@ import { EmptyState, PageHeader, StatusBadge } from '@/components/page'
 import { StatusTabs } from '@/components/status-tabs'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/shell/me'
+import { GuidePanel } from '@/components/guide'
+import { quotations as guide } from '@/help/lists'
 
 type Row = components['schemas']['QuotationHeader']
 const STATUSES = ['draft', 'sent', 'accepted', 'rejected', 'expired']
@@ -50,10 +52,11 @@ export default function Quotations() {
     <div className="space-y-6">
       <PageHeader title="Quotations" description="Offers to customers. A sent quotation is frozen; once the customer accepts it, make a sales order from it."
         actions={can('quotation.write') && <Button render={<Link to="/quotations/new" />}>New quotation</Button>} />
+      <GuidePanel topic={guide} />
       <DataGrid caption="Quotations" exportAll={exportAll} columns={COLUMNS} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         page={list.data && { offset, limit, total: list.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
         tabs={<StatusTabs label="Quotation status" tabs={tabs} value={status} onChange={reset(setStatus)} />}
-        empty={<EmptyState title={q || status ? 'No quotations match' : 'No quotations yet'} hint={q || status ? 'Try a different search or tab.' : 'Make one to offer goods to a customer.'} />}
+        empty={<EmptyState title={q || status ? 'No quotations match' : 'No quotations yet'} hint={q || status ? 'Try a different search or tab.' : 'A quotation is an offer to a customer. Once they accept it, you turn it into a sales order. Add the customer and a product first.'} action={!q && !status && can('quotation.write') ? <Button variant="outline" render={<Link to="/quotations/new" />}>Make the first quotation</Button> : undefined} />}
         toolbar={<SearchField label="Search quotations" placeholder="Search number or customer" value={q} onSearch={reset(setQ)} />} />
     </div>
   )

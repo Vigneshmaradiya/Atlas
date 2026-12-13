@@ -1,4 +1,4 @@
-import { LogOut, UserRound } from 'lucide-react'
+import { CircleHelp, LogOut, UserRound } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAuth } from '@/auth-context'
 import { signOut } from '@/auth-client'
@@ -33,6 +33,7 @@ export function UserMenu() {
         </dl>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link to="/account" />}><UserRound className="size-4" aria-hidden />Profile</DropdownMenuItem>
+        <DropdownMenuItem render={<Link to="/help" />}><CircleHelp className="size-4" aria-hidden />Help</DropdownMenuItem>
         <DropdownMenuItem onClick={() => void signOut()}><LogOut className="size-4" aria-hidden />Sign out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

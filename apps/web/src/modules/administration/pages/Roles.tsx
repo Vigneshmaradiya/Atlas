@@ -17,6 +17,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
 import { AccessSummary } from './AccessSummary'
+import { GuidePanel, HelpHint } from '@/components/guide'
+import { roles as guide } from '@/help/people'
 
 type Role = components['schemas']['RoleRow']
 type Draft = { id?: string; name: string; permissions: string[] }
@@ -80,7 +82,7 @@ export default function Roles() {
 
   const columns = useMemo<GridColumn<Role>[]>(() => [
     { id: 'name', header: 'Role', sortable: true, value: (r) => r.name, render: (r) => (
-      <span className="flex items-center gap-2 font-medium"><span className="inline-block first-letter:uppercase">{r.name}</span>{r.standard && <Badge variant="neutral">Built in</Badge>}</span>) },
+      <span className="flex items-center gap-2 font-medium"><span className="inline-block first-letter:uppercase">{r.name}</span>{r.standard && <><Badge variant="neutral">Built in</Badge><HelpHint label={`Why can't I edit ${r.name}?`}>Built-in roles cannot be edited or deleted, so every organisation keeps the same safe starting set. Open the row menu and choose Duplicate to make a copy you can change.</HelpHint></>}</span>) },
     { id: 'count', header: 'Permissions', kind: 'number', sortable: true, value: (r) => r.permissions.length },
     { id: 'summary', header: 'Covers', value: (r) => [...new Set(r.permissions.map((p) => pretty(p.split('.')[0])))].join(', ') },
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (r: Role) => (
@@ -97,6 +99,7 @@ export default function Roles() {
     <div className="space-y-6">
       <PageHeader title="Roles" description="What each role may do. Built-in roles cannot be changed; duplicate one to start a custom role."
         actions={canWrite && <Button onClick={() => { save.reset(); setDraft({ name: '', permissions: [] }) }}>New role</Button>} />
+      <GuidePanel topic={guide} onUseExample={canWrite ? () => { save.reset(); const buyer = roles.data?.find((r) => r.name === 'buyer'); setDraft({ name: 'Buyer who receives goods', permissions: [...new Set([...(buyer?.permissions ?? []), 'goods_receipt.write'])].filter((p) => held.has(p)) }) } : undefined} />
       <DataGrid caption="Roles" columns={columns} rows={roles.data} getRowId={(r) => r.id} loading={roles.isFetching} error={roles.error} onRetry={() => roles.refetch()}
         columnPicker={false} empty={<EmptyState title="No roles" />} />
       {roles.data && roles.data.length > 0 && (() => {

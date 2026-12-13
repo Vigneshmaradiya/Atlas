@@ -12,6 +12,8 @@ import { EmptyState, PageHeader, StatusBadge } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useMe } from '@/shell/me'
+import { GuidePanel } from '@/components/guide'
+import { companies as guide } from '@/help/organisation'
 
 type Company = components['schemas']['Company']
 type FiscalYear = components['schemas']['FiscalYear']
@@ -67,6 +69,7 @@ export default function Companies() {
     <div className="space-y-6">
       <PageHeader title="Companies" description="The legal entities in your organisation. Orders, numbering and warehouses belong to a company."
         actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add company</Button>} />
+      <GuidePanel topic={guide} onUseExample={canYear ? () => { addYear.reset(); setYf({ ...blankYear, company: companies.data?.[0]?.id ?? '', label: '2027' }); setYearOpen(true) } : undefined} />
       <DataGrid caption="Companies" columns={columns} rows={shown} getRowId={(c) => c.id} loading={companies.isFetching} error={companies.error} onRetry={() => companies.refetch()}
         empty={<EmptyState title="No companies yet" hint={canWrite ? 'Add your first legal entity.' : undefined} />}
         toolbar={<SearchField label="Search companies" placeholder="Search company name" value={q} onSearch={setQ} />} />

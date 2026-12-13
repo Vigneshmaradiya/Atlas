@@ -17,6 +17,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { GuidePanel } from '@/components/guide'
+import { customFields as guide } from '@/help/integrations'
 
 const KINDS = [
   { value: 'text', label: 'Text' }, { value: 'decimal', label: 'Number' }, { value: 'date', label: 'Date' },
@@ -77,6 +79,7 @@ export default function CustomFields() {
     <div className="space-y-6">
       <PageHeader title="Custom fields" description="Extra information your organisation keeps on suppliers, products and purchase orders. New fields appear in the forms and, once turned on in Columns, in the lists."
         actions={<Button onClick={() => open(blank)}>New field</Button>} />
+      <GuidePanel topic={guide} onUseExample={() => { setEntity('supplier'); open({ ...blank, label: 'Preferred since', key: 'preferred_since', kind: 'date' }) }} />
       <Tabs value={entity} onValueChange={(v) => setEntity(v as CustomEntity)}>
         <TabsList variant="line"><TabsTrigger value="supplier">Suppliers</TabsTrigger><TabsTrigger value="product">Products</TabsTrigger><TabsTrigger value="purchase_order">Purchase orders</TabsTrigger><TabsTrigger value="purchase_order_line">Order lines</TabsTrigger></TabsList>
       </Tabs>

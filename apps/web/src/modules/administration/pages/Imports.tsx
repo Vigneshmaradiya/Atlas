@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDateTime } from '@/lib/format'
+import { GuidePanel } from '@/components/guide'
+import { imports as guide } from '@/help/integrations'
 
 type Report = components['schemas']['ImportReport']
 type Record_ = components['schemas']['ImportRecord']
@@ -170,6 +172,7 @@ export default function Imports() {
   return (
     <div className="space-y-6">
       <PageHeader title="Data import" description="Bring master data, the chart of accounts, opening stock, bills of materials and opening balances in from a CSV file. Every row goes through the same rules as adding a record by hand. If any row fails, nothing is imported." />
+      <GuidePanel topic={guide} />
 
       <Section title="1. Choose what to import">
         <div className="flex flex-wrap items-end gap-3">

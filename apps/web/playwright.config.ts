@@ -16,9 +16,13 @@ export default defineConfig({
   },
   // Posting rules are company-wide and change what every stock movement needs (an open period), so the spec that
   // switches them on runs after everything else. The tax spec changes the tenant-wide rounding mode, so it runs there too.
+  // The workflow specs activate an approval workflow for the whole organisation. Its first step needs the Approver role,
+  // which no seeded user holds, so while one is active any other spec that approves a purchase order is refused
+  // (this made stock-transfers fail about one run in four). They run last, on their own.
   projects: [
-    { name: 'main', testIgnore: /(stock-valuation|tax)\.spec/ },
+    { name: 'main', testIgnore: /(stock-valuation|tax|workflows)\.spec/ },
     { name: 'posting', testMatch: /(stock-valuation|tax)\.spec/, dependencies: ['main'] },
+    { name: 'tenant-config', testMatch: /workflows\.spec/, dependencies: ['posting'] },
   ],
   outputDir: 'test-results',
 })

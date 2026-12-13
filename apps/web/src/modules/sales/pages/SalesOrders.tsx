@@ -12,6 +12,8 @@ import { EmptyState, PageHeader, StatusBadge } from '@/components/page'
 import { StatusTabs } from '@/components/status-tabs'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/shell/me'
+import { GuidePanel } from '@/components/guide'
+import { salesOrders as guide } from '@/help/lists'
 
 type Row = components['schemas']['OrderHeader']
 const STATUSES = ['draft', 'confirmed', 'partially_delivered', 'delivered', 'cancelled']
@@ -50,10 +52,11 @@ export default function SalesOrders() {
     <div className="space-y-6">
       <PageHeader title="Sales orders" description="What customers have bought. Confirm an order to commit to it, then deliver it from stock, in part or in full."
         actions={can('sales_order.write') && <Button render={<Link to="/sales-orders/new" />}>New sales order</Button>} />
+      <GuidePanel topic={guide} />
       <DataGrid caption="Sales orders" exportAll={exportAll} columns={COLUMNS} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         page={list.data && { offset, limit, total: list.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
         tabs={<StatusTabs label="Order status" tabs={tabs} value={status} onChange={reset(setStatus)} />}
-        empty={<EmptyState title={q || status ? 'No orders match' : 'No sales orders yet'} hint={q || status ? 'Try a different search or tab.' : 'Create one directly, or from an accepted quotation.'} />}
+        empty={<EmptyState title={q || status ? 'No orders match' : 'No sales orders yet'} hint={q || status ? 'Try a different search or tab.' : 'A sales order is what a customer has bought. Confirm it, then deliver it from stock. Create one directly, or from an accepted quotation.'} action={!q && !status && can('sales_order.write') ? <Button variant="outline" render={<Link to="/sales-orders/new" />}>Create the first sales order</Button> : undefined} />}
         toolbar={<SearchField label="Search sales orders" placeholder="Search number or customer" value={q} onSearch={reset(setQ)} />} />
     </div>
   )

@@ -16,6 +16,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useMe } from '@/shell/me'
 import { CHART_TYPES, type ChartType } from '../chart-data'
 import { ReportView } from '../ReportView'
+import { GuidePanel } from '@/components/guide'
+import { reports as guide } from '@/help/reports'
 
 type Def = components['schemas']['ReportRequest']
 type Filter = components['schemas']['FilterSpec']
@@ -127,6 +129,7 @@ export default function Reports() {
     <div className="space-y-6">
       <PageHeader title="Reports" description="Pick a dataset, choose what to group by and what to total, then run it. Results respect your permissions; save a report to open it again, share it, or pin it to Home."
         actions={writer && ds && <Button variant="outline" onClick={() => { setName(open?.name ?? ''); setShared(open?.shared ?? false); setSaving(true) }}><Save className="size-4" aria-hidden />Save report</Button>} />
+      <GuidePanel topic={guide} />
 
       {catalogue.error ? <ErrorState error={catalogue.error} onRetry={() => void catalogue.refetch()} /> : (
         <div className="grid gap-6 lg:grid-cols-2">

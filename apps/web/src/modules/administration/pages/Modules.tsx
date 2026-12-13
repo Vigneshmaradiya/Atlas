@@ -8,6 +8,8 @@ import { EmptyState, ErrorState, PageHeader, TableSkeleton } from '@/components/
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { GuidePanel, HelpHint } from '@/components/guide'
+import { modules as guide } from '@/help/organisation'
 
 type Module = components['schemas']['ModuleRow']
 
@@ -47,6 +49,7 @@ export default function Modules() {
   return (
     <div className="space-y-6">
       <PageHeader title="Modules" description="Choose which parts of Atlas your organisation uses. Turning a module off hides it for everyone and keeps its data." />
+      <GuidePanel topic={guide} />
       {modules.error && <ErrorState error={modules.error} onRetry={() => modules.refetch()} />}
       {modules.isPending && <TableSkeleton rows={4} cols={2} />}
       {modules.data?.length === 0 && <EmptyState title="No modules" />}
@@ -62,7 +65,7 @@ export default function Modules() {
             </div>
             {m.switchable
               ? <Button variant="outline" size="sm" aria-label={`${m.enabled ? 'Turn off' : 'Turn on'} ${m.label}`} disabled={set.isPending} onClick={() => change(m)}>{m.enabled ? 'Turn off' : 'Turn on'}</Button>
-              : <span className="text-sm text-muted-foreground">Always on</span>}
+              : <span className="flex items-center gap-1 text-sm text-muted-foreground">Always on<HelpHint label={`Why can't I turn off ${m.label}?`}>{m.label} is a core module that every organisation uses, so it has no switch. Only the optional modules can be turned off.</HelpHint></span>}
           </li>
         ))}
       </ul>
