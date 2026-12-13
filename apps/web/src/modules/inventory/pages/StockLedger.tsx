@@ -4,13 +4,12 @@ import { api } from '@/api/client'
 import { ok } from '@/api/call'
 import { allPages } from '@/api/all-pages'
 import type { components } from '@/api/schema'
-import { OptionSelect } from '@/components/controls'
+import { DateField, OptionSelect } from '@/components/controls'
+import { FilterBar, FilterField } from '@/components/filter-bar'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
-import { Field } from '@/components/form'
 import { EmptyState, PageHeader } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -64,13 +63,13 @@ export default function StockLedger() {
   return (
     <div className="space-y-6">
       <PageHeader title="Stock ledger" description="Every movement of one product, oldest first, with the stock after each one. Filters hide rows but never change the balances." />
-      <div className="flex flex-wrap items-end gap-3">
-        <Field label="Product"><OptionSelect label="Product" className="w-64" value={product} onChange={reset(setProductId)} options={productOptions} /></Field>
-        <Field label="Warehouse"><OptionSelect label="Warehouse" value={warehouseId} onChange={reset(setWarehouseId)} options={warehouseOptions} /></Field>
-        <Field label="Type"><OptionSelect label="Movement type" value={type} onChange={reset(setType)} options={typeOptions} /></Field>
-        <Field label="From" htmlFor="sl-from"><Input id="sl-from" type="date" value={from} onChange={(e) => reset(setFrom)(e.target.value)} /></Field>
-        <Field label="To" htmlFor="sl-to"><Input id="sl-to" type="date" value={to} onChange={(e) => reset(setTo)(e.target.value)} /></Field>
-      </div>
+      <FilterBar label="Ledger filters">
+        <FilterField label="Product" width="w-64"><OptionSelect label="Product" value={product} onChange={reset(setProductId)} options={productOptions} /></FilterField>
+        <FilterField label="Warehouse" width="w-52"><OptionSelect label="Warehouse" value={warehouseId} onChange={reset(setWarehouseId)} options={warehouseOptions} /></FilterField>
+        <FilterField label="Type" width="w-40"><OptionSelect label="Movement type" value={type} onChange={reset(setType)} options={typeOptions} /></FilterField>
+        <FilterField label="From" width="w-40"><DateField value={from} onChange={reset(setFrom)} /></FilterField>
+        <FilterField label="To" width="w-40"><DateField value={to} onChange={reset(setTo)} /></FilterField>
+      </FilterBar>
       {bad && <p role="alert" className="text-sm text-destructive">From must not be after To.</p>}
       {from && ledger.data && <p className="text-sm text-muted-foreground">Opening balance before {from}: <span className="font-medium text-foreground">{ledger.data.opening_balance}</span></p>}
       <DataGrid caption="Stock ledger" columns={COLUMNS} exportAll={exportAll} rows={bad ? [] : ledger.data?.items} getRowId={(r) => r.id}

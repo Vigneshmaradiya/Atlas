@@ -1,6 +1,8 @@
 import { Combobox } from '@base-ui/react/combobox'
 import { Check, ChevronDown } from 'lucide-react'
 import { useMemo } from 'react'
+import { useFieldId } from '@/components/field-context'
+import { fieldClass } from '@/components/ui/input'
 import { noteCurrencyUsed, useCurrencies, usedCurrencies } from '@/lib/currencies'
 import { cn } from '@/lib/utils'
 
@@ -22,6 +24,7 @@ export function CurrencySelect({ value, onChange, label, base, className, id, di
   disabled?: boolean
 }) {
   const catalogue = useCurrencies()
+  const fieldId = useFieldId(id)
   const items = useMemo<Item[]>(() => {
     const used = usedCurrencies()
     const rank = (c: string) => (c === base ? -1 : -(used[c] ?? 0))
@@ -35,19 +38,18 @@ export function CurrencySelect({ value, onChange, label, base, className, id, di
     <Combobox.Root items={items} value={selected} onValueChange={(item: Item | null) => { if (item) { noteCurrencyUsed(item.value); onChange(item.value) } }}
       isItemEqualToValue={(a: Item, b: Item) => a.value === b.value} itemToStringLabel={(item: Item) => item.label} disabled={disabled}>
       <div className={cn('relative w-full', className)}>
-        <Combobox.Input id={id} aria-label={label}
-          className="h-9 w-full rounded border border-input bg-transparent py-2 pr-8 pl-2.5 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-muted" />
-        <Combobox.Trigger aria-label={`Show ${label} list`} className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:text-foreground">
+        <Combobox.Input id={fieldId} aria-label={label} className={cn(fieldClass, "pr-11")} />
+        <Combobox.Trigger aria-label={`Show ${label} list`} className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
           <ChevronDown className="size-4" aria-hidden />
         </Combobox.Trigger>
       </div>
       <Combobox.Portal>
         <Combobox.Positioner sideOffset={4} align="start" className="z-50">
-          <Combobox.Popup className="max-h-72 w-(--anchor-width) min-w-64 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
+          <Combobox.Popup className="max-h-72 w-(--anchor-width) min-w-64 overflow-y-auto rounded-card border bg-popover p-1.5 text-popover-foreground shadow-float">
             <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground">{catalogue.isPending ? 'Loading currencies...' : 'No currency matches.'}</Combobox.Empty>
             <Combobox.List>
               {(item: Item) => (
-                <Combobox.Item key={item.value} value={item} className="flex cursor-default items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground">
+                <Combobox.Item key={item.value} value={item} className="flex min-h-9 cursor-default items-center justify-between gap-2 rounded-pill px-3.5 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground">
                   <span>{item.label}</span>
                   <Combobox.ItemIndicator><Check className="size-4" aria-hidden /></Combobox.ItemIndicator>
                 </Combobox.Item>

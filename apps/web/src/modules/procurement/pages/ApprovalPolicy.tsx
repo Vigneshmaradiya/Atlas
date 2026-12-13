@@ -6,6 +6,7 @@ import { api } from '@/api/client'
 import { done, ok } from '@/api/call'
 import type { components } from '@/api/schema'
 import { OptionSelect } from '@/components/controls'
+import { FilterBar, FilterField } from '@/components/filter-bar'
 import { ErrorState, MessageStrip, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,24 +54,22 @@ function RequisitionPolicyForm({ policy }: { policy: components['schemas']['Requ
     onSuccess: (_, m) => { toast.success(m ? 'Requisition policy saved' : 'Default restored'); return qc.invalidateQueries({ queryKey: ['requisition-approval-policy'] }) },
   })
   return (
-    <form noValidate onSubmit={(e) => { e.preventDefault(); save.mutate(min.trim() || null) }} className="space-y-3 rounded-xl border bg-card p-4">
+    <form noValidate onSubmit={(e) => { e.preventDefault(); save.mutate(min.trim() || null) }} className="space-y-4 rounded-card bg-card p-5 shadow-soft ring-1 ring-border/70 sm:p-6">
       <div>
-        <h2 className="text-sm font-semibold">Requisition approval</h2>
-        <p className="text-xs text-muted-foreground">
+        <h2 className="text-base font-semibold tracking-tight">Requisition approval</h2>
+        <p className="text-sm text-muted-foreground">
           {policy.min_amount ? `A requisition estimated at ${policy.min_amount} ${policy.currency} or more needs two different approvers, neither its creator.`
             : 'No threshold is set, so one approval is enough. Set one to require two approvers above an estimated amount.'}
         </p>
       </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="space-y-1 text-sm">Two approvals from (estimated amount)
-          <Input id="rp-min" inputMode="decimal" value={min} className="w-40 tabular-nums" onChange={(e) => setMin(e.target.value)} />
-        </label>
-        <label className="space-y-1 text-sm">Currency
-          <CurrencySelect id="rp-currency" label="Currency" className="w-56" value={currency} onChange={setCurrency} />
-        </label>
-        <Button type="submit" disabled={save.isPending}>Save requisition policy</Button>
-        {policy.min_amount && <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate(null)}>Restore default</Button>}
-      </div>
+      <FilterBar label="Requisition policy" className="bg-transparent p-0 shadow-none ring-0 sm:p-0"
+        actions={<>
+          <Button type="submit" disabled={save.isPending}>Save requisition policy</Button>
+          {policy.min_amount && <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate(null)}>Restore default</Button>}
+        </>}>
+        <FilterField label="Two approvals from (estimated amount)" width="w-80"><Input inputMode="decimal" value={min} className="tabular-nums" onChange={(e) => setMin(e.target.value)} /></FilterField>
+        <FilterField label="Currency" width="w-72"><CurrencySelect label="Currency" value={currency} onChange={setCurrency} /></FilterField>
+      </FilterBar>
       {save.error && <MessageStrip tone="error">{save.error.message}</MessageStrip>}
     </form>
   )
@@ -98,25 +97,22 @@ function PolicyForm({ policy, roles }: { policy: Policy; roles: components['sche
         {policy.is_default ? 'No policy is set, so one approval by anyone who can approve, other than the order’s creator, is enough.'
           : 'Orders are approved in the steps below. An order in another currency than the policy’s needs every step.'}
       </MessageStrip>
-      <form noValidate onSubmit={(e) => { e.preventDefault(); save.mutate(body) }} className="overflow-hidden rounded-xl border bg-card">
-        <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b px-4 py-2">
+      <form noValidate onSubmit={(e) => { e.preventDefault(); save.mutate(body) }} className="overflow-hidden rounded-card bg-card shadow-soft ring-1 ring-border/70">
+        <div className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-6">
           <div>
-            <h2 className="text-sm font-semibold">Approval steps ({rows.length})</h2>
-            <p className="text-xs text-muted-foreground">The first step applies to every order. Thresholds are in the currency on the right.</p>
+            <h2 className="text-base font-semibold tracking-tight">Approval steps ({rows.length})</h2>
+            <p className="text-sm text-muted-foreground">The first step applies to every order. Thresholds are in the currency on the right.</p>
           </div>
-          <div className="flex items-center gap-2">
-            <label htmlFor="ap-currency" className="text-sm">Currency</label>
-            <CurrencySelect id="ap-currency" label="Currency" className="w-56" value={currency} onChange={setCurrency} />
-          </div>
+          <FilterField label="Currency" width="w-72"><CurrencySelect label="Currency" value={currency} onChange={setCurrency} /></FilterField>
         </div>
-        <div aria-hidden className={cn('grid gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground', columns)}>
+        <div aria-hidden className={cn('mx-5 grid h-(--control-sm) items-center gap-3 rounded-pill bg-grid-head px-4 text-[0.8125rem] font-semibold text-muted-foreground sm:mx-6', columns)}>
           <span>Step</span><span>Order total from</span><span>Approver</span><span />
         </div>
-        <ol aria-label="Approval steps" className="divide-y">
+        <ol aria-label="Approval steps" className="divide-y px-1 sm:px-2">
           {rows.map((r, i) => (
-            <li key={i} className={cn('grid items-center gap-3 px-4 py-2.5', columns)}>
+            <li key={i} className={cn('grid items-center gap-3 px-4 py-3', columns)}>
               <span className="text-sm font-semibold tabular-nums">{i + 1}</span>
-              <Input aria-label={`Order total from (step ${i + 1})`} id={`ap-min-${i}`} inputMode="decimal" value={r.min} readOnly={i === 0} className={cn('tabular-nums', i === 0 && 'bg-muted/50')} onChange={(e) => set(i, { min: e.target.value })} />
+              <Input aria-label={`Order total from (step ${i + 1})`} id={`ap-min-${i}`} inputMode="decimal" value={r.min} readOnly={i === 0} className={cn('tabular-nums', i === 0 && 'bg-muted')} onChange={(e) => set(i, { min: e.target.value })} />
               <OptionSelect label={`Approver for step ${i + 1}`} className="w-full" value={r.role} onChange={(role) => set(i, { role })} options={roleOptions} />
               <Button type="button" variant="ghost" size="icon" aria-label={`Remove step ${i + 1}`} disabled={i === 0 || i !== rows.length - 1} onClick={() => setRows(rows.slice(0, -1))}>
                 <Trash2 className="size-4" aria-hidden />
@@ -124,12 +120,12 @@ function PolicyForm({ policy, roles }: { policy: Policy; roles: components['sche
             </li>
           ))}
         </ol>
-        <WhyLocked className="border-t px-4 py-2">Step 1 starts at 0 because it applies to every order, so no order can be approved by nobody. The amounts of later steps must rise, which is why only the last step can be removed. If a workflow is active for purchase orders, it replaces this policy.</WhyLocked>
+        <WhyLocked className="px-5 pb-3 sm:px-6">Step 1 starts at 0 because it applies to every order, so no order can be approved by nobody. The amounts of later steps must rise, which is why only the last step can be removed. If a workflow is active for purchase orders, it replaces this policy.</WhyLocked>
         {save.error && <MessageStrip tone="error" className="m-3">{save.error.message}</MessageStrip>}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/40 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-1 pb-5 sm:px-6">
           <Button type="button" variant="outline" disabled={rows.length >= 10} onClick={() => setRows([...rows, { min: '', role: ANYONE }])}><Plus className="size-4" aria-hidden />Add step</Button>
           <div className="flex gap-2">
-            {!policy.is_default && <Button type="button" variant="ghost" disabled={save.isPending} onClick={() => save.mutate([])}>Restore default</Button>}
+            {!policy.is_default && <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate([])}>Restore default</Button>}
             <Button type="submit" disabled={save.isPending}>Save policy</Button>
           </div>
         </div>

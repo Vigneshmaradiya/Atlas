@@ -7,6 +7,7 @@ import type { components } from '@/api/schema'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { OptionSelect } from '@/components/controls'
+import { FilterBar, FilterField } from '@/components/filter-bar'
 import { EmptyState, PageHeader, Section } from '@/components/page'
 
 type Row = components['schemas']['ValuationRow']
@@ -42,8 +43,9 @@ export default function StockValuation() {
     : null
   return (
     <div className="space-y-6">
-      <PageHeader title="Stock valuation" actions={picker}
+      <PageHeader title="Stock valuation"
         description="What the stock on hand is worth at moving-average cost. Receipts add value at the order price, issues take it out at the current average. Stock that existed before valuation started counts at zero." />
+      {picker && <FilterBar label="Report filters"><FilterField label="Company" width="w-64">{picker}</FilterField></FilterBar>}
       <Section title="Reconciliation" description="The inventory account named by the goods receipt rule, against stock value. A difference means stock predates posting, opening stock was imported without a journal, or only some events post.">
         <DataGrid caption="Inventory account against stock value" columns={RECON} rows={report.data?.reconciliation} getRowId={(r) => r.company_id} loading={report.isFetching} error={report.error} onRetry={() => report.refetch()} columnPicker={false}
           empty={<EmptyState title="Posting is not set up" hint={<span>Choose the accounts under <Link className="underline" to="/finance-settings">Finance settings</Link> to post stock to the ledger.</span>} />} />

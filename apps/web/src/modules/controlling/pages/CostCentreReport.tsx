@@ -6,8 +6,8 @@ import type { components } from '@/api/schema'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { EmptyState, PageHeader } from '@/components/page'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { DateField } from '@/components/controls'
+import { FilterBar, FilterField } from '@/components/filter-bar'
 import { useCompany } from '../../finance/CompanyPicker'
 
 type Rollup = components['schemas']['RollupRow']
@@ -42,11 +42,12 @@ export default function CostCentreReport() {
   })
   return (
     <div className="space-y-6">
-      <PageHeader title="Cost centre report" description="Posted lines that carry a cost centre, for entries dated in the range. Rolled-up columns add every cost centre below. Lines without a cost centre are not shown." actions={picker} />
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="space-y-1.5"><Label htmlFor="cr-from">From</Label><Input id="cr-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label htmlFor="cr-to">To</Label><Input id="cr-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-      </div>
+      <PageHeader title="Cost centre report" description="Posted lines that carry a cost centre, for entries dated in the range. Rolled-up columns add every cost centre below. Lines without a cost centre are not shown." />
+      <FilterBar label="Report filters">
+        {picker && <FilterField label="Company" width="w-64">{picker}</FilterField>}
+        <FilterField label="From" width="w-44"><DateField value={from} onChange={setFrom} /></FilterField>
+        <FilterField label="To" width="w-44"><DateField value={to} onChange={setTo} /></FilterField>
+      </FilterBar>
       <DataGrid caption="Totals per cost centre" columns={ROLLUP} rows={q.data?.rollup} getRowId={(r) => `${r.cost_centre_id}-${r.currency}`} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()}
         columnPicker={false} empty={<EmptyState title="Nothing posted to a cost centre in this range" hint="Only posted entries count; drafts do not." />} />
       <DataGrid caption="Per cost centre and account" columns={DETAIL} rows={q.data?.rows} getRowId={(r) => `${r.cost_centre_id}-${r.account_id}-${r.currency}`} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()}

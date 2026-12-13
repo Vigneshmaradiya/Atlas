@@ -1,23 +1,32 @@
-import { Children, cloneElement, createContext, isValidElement, useContext, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
+import { Children, cloneElement, createContext, isValidElement, useContext, useId, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { MessageStrip } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { FieldIdContext } from '@/components/field-context'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 
 /** Messages for the controls of the enclosing FormDialog that failed their native checks, keyed by control id. */
 const FieldErrors = createContext<Record<string, string>>({})
 
-/** A label above a control, with an optional hint below. One spacing everywhere. A failed check shows under the control. */
-export function Field({ label, htmlFor, hint, children }: { label: string; htmlFor?: string; hint?: ReactNode; children: ReactNode }) {
-  const error = useContext(FieldErrors)[htmlFor ?? '']
+/**
+ * THE field layout: a small muted label ABOVE the control (6px gap), the control, then an error and a hint below. Without `htmlFor` the field
+ * makes an id and hands it to the control inside it (inputs, selects, currency boxes), so the label always names its control.
+ * A failed check shows under the control. Never put a label beside or touching a control, and never leave a control without one.
+ */
+export function Field({ label, htmlFor, hint, children, className }: { label: string; htmlFor?: string; hint?: ReactNode; children: ReactNode; className?: string }) {
+  const auto = useId()
+  const id = htmlFor ?? auto
+  const error = useContext(FieldErrors)[id]
   const only = Children.count(children) === 1 && isValidElement(children) ? (children as ReactElement<Record<string, unknown>>) : null
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={htmlFor}>{label}</Label>
-      {error && only ? cloneElement(only, { 'aria-invalid': true, 'aria-describedby': `${htmlFor}-error` }) : children}
-      {error && <p id={`${htmlFor}-error`} className="text-xs text-destructive">{error}</p>}
+    <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+      <Label htmlFor={id}>{label}</Label>
+      <FieldIdContext.Provider value={htmlFor ? undefined : id}>
+        {error && only ? cloneElement(only, { 'aria-invalid': true, 'aria-describedby': `${id}-error` }) : children}
+      </FieldIdContext.Provider>
+      {error && <p id={`${id}-error`} className="text-xs text-destructive">{error}</p>}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   )
@@ -60,12 +69,12 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className={wide ? "sm:max-w-3xl" : "sm:max-w-xl"}>
-        <form noValidate onSubmit={submit} onInput={clear} className="space-y-4">
+        <form noValidate onSubmit={submit} onInput={clear} className="space-y-5">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
-          <FieldErrors.Provider value={errors}><div className="space-y-4">{children}</div></FieldErrors.Provider>
+          <FieldErrors.Provider value={errors}><div className="space-y-5">{children}</div></FieldErrors.Provider>
           {Object.keys(errors).length > 1 && (
             <MessageStrip tone="error" title={`${Object.keys(errors).length} fields need attention`}>
               <ul className="mt-1 space-y-0.5">
@@ -100,5 +109,5 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
 
 /** Fields in fixed columns. Labels line up on one row; a hint or an error under one field never moves its neighbours. */
 export function FormGrid({ cols = 2, children, className }: { cols?: 1 | 2 | 3; children: ReactNode; className?: string }) {
-  return <div className={cn('grid items-start gap-x-4 gap-y-4', cols === 2 && 'sm:grid-cols-2', cols === 3 && 'sm:grid-cols-3', className)}>{children}</div>
+  return <div className={cn('grid items-start gap-x-4 gap-y-5', cols === 2 && 'sm:grid-cols-2', cols === 3 && 'sm:grid-cols-3', className)}>{children}</div>
 }

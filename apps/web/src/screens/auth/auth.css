@@ -2,24 +2,24 @@
  * surface as the front page. Variables and the .landing base come from landing.css. */
 .landing.auth { display: flex; flex-direction: column; }
 .landing .auth-main { flex: 1; display: grid; place-items: start center; padding: 40px var(--lp-gutter) 96px; }
-.landing .auth-card { width: 100%; max-width: 26rem; display: grid; gap: 20px; padding: 32px; background: var(--lp-color-paper-2); border: 1px solid var(--lp-color-rule); border-radius: var(--lp-radius-card); }
+.landing .auth-card { width: 100%; max-width: 26rem; display: grid; gap: 20px; padding: 36px; background: color-mix(in srgb, var(--lp-color-paper-2) 86%, transparent); backdrop-filter: blur(18px); border: 1px solid var(--lp-color-rule); border-radius: var(--lp-radius-card); box-shadow: var(--lp-shadow); }
 .landing .auth-card h1 { font-size: 2rem; max-width: none; }
 .landing .auth-card form { display: grid; gap: 18px; }
 .landing .auth-field { display: grid; gap: 6px; }
-.landing .auth-field label { font-size: 0.9375rem; color: var(--lp-color-ink-2); }
-.landing .auth-input { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--lp-color-rule-2); background: var(--lp-color-paper-3); color: var(--lp-color-ink); font: inherit; }
-.landing .auth-input:focus-visible { outline: 2px solid var(--lp-color-focus); outline-offset: 1px; border-color: var(--lp-color-focus); }
-.landing .auth-input[aria-invalid="true"] { border-color: oklch(70% 0.17 25); }
+.landing .auth-field label { font-size: 0.8125rem; font-weight: 500; color: var(--lp-color-muted); }
+.landing .auth-input { width: 100%; min-height: 44px; padding: 0 20px; border-radius: var(--lp-radius-pill); border: 1px solid color-mix(in srgb, var(--lp-color-rule-2) 60%, transparent); background: var(--lp-color-paper-3); box-shadow: inset 0 2px 4px rgba(40, 52, 96, 0.09); color: var(--lp-color-ink); font: inherit; }
+.landing .auth-input:focus-visible { outline: 2px solid var(--lp-color-focus); outline-offset: 2px; border-color: var(--lp-color-focus); }
+.landing .auth-input[aria-invalid="true"] { border-color: var(--lp-danger); }
 .landing .auth-pw { position: relative; }
-.landing .auth-pw .auth-input { padding-right: 76px; }
-.landing .auth-toggle { position: absolute; top: 4px; right: 4px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 4px; background: transparent; color: var(--lp-color-ink-2); font: inherit; font-size: 0.875rem; cursor: pointer; }
-.landing .auth-toggle:hover { color: var(--lp-color-accent); }
+.landing .auth-pw .auth-input { padding-right: 88px; }
+.landing .auth-toggle { position: absolute; top: 4px; right: 4px; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--lp-radius-pill); background: transparent; color: var(--lp-color-ink-2); font: inherit; font-size: 0.875rem; cursor: pointer; }
+.landing .auth-toggle:hover { background: var(--lp-color-paper); color: var(--lp-color-ink); }
 .landing .auth-hint { font-size: 0.875rem; }
-.landing .auth-error { color: oklch(78% 0.14 25); font-size: 0.9375rem; max-width: none; }
-.landing .auth-ok { color: oklch(80% 0.12 150); max-width: none; }
+.landing .auth-error { color: var(--lp-danger); font-size: 0.9375rem; max-width: none; }
+.landing .auth-ok { color: var(--lp-ok); max-width: none; }
 .landing .auth-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .landing .auth-check { display: flex; align-items: center; gap: 8px; font-size: 0.9375rem; color: var(--lp-color-ink-2); }
-.landing .auth-check input { width: 18px; height: 18px; accent-color: var(--lp-color-accent); }
+.landing .auth-check input { width: 20px; height: 20px; accent-color: var(--lp-color-accent); }
 .landing .auth-card .btn { justify-content: center; width: 100%; }
 .landing .auth-card .btn[disabled] { opacity: 0.6; cursor: progress; }
 .landing .auth-foot { font-size: 0.9375rem; }

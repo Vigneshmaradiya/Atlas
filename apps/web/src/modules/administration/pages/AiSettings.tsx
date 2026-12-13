@@ -8,7 +8,7 @@ import { ErrorState, MessageStrip, PageHeader, TableSkeleton } from '@/component
 import { Field } from '@/components/form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { fieldClass, Input } from '@/components/ui/input'
 import { GuidePanel } from '@/components/guide'
 import { ai as guide } from '@/help/integrations'
 
@@ -54,7 +54,7 @@ function Form({ settings, example }: { settings: Settings; example: boolean }) {
         <Badge variant={settings.enabled ? 'success' : 'neutral'}>{settings.enabled ? 'On' : 'Off'}</Badge>
       </label>
       <Field label="Provider" htmlFor="ai-provider">
-        <select id="ai-provider" className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={form.provider} onChange={(e) => set('provider', e.target.value)}>
+        <select id="ai-provider" className={fieldClass} value={form.provider} onChange={(e) => set('provider', e.target.value)}>
           {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
       </Field>

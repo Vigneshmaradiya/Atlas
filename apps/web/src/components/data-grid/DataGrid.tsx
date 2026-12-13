@@ -166,21 +166,21 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
   const last = page ? Math.min(page.offset + page.limit, page.total) : 0
 
   const count = page?.total ?? rows?.length
-  const bare = 'rounded-none border-0'
+  const bare = 'mx-5 mb-5'
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div className="overflow-hidden rounded-card bg-card shadow-soft ring-1 ring-border/70">
       {tabs}
-      {toolbar && <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2.5">{toolbar}</div>}
-      {(title || actions || columnPicker) && <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b px-4 py-1.5">
-        <p className="text-sm font-semibold">{title ?? caption}{count !== undefined && <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">({count})</span>}</p>
+      {toolbar && <div className="flex flex-wrap items-center gap-3 px-5 pt-5">{toolbar}</div>}
+      {(title || actions || columnPicker) && <div className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-5 py-3">
+        <p className="flex items-center gap-2.5 text-base font-semibold tracking-tight">{title ?? caption}{count !== undefined && <span className="inline-flex h-6 items-center rounded-pill bg-muted px-2.5 text-xs font-semibold text-muted-foreground tabular-nums">{count.toLocaleString("en-IN")}</span>}</p>
         <div className="flex items-center gap-2">
           {actions}
-          {exportAll && <Button variant="ghost" size="sm" disabled={exporting || !rows?.length} onClick={() => void exportCsv()}><Download className="size-4" aria-hidden />{exporting ? 'Exporting' : 'Export'}</Button>}
-           <Button variant="ghost" size="icon-sm" className="size-8" aria-pressed={dense} aria-label="Compact rows" title={dense ? 'Switch to comfortable rows' : 'Switch to compact rows'} onClick={toggleDense}>
+          {exportAll && <Button variant="secondary" size="sm" disabled={exporting || !rows?.length} onClick={() => void exportCsv()}><Download className="size-4" aria-hidden />{exporting ? 'Exporting' : 'Export'}</Button>}
+           <Button variant="secondary" size="icon-sm" aria-pressed={dense} aria-label="Compact rows" title={dense ? 'Switch to comfortable rows' : 'Switch to compact rows'} onClick={toggleDense}>
              {dense ? <Rows3 className="size-4" aria-hidden /> : <Rows2 className="size-4" aria-hidden />}
            </Button>
           {columnPicker && <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}><Bookmark className="size-4" aria-hidden />Views</DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<Button variant="secondary" size="sm" />}><Bookmark className="size-4" aria-hidden />Views</DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {saved.views.length > 0 && <DropdownMenuGroup>
                 <DropdownMenuLabel>Saved views</DropdownMenuLabel>
@@ -192,7 +192,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
             </DropdownMenuContent>
           </DropdownMenu>}
           {columnPicker && <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}><Columns3 className="size-4" aria-hidden />Columns</DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<Button variant="secondary" size="sm" />}><Columns3 className="size-4" aria-hidden />Columns</DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {columns.map((c) => (
                 <DropdownMenuCheckboxItem key={c.id} checked={visibility[c.id] !== false} onCheckedChange={(v) => setVisibility((s) => ({ ...s, [c.id]: v }))} closeOnClick={false}>{c.header}</DropdownMenuCheckboxItem>
@@ -208,19 +208,19 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
       </FormDialog>
 
       {bulk && picked.size > 0 && (
-        <div role="region" aria-label="Selected rows" className="flex flex-wrap items-center gap-3 border-b bg-primary/5 px-4 py-2 text-sm">
+        <div role="region" aria-label="Selected rows" className="mx-5 mb-2 flex flex-wrap items-center gap-3 rounded-pill bg-muted px-4 py-1.5 text-sm">
           <span className="font-medium tabular-nums">{picked.size} selected</span>
           {bulk(data.filter((r) => picked.has(getRowId(r))), () => setPicked(new Set()))}
           <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())}>Clear</Button>
         </div>
       )}
-      {error ? <ErrorState error={error} onRetry={onRetry} className={bare} /> : loading && !rows ? <div className="p-4"><TableSkeleton cols={Math.max(visible.length, 3)} /></div> : rows && rows.length === 0 ? (
+      {error ? <ErrorState error={error} onRetry={onRetry} className={bare} /> : loading && !rows ? <div className="px-5 pb-5"><TableSkeleton cols={Math.max(visible.length, 3)} /></div> : rows && rows.length === 0 ? (
         empty ?? <EmptyState title="Nothing to show" className={bare} />
       ) : (
-        <div className={cn('max-h-[70vh] overflow-auto transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
+        <div className={cn('max-h-[70vh] overflow-auto px-3 pb-3 transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
           <Table>
             <caption className="sr-only">{caption}</caption>
-            <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
+            <TableHeader className="sticky top-0 z-10 bg-card">
               {table.getHeaderGroups().map((g) => (
                 <TableRow key={g.id} className="hover:bg-transparent">
                   {bulk && <TableHead className="w-10 px-3"><Checkbox aria-label="Select all rows on this page" checked={data.length > 0 && picked.size === data.length} indeterminate={picked.size > 0 && picked.size < data.length}
@@ -230,9 +230,9 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
                     const isSorted = active?.id === col.id
                     return (
                       <TableHead key={h.id} aria-sort={isSorted ? (active!.desc ? 'descending' : 'ascending') : col.sortable ? 'none' : undefined}
-                        className={cn('h-10 whitespace-nowrap text-sm font-semibold text-foreground first:sticky first:left-0 first:z-20 first:bg-card', right.has(col.kind ?? '') && 'text-right')}>
+                        className={cn('first:sticky first:left-0 first:z-20 first:bg-grid-head', right.has(col.kind ?? '') && 'text-right')}>
                         {col.sortable ? (
-                          <button type="button" onClick={() => toggleSort(col.id)} className="group/sort inline-flex items-center gap-1 rounded-sm hover:text-primary">
+                          <button type="button" onClick={() => toggleSort(col.id)} className="group/sort inline-flex items-center gap-1 rounded-sm transition-colors hover:text-foreground">
                             {col.header}
                             {isSorted ? (active!.desc ? <ArrowDown className="size-3.5" aria-hidden /> : <ArrowUp className="size-3.5" aria-hidden />) : <ChevronsUpDown className="size-3.5 opacity-0 transition-opacity group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60" aria-hidden />}
                           </button>
@@ -245,7 +245,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
             </TableHeader>
             <TableBody>
               {table.getRowModel().rows.map((row, i) => (
-                <TableRow key={row.id} data-cursor={keyboard && i === cursor} className={cn('group/row hover:bg-muted data-[cursor=true]:bg-muted data-[cursor=true]:[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]', dense ? 'h-8' : 'h-11')}>
+                <TableRow key={row.id} data-cursor={keyboard && i === cursor} className={cn('group/row hover:bg-muted data-[cursor=true]:bg-muted data-[cursor=true]:[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]', dense ? 'h-9' : 'h-14')}>
                   {bulk && <TableCell className="w-10 px-3"><Checkbox aria-label={`Select ${columns[0]?.value(row.original) ?? `row ${i + 1}`}`} checked={picked.has(row.id)}
                     onCheckedChange={(c) => setPicked((s) => { const n = new Set(s); if (c) n.add(row.id); else n.delete(row.id); return n })} /></TableCell>}
                   {row.getAllCells().filter((c) => visibility[c.column.id] !== false).map((cell) => {
@@ -264,12 +264,12 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
       )}
 
       {page && page.total > 0 && !error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-2 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-1 pb-4 text-sm text-muted-foreground">
           <span aria-live="polite">{first} to {last} of {page.total}</span>
           <div className="flex items-center gap-3">
             {onLimitChange && (
               <div className="flex items-center gap-2"><span>Rows</span>
-                <OptionSelect label="Rows per page" value={String(page.limit)} onChange={(v) => onLimitChange(Number(v))} options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))} className="min-w-20" />
+                <OptionSelect label="Rows per page" value={String(page.limit)} onChange={(v) => onLimitChange(Number(v))} options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))} className="min-w-20" size="sm" />
               </div>
             )}
             <Button variant="outline" size="sm" disabled={page.offset === 0} onClick={() => onPageChange?.(Math.max(0, page.offset - page.limit))}>Previous</Button>

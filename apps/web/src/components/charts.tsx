@@ -1,9 +1,11 @@
+import { useEffect, useId, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 
-// Small, dependency-free charts. Colours come from the theme tokens so they follow light and dark.
+// Small, dependency-free SVG charts. Colours come from the theme tokens so they follow light and dark. Every chart has a text reading
+// (a legend, a caption or a hidden table) so nothing depends on colour or on seeing the picture.
 export type Datum = { label: string; value: number; tone?: 'primary' | 'success' | 'warning' | 'destructive' | 'muted'; to?: string }
-const FILL = { primary: 'bg-primary', success: 'bg-success', warning: 'bg-warning', destructive: 'bg-destructive', muted: 'bg-muted-foreground/40' } as const
-const STROKE = { primary: 'stroke-primary', success: 'stroke-success', warning: 'stroke-warning', destructive: 'stroke-destructive', muted: 'stroke-muted-foreground/40' } as const
+const FILL = { primary: 'bg-chart-1', success: 'bg-chart-2', warning: 'bg-chart-3', destructive: 'bg-chart-4', muted: 'bg-chart-5/50' } as const
+const STROKE = { primary: 'stroke-chart-1', success: 'stroke-chart-2', warning: 'stroke-chart-3', destructive: 'stroke-chart-4', muted: 'stroke-chart-5/50' } as const
 
 /** Horizontal bars with the value at the end; every bar is as long as its share of the largest. */
 export function BarList({ data, format = String, className }: { data: Datum[]; format?: (n: number) => string; className?: string }) {
@@ -16,37 +18,40 @@ export function BarList({ data, format = String, className }: { data: Datum[]; f
           <span className="h-2.5 overflow-hidden rounded-full bg-muted" role="presentation">
             <span className={cn('block h-full rounded-full', FILL[d.tone ?? 'primary'])} style={{ width: `${(d.value / max) * 100}%` }} />
           </span>
-          <span className="w-16 text-right font-medium tabular-nums">{format(d.value)}</span>
+          <span className="w-16 text-right font-semibold tabular-nums">{format(d.value)}</span>
         </li>
       ))}
     </ul>
   )
 }
 
-/** A ring split by share, with the total in the middle and a legend. The legend is the accessible reading of the ring. */
+/**
+ * A ring split by share with the total in the middle. The callouts (a pill per slice with its colour, name and value) are the
+ * labels and the accessible reading of the ring.
+ */
 export function Donut({ data, total, caption }: { data: Datum[]; total: number; caption: string }) {
   const sum = data.reduce((s, d) => s + d.value, 0)
-  const r = 42, c = 2 * Math.PI * r
+  const r = 40, c = 2 * Math.PI * r
   return (
-    <div className="flex flex-wrap items-center gap-6">
-      <svg viewBox="0 0 100 100" className="size-36 shrink-0 -rotate-90" role="img" aria-label={`${caption}: ${data.map((d) => `${d.label} ${d.value}`).join(', ')}`}>
-        <circle cx="50" cy="50" r={r} fill="none" strokeWidth="12" className="stroke-muted" />
+    <div className="flex flex-col items-center gap-5">
+      <svg viewBox="0 0 100 100" className="size-40 shrink-0 -rotate-90" role="img" aria-label={`${caption}: ${data.map((d) => `${d.label} ${d.value}`).join(', ')}`}>
+        <circle cx="50" cy="50" r={r} fill="none" strokeWidth="11" className="stroke-muted" />
         {sum > 0 && data.filter((d) => d.value > 0).map((d, i, all) => {
-          const len = (d.value / sum) * c
+          const len = Math.max(0, (d.value / sum) * c - (all.length > 1 ? 2.4 : 0)) // a small gap between slices
           const start = all.slice(0, i).reduce((t, x) => t + (x.value / sum) * c, 0)
-          return <circle key={d.label} cx="50" cy="50" r={r} fill="none" strokeWidth="12" className={STROKE[d.tone ?? 'primary']} strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-start} />
+          return <circle key={d.label} cx="50" cy="50" r={r} fill="none" strokeWidth="11" strokeLinecap="round" className={STROKE[d.tone ?? 'primary']} strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-start} />
         })}
         <g className="rotate-90 origin-center fill-foreground" textAnchor="middle">
-          <text x="50" y="52" fontSize="18" fontWeight="600">{total}</text>
-          <text x="50" y="64" fontSize="7" className="fill-muted-foreground">{caption}</text>
+          <text x="50" y="53" fontSize="19" fontWeight="600">{total}</text>
+          <text x="50" y="65" fontSize="6.5" className="fill-muted-foreground">{caption}</text>
         </g>
       </svg>
-      <ul className="min-w-0 flex-1 space-y-1.5 text-sm">
+      <ul className="flex w-full min-w-0 flex-wrap justify-center gap-2 text-sm">
         {data.map((d) => (
-          <li key={d.label} className="flex items-center gap-2">
+          <li key={d.label} className="inline-flex items-center gap-2 rounded-pill bg-muted py-1 pr-3 pl-2.5">
             <span className={cn('size-2.5 shrink-0 rounded-full', FILL[d.tone ?? 'primary'])} aria-hidden />
-            <span className="min-w-0 flex-1 truncate text-muted-foreground">{d.label}</span>
-            <span className="font-medium tabular-nums">{d.value}</span>
+            <span className="min-w-0 truncate text-muted-foreground">{d.label}</span>
+            <span className="font-semibold tabular-nums">{d.value}</span>
           </li>
         ))}
       </ul>
@@ -54,19 +59,106 @@ export function Donut({ data, total, caption }: { data: Datum[]; total: number; 
   )
 }
 
+/** A smooth path through points (Catmull-Rom turned into cubic curves), so the line reads as one calm stroke. */
+function smooth(pts: [number, number][]) {
+  if (pts.length < 2) return pts.length ? `M${pts[0][0]},${pts[0][1]}` : ''
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] ?? p2
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]
+    d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`
+  }
+  return d
+}
+
 /** A line with a soft fill under it for a short series (for example per day); the first and last values are written out. */
 export function Sparkline({ values, labels, caption, tone = 'primary' }: { values: number[]; labels?: [string, string]; caption: string; tone?: keyof typeof STROKE }) {
   const w = 240, h = 56, max = Math.max(1, ...values), min = Math.min(0, ...values)
   const x = (i: number) => (values.length < 2 ? w / 2 : (i / (values.length - 1)) * w)
   const y = (v: number) => h - 4 - ((v - min) / (max - min || 1)) * (h - 8)
-  const line = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
+  const line = smooth(values.map((v, i) => [x(i), y(v)]))
   return (
     <figure className="space-y-1">
       <svg viewBox={`0 0 ${w} ${h}`} className="h-16 w-full" role="img" aria-label={`${caption}: from ${values[0] ?? 0} to ${values[values.length - 1] ?? 0}, highest ${max}`} preserveAspectRatio="none">
-        {values.length > 0 && <path d={`${line} L${w},${h} L0,${h} Z`} className="fill-primary/10" />}
+        {values.length > 1 && <path d={`${line} L${w},${h} L0,${h} Z`} className="fill-chart-1/10" />}
         {values.length > 0 && <path d={line} fill="none" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" className={STROKE[tone]} vectorEffect="non-scaling-stroke" />}
       </svg>
       {labels && <figcaption className="flex justify-between text-xs text-muted-foreground"><span>{labels[0]}</span><span>{labels[1]}</span></figcaption>}
+    </figure>
+  )
+}
+
+export type LineSeries = { label: string; values: number[]; tone?: 'ink' | 'success' | 'primary' }
+const LINE = { ink: 'stroke-foreground', success: 'stroke-chart-2', primary: 'stroke-chart-1' } as const
+const DOT = { ink: 'fill-foreground', success: 'fill-chart-2', primary: 'fill-chart-1' } as const
+const KEY = { ink: 'bg-foreground', success: 'bg-chart-2', primary: 'bg-chart-1' } as const
+
+/**
+ * A thin line chart with up to two series (for example last week and this week): a dashed grid, dot markers, and a value chip that
+ * follows the pointer or the arrow keys. A hidden table repeats every number for screen readers.
+ */
+export function LineChart({ series, xLabels, caption, format = String, className }: { series: LineSeries[]; xLabels: string[]; caption: string; format?: (n: number) => string; className?: string }) {
+  const id = useId()
+  const [hover, setHover] = useState<number | null>(null)
+  // The drawing is as wide as its box, so type stays a real 11px instead of shrinking with the card.
+  const box = useRef<HTMLDivElement>(null)
+  const [W, setW] = useState(560)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e.contentRect.width))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const n = Math.max(1, ...series.map((s) => s.values.length))
+  const all = series.flatMap((s) => s.values)
+  const max = Math.max(1, ...all), min = Math.min(0, ...all)
+  const H = 220, L = 40, R = 12, T = 16, B = 28
+  const x = (i: number) => (n < 2 ? (L + W - R) / 2 : L + (i / (n - 1)) * (W - L - R))
+  const y = (v: number) => T + (1 - (v - min) / (max - min || 1)) * (H - T - B)
+  const ticks = [0, 1, 2, 3].map((t) => min + ((max - min) * t) / 3)
+  const at = (i: number) => Math.max(0, Math.min(n - 1, i))
+  return (
+    <figure className={cn('space-y-3', className)}>
+      <div ref={box} className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block max-w-full touch-none outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" role="img" tabIndex={0} aria-label={`${caption}. Use the arrow keys to read each point.`} aria-describedby={`${id}-t`}
+          onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHover(at(Math.round((((e.clientX - r.left) / r.width) * W - L) / ((W - L - R) / Math.max(1, n - 1))))) }}
+          onPointerLeave={() => setHover(null)} onBlur={() => setHover(null)}
+          onKeyDown={(e) => { if (e.key === 'ArrowRight') { e.preventDefault(); setHover((h) => at((h ?? -1) + 1)) } else if (e.key === 'ArrowLeft') { e.preventDefault(); setHover((h) => at((h ?? n) - 1)) } else if (e.key === 'Escape') setHover(null) }}>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} strokeDasharray="4 5" className="stroke-border" strokeWidth="1" />
+              <text x={L - 10} y={y(t) + 4} textAnchor="end" fontSize="11" className="fill-muted-foreground tabular-nums">{format(Math.round(t))}</text>
+            </g>
+          ))}
+          {xLabels.map((l, i) => (i % Math.ceil(n / 8) === 0 ? <text key={l + i} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" className="fill-muted-foreground">{l}</text> : null))}
+          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} strokeDasharray="3 4" className="stroke-muted-foreground" strokeWidth="1" />}
+          {series.map((s) => {
+            const tone = s.tone ?? 'ink'
+            return (
+              <g key={s.label}>
+                <path d={smooth(s.values.map((v, i) => [x(i), y(v)]))} fill="none" strokeWidth="2" strokeLinecap="round" className={LINE[tone]} />
+                {s.values.map((v, i) => (hover === i || s.values.length <= 12) && <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 5 : 3} className={cn(DOT[tone], 'stroke-card')} strokeWidth="2" />)}
+              </g>
+            )
+          })}
+        </svg>
+        {hover !== null && (
+          <div role="status" className="pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-pill bg-primary px-3 py-1 text-xs font-semibold whitespace-nowrap text-primary-foreground shadow-float"
+            style={{ left: `${(x(hover) / W) * 100}%`, top: `${(Math.min(...series.map((s) => (s.values[hover] === undefined ? H : y(s.values[hover]))) ) / H) * 100}%`, marginTop: -8 }}>
+            {xLabels[hover]}: {series.map((s) => `${format(s.values[hover] ?? 0)}`).join(' / ')}
+          </div>
+        )}
+      </div>
+      <figcaption className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
+        {series.map((s) => <span key={s.label} className="inline-flex items-center gap-1.5"><span aria-hidden className={cn('size-2 rounded-full', KEY[s.tone ?? 'ink'])} />{s.label}</span>)}
+      </figcaption>
+      <table id={`${id}-t`} className="sr-only">
+        <caption>{caption}</caption>
+        <thead><tr><th scope="col">Point</th>{series.map((s) => <th key={s.label} scope="col">{s.label}</th>)}</tr></thead>
+        <tbody>{Array.from({ length: n }, (_, i) => <tr key={i}><th scope="row">{xLabels[i] ?? i + 1}</th>{series.map((s) => <td key={s.label}>{format(s.values[i] ?? 0)}</td>)}</tr>)}</tbody>
+      </table>
     </figure>
   )
 }
@@ -76,12 +168,12 @@ export function StackedBar({ data, format = String }: { data: Datum[]; format?: 
   const sum = data.reduce((s, d) => s + d.value, 0)
   return (
     <div className="space-y-3">
-      <div className="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={data.map((d) => `${d.label} ${format(d.value)}`).join(', ')}>
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={data.map((d) => `${d.label} ${format(d.value)}`).join(', ')}>
         {sum > 0 && data.map((d) => d.value > 0 && <span key={d.label} className={FILL[d.tone ?? 'primary']} style={{ width: `${(d.value / sum) * 100}%` }} />)}
       </div>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-4">
         {data.map((d) => (
-          <li key={d.label} className="flex items-center gap-2"><span className={cn('size-2.5 shrink-0 rounded-full', FILL[d.tone ?? 'primary'])} aria-hidden /><span className="truncate text-muted-foreground">{d.label}</span><span className="ml-auto font-medium tabular-nums">{format(d.value)}</span></li>
+          <li key={d.label} className="flex items-center gap-2"><span className={cn('size-2.5 shrink-0 rounded-full', FILL[d.tone ?? 'primary'])} aria-hidden /><span className="truncate text-muted-foreground">{d.label}</span><span className="ml-auto font-semibold tabular-nums">{format(d.value)}</span></li>
         ))}
       </ul>
     </div>

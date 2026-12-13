@@ -15,7 +15,7 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="grid size-8 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground outline-offset-2 hover:opacity-90"
+        className="grid size-(--control-md) place-items-center rounded-full bg-[#ffd9a8] text-sm font-semibold text-[#1b1405] shadow-soft ring-2 ring-card transition-transform outline-offset-2 hover:-translate-y-px"
       >
         <span aria-hidden>{initials(name)}</span>
         <span className="sr-only">Account menu for {name}</span>

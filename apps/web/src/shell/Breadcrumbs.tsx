@@ -6,11 +6,7 @@ import { useAuth } from '@/auth-context'
 import { pushRecent } from '@/lib/recent'
 import type { components } from '@/api/schema'
 
-const NAMES: Record<string, string> = {
-  design: 'Design system', help: 'Help', 'purchase-orders': 'Purchase orders', suppliers: 'Suppliers', stock: 'Stock', warehouses: 'Warehouses',
-  products: 'Products', 'unit-conversions': 'Unit conversions', companies: 'Companies', users: 'Users', roles: 'Roles', 'custom-fields': 'Custom fields', webhooks: 'Webhooks', workflows: 'Workflows', modules: 'Modules', 'audit-chain': 'Ledger integrity', approvals: 'My inbox', 'approval-policy': 'Approval policy', new: 'New', edit: 'Edit',
-}
-const isId = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(s)
+import { crumbsFor, isId } from '@/shell/crumbs'
 
 /** Where you are, from the URL. Every ancestor is a link. */
 export function Breadcrumbs() {
@@ -29,15 +25,15 @@ export function Breadcrumbs() {
     if (sub && kind && id && parts.length === 2 && recordName) pushRecent(sub, { to: path, label: recordName, kind })
   }, [sub, kind, id, parts.length, recordName, path])
   if (parts.length === 0) return null
-  const crumbs = parts.map((p, i) => ({ to: '/' + parts.slice(0, i + 1).join('/'), label: isId(p) ? (recordName ?? 'Record') : (NAMES[p] ?? p) }))
+  const crumbs = crumbsFor(path, recordName)
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
-      <ol className="flex items-center gap-1 text-sm text-muted-foreground">
-        <li><Link to="/" className="hover:text-foreground">Home</Link></li>
+      <ol className="flex flex-wrap items-center gap-1 text-[0.8125rem] text-muted-foreground">
+        <li><Link to="/" className="rounded-pill px-2 py-0.5 transition-colors hover:bg-card hover:text-foreground">Home</Link></li>
         {crumbs.map((c, i) => (
           <li key={c.to} className="flex min-w-0 items-center gap-1">
-            <ChevronRight className="size-3.5 shrink-0" aria-hidden />
-            {i === crumbs.length - 1 ? <span aria-current="page" className="truncate font-medium text-foreground">{c.label}</span> : <Link to={c.to} className="truncate hover:text-foreground">{c.label}</Link>}
+            <ChevronRight className="size-3.5 shrink-0 opacity-60" aria-hidden />
+            {i === crumbs.length - 1 ? <span aria-current="page" className="truncate rounded-pill bg-card px-2.5 py-0.5 font-semibold text-foreground shadow-soft">{c.label}</span> : <Link to={c.to} className="truncate rounded-pill px-2 py-0.5 transition-colors hover:bg-card hover:text-foreground">{c.label}</Link>}
           </li>
         ))}
       </ol>

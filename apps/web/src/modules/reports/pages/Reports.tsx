@@ -167,7 +167,7 @@ export default function Reports() {
           ) : (
             <>
               <div className="flex flex-wrap items-end gap-4">
-                <Field label="Dataset" htmlFor="rb-dataset" hint={ds?.description}>
+                <Field label="Dataset" hint={ds?.description}>
                   <OptionSelect label="Dataset" value={dataset} onChange={pickDataset} options={[{ value: '', label: 'Choose a dataset' }, ...datasets.map((d) => ({ value: d.key, label: d.label }))]} className="w-64" />
                 </Field>
               </div>

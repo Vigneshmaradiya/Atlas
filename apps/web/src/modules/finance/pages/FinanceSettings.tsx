@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
+import { Field } from '@/components/form'
 import { useCompany } from '../CompanyPicker'
 import { PostingRules } from '../PostingRules'
 import { GuidePanel } from '@/components/guide'
@@ -71,7 +72,7 @@ export default function FinanceSettings() {
     <div className="space-y-6">
     <form onSubmit={submit} className="space-y-6">
       <PageHeader title="Finance settings" description="Which accounts supplier and customer invoices, payments and receipts post to, and how far a supplier invoice may differ from the order and receipts."
-        actions={picker} />
+        actions={picker && <Field label="Company" className="w-60">{picker}</Field>} />
       <GuidePanel topic={guide} />
       <section aria-labelledby="fs-accounts" className="space-y-4 rounded-xl border bg-card p-4">
         <h2 id="fs-accounts" className="text-base font-semibold">Account mapping</h2>

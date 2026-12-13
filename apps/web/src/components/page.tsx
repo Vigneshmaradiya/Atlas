@@ -6,21 +6,25 @@ import { useAuth } from '@/auth-context'
 import { dropRecent } from '@/lib/recent'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { StatusPill, type Tone } from '@/components/pills'
 import { cn } from '@/lib/utils'
 
-/** The top of every page: the title with the page's primary actions on one line, the description below on one measure. */
+/**
+ * The top of every page: the title (32px) with its description under it on one measure, and the page's actions aligned to the right on the
+ * same line. Put secondary actions first and the ONE primary action last. The breadcrumb above it is drawn by the shell from the module manifests.
+ */
 export function PageHeader({ title, description, actions }: {
   title: ReactNode
   description?: ReactNode
   actions?: ReactNode
 }) {
   return (
-    <header className="space-y-1.5 pb-1">
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="min-w-0 text-2xl leading-tight font-semibold tracking-tight text-balance">{title}</h1>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pb-1">
+      <div className="min-w-0 flex-1 basis-80 space-y-1.5">
+        <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]">{title}</h1>
+        {description && <p className="max-w-3xl text-sm text-muted-foreground">{description}</p>}
       </div>
-      {description && <p className="max-w-3xl text-sm text-muted-foreground">{description}</p>}
+      {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
     </header>
   )
 }
@@ -37,7 +41,7 @@ export function MessageStrip({ tone = 'info', title, children, className }: { to
   const t = STRIPS[tone]
   const Icon = t.icon
   return (
-    <div role={t.role} className={cn('flex items-start gap-3 rounded-lg border px-4 py-2.5 text-sm', t.box, className)}>
+    <div role={t.role} className={cn('flex items-start gap-3 rounded-card border px-5 py-3 text-sm', t.box, className)}>
       <Icon className={cn('mt-0.5 size-4 shrink-0', t.tone)} aria-hidden />
       <div className="min-w-0 flex-1">{title && <p className="font-medium">{title}</p>}<div className={title ? 'text-foreground/80' : undefined}>{children}</div></div>
     </div>
@@ -53,11 +57,11 @@ export function Section({ title, description, actions, children, className }: {
   className?: string
 }) {
   return (
-    <section className={cn('space-y-3', className)}>
+    <section className={cn('space-y-4', className)}>
       {(title || actions) && (
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            {title && <h2 className="text-base font-semibold tracking-tight">{title}</h2>}
+            {title && <h2 className="text-lg font-semibold tracking-tight">{title}</h2>}
             {description && <p className="text-sm text-muted-foreground">{description}</p>}
           </div>
           {actions}
@@ -70,8 +74,8 @@ export function Section({ title, description, actions, children, className }: {
 
 export function EmptyState({ title, hint, action, icon, className }: { title: string; hint?: ReactNode; action?: ReactNode; icon?: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-12 text-center', className)}>
-      <div className="text-muted-foreground" aria-hidden>{icon ?? <Inbox className="size-8" strokeWidth={1.25} />}</div>
+    <div className={cn('flex flex-col items-center gap-2 rounded-card border border-dashed border-input/60 bg-card/60 px-6 py-14 text-center', className)}>
+      <div className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground shadow-field" aria-hidden>{icon ?? <Inbox className="size-7" strokeWidth={1.5} />}</div>
       <p className="font-medium">{title}</p>
       {hint && <p className="max-w-sm text-sm text-muted-foreground">{hint}</p>}
       {action && <div className="pt-2">{action}</div>}
@@ -83,7 +87,7 @@ export function EmptyState({ title, hint, action, icon, className }: { title: st
 export function ErrorState({ error, onRetry, className }: { error: Error; onRetry?: () => void; className?: string }) {
   if (error instanceof ApiFailure && error.status === 404) return <NotFound className={className} />
   return (
-    <div role="alert" className={cn('flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm', className)}>
+    <div role="alert" className={cn('flex items-start gap-3 rounded-card border border-destructive/30 bg-destructive-soft px-5 py-4 text-sm', className)}>
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
       <div className="flex-1">
         <p className="font-medium text-destructive">Something went wrong</p>
@@ -101,7 +105,7 @@ function NotFound({ className }: { className?: string }) {
   useEffect(() => { if (sub) dropRecent(sub, pathname) }, [sub, pathname])
   const list = pathname.split('/').slice(0, 2).join('/') || '/'
   return (
-    <div role="alert" className={cn('flex items-start gap-3 rounded-xl border bg-muted/40 px-4 py-3 text-sm', className)}>
+    <div role="alert" className={cn('flex items-start gap-3 rounded-card border bg-muted/40 px-5 py-4 text-sm', className)}>
       <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
       <div className="flex-1">
         <p className="font-medium">This record does not exist</p>
@@ -118,7 +122,7 @@ export function TableSkeleton({ rows = 5, cols = 4 }: { rows?: number; cols?: nu
     <div className="space-y-2" role="status" aria-label="Loading">
       {Array.from({ length: rows }, (_, r) => (
         <div key={r} className="flex gap-4">
-          {Array.from({ length: cols }, (_, c) => <Skeleton key={c} className="h-9 flex-1" />)}
+          {Array.from({ length: cols }, (_, c) => <Skeleton key={c} className="h-11 flex-1" />)}
         </div>
       ))}
     </div>
@@ -157,15 +161,13 @@ const STATUS = {
   needs_answer: { label: 'Needs your answer', variant: 'warning' },
 } as const
 
-/** Purchase order status as a labelled pill. Colour is never the only signal: the label always shows. */
-/** Fiori's object status: the state is coloured text, not a pill (a pill competes with the data). */
-const TONE: Record<string, string> = { success: 'text-success', warning: 'text-warning', info: 'text-info', destructive: 'text-destructive', neutral: 'text-muted-foreground' }
+/** A document status as a labelled pill. Colour is never the only signal: the label always shows. */
 export function StatusBadge({ status }: { status: string }) {
-  const s = STATUS[status as keyof typeof STATUS] ?? { label: status.replace('_', ' '), variant: 'neutral' as const }
-  return <span className={cn('whitespace-nowrap font-semibold', TONE[s.variant] ?? 'text-muted-foreground')}>{s.label}</span>
+  const s = STATUS[status as keyof typeof STATUS] ?? { label: status.replaceAll('_', ' '), variant: 'neutral' as const }
+  return <StatusPill tone={s.variant as Tone}>{s.label}</StatusPill>
 }
 
 /** Active or inactive master data, as a labelled pill. */
 export function ActiveBadge({ active }: { active: boolean }) {
-  return <span className={cn('font-semibold', active ? 'text-success' : 'text-muted-foreground')}>{active ? 'Active' : 'Inactive'}</span>
+  return <StatusPill tone={active ? 'success' : 'neutral'}>{active ? 'Active' : 'Inactive'}</StatusPill>
 }

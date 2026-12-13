@@ -19,7 +19,7 @@ export function AskAtlas() {
   if (!can('ai.use') || !status.data?.available) return null
   return (
     <>
-      <Button variant="ghost" size="icon" onClick={() => setOpen(true)} aria-label="Ask Atlas"><Sparkles className="size-[1.125rem]" aria-hidden /></Button>
+      <Button variant="secondary" size="icon" onClick={() => setOpen(true)} aria-label="Ask Atlas"><Sparkles className="size-[1.125rem]" aria-hidden /></Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-xl">
           <DialogTitle>Ask Atlas</DialogTitle>

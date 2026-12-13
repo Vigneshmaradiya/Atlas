@@ -60,10 +60,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   let n = -1
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="top-[18%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">
+      <DialogContent showCloseButton={false} className="top-[18%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl sm:p-0">
         <DialogTitle className="sr-only">Search and navigate</DialogTitle>
         <DialogDescription className="sr-only">Type to find a page, a document, a supplier or a product. Use the arrow keys and Enter.</DialogDescription>
-        <div className="flex items-center gap-3 border-b px-4">
+        <div className="flex items-center gap-3 border-b px-6">
           <Search className="size-4 text-muted-foreground" aria-hidden />
           <input
             autoFocus
@@ -80,10 +80,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)) }
               if (e.key === 'Enter') { e.preventDefault(); go(flat[active]) }
             }}
-            className="h-12 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            className="h-14 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </div>
-        <div id="palette-list" role="listbox" className="max-h-80 overflow-y-auto p-2">
+        <div id="palette-list" role="listbox" className="max-h-80 overflow-y-auto p-3">
           {items.map((g) => (
             <div key={g.heading} role="group" aria-label={g.heading} className="pb-1">
               <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">{g.heading}</div>
@@ -92,7 +92,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 const idx = n
                 return (
                   <div key={i.id} id={`palette-${i.id}`} role="option" aria-selected={idx === active} onMouseMove={() => setActive(idx)} onClick={() => go(i)}
-                    className={cn('flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm', idx === active && 'bg-accent')}>
+                    className={cn('flex min-h-10 cursor-pointer items-center gap-3 rounded-pill px-4 py-2 text-sm', idx === active && 'bg-accent')}>
                     <span className="text-muted-foreground">{i.icon}</span>
                     <span className="flex-1 truncate">{i.label}</span>
                     {i.hint}

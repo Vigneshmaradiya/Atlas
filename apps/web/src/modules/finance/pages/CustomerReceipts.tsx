@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
+import { Field } from '@/components/form'
 import { useCompany } from '../CompanyPicker'
 
 type Receipt = components['schemas']['CustomerReceiptHeader']
@@ -69,7 +70,7 @@ export default function CustomerReceipts() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Receipts" description="Apply money received to posted customer invoices, in full or in part. More than an invoice has open is refused. Posting writes the journal entry (bank against receivable) and must be done by someone other than the person who entered the receipt." actions={picker} />
+      <PageHeader title="Receipts" description="Apply money received to posted customer invoices, in full or in part. More than an invoice has open is refused. Posting writes the journal entry (bank against receivable) and must be done by someone other than the person who entered the receipt." actions={picker && <Field label="Company" className="w-60">{picker}</Field>} />
       {can('receipt.write') && (
         <form onSubmit={submit} className="space-y-4 rounded-xl border bg-card p-4">
           <h2 className="text-base font-semibold">New receipt</h2>

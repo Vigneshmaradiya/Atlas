@@ -26,9 +26,9 @@ function InboxLink() {
   if (!approver) return null
   const n = inbox.data ?? 0
   return (
-    <Button variant="ghost" size="icon" className="relative" render={<Link to="/approvals" />} aria-label={n > 0 ? `${n} waiting in your inbox` : 'Inbox'}>
+    <Button variant="secondary" size="icon" className="relative" render={<Link to="/approvals" />} aria-label={n > 0 ? `${n} waiting in your inbox` : 'Inbox'}>
       <Inbox className="size-[1.125rem]" aria-hidden />
-      {n > 0 && <span aria-hidden className="absolute -top-0.5 -right-1 grid min-w-4 place-items-center rounded-full bg-destructive px-1 text-[0.65rem] leading-4 font-semibold text-background tabular-nums">{n}</span>}
+      {n > 0 && <span aria-hidden className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-[0.65rem] leading-5 font-semibold text-background tabular-nums ring-2 ring-background">{n}</span>}
     </Button>
   )
 }
@@ -40,7 +40,7 @@ function SpaceSwitcher() {
   if (access.spaces.length < 2) return null
   const options = [{ value: 'all', label: 'Overview' }, ...access.spaces.map((id) => ({ value: id, label: spaceById(id)?.label ?? id }))]
   return (
-    <OptionSelect label="Space" className="h-8 min-w-32" value={active} options={options}
+    <OptionSelect label="Space" className="min-w-36 border-transparent bg-primary pr-4 font-semibold text-primary-foreground shadow-soft hover:border-transparent hover:bg-primary/85 [&_svg]:text-primary-foreground" value={active} options={options}
       onChange={(v) => { setActive(v as typeof active); void navigate('/') }} />
   )
 }
@@ -54,26 +54,26 @@ export function ShellBar({ collapsed, onToggle, onMenu, onSearch }: { collapsed:
   const showLogo = useBranding().data?.show_logo_in_shell
   const logo = useLogoUrl()
   return (
-    <header className="z-30 flex h-[3.25rem] shrink-0 items-center gap-2 bg-card px-3 shadow-[inset_0_-1px_0_var(--border)] sm:px-4">
-      <Button variant="ghost" size="icon" className="md:hidden" onClick={onMenu} aria-label="Open navigation"><Menu className="size-5" aria-hidden /></Button>
-      <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={onToggle} aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}>
+    <header className="z-30 flex h-18 shrink-0 items-center gap-3 px-4 sm:px-6">
+      <Button variant="secondary" size="icon" className="md:hidden" onClick={onMenu} aria-label="Open navigation"><Menu className="size-5" aria-hidden /></Button>
+      <Button variant="secondary" size="icon" className="hidden md:inline-flex" onClick={onToggle} aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}>
         {collapsed ? <PanelLeftOpen className="size-[1.125rem]" aria-hidden /> : <PanelLeftClose className="size-[1.125rem]" aria-hidden />}
       </Button>
-      <Link to="/" aria-label="Atlas home" className="rounded-md outline-offset-4"><Brand /></Link>
-      {me && <span className="ml-1 hidden h-5 items-center border-l pl-3 text-sm text-muted-foreground lg:flex"><span className="sr-only">Organisation </span>{me.tenant_name}</span>}
+      <Link to="/" aria-label="Atlas home" className="rounded-pill outline-offset-4"><Brand /></Link>
+      {me && <span className="hidden h-(--control-md) items-center rounded-pill bg-card/70 px-4 text-sm font-medium text-foreground shadow-soft lg:flex"><span className="sr-only">Organisation </span>{me.tenant_name}</span>}
       <SpaceSwitcher />
       {showLogo && logo && <img src={logo} alt="" className="hidden h-7 max-w-28 object-contain sm:block" />}
       <button
         type="button"
         onClick={onSearch}
-        className="mx-auto hidden h-8 w-full max-w-md items-center gap-2 rounded-full bg-muted px-3.5 text-sm text-muted-foreground transition-colors hover:bg-accent sm:flex"
+        className="mx-auto hidden h-(--control-md) w-full max-w-md items-center gap-2.5 rounded-pill bg-card px-5 text-sm text-muted-foreground shadow-field ring-1 ring-border/70 transition-colors hover:text-foreground sm:flex"
       >
         <Search className="size-4" aria-hidden />
         <span className="flex-1 truncate whitespace-nowrap text-left">Search documents, suppliers and pages</span>
-        <kbd className="font-sans text-xs">{mac ? '⌘' : 'Ctrl'} K</kbd>
+        <kbd className="rounded-pill bg-muted px-2 py-0.5 font-sans text-xs">{mac ? '⌘' : 'Ctrl'} K</kbd>
       </button>
-      <div className="ml-auto flex items-center gap-1 sm:ml-0">
-        <Button variant="ghost" size="icon" className="sm:hidden" onClick={onSearch} aria-label="Search"><Search className="size-4" aria-hidden /></Button>
+      <div className="ml-auto flex items-center gap-2 sm:ml-0">
+        <Button variant="secondary" size="icon" className="sm:hidden" onClick={onSearch} aria-label="Search"><Search className="size-4" aria-hidden /></Button>
         <AskAtlas />
         <InboxLink />
         <NotificationBell />

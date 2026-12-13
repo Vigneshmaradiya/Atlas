@@ -8,7 +8,7 @@ export function ThemeToggle() {
   const Icon = dark ? Moon : Sun
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Change theme" />}>
+      <DropdownMenuTrigger render={<Button variant="secondary" size="icon" aria-label="Change theme" />}>
         <Icon className="size-4" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

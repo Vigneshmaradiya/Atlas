@@ -9,7 +9,7 @@ import { EmptyState, ErrorState, PageHeader, TableSkeleton } from '@/components/
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { fieldClass, Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatDateTime } from '@/lib/format'
 
@@ -65,11 +65,11 @@ export default function Invitations() {
   return (
     <div className="space-y-6">
       <PageHeader title="Invitations" description="Invite someone by email with a role. They open the link, choose a name and get an account." />
-      <form onSubmit={submit} className="flex max-w-3xl flex-wrap items-end gap-3 rounded-xl border bg-card p-4" aria-label="Invite someone">
+      <form onSubmit={submit} className="flex max-w-3xl flex-wrap items-end gap-3 rounded-card bg-card p-5 shadow-soft ring-1 ring-border/70" aria-label="Invite someone">
         <div className="min-w-56 flex-1 space-y-1.5"><Label htmlFor="i-email">Email</Label><Input id="i-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required /></div>
         <div className="space-y-1.5">
           <Label htmlFor="i-role">Role</Label>
-          <select id="i-role" value={roleId} onChange={(e) => setRoleId(e.target.value)} required className="h-9 rounded-md border bg-background px-2 text-sm capitalize">
+          <select id="i-role" value={roleId} onChange={(e) => setRoleId(e.target.value)} required className={fieldClass + " capitalize"}>
             <option value="">Choose a role</option>
             {roles.data?.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>

@@ -7,7 +7,7 @@ import type { components } from '@/api/schema'
 import { ErrorState, MessageStrip, PageHeader, Section, TableSkeleton } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { fieldClass, Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { GuidePanel } from '@/components/guide'
 import { organisation as guide } from '@/help/organisation'
@@ -127,7 +127,7 @@ function Joining({ v, roles, onSaved }: { v: View; roles: components['schemas'][
       <form onSubmit={(e) => { e.preventDefault(); save.mutate() }} className="max-w-xl space-y-4" aria-label="Joining rules">
         <div className="space-y-1.5">
           <Label htmlFor="j-policy">Who may join</Label>
-          <select id="j-policy" value={policy} onChange={(e) => setPolicy(e.target.value)} className="h-9 rounded-md border bg-background px-2 text-sm">
+          <select id="j-policy" value={policy} onChange={(e) => setPolicy(e.target.value)} className={fieldClass}>
             <option value="none">Nobody: people are invited</option>
             <option value="request">People ask, an administrator approves</option>
             <option value="auto" disabled={!v.auto_join_available}>People join by themselves</option>
@@ -138,7 +138,7 @@ function Joining({ v, roles, onSaved }: { v: View; roles: components['schemas'][
           <div className="space-y-1.5"><Label htmlFor="j-domains">Email domains</Label><Input id="j-domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="acme.com, acme.co.uk" /></div>
           <div className="space-y-1.5">
             <Label htmlFor="j-role">Role for people who join</Label>
-            <select id="j-role" value={role} onChange={(e) => setRole(e.target.value)} required className="h-9 rounded-md border bg-background px-2 text-sm capitalize">
+            <select id="j-role" value={role} onChange={(e) => setRole(e.target.value)} required className={fieldClass + " capitalize"}>
               <option value="">Choose a role</option>
               {offered.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>

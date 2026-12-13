@@ -27,14 +27,14 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
     // eslint-disable-next-line react-hooks/exhaustive-deps -- counts a visit when the page changes, not when the menu is rebuilt
   }, [pathname])
   return (
-    <nav aria-label="Main" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-2.5 py-3">
+    <nav aria-label="Main" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-2">
       {groups.map((group, gi) => {
         const here = group.items.some((i) => (i.to === '/' ? pathname === '/' : pathname === i.to || pathname.startsWith(`${i.to}/`)))
         const expanded = collapsed || here || open['*'] === true || (open[group.label] ?? (gi === 0 || group.label === favourite || active !== 'all'))
         return (
         <div key={group.label} className="space-y-0.5">
           <button type="button" aria-expanded={expanded} onClick={() => toggle(group.label, expanded)} disabled={collapsed || here}
-            className={cn('flex w-full items-center justify-between rounded-md px-3 pb-1 text-xs font-medium text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground', collapsed && 'sr-only')}>
+            className={cn('flex w-full items-center justify-between rounded-pill px-4 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase hover:text-foreground disabled:hover:text-muted-foreground', collapsed && 'sr-only')}>
             {group.label}
             {!collapsed && <ChevronRight className={cn('size-3.5 transition-transform', expanded && 'rotate-90')} aria-hidden />}
           </button>
@@ -47,16 +47,15 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(
-                  'group relative flex items-center gap-3 rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 outline-offset-0 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                  collapsed && 'justify-center px-0',
-                  isActive && 'bg-sidebar-accent text-sidebar-accent-foreground',
+                  'group relative flex min-h-(--control-md) items-center gap-3 rounded-pill px-4 text-sm font-medium text-sidebar-foreground transition-[background-color,color,box-shadow,transform] hover:bg-sidebar-accent hover:shadow-soft',
+                  collapsed && 'mx-auto size-(--control-md) justify-center px-0',
+                  isActive && 'bg-sidebar-primary text-sidebar-primary-foreground shadow-soft hover:bg-sidebar-primary',
                 )
               }
             >
-              {({ isActive }) => (
+              {() => (
                 <>
-                  <span aria-hidden className={cn('absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-sidebar-primary opacity-0 transition-opacity', isActive && 'opacity-100')} />
-                  <Icon className={cn('size-[1.125rem] shrink-0', isActive && 'text-sidebar-primary')} strokeWidth={1.6} aria-hidden />
+                  <Icon className="size-[1.125rem] shrink-0" strokeWidth={1.75} aria-hidden />
                   <span className={cn(collapsed && 'sr-only')}>{label}</span>
                 </>
               )}
@@ -66,7 +65,7 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
         )
       })}
       {active !== 'all' && !collapsed && (
-        <button type="button" onClick={() => setActive('all')} className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+        <button type="button" onClick={() => setActive('all')} className="flex min-h-(--control-md) w-full items-center gap-3 rounded-pill px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
           <LayoutGrid className="size-[1.125rem] shrink-0" strokeWidth={1.6} aria-hidden />All apps
         </button>
       )}
@@ -79,7 +78,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   // Which release is running (GET /version): the first thing to know when asking for help or checking an upgrade.
   const about = useQuery({ queryKey: ['version'], staleTime: 300_000, queryFn: () => ok(api.GET('/version')) })
   return (
-    <aside className={cn('hidden min-h-0 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex', collapsed ? 'w-16' : 'w-64')}>
+    <aside className={cn('hidden min-h-0 shrink-0 flex-col pl-3 text-sidebar-foreground md:flex', collapsed ? 'w-[4.75rem]' : 'w-64')}>
       <NavList collapsed={collapsed} />
       {!collapsed && about.data && (
         <p className="px-5 py-2 text-xs text-muted-foreground" title={`Database schema ${about.data.schema_version ?? 'unknown'}`}>

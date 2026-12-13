@@ -7,7 +7,7 @@ import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { EmptyState, PageHeader } from '@/components/page'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { FilterBar, FilterField } from '@/components/filter-bar'
 import { useCompany } from '../../finance/CompanyPicker'
 
 type Row = components['schemas']['VarianceRow']
@@ -32,10 +32,11 @@ export default function BudgetVariance() {
   })
   return (
     <div className="space-y-6">
-      <PageHeader title="Actual vs budget" description="The current budget version against posted lines for the cost centre, 1 January to 31 December. Variance is budget minus actual; a negative number is overspent. A header account budget covers the accounts below it." actions={picker} />
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="space-y-1.5"><Label htmlFor="bv-year">Fiscal year</Label><Input id="bv-year" inputMode="numeric" pattern="[0-9]{4}" value={fiscalYear} onChange={(e) => setFiscalYear(e.target.value)} /></div>
-      </div>
+      <PageHeader title="Actual vs budget" description="The current budget version against posted lines for the cost centre, 1 January to 31 December. Variance is budget minus actual; a negative number is overspent. A header account budget covers the accounts below it." />
+      <FilterBar label="Report filters">
+        {picker && <FilterField label="Company" width="w-64">{picker}</FilterField>}
+        <FilterField label="Fiscal year" width="w-40"><Input inputMode="numeric" pattern="[0-9]{4}" value={fiscalYear} onChange={(e) => setFiscalYear(e.target.value)} /></FilterField>
+      </FilterBar>
       <DataGrid caption="Actual vs budget" columns={COLUMNS} rows={q.data} getRowId={(r) => `${r.budget_id}-${r.account_id}`} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()}
         columnPicker={false} empty={<EmptyState title="No budgets for this year" hint="Add a budget first." />} />
     </div>

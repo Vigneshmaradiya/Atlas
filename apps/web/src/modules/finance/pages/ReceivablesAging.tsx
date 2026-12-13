@@ -7,8 +7,8 @@ import type { components } from '@/api/schema'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { EmptyState, PageHeader, Section } from '@/components/page'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { DateField } from '@/components/controls'
+import { FilterBar, FilterField } from '@/components/filter-bar'
 import { useCompany } from '../CompanyPicker'
 
 type Row = components['schemas']['ArAgingRow']
@@ -44,8 +44,11 @@ export default function ReceivablesAging() {
   })
   return (
     <div className="space-y-6">
-      <PageHeader title="Receivables aging" description="Open customer invoices grouped by days past the due date: current (not yet due), 1-30, 31-60 and 61 or more. See one customer's account on the Customer statement page." actions={picker} />
-      <div className="space-y-1.5"><Label htmlFor="ar-asof">As of</Label><Input id="ar-asof" type="date" className="w-44" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></div>
+      <PageHeader title="Receivables aging" description="Open customer invoices grouped by days past the due date: current (not yet due), 1-30, 31-60 and 61 or more. See one customer's account on the Customer statement page." />
+      <FilterBar label="Report filters">
+        {picker && <FilterField label="Company" width="w-64">{picker}</FilterField>}
+        <FilterField label="As of" width="w-44"><DateField value={asOf} onChange={setAsOf} /></FilterField>
+      </FilterBar>
       <DataGrid caption="Aging by customer" columns={ROWS} rows={q.data?.rows} getRowId={(r) => `${r.customer_id}-${r.currency}`} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()}
         columnPicker={false} empty={<EmptyState title="Nothing is open" hint="Posted invoices that are not fully collected appear here." />} />
       <Section title="Open items">

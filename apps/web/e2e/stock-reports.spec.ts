@@ -15,8 +15,8 @@ test('the stock overview lists warehouses and the ledger refuses a reversed date
   await expect(page.getByRole('columnheader', { name: 'Balance' })).toBeVisible()
 
   // A reversed date range is refused in the page before any request.
-  await page.locator('#sl-from').fill('2030-02-01')
-  await page.locator('#sl-to').fill('2030-01-01')
+  await page.getByLabel('From', { exact: true }).fill('2030-02-01')
+  await page.getByLabel('To', { exact: true }).fill('2030-01-01')
   await expect(page.getByText(/From must not be after To/)).toBeVisible()
   await page.context().close()
 })

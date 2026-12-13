@@ -7,7 +7,7 @@ import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { ErrorState, PageHeader, TableSkeleton } from '@/components/page'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { fieldClass, Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { CurrencySelect } from '@/components/currency-select'
 import { GuidePanel } from '@/components/guide'
@@ -38,7 +38,7 @@ function Wizard({ onDone }: { onDone: () => void }) {
           <div className="space-y-1.5"><Label htmlFor="s-currency">Currency</Label><CurrencySelect id="s-currency" label="Currency" value={currency} onChange={setCurrency} /></div>
           <div className="space-y-1.5">
             <Label htmlFor="s-month">Fiscal year starts</Label>
-            <select id="s-month" value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-9 w-full rounded-md border bg-background px-2 text-sm">
+            <select id="s-month" value={month} onChange={(e) => setMonth(Number(e.target.value))} className={fieldClass}>
               {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
             </select>
           </div>

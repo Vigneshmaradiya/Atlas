@@ -6,6 +6,7 @@ import { api } from '@/api/client'
 import { ok } from '@/api/call'
 import type { components } from '@/api/schema'
 import { MessageStrip, PageHeader, Section } from '@/components/page'
+import { fieldClass } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -95,7 +96,7 @@ function downloadTemplate(entity: string) {
 }
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/[\s-]+/g, '_')
-const selectCls = 'h-9 w-full rounded-md border bg-background px-2 text-sm'
+const selectCls = fieldClass
 
 function History() {
   const q = useQuery({ queryKey: ['imports'], queryFn: () => ok(api.GET('/imports')) })

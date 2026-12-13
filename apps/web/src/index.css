@@ -1,24 +1,20 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console structure (hairline panels, one accent) on SAP Horizon neutrals, sizes and the 72 typeface · job: operate · draw: manual
- * nav: shell bar, grouped side navigation, command palette · signature: the purchase order queue and its record · states: loading, empty, error, full · console: light
- * axes: light+dark/72-light-display+72-text/chromatic-blue · posture: restrained · contrast: pass · v2.1.0
- * Values from SAP theming-base-content sap_horizon (Apache-2.0) and ui5-webcomponents: page #f5f6f7, text #131e29, label #556b82, field border #556b81, list border #e5e5e5,
- * shell bar 3.25rem, side navigation 16rem/4rem, control 2.25rem, button radius .5rem, focus 2px #0032a5. Accent is Atlas blue, not SAP's brand colour. */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, object pages still need tabs and a footer bar */
+/* Atlas design system (ADR 0058). One visual language for the whole app: a soft blue-grey ground with faint lilac and blue glows,
+ * large glass panels (28px), rounded cards (20px), fully rounded pill controls, circular icon buttons, a near-black primary pill
+ * with a white secondary pill, big numerals with lighter decimals, thin line charts. Inspired by the "Dynamic 365 Business
+ * Management Desktop App" shot by RonDesignLab on Dribbble (design language only: no text, names, photos or logos are reused).
+ * Font: Manrope (SIL OFL 1.1, src/fonts/Manrope-OFL.txt), self-hosted through next/font/local in app/layout.tsx.
+ * Every text/background pair below is chosen for WCAG AA (4.5:1; 3:1 only for numerals of 24px and up). e2e/a11y.spec.ts checks it. */
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./print.css";
-@font-face { font-family: "72"; src: url("/fonts/72-Light.woff2") format("woff2"); font-weight: 300; font-style: normal; font-display: swap; }
-@font-face { font-family: "72"; src: url("/fonts/72-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "72"; src: url("/fonts/72-SemiboldDuplex.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: "72"; src: url("/fonts/72-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
 
 @custom-variant dark (&:is([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-display: '72', Arial, Helvetica, sans-serif;
-    --font-sans: '72', Arial, Helvetica, sans-serif;
+    --font-display: var(--font-manrope), 'Manrope', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: var(--font-manrope), 'Manrope', ui-sans-serif, system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -43,6 +39,9 @@
     --color-info-soft: var(--info-soft);
     --color-destructive-soft: var(--destructive-soft);
     --color-input: var(--input);
+    --color-field: var(--field);
+    --color-grid-head: var(--grid-head);
+    --color-panel: var(--panel);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
     --color-accent-foreground: var(--accent-foreground);
@@ -59,118 +58,168 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    /* Radius scale: panel 28, card 20, control pill, dense 12. The shadcn steps derive from --radius (16) so menus and popovers sit between. */
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-xl: calc(var(--radius) * 1.25);
+    --radius-2xl: calc(var(--radius) * 1.75);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+    --radius-panel: 28px;
+    --radius-card: 20px;
+    --radius-dense: 12px;
+    --radius-pill: 999px;
+    --shadow-soft: var(--shadow-soft-value);
+    --shadow-float: var(--shadow-float-value);
+    --shadow-field: var(--shadow-field-value);
+    --spacing-control: var(--control-md);
+    --spacing-control-sm: var(--control-sm);
+    --text-display: 2.75rem;
+    --text-display--line-height: 1;
 }
 
-/* Atlas design tokens. Ink for structure, a warm canvas, one brass accent. Status colours (success, warning,
-   info, destructive) are separate from the accent so state never reads as decoration.
-   Text pairs are chosen for WCAG AA (4.5:1) or better on their backgrounds. */
-:root {
-    --background: #f5f6f7;
-    --foreground: #131e29;
+:root, [data-theme="light"] {
+    color-scheme: light;
+    /* Type scale (px): 12 caption, 14 body and labels, 16 lead, 20 section title, 24 and 32 page title, 44 numeral. */
+    --control-md: 2.75rem;   /* 44px: every input, select, button and filter */
+    --control-sm: 2.25rem;   /* 36px: dense grids and toolbars */
+    --radius: 1rem;
+    /* Spacing uses Tailwind's 4px grid (p-1 = 4px). Page gutter 24-32, card padding 20-24, field gap 16. */
+
+    --background: #e8ebf2;
+    --ground-glow-1: #d8d5f3;   /* faint lilac, top left */
+    --ground-glow-2: #cddcf4;   /* faint blue, bottom right */
+    --foreground: #12161f;
     --card: #ffffff;
-    --card-foreground: #131e29;
+    --card-foreground: #12161f;
+    --panel: rgba(255, 255, 255, 0.64);
     --popover: #ffffff;
-    --popover-foreground: #131e29;
-    --primary: #0b63ce;
+    --popover-foreground: #12161f;
+    --primary: #0f1218;                /* the near-black pill */
     --primary-foreground: #ffffff;
-    --secondary: #eff1f2;
-    --secondary-foreground: #131e29;
-    --muted: #eff1f2;
-    --muted-foreground: #556b82;
-    --accent: #eaecee;
-    --accent-foreground: #131e29;
-    --border: #e1e4e7;
-    --input: #556b81;
-    --ring: #0032a5;
-    --brass: #0b63ce;
+    --secondary: #ffffff;              /* the white pill */
+    --secondary-foreground: #12161f;
+    --muted: #eef0f6;
+    --muted-foreground: #556074;       /* 6.3:1 on white, 5.1:1 on the ground */
+    --accent: #e7eaf4;
+    --accent-foreground: #12161f;
+    --border: #dde1ec;
+    --input: #aab3c5;
+    --field: #f6f7fb;
+    --grid-head: #eceef6;
+    --ring: #4660d6;
+    --brass: #4660d6;                  /* the one calm accent */
     --brass-foreground: #ffffff;
-    --success: #256f3a;
-    --success-soft: #f5fae5;
-    --warning: #9a4500;
-    --warning-soft: #fff8d6;
-    --info: #0b53b0;
-    --info-soft: #e1f4ff;
-    --destructive: #aa0808;
-    --destructive-soft: #ffeaf4;
-    --chart-1: #0b63ce;
-    --chart-2: #256f3a;
-    --chart-3: #9a4500;
-    --chart-4: #aa0808;
-    --chart-5: #556b82;
-    --radius: 0.5rem;
-    /* Side navigation: a light surface, the selected item on a pale blue with an accent bar (Fiori side navigation). */
-    --sidebar: #ffffff;
-    --sidebar-foreground: #131e29;
-    --sidebar-primary: #0b63ce;
+    --success: #14753a;                /* trend text: 5.6:1 on white */
+    --success-soft: #dcf4e4;
+    --warning: #8f4f00;
+    --warning-soft: #ffefc9;
+    --info: #3049b4;
+    --info-soft: #e1e7fd;
+    --destructive: #bd2229;
+    --destructive-soft: #fde3e3;
+    --chart-1: #4660d6;
+    --chart-2: #1f9d55;
+    --chart-3: #d98b00;
+    --chart-4: #d9344a;
+    --chart-5: #7b869c;
+    /* Gradient tiles (used sparingly for one hero number). Text on them is always the dark ink below (9:1 or better). */
+    --tile-yellow: linear-gradient(135deg, #ffe27a, #ffb84d);
+    --tile-pink: linear-gradient(135deg, #ffc2d3, #ff98b4);
+    --tile-blue: linear-gradient(135deg, #cfdcff, #aebffa);
+    --tile-ink: #1b1405;
+    --shadow-soft-value: 0 1px 2px rgba(34, 44, 80, 0.05), 0 12px 32px -12px rgba(48, 60, 110, 0.18);
+    --shadow-float-value: 0 2px 6px rgba(34, 44, 80, 0.06), 0 28px 60px -16px rgba(40, 52, 110, 0.32);
+    --shadow-field-value: inset 0 2px 4px rgba(40, 52, 96, 0.09), 0 1px 0 rgba(255, 255, 255, 0.9);
+    --sidebar: transparent;
+    --sidebar-foreground: #12161f;
+    --sidebar-primary: #0f1218;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #ebf8ff;
-    --sidebar-accent-foreground: #0a4fa8;
-    --sidebar-border: #e1e4e7;
-    --sidebar-ring: #0032a5;
+    --sidebar-accent: #ffffff;
+    --sidebar-accent-foreground: #12161f;
+    --sidebar-border: #dde1ec;
+    --sidebar-ring: #4660d6;
 }
 
 [data-theme="dark"] {
     color-scheme: dark;
-    --background: #12171c;
-    --foreground: #f5f6f7;
-    --card: #1d232a;
-    --card-foreground: #f5f6f7;
-    --popover: #232b33;
-    --popover-foreground: #f5f6f7;
-    --primary: #4db1ff;
-    --primary-foreground: #0a1a2f;
-    --secondary: #232b33;
-    --secondary-foreground: #f5f6f7;
-    --muted: #222b35;
-    --muted-foreground: #9fb0c0;
-    --accent: #27313c;
-    --accent-foreground: #f5f6f7;
-    --border: #2e3742;
-    --input: #8396a8;
-    --ring: #9ad3ff;
-    --brass: #4db1ff;
-    --brass-foreground: #0a1a2f;
-    --success: #97dd40;
-    --success-soft: #11331a;
-    --warning: #ffdf72;
-    --warning-soft: #382700;
-    --info: #4db1ff;
-    --info-soft: #00144a;
-    --destructive: #fa6161;
-    --destructive-soft: #350000;
-    --sidebar: #1d232a;
-    --sidebar-foreground: #f5f6f7;
-    --sidebar-primary: #4db1ff;
-    --sidebar-primary-foreground: #0a1a2f;
-    --sidebar-accent: #1d2d3e;
-    --sidebar-accent-foreground: #9ad3ff;
-    --sidebar-border: #2e3742;
-    --sidebar-ring: #9ad3ff;
+    --background: #0e121c;
+    --ground-glow-1: #1d1b3d;
+    --ground-glow-2: #12254a;
+    --foreground: #eef1f8;
+    --card: #181e2c;
+    --card-foreground: #eef1f8;
+    --panel: rgba(26, 32, 48, 0.72);
+    --popover: #1d2434;
+    --popover-foreground: #eef1f8;
+    --primary: #f2f4fa;                /* inverted: a light pill on deep slate */
+    --primary-foreground: #0e121c;
+    --secondary: #242c40;
+    --secondary-foreground: #eef1f8;
+    --muted: #1f2638;
+    --muted-foreground: #a4aec4;       /* 7:1 on the card */
+    --accent: #283048;
+    --accent-foreground: #eef1f8;
+    --border: #2c3550;
+    --input: #5c6a88;
+    --field: #121827;
+    --grid-head: #222a3f;
+    --ring: #8ea2ff;
+    --brass: #8ea2ff;
+    --brass-foreground: #0e121c;
+    --success: #6fdc98;
+    --success-soft: #11341f;
+    --warning: #ffcf75;
+    --warning-soft: #3b2a08;
+    --info: #9fb2ff;
+    --info-soft: #1b2650;
+    --destructive: #ff8f95;
+    --destructive-soft: #411a1f;
+    --chart-1: #8ea2ff;
+    --chart-2: #6fdc98;
+    --chart-3: #ffcf75;
+    --chart-4: #ff8f95;
+    --chart-5: #8793ad;
+    --tile-yellow: linear-gradient(135deg, #ffe27a, #ffb84d);
+    --tile-pink: linear-gradient(135deg, #ffc2d3, #ff98b4);
+    --tile-blue: linear-gradient(135deg, #cfdcff, #aebffa);
+    --shadow-soft-value: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 34px -14px rgba(0, 0, 0, 0.6);
+    --shadow-float-value: 0 2px 6px rgba(0, 0, 0, 0.35), 0 30px 64px -16px rgba(0, 0, 0, 0.7);
+    --shadow-field-value: inset 0 2px 5px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04);
+    --sidebar: transparent;
+    --sidebar-foreground: #eef1f8;
+    --sidebar-primary: #f2f4fa;
+    --sidebar-primary-foreground: #0e121c;
+    --sidebar-accent: #242c40;
+    --sidebar-accent-foreground: #eef1f8;
+    --sidebar-border: #2c3550;
+    --sidebar-ring: #8ea2ff;
 }
 
 @layer base {
-  .font-display { font-weight: 300; }
   * {
     @apply border-border outline-ring/50;
   }
   html, body { height: 100%; }
   html {
-    scrollbar-color: var(--muted-foreground) var(--background);
+    scrollbar-color: var(--muted-foreground) transparent;
     @apply font-sans antialiased;
+    font-feature-settings: "calt", "liga";
   }
   body {
     @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(60rem 40rem at 8% -8%, var(--ground-glow-1), transparent 70%),
+      radial-gradient(56rem 44rem at 100% 105%, var(--ground-glow-2), transparent 70%);
+    background-attachment: fixed;
   }
+  /* Numbers line up in columns everywhere: Manrope has real tabular figures. */
+  .tabular-nums { font-feature-settings: "tnum", "calt"; }
   ::selection {
-    background: color-mix(in oklch, var(--brass) 35%, transparent);
+    background: color-mix(in oklch, var(--brass) 30%, transparent);
   }
+  /* A visible but gentle focus ring on everything; the offset keeps it clear of a black pill. */
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
@@ -180,7 +229,7 @@
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
 }
-

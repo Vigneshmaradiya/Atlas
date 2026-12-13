@@ -58,7 +58,7 @@ export default function SpaceHome({ space }: { space: SpaceId }) {
         <div className="space-y-6 lg:col-span-2">
           <QuickCreate space={space} />
           {summary.error ? <ErrorState error={summary.error} onRetry={() => void summary.refetch()} /> :
-            figures.length > 0 && <div className="grid divide-y overflow-hidden rounded-xl border bg-card sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] sm:divide-x sm:divide-y-0">{figures}</div>}
+            figures.length > 0 && <div className="grid divide-y overflow-hidden rounded-card bg-card shadow-soft ring-1 ring-border/70 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] sm:divide-x sm:divide-y-0">{figures}</div>}
         </div>
       </div>
 
@@ -68,10 +68,10 @@ export default function SpaceHome({ space }: { space: SpaceId }) {
       {space === 'reports' && <PinnedReports />}
 
       <section aria-label="Apps" className="space-y-3">
-        <h2 className="text-sm font-semibold">Apps in {sp?.label}</h2>
+        <h2 className="text-base font-semibold tracking-tight">Apps in {sp?.label}</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {sections.map((g) => (
-            <div key={g.label} className="rounded-xl border bg-card p-4">
+            <div key={g.label} className="rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
               <h3 className="mb-2 text-xs font-medium text-muted-foreground">{g.label}</h3>
               <ul className="space-y-0.5">
                 {g.items.map(({ to, label, icon: Icon }) => (

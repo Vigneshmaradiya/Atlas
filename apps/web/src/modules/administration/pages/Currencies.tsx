@@ -7,11 +7,13 @@ import type { components } from '@/api/schema'
 import { CurrencySelect } from '@/components/currency-select'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
+import { FilterBar, FilterField } from '@/components/filter-bar'
 import { Field, FormDialog } from '@/components/form'
+import { Switch } from '@/components/ui/switch'
 import { EmptyState, MessageStrip, PageHeader, Section } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { DateField } from '@/components/controls'
 import { useCurrencies } from '@/lib/currencies'
 import { formatDateTime, formatRate } from '@/lib/format'
 import { useMe } from '@/shell/me'
@@ -40,12 +42,12 @@ function BaseCurrency({ company, canWrite }: { company: Company; canWrite: boole
     onSuccess: async () => { toast.success(`${company.name} now keeps its books in ${code}`); await qc.invalidateQueries({ queryKey: ['companies'] }) },
   })
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="min-w-48"><span className="text-sm font-medium">{company.name}</span></div>
-      <div className="w-80"><CurrencySelect label={`Base currency of ${company.name}`} base={company.base_currency} value={code} onChange={setCode} disabled={!canWrite} /></div>
-      {canWrite && <Button variant="outline" disabled={save.isPending || code === company.base_currency} onClick={() => save.mutate()}>Save</Button>}
-      <WhyLocked className="basis-full">The base currency cannot be changed once entries exist in another currency. If you try, the server refuses and says why.</WhyLocked>
-      {save.error && <p role="alert" className="basis-full text-sm text-destructive">{save.error.message}</p>}
+    <div className="space-y-2">
+      <FilterBar label={`Base currency of ${company.name}`} actions={canWrite && <Button variant="outline" disabled={save.isPending || code === company.base_currency} onClick={() => save.mutate()}>Save</Button>}>
+        <FilterField label={company.name} width="w-96" className="grow-0"><CurrencySelect label={`Base currency of ${company.name}`} base={company.base_currency} value={code} onChange={setCode} disabled={!canWrite} /></FilterField>
+      </FilterBar>
+      <WhyLocked className="px-2">The base currency cannot be changed once entries exist in another currency. If you try, the server refuses and says why.</WhyLocked>
+      {save.error && <p role="alert" className="px-2 text-sm text-destructive">{save.error.message}</p>}
     </div>
   )
 }
@@ -61,17 +63,16 @@ function Converter({ companyId }: { companyId?: string }) {
   const r = run.data
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run.mutate() }}>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5"><Label htmlFor="cv-amount">Amount</Label><Input id="cv-amount" className="w-36" required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-        <div className="w-72 space-y-1.5"><Label htmlFor="cv-from">From</Label><CurrencySelect id="cv-from" label="Convert from" value={from} onChange={setFrom} /></div>
-        <div className="w-72 space-y-1.5"><Label htmlFor="cv-to">To</Label><CurrencySelect id="cv-to" label="Convert to" value={to} onChange={setTo} /></div>
-        <div className="space-y-1.5"><Label htmlFor="cv-date">On or before</Label><Input id="cv-date" type="date" className="w-44" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-        <Button type="submit" disabled={run.isPending}>Convert</Button>
-      </div>
+      <FilterBar label="Converter" actions={<Button type="submit" disabled={run.isPending}>Convert</Button>}>
+        <FilterField label="Amount" width="w-40"><Input required inputMode="decimal" className="tabular-nums" value={amount} onChange={(e) => setAmount(e.target.value)} /></FilterField>
+        <FilterField label="From" width="w-72"><CurrencySelect label="Convert from" value={from} onChange={setFrom} /></FilterField>
+        <FilterField label="To" width="w-72"><CurrencySelect label="Convert to" value={to} onChange={setTo} /></FilterField>
+        <FilterField label="On or before" width="w-48"><DateField value={date} onChange={setDate} /></FilterField>
+      </FilterBar>
       {run.error && <p role="alert" className="text-sm text-destructive">{run.error.message}</p>}
       {r && (
         <p aria-live="polite" data-testid="conversion-result" className="text-sm">
-          <span className="text-lg font-semibold tabular-nums">{r.amount} {r.from_currency} = {r.converted} {r.to_currency}</span>
+          <span className="text-2xl font-semibold tracking-tight tabular-nums">{r.amount} {r.from_currency} = {r.converted} {r.to_currency}</span>
           <span className="block text-muted-foreground">At 1 {r.from_currency} = {formatRate(r.rate)} {r.to_currency}, the rate of {r.rate_date} ({r.path}). Daily reference rates, not live market prices.</span>
         </p>
       )}
@@ -127,8 +128,8 @@ export default function Currencies() {
       <Section title="Daily rates from the European Central Bank" description="Off by default: Atlas contacts nobody unless you switch this on or press Fetch now. Rates are published on ECB working days, against the euro; other pairs are worked out from them.">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4" checked={!!s?.auto_update} disabled={!canWrite || !s || toggle.isPending} onChange={(e) => toggle.mutate(e.target.checked)} />
+            <label className="flex items-center gap-3 text-sm">
+              <Switch checked={!!s?.auto_update} disabled={!canWrite || !s || toggle.isPending} onCheckedChange={(v) => toggle.mutate(v)} />
               Update the rates automatically each working day
             </label>
             {canWrite && <Button variant="outline" disabled={fetchNow.isPending} onClick={() => fetchNow.mutate()}>{fetchNow.isPending ? 'Fetching...' : 'Fetch now'}</Button>}
@@ -151,13 +152,12 @@ export default function Currencies() {
       </Section>
 
       <Section title="Exchange rates" description="Stored rates are never changed. A newer rate for the same day and pair is added as a new row, and the newest one is used.">
-        <div className="mb-3 flex flex-wrap items-end gap-3">
-          <div className="w-64 space-y-1.5"><Label htmlFor="rf-from">From</Label><CurrencySelect id="rf-from" label="Filter from currency" value={from} onChange={setFrom} /></div>
-          <div className="w-64 space-y-1.5"><Label htmlFor="rf-to">To</Label><CurrencySelect id="rf-to" label="Filter to currency" value={to} onChange={setTo} /></div>
-          <div className="space-y-1.5"><Label htmlFor="rf-df">Dated from</Label><Input id="rf-df" type="date" className="w-44" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /></div>
-          <div className="space-y-1.5"><Label htmlFor="rf-dt">Dated to</Label><Input id="rf-dt" type="date" className="w-44" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /></div>
-          {(from || to || dateFrom || dateTo) && <Button variant="ghost" onClick={() => { setFrom(''); setTo(''); setDateFrom(''); setDateTo('') }}>Clear filters</Button>}
-        </div>
+        <FilterBar label="Rate filters" className="mb-4" actions={(from || to || dateFrom || dateTo) && <Button variant="secondary" onClick={() => { setFrom(''); setTo(''); setDateFrom(''); setDateTo('') }}>Clear filters</Button>}>
+          <FilterField label="From" width="w-64"><CurrencySelect label="Filter from currency" value={from} onChange={setFrom} /></FilterField>
+          <FilterField label="To" width="w-64"><CurrencySelect label="Filter to currency" value={to} onChange={setTo} /></FilterField>
+          <FilterField label="Dated from" width="w-44"><DateField value={dateFrom} onChange={setDateFrom} /></FilterField>
+          <FilterField label="Dated to" width="w-44"><DateField value={dateTo} onChange={setDateTo} /></FilterField>
+        </FilterBar>
         <DataGrid caption="Exchange rates" columns={RATE_COLUMNS} rows={rates.data} getRowId={(r) => r.id} loading={rates.isFetching} error={rates.error} onRetry={() => rates.refetch()}
           empty={<EmptyState title="No rates yet" hint={canWrite ? 'Add one by hand, or turn on the daily ECB fetch.' : undefined} />} />
       </Section>

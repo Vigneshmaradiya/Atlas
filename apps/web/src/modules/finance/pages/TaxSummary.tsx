@@ -8,8 +8,8 @@ import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { EmptyState, MessageStrip, PageHeader, Section } from '@/components/page'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { DateField } from '@/components/controls'
+import { FilterBar, FilterField } from '@/components/filter-bar'
 import { useCompany } from '../CompanyPicker'
 
 type Row = components['schemas']['TaxSummaryRow']
@@ -49,12 +49,13 @@ export default function TaxSummary() {
   ]
   return (
     <div className="space-y-6">
-      <PageHeader title="Tax summary" description="Tax charged on posted customer invoices (output) and supplier invoices (input) whose posting entry is dated in the range. A voided or cancelled invoice also counts negatively on the date of its reversal." actions={picker} />
+      <PageHeader title="Tax summary" description="Tax charged on posted customer invoices (output) and supplier invoices (input) whose posting entry is dated in the range. A voided or cancelled invoice also counts negatively on the date of its reversal." />
       <MessageStrip tone="warning">This is a summary of what was booked, not a tax return. Atlas makes no compliance claim for any country.</MessageStrip>
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="space-y-1.5"><Label htmlFor="ts-from">From</Label><Input id="ts-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label htmlFor="ts-to">To</Label><Input id="ts-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-      </div>
+      <FilterBar label="Report filters">
+        {picker && <FilterField label="Company" width="w-64">{picker}</FilterField>}
+        <FilterField label="From" width="w-44"><DateField value={from} onChange={setFrom} /></FilterField>
+        <FilterField label="To" width="w-44"><DateField value={to} onChange={setTo} /></FilterField>
+      </FilterBar>
       <DataGrid caption="Tax summary" columns={columns} rows={q.data?.rows} getRowId={rowKey} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()} columnPicker={false}
         empty={<EmptyState title="No tax booked in this range" hint="Only coded or ad-hoc tax on posted invoices counts." />} />
       {q.data && (

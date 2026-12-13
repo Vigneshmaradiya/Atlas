@@ -4,16 +4,16 @@ import { api } from '@/api/client'
 import { ok } from '@/api/call'
 import { allPages } from '@/api/all-pages'
 import type { components } from '@/api/schema'
-import { OptionSelect } from '@/components/controls'
+import { DateField, OptionSelect } from '@/components/controls'
+import { FilterBar, FilterField } from '@/components/filter-bar'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { EmptyState, PageHeader } from '@/components/page'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useCompany } from '../CompanyPicker'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { CurrencySelect } from '@/components/currency-select'
 import { useBaseCurrency } from '@/lib/currencies'
+import { KpiTile } from '@/components/kpi'
 
 type Row = components['schemas']['ArStatementRow']
 
@@ -49,13 +49,18 @@ export default function CustomerStatement() {
   return (
     <div className="space-y-6">
       <PageHeader title="Customer statement" description="Posted invoices add to what the customer owes; receipts and voids take it off. One currency at a time." actions={<>{picker}{q.data && <PrintButton label={`Statement ${customerName}`} />}</>} />
-      <div className="flex flex-wrap items-end gap-4">
-        <OptionSelect label="Customer" className="w-64" value={customerId} onChange={setPicked} options={options} />
-        <div className="space-y-1.5"><Label htmlFor="st-cur">Currency</Label><CurrencySelect id="st-cur" label="Currency" className="w-72" base={base} value={ccy} onChange={setCurrency} /></div>
-        <div className="space-y-1.5"><Label htmlFor="st-from">From</Label><Input id="st-from" type="date" className="w-44" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label htmlFor="st-to">To</Label><Input id="st-to" type="date" className="w-44" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-      </div>
-      {q.data && <p className="text-sm">Opening balance <span className="font-semibold tabular-nums">{q.data.opening_balance}</span>, closing balance <span className="font-semibold tabular-nums">{q.data.closing_balance}</span> {q.data.currency}</p>}
+      <FilterBar label="Statement filters">
+        <FilterField label="Customer" width="w-72"><OptionSelect label="Customer" value={customerId} onChange={setPicked} options={options} /></FilterField>
+        <FilterField label="Currency" width="w-80"><CurrencySelect label="Currency" base={base} value={ccy} onChange={setCurrency} /></FilterField>
+        <FilterField label="From" width="w-48"><DateField value={from} onChange={setFrom} /></FilterField>
+        <FilterField label="To" width="w-48"><DateField value={to} onChange={setTo} /></FilterField>
+      </FilterBar>
+      {q.data && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <KpiTile label={`Opening balance (${q.data.currency})`} value={q.data.opening_balance} />
+          <KpiTile label={`Closing balance (${q.data.currency})`} value={q.data.closing_balance} tone="blue" />
+        </div>
+      )}
       <DataGrid caption="Customer statement" columns={COLUMNS} rows={q.data?.lines} getRowId={(r) => `${r.kind}-${r.document_id}`} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()}
         columnPicker={false} empty={<EmptyState title="No activity in this range" />} />
       {q.data && (

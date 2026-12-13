@@ -9,6 +9,7 @@ import { OptionSelect } from '@/components/controls'
 import { ErrorState, MessageStrip, PageHeader, Section } from '@/components/page'
 import { GuidePanel, HelpHint, WhyLocked } from '@/components/guide'
 import { workflows as guide } from '@/help/workflows'
+import { Field } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -187,12 +188,12 @@ function TypeEditor({ type, versions }: { type: (typeof TYPES)[number]; versions
                 </div>
                 <div className="flex flex-wrap items-end gap-3">
                   {/* Whichever step is first has no condition, so moving steps keeps that rule visible. */}
-                  <label className="space-y-1 text-xs text-muted-foreground">Amount from
+                  <Field label="Amount from">
                     <Input aria-label={`Step ${n} amount from`} inputMode="decimal" disabled={i === 0} value={i === 0 ? '' : r.min} placeholder={i === 0 ? 'Always' : 'No minimum'} className="w-32 tabular-nums" onChange={(e) => set(i, { min: e.target.value })} />
-                  </label>
-                  <label className="space-y-1 text-xs text-muted-foreground">Currency
+                  </Field>
+                  <Field label="Currency">
                     <CurrencySelect label={`Step ${n} currency`} disabled={i === 0} className="w-56" value={r.currency} onChange={(c) => set(i, { currency: c })} />
-                  </label>
+                  </Field>
                   {i > 0 && <OptionSelect label={`Step ${n} company`} className="w-44" value={r.company} onChange={(company) => set(i, { company })} options={companyOptions} />}
                   {i > 0 && <OptionSelect label={`Step ${n} warehouse`} className="w-40" value={r.warehouse} onChange={(warehouse) => set(i, { warehouse })} options={warehouseOptions} />}
                 </div>
@@ -258,12 +259,12 @@ function Explainer({ type, active }: { type: (typeof TYPES)[number]; active: boo
   return (
     <Section title="Who would approve?" description={`Try an amount against the active ${type.label.toLowerCase()} workflow.`}>
       <form noValidate onSubmit={(e) => { e.preventDefault(); run.mutate() }} className="flex flex-wrap items-end gap-3">
-        <label className="space-y-1 text-sm">Amount
-          <Input id="wf-amount" inputMode="decimal" value={amount} className="w-40 tabular-nums" onChange={(e) => setAmount(e.target.value)} />
-        </label>
-        <label className="space-y-1 text-sm">Currency
-          <CurrencySelect id="wf-currency" label="Currency" className="w-56" value={currency} onChange={setCurrency} />
-        </label>
+        <Field label="Amount">
+          <Input inputMode="decimal" value={amount} className="w-40 tabular-nums" onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field label="Currency">
+          <CurrencySelect label="Currency" className="w-56" value={currency} onChange={setCurrency} />
+        </Field>
         <Button type="submit" variant="outline" disabled={!active || run.isPending}>Explain</Button>
       </form>
       {!active && <p className="mt-2 text-sm text-muted-foreground">Activate a version to try it.</p>}

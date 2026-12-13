@@ -1,14 +1,24 @@
-import { Plus, Trash2 } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { OptionSelect, SearchField } from '@/components/controls'
+import { Plus, Search, Trash2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Donut, LineChart, Sparkline, BarList } from '@/components/charts'
+import { DateField, OptionSelect, SearchField } from '@/components/controls'
+import { CurrencySelect } from '@/components/currency-select'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
-import { Field, FormGrid } from '@/components/form'
-import { MessageStrip, PageHeader, StatusBadge } from '@/components/page'
+import { FilterBar, FilterField } from '@/components/filter-bar'
+import { Field, FormDialog, FormGrid } from '@/components/form'
+import { KpiTile } from '@/components/kpi'
+import { EmptyState, MessageStrip, StatusBadge } from '@/components/page'
+import { Avatar, AvatarGroup, Chip, StatusPill } from '@/components/pills'
+import { StatusTabs } from '@/components/status-tabs'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle, Panel } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
-import { CurrencySelect } from '@/components/currency-select'
+import { crumbsFor } from '@/shell/crumbs'
 
 type Row = { no: string; supplier: string; date: string; status: string; total: string }
 const ROWS: Row[] = [
@@ -24,80 +34,155 @@ const COLUMNS: GridColumn<Row>[] = [
   { id: 'total', header: 'Total', value: (r) => r.total, kind: 'money', currency: () => 'INR', sortable: true },
 ]
 
+const TOKENS = ['background', 'card', 'primary', 'secondary', 'muted', 'accent', 'border', 'ring', 'success', 'success-soft', 'warning', 'warning-soft', 'info', 'info-soft', 'destructive', 'destructive-soft']
+
 function Block({ title, rule, children }: { title: string; rule: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <div><h2 className="text-base font-semibold">{title}</h2><p className="text-sm text-muted-foreground">{rule}</p></div>
-      <div className="rounded-xl border bg-card p-4">{children}</div>
+      <div><h3 className="text-base font-semibold tracking-tight">{title}</h3><p className="text-sm text-muted-foreground">{rule}</p></div>
+      {children}
     </section>
   )
 }
 
-const SCALE = [4, 8, 12, 16, 24, 32]
-const SPECS: [string, string, string][] = [
-  ['Control height', '36px', '--sapElement_Height 2.25rem'],
-  ['Text', '14px, 72 typeface', '--sapFontSize .875rem'],
-  ['Shell bar', '52px, white', '--_ui5_shellbar_root_height 3.25rem'],
-  ['Side navigation', '256px, 64px collapsed', '--_ui5_side_navigation_width 16rem'],
-  ['Table row, header', '44px, 40px', 'row 2.75rem (Bar and list line height)'],
-  ['Page background, panel', '#f5f6f7, white', '--sapBackgroundColor, --sapBaseColor'],
-  ['Text, label', '#131e29, #556b82', '--sapTextColor, --sapContent_LabelColor'],
-  ['Field border', '#556b81, 4px radius', '--sapField_BorderColor'],
-  ['Button radius', '8px', '--sapButton_BorderCornerRadius .5rem'],
-  ['Focus ring', '2px solid #0032a5', '--sapContent_FocusColor'],
-  ['Page padding', '16, 32, 48px at 600, 1024, 1440', 'DynamicPage title and header padding S, M, XL'],
-  ['Message strip fills', 'info, success, warning, error', '--sapInformationBackground and the others'],
-]
-
-/** The rules every screen is built from, shown with the real components. Change a rule once, every screen follows. */
-export default function DesignSystem() {
+/** Every component and state, once. Rendered twice (light and dark) side by side so one look shows both themes. */
+function Specimen() {
+  const [tab, setTab] = useState('all')
+  const [open, setOpen] = useState(false)
+  const [val, setVal] = useState('a')
   return (
     <div className="space-y-8">
-      <PageHeader title="Design system" description="One set of rules for every Atlas screen. Everything below is the real component, not a picture of it." actions={<Button><Plus className="size-4" aria-hidden />Primary action</Button>} />
-
-      <Block title="Foundations" rule="Taken from SAP Horizon (theming-base-content and ui5-webcomponents, Apache-2.0). The accent is Atlas blue; SAP's brand colour and logos are not used.">
-        <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
-          {SPECS.map(([k, v, src]) => (
-            <div key={k} className="flex items-baseline justify-between gap-4 border-b py-1.5"><dt className="text-muted-foreground">{k}</dt><dd className="text-right"><span className="font-medium tabular-nums">{v}</span> <span className="block text-xs text-muted-foreground">{src}</span></dd></div>
-          ))}
-        </dl>
-        <div className="mt-4 flex flex-wrap items-end gap-6">
-          {SCALE.map((n) => <div key={n} className="space-y-1 text-xs text-muted-foreground"><div className="bg-primary/80" style={{ width: n, height: n }} />{n}px</div>)}
+      <Block title="Colour" rule="Semantic names, light and dark in pairs. Text on a tint is the strong tone of the same family (AA).">
+        <ul className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+          {TOKENS.map((t) => <li key={t} className="space-y-1 text-[0.6875rem] text-muted-foreground"><span className="block h-10 rounded-dense ring-1 ring-border" style={{ background: `var(--${t})` }} />{t}</li>)}
+        </ul>
+        <div className="flex flex-wrap gap-3">
+          {['yellow', 'pink', 'blue'].map((t) => <span key={t} className="rounded-pill px-4 py-2 text-xs font-semibold text-(--tile-ink)" style={{ background: `var(--tile-${t})` }}>gradient tile {t}</span>)}
         </div>
       </Block>
 
-      <Block title="Buttons" rule="One primary per screen, at the top right of its page or the bottom right of its form. Secondary for the rest, ghost for quiet ones. Icon buttons carry a name.">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button>Primary</Button><Button variant="outline">Secondary</Button><Button variant="ghost">Quiet</Button>
+      <Block title="Type and radius" rule="Manrope. 12 caption, 14 body, 16 lead, 20 section, 32 page title, 44 numeral. Radius: panel 28, card 20, control pill, dense 12.">
+        <div className="flex flex-wrap items-end gap-6">
+          <p className="text-[2rem] leading-none font-semibold tracking-tight">Page title 32</p>
+          <p className="text-xl font-semibold">Section 20</p>
+          <p className="text-sm">Body 14 <span className="tabular-nums">1,234,567.89</span></p>
+          <p className="text-xs text-muted-foreground">Caption 12</p>
+        </div>
+        <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+          <span className="grid h-16 w-24 place-items-center rounded-panel bg-card ring-1 ring-border">28 panel</span>
+          <span className="grid h-16 w-24 place-items-center rounded-card bg-card ring-1 ring-border">20 card</span>
+          <span className="grid h-16 w-24 place-items-center rounded-pill bg-card ring-1 ring-border">pill</span>
+          <span className="grid h-16 w-24 place-items-center rounded-dense bg-card ring-1 ring-border">12 dense</span>
+        </div>
+      </Block>
+
+      <Block title="Buttons" rule="One pair: the near-black primary pill and the white secondary pill. Icon buttons are circles and carry a name. One primary per screen.">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button>Primary</Button><Button variant="outline">Secondary</Button><Button variant="ghost">Ghost</Button>
           <Button variant="destructive">Delete</Button><Button disabled>Disabled</Button>
-          <Button variant="outline" size="icon" aria-label="Remove"><Trash2 className="size-4" aria-hidden /></Button>
-          <Button variant="outline" size="sm">Small, inside tables</Button>
+          <Button variant="secondary" size="icon" aria-label="Search"><Search className="size-4" aria-hidden /></Button>
+          <Button variant="secondary" size="icon-sm" aria-label="Remove"><Trash2 className="size-4" aria-hidden /></Button>
+          <Button variant="outline" size="sm">Small 36px</Button>
         </div>
       </Block>
 
-      <Block title="Form" rule="Label above the control, hint or error below it, never inside a row. Two columns from 640px, labels on one line, fields top-aligned so a hint never moves its neighbour.">
+      <Block title="Fields" rule="Label above (small, muted), control 44px, hint or error below. Pill fields with a soft inner shadow. One layout for every control.">
         <FormGrid>
-          <Field label="Supplier" htmlFor="d-s"><OptionSelect label="Supplier" value="a" onChange={() => {}} className="w-full" options={[{ value: 'a', label: 'Northwind Fasteners' }, { value: 'b', label: 'Harbor Steel' }]} /></Field>
-          <Field label="Order date" htmlFor="d-d" hint="Defaults to today"><Input id="d-d" defaultValue="2026-12-07" /></Field>
-          <Field label="Reference" htmlFor="d-r"><Input id="d-r" placeholder="Your own number" /></Field>
-          <Field label="Currency" htmlFor="d-c" hint="Searchable, from the ISO 4217 list"><CurrencySelect id="d-c" label="Currency" value="INR" onChange={() => {}} /></Field>
-          <div className="sm:col-span-2"><Field label="Notes" htmlFor="d-n"><Textarea id="d-n" rows={2} /></Field></div>
+          <Field label="Supplier"><OptionSelect label="Supplier" value={val} onChange={setVal} className="w-full" options={[{ value: 'a', label: 'Northwind Fasteners' }, { value: 'b', label: 'Harbor Steel' }]} /></Field>
+          <Field label="Order date" hint="Defaults to today"><DateField value="2026-12-07" onChange={() => {}} /></Field>
+          <Field label="Reference"><Input placeholder="Your own number" /></Field>
+          <Field label="Currency" hint="Searchable, from the ISO 4217 list"><CurrencySelect label="Currency" value="INR" onChange={() => {}} /></Field>
+          <Field label="Invalid example"><Input aria-invalid defaultValue="abc" /></Field>
+          <Field label="Disabled"><Input disabled defaultValue="Locked" /></Field>
+          <div className="sm:col-span-2"><Field label="Notes"><Textarea rows={2} /></Field></div>
         </FormGrid>
-        <div className="mt-4 flex justify-end gap-2 border-t pt-4"><Button variant="ghost">Cancel</Button><Button>Save</Button></div>
+        <div className="flex flex-wrap items-center gap-6 text-sm">
+          <label className="flex items-center gap-2"><Checkbox defaultChecked />Checked</label>
+          <label className="flex items-center gap-2"><Checkbox />Unchecked</label>
+          <label className="flex items-center gap-3"><Switch defaultChecked />Switch on</label>
+          <label className="flex items-center gap-3"><Switch />Switch off</label>
+        </div>
       </Block>
 
-      <Block title="List" rule="Filters on a grey band, then the title with its count, then the table. Numbers right-aligned, one row height, the pager under the table.">
-        <DataGrid caption="Example orders" columns={COLUMNS} rows={ROWS} getRowId={(r) => r.no} title="Purchase orders" toolbar={<><SearchField label="Search example orders" value="" onSearch={() => {}} placeholder="Search number or supplier" /></>} />
+      <Block title="Filter bar" rule="Every filter is a labelled field of the same height on one baseline; Apply and Reset trail on the right. A filter without a label cannot be written.">
+        <FilterBar label="Example filters" actions={<><Button variant="secondary">Reset</Button><Button>Apply</Button></>}>
+          <FilterField label="Search" width="w-64"><SearchField label="Search example" value="" onSearch={() => {}} className="w-full" placeholder="Number or supplier" /></FilterField>
+          <FilterField label="Status" width="w-48"><OptionSelect label="Status" value="all" onChange={() => {}} options={[{ value: 'all', label: 'All statuses' }]} /></FilterField>
+          <FilterField label="From" width="w-44"><DateField value="" onChange={() => {}} /></FilterField>
+          <FilterField label="To" width="w-44"><DateField value="" onChange={() => {}} /></FilterField>
+        </FilterBar>
       </Block>
 
-      <Block title="Messages" rule="A strip sits above the content it concerns and says what to do. Toasts only confirm an action that already happened.">
+      <Block title="Cards, tiles and pills" rule="A key figure is a white card with a big numeral and lighter decimals. One gradient tile per page, for the hero number. Trend badges are green or red with the word, never colour alone.">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <KpiTile label="Overdue sales invoices" value="93,422.50" unit="$" trend={{ value: '+36%', direction: 'up', note: 'vs last week' }} />
+          <KpiTile label="Awaiting approval" value="12" tone="yellow" to="/approvals" />
+          <KpiTile label="Overdue purchase invoices" value="170,024" unit="$" trend={{ value: '-8%', direction: 'down' }} />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <StatusPill tone="success">Posted</StatusPill><StatusPill tone="warning">Open</StatusPill><StatusPill tone="info">Approved</StatusPill><StatusPill tone="destructive">Rejected</StatusPill><StatusPill>Draft</StatusPill>
+          <Chip count={24}>Open</Chip><Chip onRemove={() => {}} removeLabel="Remove filter">Warehouse: Main</Chip>
+          <Avatar name="Alice Admin" /><AvatarGroup names={['Alice Admin', 'Bob Buyer', 'Carol Clerk', 'Dana Dev', 'Eve Ops']} />
+        </div>
+        <Card><CardHeader><CardTitle>A card</CardTitle></CardHeader><CardContent className="text-muted-foreground">White, 20px radius, a soft shadow. Sits in a Panel or on the ground.</CardContent></Card>
+      </Block>
+
+      <Block title="Tabs" rule="Pill tabs: the active one is the black pill. Status tabs carry counts.">
+        <Tabs defaultValue="a"><TabsList><TabsTrigger value="a">Overview</TabsTrigger><TabsTrigger value="b">Items</TabsTrigger><TabsTrigger value="c">History</TabsTrigger></TabsList><TabsContent value="a" className="pt-2 text-muted-foreground">Overview panel.</TabsContent><TabsContent value="b" className="pt-2 text-muted-foreground">Items panel.</TabsContent><TabsContent value="c" className="pt-2 text-muted-foreground">History panel.</TabsContent></Tabs>
+        <div className="rounded-card bg-card shadow-soft"><StatusTabs label="Example status" value={tab} onChange={setTab} tabs={[{ value: 'all', label: 'All', count: 3000 }, { value: 'draft', label: 'Draft', count: 750 }, { value: 'approved', label: 'Approved', count: 750 }]} /><div className="h-4" /></div>
+      </Block>
+
+      <Block title="List" rule="Title with a count chip, a soft header pill aligned with its columns, 56px rows, a hover row, status pills, pagination as pills.">
+        <DataGrid caption="Example orders" columns={COLUMNS} rows={ROWS} getRowId={(r) => r.no} title="Purchase orders" page={{ offset: 0, limit: 25, total: 3 }} onLimitChange={() => {}} onPageChange={() => {}} exportAll={async () => ({ rows: ROWS })} />
+      </Block>
+
+      <Block title="Charts" rule="Thin lines with dot markers, a dashed grid and a value chip on hover or with the arrow keys; every chart has a text reading.">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card><CardContent><LineChart caption="Invoices, last week against this week" xLabels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']} series={[{ label: 'Last week', values: [40, 62, 35, 48, 90, 70, 55], tone: 'ink' }, { label: 'This week', values: [52, 48, 80, 66, 120, 95, 110], tone: 'success' }]} /></CardContent></Card>
+          <Card><CardContent><Donut caption="orders" total={26} data={[{ label: 'Approved', value: 12, tone: 'primary' }, { label: 'Received', value: 9, tone: 'success' }, { label: 'Draft', value: 5, tone: 'muted' }]} /></CardContent></Card>
+          <Card><CardContent><BarList data={[{ label: 'Main warehouse', value: 120 }, { label: 'North depot', value: 64, tone: 'success' }]} /></CardContent></Card>
+          <Card><CardContent><Sparkline caption="Movements per day" values={[2, 5, 3, 8, 6, 9, 12]} labels={['12-01', '12-07']} /></CardContent></Card>
+        </div>
+      </Block>
+
+      <Block title="Messages, empty and dialog" rule="A strip sits above the content it concerns. A floating rounded modal: a round close button, Cancel as the white pill and the primary as the black pill, right-aligned.">
         <div className="space-y-2">
           <MessageStrip tone="info">Information: what is true right now.</MessageStrip>
           <MessageStrip tone="success">Success: the policy was saved.</MessageStrip>
           <MessageStrip tone="warning" title="Needs attention">Warning: three orders are over their approval limit.</MessageStrip>
           <MessageStrip tone="error">Error: the order could not be saved. Check the quantity on line 2.</MessageStrip>
         </div>
+        <EmptyState title="No orders yet" hint="Orders appear here once someone creates one." action={<Button variant="outline">Add the first order</Button>} />
+        <Button onClick={() => setOpen(true)}><Plus className="size-4" aria-hidden />Open a dialog</Button>
+        <FormDialog title="Add a supplier" description="Suppliers are who you buy from." open={open} onOpenChange={setOpen} onSubmit={() => setOpen(false)} submitLabel="Save">
+          <Field label="Name"><Input required /></Field>
+          <Field label="Email" hint="Used for purchase orders"><Input type="email" /></Field>
+        </FormDialog>
       </Block>
+
+      <Block title="Breadcrumbs" rule="Built from the module manifests and page labels, never from raw address segments.">
+        <p className="text-sm text-muted-foreground">/stock-ledger: {crumbsFor('/stock-ledger').map((c) => c.label).join(' / ')} &nbsp; /purchase-orders/new: {crumbsFor('/purchase-orders/new').map((c) => c.label).join(' / ')}</p>
+      </Block>
+    </div>
+  )
+}
+
+/** The rules every screen is built from, shown with the real components, in light and dark side by side. Reached by address only (/design): it is not in the menu. */
+export default function DesignSystem() {
+  return (
+    <div className="space-y-6">
+      <header className="space-y-1.5">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-[2rem]">Design system</h1>
+        <p className="max-w-3xl text-sm text-muted-foreground">One visual language for every Atlas screen (ADR 0058). Everything below is the real component, not a picture of it. Light on the left, dark on the right.</p>
+      </header>
+      <div className="grid gap-6 2xl:grid-cols-2">
+        {(['light', 'dark'] as const).map((theme) => (
+          <Panel key={theme} data-theme={theme} aria-label={`${theme} theme`} className="bg-background text-foreground ring-1 ring-border sm:p-8">
+            <p className="mb-6 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{theme}</p>
+            <Specimen />
+          </Panel>
+        ))}
+      </div>
     </div>
   )
 }

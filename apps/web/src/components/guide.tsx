@@ -27,18 +27,18 @@ export function GuidePanel({ topic, onUseExample, className }: { topic: HelpTopi
     try { localStorage.setItem(key(sub), JSON.stringify({ ...read(sub), [topic.id]: next })) } catch { /* blocked: it just opens again next time */ }
   }
   return (
-    <section aria-label={`Guide: ${topic.title}`} className={cn('rounded-xl border bg-card', className)}>
+    <section aria-label={`Guide: ${topic.title}`} className={cn('rounded-card bg-card shadow-soft ring-1 ring-border/70', className)}>
       <button type="button" aria-expanded={!collapsed} aria-controls={id} onClick={toggle}
-        className="flex w-full items-center gap-2 rounded-xl px-4 py-2.5 text-left text-sm font-medium outline-offset-[-2px] hover:bg-muted/50">
-        <Lightbulb className="size-4 shrink-0 text-info" aria-hidden />
+        className="flex w-full items-center gap-3 rounded-card px-5 py-3 text-left text-sm font-semibold outline-offset-[-2px] transition-colors hover:bg-muted/50">
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-info-soft text-info" aria-hidden><Lightbulb className="size-4" /></span>
         <span className="flex-1">Guide: {topic.title}</span>
         <span className="text-xs font-normal text-muted-foreground">{collapsed ? 'Show' : 'Hide'}</span>
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !collapsed && 'rotate-180')} aria-hidden />
       </button>
-      <div id={id} hidden={collapsed} className="space-y-3 border-t px-4 py-3">
+      <div id={id} hidden={collapsed} className="space-y-3 px-5 pt-1 pb-5">
         <p className="max-w-3xl text-sm">{topic.purpose}{topic.notBuilt && <> <strong className="font-medium">Not built yet:</strong> {topic.notBuilt}</>}</p>
         <Tabs defaultValue="how">
-          <TabsList variant="line">
+          <TabsList>
             <TabsTrigger value="how">How it works</TabsTrigger>
             <TabsTrigger value="steps">Set it up</TabsTrigger>
             <TabsTrigger value="example">Example</TabsTrigger>
@@ -66,7 +66,7 @@ export function HelpHint({ label, children, className }: { label: string; childr
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner sideOffset={6} className="isolate z-50">
-          <Popover.Popup className="max-w-xs rounded-lg border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md">{children}</Popover.Popup>
+          <Popover.Popup className="max-w-xs rounded-card border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-float">{children}</Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
     </Popover.Root>

@@ -2,7 +2,7 @@
 
 Every screen is judged against `database/seeds/volume.sql` (3,000 purchase orders, 400 suppliers; run `./scripts/seed-volume.sh`
 after `seed-dev.sh`), not against two rows. A screen that only works when it is nearly empty is not done.
-Visual values come from SAP Horizon (see ADR 0018 and `/design`).
+Visual values come from the design system of ADR 0058 (soft glass, pill controls, Manrope); `/design` shows every component in light and dark.
 
 ## The clutter toolkit (rules every list and record follows)
 
@@ -56,3 +56,15 @@ forced or "the first one is special", explains itself where it appears.
 
 - Saved views: per user in the database (needs a migration and an ADR) or local to the browser first? Recommended: database, since views are shared by link.
 - Status counts: a dedicated `GET /purchase-orders/counts` endpoint, so the tabs do not need a second full query.
+
+## Design rules: how to build a page (ADR 0058)
+
+1. `PageHeader` (title, one-line description, real breadcrumb, actions: secondary first, the one primary last).
+2. `FilterBar` of `FilterField`s (label required) for anything that narrows data. All controls are 44px and top-aligned; Apply and Reset trail on the right.
+3. Content in a `Panel` (glass) holding `Card`s, `KpiTile`s, charts or a `DataGrid`.
+4. Forms: `FormGrid` of `Field`s, label above, hint or error below, Cancel then the primary at the bottom right.
+5. Empty, loading and error states use `EmptyState`, `TableSkeleton` and `ErrorState`; a guide panel explains the page.
+
+Do: give every control a visible label; use `StatusPill` for states; keep one primary button per screen; use tokens (`bg-card`, `rounded-card`, `shadow-soft`).
+Don't: pass `id` to a control inside `Field`; hard-code colours, radii or heights; put a label beside or inside a control; show a raw address segment; use colour alone for meaning.
+Spacing is a 4px grid: 16 inside cards, 24 between blocks, 32 page title to content.

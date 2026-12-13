@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
+import { Field } from '@/components/form'
 import { useCompany } from '../CompanyPicker'
 import { CurrencySelect } from '@/components/currency-select'
 import { useBaseCurrency } from '@/lib/currencies'
@@ -56,7 +57,7 @@ export default function JournalForm() {
 
   return (
     <form onSubmit={submit} className="space-y-6 pb-24">
-      <PageHeader title="New journal entry" description="Saved as a draft. Debits must equal credits. Someone other than you posts it." actions={picker} />
+      <PageHeader title="New journal entry" description="Saved as a draft. Debits must equal credits. Someone other than you posts it." actions={picker && <Field label="Company" className="w-60">{picker}</Field>} />
       <section aria-labelledby="je-details" className="space-y-4 rounded-xl border bg-card p-4">
         <h2 id="je-details" className="text-base font-semibold">Details</h2>
         <div className="grid gap-4 sm:grid-cols-3">

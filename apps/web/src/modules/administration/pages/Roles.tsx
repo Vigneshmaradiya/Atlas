@@ -13,7 +13,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
+import { fieldClass, Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
 import { AccessSummary } from './AccessSummary'
@@ -109,7 +109,7 @@ export default function Roles() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-semibold">What this role sees</h2>
               <Label className="flex items-center gap-2 font-normal">Role
-                <select value={role.id} onChange={(e) => setSeen(e.target.value)} className="h-8 rounded-md border bg-background px-2 text-sm capitalize">
+                <select value={role.id} onChange={(e) => setSeen(e.target.value)} className={fieldClass + " capitalize"}>
                   {roles.data.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>
               </Label>

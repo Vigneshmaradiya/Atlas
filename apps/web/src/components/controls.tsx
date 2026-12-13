@@ -1,24 +1,32 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useFieldId } from '@/components/field-context'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
 export type Option = { value: string; label: string }
 
-/** A dropdown for choosing one value: keyboard and screen-reader support from the primitive, one look everywhere. */
-export function OptionSelect({ value, onChange, options, label, className }: {
+/**
+ * A dropdown for choosing one value: keyboard and screen-reader support from the primitive, one look everywhere (a 44px pill).
+ * `label` names the control for screen readers; put it inside a `Field` or `FilterField` so the same name is also visible above it.
+ */
+export function OptionSelect({ value, onChange, options, label, className, id, size }: {
   value: string
   onChange: (value: string) => void
   options: Option[]
   /** Names the control for screen readers. */
   label: string
   className?: string
+  id?: string
+  /** `sm` is the 36px height for dense toolbars and grids. */
+  size?: 'sm'
 }) {
   const items = options.map((o) => ({ value: o.value, label: o.label }))
+  const fieldId = useFieldId(id)
   return (
     <Select items={items} value={value} onValueChange={(v) => onChange(String(v ?? ''))}>
-      <SelectTrigger aria-label={label} className={cn('h-9 min-w-36', className)}>
+      <SelectTrigger id={fieldId} aria-label={label} size={size === 'sm' ? 'sm' : 'default'} className={cn('min-w-36', className)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false} align="start">
@@ -26,6 +34,21 @@ export function OptionSelect({ value, onChange, options, label, className }: {
       </SelectContent>
     </Select>
   )
+}
+
+/** A date input: the native picker (keyboard and screen-reader support for free) in the one field look. Name it with a `Field` or `aria-label`. */
+export function DateField({ value, onChange, label, id, className, min, max, required, disabled }: {
+  value: string
+  onChange: (value: string) => void
+  label?: string
+  id?: string
+  className?: string
+  min?: string
+  max?: string
+  required?: boolean
+  disabled?: boolean
+}) {
+  return <Input id={id} type="date" aria-label={label} value={value} min={min} max={max} required={required} disabled={disabled} className={cn('min-w-44', className)} onChange={(e) => onChange(e.target.value)} />
 }
 
 /** Search box with an icon and a clear button. Waits a moment after typing so each keystroke is not a request. */
@@ -48,11 +71,11 @@ export function SearchField({ value, onSearch, label, placeholder, className, de
   }, [text, value, delay, onSearch])
   return (
     <div className={cn('relative w-72 max-w-full', className)}>
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-      <Input type="search" aria-label={label} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} className="h-9 pl-8 pr-8 [&::-webkit-search-cancel-button]:appearance-none" />
+      <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+      <Input type="search" aria-label={label} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} className="pl-11 pr-11 [&::-webkit-search-cancel-button]:appearance-none" />
       {text && (
         <button type="button" aria-label="Clear search" onClick={() => { setText(''); onSearch('') }}
-          className="absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+          className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
           <X className="size-3.5" aria-hidden />
         </button>
       )}

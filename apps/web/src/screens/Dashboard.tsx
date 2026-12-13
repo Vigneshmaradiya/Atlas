@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ArrowRight, ArrowUpRight, BellRing, CheckCheck, ClipboardCheck, PackageCheck, PackageX, Receipt } from 'lucide-react'
+import { AlertTriangle, ArrowRight, BellRing, CheckCheck, ClipboardCheck, PackageCheck, PackageX, Receipt } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { useAuth } from '@/auth-context'
-import { BarList, Donut, Sparkline, StackedBar, type Datum } from '@/components/charts'
+import { BarList, Donut, LineChart, StackedBar, type Datum } from '@/components/charts'
+import { KpiTile } from '@/components/kpi'
 import { EmptyState, ErrorState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -26,26 +27,23 @@ import { spaceById } from '@/shell/spaces'
 import { visibleNav } from '@/shell/nav'
 
 /** One figure of the strip: a label, the number, and what it counts. The whole cell opens the list behind it. */
-export function Kpi({ to, icon, label, value, note, attention }: { to: string; icon: ReactNode; label: string; value?: number | null; note: string; attention?: boolean }) {
+export function Kpi({ to, label, value, note, attention, hero }: { to: string; icon?: ReactNode; label: string; value?: number | null; note: string; attention?: boolean; /** The one gradient tile of the page. */ hero?: boolean }) {
+  if (value == null) return <div className="rounded-card bg-card p-6 shadow-soft ring-1 ring-border/70" role="status" aria-label={`Loading ${label}`}><Skeleton className="h-4 w-24" /><Skeleton className="mt-4 h-11 w-20" /></div>
+  const warm = hero && attention && value > 0
   return (
-    <Link to={to} className="group flex flex-col gap-3 p-5 transition-colors hover:bg-accent/50">
-      <span className="flex items-center justify-between text-sm font-medium">
-        <span className="flex items-center gap-2 text-muted-foreground">{icon}{label}</span>
-        <ArrowUpRight className="size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-      </span>
-      {value == null ? <Skeleton className="h-9 w-14" /> : <span className={cn('font-display text-4xl leading-none tabular-nums', attention && value > 0 && 'text-warning')}>{value}</span>}
-      <span className="text-sm text-muted-foreground">{note}</span>
-    </Link>
+    <KpiTile to={to} label={label} value={String(value)} tone={warm ? 'yellow' : 'white'}>
+      <p className={cn('text-sm', warm ? 'text-(--tile-ink)' : 'text-muted-foreground')}>{note}</p>
+    </KpiTile>
   )
 }
 
 /** A titled list on one surface: the header row carries the title and the link to the full list. */
 export function Panel({ title, to, link, children }: { title: string; to: string; link: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="overflow-hidden rounded-xl border bg-card">
-      <header className="flex min-h-12 items-center justify-between border-b px-4">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <Link to={to} className="text-sm text-muted-foreground hover:text-foreground">{link}</Link>
+    <section aria-label={title} className="overflow-hidden rounded-card bg-card shadow-soft ring-1 ring-border/70">
+      <header className="flex min-h-16 items-center justify-between px-5">
+        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+        <Link to={to} className="shrink-0 rounded-pill bg-muted px-3 py-1 text-xs font-semibold whitespace-nowrap text-foreground transition-colors hover:bg-accent">{link}</Link>
       </header>
       {children}
     </section>
@@ -59,9 +57,9 @@ export function SetupCard() {
   const left = status.data.items.filter((i) => !i.done)
   const done = status.data.items.length - left.length
   return (
-    <section aria-label="Setup checklist" className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4">
+    <section aria-label="Setup checklist" className="flex flex-wrap items-center gap-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
       <div className="min-w-0 flex-1">
-        <h2 className="text-sm font-semibold">Finish setting up Atlas ({done} of {status.data.items.length} done)</h2>
+        <h2 className="text-base font-semibold tracking-tight">Finish setting up Atlas ({done} of {status.data.items.length} done)</h2>
         <p className="text-sm text-muted-foreground">Next: {left[0].label}{left.length > 1 ? `, and ${left.length - 1} more` : ''}.</p>
       </div>
       <Button render={<Link to={status.data.needs_company ? '/setup' : left[0].href} />}>{status.data.needs_company ? 'Start setup' : 'Continue'}</Button>
@@ -77,7 +75,7 @@ const today = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric'
 function Step({ to, label, count }: { to: string; label: string; count?: number | null }) {
   return (
     <li className="flex items-center gap-2 [&:last-child>svg]:hidden">
-      <Link to={to} className="flex min-w-28 flex-col rounded-lg border bg-background px-3 py-2 transition-colors hover:border-ring hover:bg-accent/50">
+      <Link to={to} className="flex min-w-32 flex-col rounded-card bg-muted/60 px-4 py-2.5 transition-[transform,box-shadow,background-color] duration-150 hover:-translate-y-0.5 hover:bg-card hover:shadow-soft">
         <span className="text-xs text-muted-foreground">{label}</span>
         <span className="font-display text-2xl tabular-nums">{count == null ? '–' : count}</span>
       </Link>
@@ -104,15 +102,15 @@ function SpaceTiles() {
   if (access.spaces.length < 2) return null
   return (
     <section aria-label="Spaces" className="space-y-2">
-      <h2 className="text-sm font-semibold">Your spaces</h2>
+      <h2 className="text-base font-semibold tracking-tight">Your spaces</h2>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {access.spaces.map((id) => {
           const sp = spaceById(id)
           if (!sp) return null
           return (
             <li key={id}>
-              <button type="button" onClick={() => setActive(id)} className="flex h-full w-full items-start gap-3 rounded-xl border bg-card p-4 text-left transition-colors hover:border-ring hover:bg-accent/50">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><sp.icon className="size-[1.125rem]" aria-hidden /></span>
+              <button type="button" onClick={() => setActive(id)} className="flex h-full w-full items-start gap-3 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4 text-left transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-float">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground"><sp.icon className="size-[1.125rem]" aria-hidden /></span>
                 <span className="min-w-0"><span className="block text-sm font-semibold">{sp.label}</span><span className="block text-xs text-muted-foreground">{sp.blurb}</span></span>
               </button>
             </li>
@@ -130,14 +128,14 @@ function Apps() {
   if (apps.length < 3) return null
   return (
     <section aria-label="Apps" className="space-y-2">
-      <h2 className="text-sm font-semibold">Apps</h2>
+      <h2 className="text-base font-semibold tracking-tight">Apps</h2>
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {apps.map((g) => {
           const Icon = g.items[0].icon
           return (
             <li key={g.label}>
-              <Link to={g.items[0].to} className="flex h-full items-start gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-ring hover:bg-accent/50">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-[1.125rem]" aria-hidden /></span>
+              <Link to={g.items[0].to} className="flex h-full items-start gap-3 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4 transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-float">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground"><Icon className="size-[1.125rem]" aria-hidden /></span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{g.label}</span>
                   <span className="block text-xs text-muted-foreground">{APP_BLURB[g.label] ?? g.items.slice(0, 3).map((i) => i.label).join(', ')}</span>
@@ -158,7 +156,7 @@ export function QuickCreate({ space }: { space?: SpaceId }) {
   if (actions.length === 0) return null
   return (
     <section aria-label="Quick create" className="space-y-2">
-      <h2 className="text-sm font-semibold">Quick create</h2>
+      <h2 className="text-base font-semibold tracking-tight">Quick create</h2>
       <div className="flex flex-wrap gap-2">
         {actions.map((a, i) => <Button key={a.to} variant={i === 0 ? 'default' : 'outline'} render={<Link to={a.to} />}><a.icon className="size-4" aria-hidden />{a.label}</Button>)}
       </div>
@@ -181,9 +179,9 @@ export function MyWork({ s, space }: { s?: Summary; space?: SpaceId }) {
     ['accounting', s.invoices_overdue, '/supplier-invoices', Receipt, 'supplier invoices past their due date'],
   ] as const).filter(([sp, n]) => (n ?? 0) > 0 && (!space || sp === space)) : []
   return (
-    <section aria-label="My work" className="overflow-hidden rounded-xl border bg-card">
+    <section aria-label="My work" className="overflow-hidden rounded-card bg-card shadow-soft ring-1 ring-border/70">
       <header className="flex min-h-12 items-center justify-between border-b px-4">
-        <h2 className="text-sm font-semibold">My work</h2>
+        <h2 className="text-base font-semibold tracking-tight">My work</h2>
         <Button variant="ghost" size="sm" disabled={!unread.data?.unread || all.isPending} onClick={() => all.mutate()}><CheckCheck className="size-4" aria-hidden />Mark read</Button>
       </header>
       {!s || unread.isPending ? <div className="space-y-3 p-4"><Skeleton className="h-5 w-full" /><Skeleton className="h-5 w-3/4" /></div> : (
@@ -192,7 +190,7 @@ export function MyWork({ s, space }: { s?: Summary; space?: SpaceId }) {
             <ul className="divide-y border-b">
               {queue.map(([, n, to, Icon, text]) => (
                 <li key={to}>
-                  <Link to={to} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent/50">
+                  <Link to={to} className="flex items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-muted/60">
                     <Icon className="size-4 shrink-0 text-warning" aria-hidden />
                     <span className="min-w-0 flex-1"><span className="font-semibold tabular-nums">{n}</span> {text}</span>
                     <ArrowRight className="size-4 text-muted-foreground" aria-hidden />
@@ -246,7 +244,7 @@ export function StockPanel() {
     <Panel title="Available stock by warehouse" to="/stock-overview" link="Warehouse overview">
       <div className="space-y-5 p-4">
         {byWarehouse.length === 0 ? <EmptyState title="No stock yet" hint="Receive goods against an approved order." className="border-0" /> : <BarList data={byWarehouse} />}
-        {moves.data && <div><p className="mb-1 text-xs text-muted-foreground">Stock movements per day, last 14 days</p><Sparkline values={perDay} labels={[days[0].slice(5), days[13].slice(5)]} caption="Movements per day" /></div>}
+        {moves.data && <div><p className="mb-2 text-xs font-medium text-muted-foreground">Stock movements per day, last 14 days</p><LineChart series={[{ label: 'Movements per day', values: perDay, tone: 'success' }]} xLabels={days.map((d) => d.slice(5))} caption="Movements per day, last 14 days" /></div>}
       </div>
     </Panel>
   )
@@ -304,8 +302,8 @@ function Overview() {
   const toDeliver = s ? (s.sales_orders_confirmed ?? 0) + (s.sales_orders_partially_delivered ?? 0) : undefined
 
   const kpis = [
-    orders && <Kpi key="a" to={approver ? '/approvals' : '/purchase-orders?status=draft'} icon={<ClipboardCheck className="size-4" aria-hidden />} label="Awaiting approval" value={s && (approver ? s.approvals_waiting : s.po_draft)}
-      note={approver ? 'orders waiting for your decision' : 'draft orders not yet approved'} attention />,
+    orders && <Kpi key="a" to={approver ? '/approvals' : '/purchase-orders?status=draft'} label="Awaiting approval" value={s && (approver ? s.approvals_waiting : s.po_draft)}
+      note={approver ? 'orders waiting for your decision' : 'draft orders not yet approved'} attention hero />,
     orders && <Kpi key="b" to="/purchase-orders?status=approved" icon={<PackageCheck className="size-4" aria-hidden />} label="Ready to receive" value={ready}
       note="approved or partly received" />,
     stock && <Kpi key="c" to="/stock" icon={<AlertTriangle className="size-4" aria-hidden />} label="Below reorder level" value={s?.low_stock}
@@ -333,21 +331,22 @@ function Overview() {
 
       {can('setup.run') && <SetupCard />}
 
-      <SpaceTiles />
-      <Apps />
+      {summary.error ? <ErrorState error={summary.error} onRetry={() => void summary.refetch()} /> :
+        kpis.length > 0 && <div className={cn('grid gap-4', kpis.length >= 4 ? 'sm:grid-cols-2 xl:grid-cols-4' : kpis.length === 3 ? 'sm:grid-cols-3' : kpis.length === 2 ? 'sm:grid-cols-2' : '')}>{kpis}</div>}
+
+      <QuickCreate />
 
       <div className="grid items-start gap-6 lg:grid-cols-3">
         <MyWork s={s} />
-        <div className="space-y-6 lg:col-span-2">
-          <QuickCreate />
-          {summary.error ? <ErrorState error={summary.error} onRetry={() => void summary.refetch()} /> :
-            kpis.length > 0 && <div className={cn('grid divide-y overflow-hidden rounded-xl border bg-card sm:divide-x sm:divide-y-0', kpis.length >= 4 ? 'sm:grid-cols-2 xl:grid-cols-4' : kpis.length === 3 ? 'sm:grid-cols-3' : kpis.length === 2 ? 'sm:grid-cols-2' : '')}>{kpis}</div>}
+        <div className="grid gap-6 lg:col-span-2 xl:grid-cols-2">
+          {orders && <OrdersPanel s={s} />}
+          {stock && <StockPanel />}
         </div>
       </div>
 
       {(flow.length > 0 || salesFlow.length > 0) && (
-        <section aria-label="How work flows" className="space-y-3 rounded-xl border bg-card p-4">
-          <h2 className="text-sm font-semibold">How work flows between modules</h2>
+        <section aria-label="How work flows" className="space-y-3 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
+          <h2 className="text-base font-semibold tracking-tight">How work flows between modules</h2>
           {flow.length > 0 && <div className="space-y-1.5"><p className="text-xs text-muted-foreground">Buy to pay</p><ol className="flex flex-wrap items-center gap-2">{flow}</ol></div>}
           {salesFlow.length > 0 && <div className="space-y-1.5"><p className="text-xs text-muted-foreground">Quote to deliver</p><ol className="flex flex-wrap items-center gap-2">{salesFlow}</ol></div>}
         </section>
@@ -355,11 +354,10 @@ function Overview() {
 
       <PinnedReports />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {orders && <OrdersPanel s={s} />}
-        {stock && <StockPanel />}
-        {can('finance.read') && <PayablesPanel />}
-      </div>
+      <SpaceTiles />
+      <Apps />
+
+      {can('finance.read') && <PayablesPanel />}
 
       <div className="grid gap-6 lg:grid-cols-5">
         {orders && (
@@ -370,7 +368,7 @@ function Overview() {
                   <ul className="divide-y">
                     {(waiting.data ?? []).map((o) => (
                       <li key={o.id}>
-                        <Link to={`/purchase-orders/${o.id}`} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent/50">
+                        <Link to={`/purchase-orders/${o.id}`} className="flex items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-muted/60">
                           <span className="w-24 shrink-0 font-medium tabular-nums">{o.number}</span>
                           <span className="min-w-0 flex-1 truncate text-muted-foreground">{o.supplier_name}</span>
                           <span className="tabular-nums">{formatMoney(o.total, o.currency)}</span>
@@ -409,7 +407,7 @@ function Overview() {
           <ul className="divide-y">
             {recent.map((r) => (
               <li key={r.to}>
-                <Link to={r.to} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-accent/50">
+                <Link to={r.to} className="flex items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-muted/60">
                   <span className="w-20 shrink-0 text-xs text-muted-foreground">{r.kind}</span>
                   <span className="min-w-0 flex-1 truncate font-medium">{r.label}</span>
                 </Link>

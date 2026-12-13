@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
+import { Field } from '@/components/form'
 import { useCompany } from '../CompanyPicker'
 
 type Code = components['schemas']['TaxCode']
@@ -77,7 +78,7 @@ export default function TaxCodes() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Tax codes" description="Tax rates, groups and the accounts tax posts to. Rates and rules are data your organisation owns." actions={picker} />
+      <PageHeader title="Tax codes" description="Tax rates, groups and the accounts tax posts to. Rates and rules are data your organisation owns." actions={picker && <Field label="Company" className="w-60">{picker}</Field>} />
       <MessageStrip tone="warning" title="No compliance claim">Atlas does not know any country's tax law. Nothing here has been reviewed by a tax adviser or accountant. The presets are illustrative samples, not legal advice.</MessageStrip>
 
       <Section title="Codes" actions={<Button type="button" variant="outline" disabled={!canWrite || presets.isPending} onClick={() => presets.mutate()}>Load illustrative presets</Button>}

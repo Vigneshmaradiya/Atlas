@@ -6,8 +6,8 @@ import type { components } from '@/api/schema'
 import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { EmptyState, PageHeader } from '@/components/page'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { DateField } from '@/components/controls'
+import { FilterBar, FilterField } from '@/components/filter-bar'
 import { useCompany } from '../CompanyPicker'
 
 type Row = components['schemas']['TrialBalanceRow']
@@ -33,11 +33,12 @@ export default function TrialBalance() {
   })
   return (
     <div className="space-y-6">
-      <PageHeader title="Trial balance" description="Posted lines added up per account for entries dated in the range. Opening balances from earlier dates are not carried in." actions={picker} />
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="space-y-1.5"><Label htmlFor="tb-from">From</Label><Input id="tb-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label htmlFor="tb-to">To</Label><Input id="tb-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-      </div>
+      <PageHeader title="Trial balance" description="Posted lines added up per account for entries dated in the range. Opening balances from earlier dates are not carried in." />
+      <FilterBar label="Report filters">
+        {picker && <FilterField label="Company" width="w-64">{picker}</FilterField>}
+        <FilterField label="From" width="w-44"><DateField value={from} onChange={setFrom} /></FilterField>
+        <FilterField label="To" width="w-44"><DateField value={to} onChange={setTo} /></FilterField>
+      </FilterBar>
       <DataGrid caption="Trial balance" columns={COLUMNS} rows={q.data?.rows} getRowId={(r) => `${r.account_id}-${r.currency}`} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()}
         columnPicker={false} empty={<EmptyState title="Nothing posted in this range" hint="Only posted entries count; drafts do not." />} />
       {q.data && q.data.totals.length > 0 && (

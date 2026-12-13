@@ -7,7 +7,7 @@ export function Brand({ collapsed }: { collapsed?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
       <LogoMark className="size-7" />
-      <span className={cn('font-display text-[1.65rem] leading-none tracking-tight', collapsed && 'sr-only')}>Atlas</span>
+      <span className={cn('font-display text-2xl leading-none font-bold tracking-tight', collapsed && 'sr-only')}>Atlas</span>
     </div>
   )
 }
@@ -17,7 +17,7 @@ export function OrgBlock({ collapsed }: { collapsed?: boolean }) {
   const { me } = useMe()
   if (!me) return null
   return (
-    <div className={cn('mx-3 mt-3 rounded-lg border border-sidebar-border px-3 py-2', collapsed && 'sr-only')}>
+    <div className={cn('mx-3 mt-3 rounded-card border border-sidebar-border px-4 py-2.5', collapsed && 'sr-only')}>
       <div className="text-xs text-sidebar-foreground/70">Organisation</div>
       <div className="truncate text-sm font-medium">{me.tenant_name}</div>
     </div>
