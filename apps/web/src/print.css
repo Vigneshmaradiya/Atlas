@@ -40,3 +40,8 @@
   .ps-signs > div { flex: 1; padding-top: 4pt; border-top: .75pt solid #111; font-size: 8pt; color: #555; }
   .ps-foot { position: fixed; bottom: -12mm; left: 0; right: 40mm; font-size: 8pt; color: #555; }
 }
+
+/* On screen the sheet must never show: it only mounts around the print dialog, and without this it paints unstyled over the app. */
+@media screen {
+  #print-root { display: none; }
+}
