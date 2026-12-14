@@ -62,7 +62,7 @@ function RequisitionPolicyForm({ policy }: { policy: components['schemas']['Requ
             : 'No threshold is set, so one approval is enough. Set one to require two approvers above an estimated amount.'}
         </p>
       </div>
-      <FilterBar label="Requisition policy" className="bg-transparent p-0 shadow-none ring-0 sm:p-0"
+      <FilterBar label="Requisition policy" bare
         actions={<>
           <Button type="submit" disabled={save.isPending}>Save requisition policy</Button>
           {policy.min_amount && <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate(null)}>Restore default</Button>}

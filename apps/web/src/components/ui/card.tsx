@@ -25,7 +25,7 @@ function Panel({ className, ...props }: React.ComponentProps<"section">) {
   return (
     <section
       data-slot="panel"
-      className={cn("rounded-panel bg-panel p-5 shadow-soft ring-1 ring-white/60 backdrop-blur-xl sm:p-6 dark:ring-white/5", className)}
+      className={cn("rounded-panel bg-panel p-5 shadow-soft ring-1 ring-white/60 sm:p-6 dark:ring-white/5", className)}
       {...props}
     />
   )

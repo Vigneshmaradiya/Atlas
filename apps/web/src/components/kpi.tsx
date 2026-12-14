@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useReducedMotion } from 'motion/react'
 import { BorderBeam } from '@/components/magicui/border-beam'
-import { NumberTicker } from '@/components/magicui/number-ticker'
 import { cn } from '@/lib/utils'
 
 export type Trend = { value: string; direction: 'up' | 'down' | 'flat'; /** What it is compared with, for example "vs last week". */ note?: string }
@@ -17,13 +16,12 @@ const TILE = {
 
 /** A number with its decimals lighter and smaller: "93,422" large, ".50" soft. Only a decimal point splits it; any other text is shown whole. */
 export function BigNumber({ value, unit, className }: { value: string; unit?: string; className?: string }) {
-  const still = useReducedMotion()
   const m = /^(.*?)([.,]\d{1,4})$/.exec(value)
   const [whole, dec] = m && /\d/.test(m[1]) ? [m[1], m[2]] : [value, '']
   return (
     <span className={cn('font-display text-4xl leading-none font-semibold tracking-tight tabular-nums sm:text-[2.75rem]', className)}>
       {unit && <span className="mr-1 align-top text-xl font-medium opacity-70">{unit}</span>}
-      {!still && /^\d{1,3}(,\d{3})*$|^\d+$/.test(whole) ? <NumberTicker value={Number(whole.replace(/,/g, ''))} /> : whole}
+      {whole}
       {dec && <span className="text-[0.62em] font-medium opacity-70">{dec}</span>}
     </span>
   )

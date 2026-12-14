@@ -29,16 +29,18 @@ export function FilterField({ label, children, width = 'w-56', className }: {
  * The row of filters above a list or report: a card holding labelled fields on one baseline, wrapping cleanly on a narrow screen,
  * with a trailing area (`actions`) for Apply and Reset that lines up with the controls, not with the labels.
  */
-export function FilterBar({ children, actions, label = 'Filters', className }: {
+export function FilterBar({ children, actions, label = 'Filters', bare, className }: {
   children: ReactNode
   /** Trailing buttons, for example Apply and Reset. Aligned to the controls. */
   actions?: ReactNode
   /** Names the group for screen readers. */
   label?: string
+  /** Inside a card already: no card of its own (no fill, ring, shadow or padding). */
+  bare?: boolean
   className?: string
 }) {
   return (
-    <div role="group" data-filter-bar aria-label={label} className={cn('flex flex-wrap items-start gap-x-4 gap-y-4 rounded-card bg-card p-5 shadow-soft ring-1 ring-border/70 sm:p-(--panel-pad)', className)}>
+    <div role="group" data-filter-bar aria-label={label} className={cn('flex flex-wrap items-start gap-x-4 gap-y-4', !bare && 'rounded-card bg-card p-5 shadow-soft ring-1 ring-border/70 sm:p-(--panel-pad)', className)}>
       {children}
       {actions && <div className="flex flex-wrap items-center gap-2 pt-[1.625rem] sm:ml-auto">{actions}</div>}
     </div>

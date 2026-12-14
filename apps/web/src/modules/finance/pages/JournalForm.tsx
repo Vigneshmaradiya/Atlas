@@ -71,6 +71,11 @@ export default function JournalForm() {
           <h2 id="je-lines" className="text-base font-semibold">Lines</h2>
           <Button type="button" variant="outline" size="sm" onClick={() => setRows((rs) => [...rs, blankRow])}><Plus className="size-4" aria-hidden />Add line</Button>
         </div>
+        {accounts.isSuccess && options.length === 0 && (
+          <p role="status" className="rounded-dense bg-muted px-4 py-3 text-sm">
+            This company has no accounts to post to yet. <Link to="/accounts" className="font-semibold underline underline-offset-2">Add the starter chart or create accounts</Link>, then come back.
+          </p>
+        )}
         {rows.map((r, i) => (
           <div key={i} className="grid grid-cols-2 items-center gap-3 rounded-dense border bg-background p-3 lg:grid-cols-[2rem_minmax(0,1fr)_14rem_9rem_9rem_2.25rem] lg:border-0 lg:bg-transparent lg:p-0">
             <span className="hidden text-sm tabular-nums text-muted-foreground lg:block">{i + 1}</span>

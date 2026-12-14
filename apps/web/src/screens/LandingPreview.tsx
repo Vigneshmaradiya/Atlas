@@ -15,7 +15,7 @@ type Tab = (typeof TABS)[number]
 export default function LandingPreview() {
   const [tab, setTab] = useState<Tab>('Home')
   return (
-    <div className="landing-preview relative rounded-panel bg-card/80 p-4 text-left text-foreground shadow-float ring-1 ring-border/70 backdrop-blur-xl sm:p-6">
+    <div className="landing-preview relative rounded-panel bg-card/80 p-4 text-left text-foreground shadow-float ring-1 ring-border/70 sm:p-6">
       <ShineBorder borderWidth={1} duration={14} shineColor={['var(--ring)', 'var(--tile-ink)']} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Preview screens" className="inline-flex flex-wrap gap-1 rounded-pill bg-muted p-1 shadow-field">
