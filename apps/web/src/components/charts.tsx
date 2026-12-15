@@ -29,6 +29,9 @@ export function BarList({ data, format = String, className }: { data: Datum[]; f
  * A ring split by share with the total in the middle. The callouts (a pill per slice with its colour, name and value) are the
  * labels and the accessible reading of the ring.
  */
+/** Short form for the donut hole (8.6 Cr), so a long total never spills over the ring. */
+const compact = (n: number) => n.toLocaleString('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
+
 export function Donut({ data, total, caption }: { data: Datum[]; total: number; caption: string }) {
   const sum = data.reduce((s, d) => s + d.value, 0)
   const r = 40, c = 2 * Math.PI * r
@@ -39,10 +42,10 @@ export function Donut({ data, total, caption }: { data: Datum[]; total: number; 
         {sum > 0 && data.filter((d) => d.value > 0).map((d, i, all) => {
           const len = Math.max(0, (d.value / sum) * c - (all.length > 1 ? 2.4 : 0)) // a small gap between slices
           const start = all.slice(0, i).reduce((t, x) => t + (x.value / sum) * c, 0)
-          return <circle key={d.label} cx="50" cy="50" r={r} fill="none" strokeWidth="11" strokeLinecap="round" className={STROKE[d.tone ?? 'primary']} strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-start} />
+          return <circle key={d.label} cx="50" cy="50" r={r} fill="none" strokeWidth="11" className={STROKE[d.tone ?? 'primary']} strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-start} />
         })}
         <g className="rotate-90 origin-center fill-foreground" textAnchor="middle">
-          <text x="50" y="53" fontSize="19" fontWeight="600">{total}</text>
+          <text x="50" y="53" fontSize="14" fontWeight="600">{compact(total)}</text>
           <text x="50" y="65" fontSize="6.5" className="fill-muted-foreground">{caption}</text>
         </g>
       </svg>
@@ -51,7 +54,7 @@ export function Donut({ data, total, caption }: { data: Datum[]; total: number; 
           <li key={d.label} className="inline-flex items-center gap-2 rounded-pill bg-muted py-1 pr-3 pl-2.5">
             <span className={cn('size-2.5 shrink-0 rounded-full', FILL[d.tone ?? 'primary'])} aria-hidden />
             <span className="min-w-0 truncate text-muted-foreground">{d.label}</span>
-            <span className="font-semibold tabular-nums">{d.value}</span>
+            <span className="font-semibold tabular-nums">{d.value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
           </li>
         ))}
       </ul>
