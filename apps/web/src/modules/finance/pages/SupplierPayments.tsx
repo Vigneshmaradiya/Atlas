@@ -9,7 +9,6 @@ import type { GridColumn } from '@/components/data-grid/types'
 import { EmptyState, PageHeader, Section, StatusBadge } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
 import { Field } from '@/components/form'
 import { useCompany } from '../CompanyPicker'
@@ -71,18 +70,18 @@ export default function SupplierPayments() {
     <div className="space-y-6">
       <PageHeader title="Payments" description="Pay posted supplier invoices in full or in part. Posting writes the journal entry (payable against bank) and must be done by someone other than the person who entered the payment." actions={picker && <Field label="Company" className="w-60">{picker}</Field>} />
       {can('payment.write') && (
-        <form onSubmit={submit} className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
+        <form onSubmit={submit} className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4 sm:p-(--panel-pad)">
           <h2 className="text-base font-semibold">New payment</h2>
           {suppliers.length === 0 ? <p className="text-sm text-muted-foreground">No posted invoices are open.</p> : (
             <>
               <div className="grid gap-4 sm:grid-cols-3">
-                <OptionSelect label="Supplier" className="w-full" value={supplierId} onChange={(v) => { setPickedSupplier(v); setAmounts({}) }} options={suppliers} />
-                <div className="space-y-1.5"><Label htmlFor="pay-date">Payment date</Label><Input id="pay-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></div>
-                <div className="space-y-1.5"><Label htmlFor="pay-ref">Reference</Label><Input id="pay-ref" maxLength={100} value={reference} onChange={(e) => setReference(e.target.value)} /></div>
+                <Field label="Supplier"><OptionSelect label="Supplier" className="w-full" value={supplierId} onChange={(v) => { setPickedSupplier(v); setAmounts({}) }} options={suppliers} /></Field>
+                <Field label="Payment date" htmlFor="pay-date"><Input id="pay-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+                <Field label="Reference" htmlFor="pay-ref"><Input id="pay-ref" maxLength={100} value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
               </div>
               {mine.map((i) => (
-                <div key={i.id} className="grid grid-cols-[minmax(0,1fr)_9rem_auto] items-center gap-3 text-sm">
-                  <span><CodeChip>{i.number}</CodeChip> {i.supplier_invoice_number}, due {i.due_date}, open {i.open} {i.currency}</span>
+                <div key={i.id} className="grid grid-cols-[minmax(0,1fr)_11rem_auto] items-center gap-4 border-t border-border/60 pt-4 text-sm">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><CodeChip>{i.number}</CodeChip><span>{i.supplier_invoice_number}, due {i.due_date}, open {i.open} {i.currency}</span></span>
                   <Input aria-label={`Amount for ${i.number}`} placeholder="Amount" inputMode="decimal" pattern={AMOUNT} value={amounts[i.id] ?? ''} onChange={(e) => setAmounts((a) => ({ ...a, [i.id]: e.target.value }))} />
                   <Button type="button" variant="ghost" size="sm" onClick={() => setAmounts((a) => ({ ...a, [i.id]: i.open }))}>Pay in full</Button>
                 </div>

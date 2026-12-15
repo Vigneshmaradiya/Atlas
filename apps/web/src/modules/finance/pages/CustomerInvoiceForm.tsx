@@ -59,7 +59,7 @@ export default function CustomerInvoiceForm() {
       <section aria-labelledby="ci-details" className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <h2 id="ci-details" className="text-base font-semibold">Details</h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          <OptionSelect label="Sales order" className="w-full" value={orderId} onChange={(v) => { setPicked(v); setQty({}); setRate({}); setTax({}) }} options={orderOptions} />
+          <Field label="Sales order"><OptionSelect label="Sales order" className="w-full" value={orderId} onChange={(v) => { setPicked(v); setQty({}); setRate({}); setTax({}) }} options={orderOptions} /></Field>
           <div className="space-y-1.5"><Label htmlFor="ci-date">Invoice date</Label><Input id="ci-date" type="date" required value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} /></div>
           <div className="space-y-1.5"><Label htmlFor="ci-due">Due date</Label><Input id="ci-due" type="date" min={invoiceDate} value={dueDate} onChange={(e) => setDueDate(e.target.value)} /><p className="text-xs text-muted-foreground">Empty: the customer's payment terms.</p></div>
         </div>

@@ -1,4 +1,4 @@
-import { approvalPolicy, fiscalPeriods, postingRules } from './finance'
+import { approvalPolicy, fiscalPeriods, postingRules, statements } from './finance'
 import { ai, customFields, data, imports, webhooks } from './integrations'
 import { customers, products, purchaseOrders, quotations, requisitions, salesOrders, suppliers, warehouses } from './lists'
 import { branding, companies, currencies, modules, organisation, partners, setup } from './organisation'
@@ -15,7 +15,7 @@ export const HELP_GROUPS: { label: string; topics: HelpTopic[] }[] = [
   { label: 'Buying', topics: [requisitions, purchaseOrders, suppliers, approvalPolicy, workflows] },
   { label: 'Selling', topics: [quotations, salesOrders, customers] },
   { label: 'Products and stock', topics: [products, warehouses, savedViews] },
-  { label: 'Finance', topics: [postingRules, fiscalPeriods, currencies, companies] },
+  { label: 'Finance', topics: [postingRules, fiscalPeriods, statements, currencies, companies] },
   { label: 'People and access', topics: [users, roles, organisation, partners] },
   { label: 'Set up and connect', topics: [setup, modules, customFields, branding, webhooks, imports, data, ai, reports] },
 ]

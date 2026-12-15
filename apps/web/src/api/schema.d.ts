@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/account-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posted lines of one account in a date range with a running balance (the drill-down of both statements). Needs `finance.read`. */
+        get: operations["get_account_lines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts": {
         parameters: {
             query?: never;
@@ -407,6 +424,23 @@ export interface paths {
         };
         /** The caller's live sessions, most recently used first. */
         get: operations["auth_sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/balance-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Balance sheet as of a date (and an optional comparison date), with the result so far in equity and a check line. Needs `finance.read`. */
+        get: operations["get_balance_sheet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2295,6 +2329,23 @@ export interface paths {
         head?: never;
         /** Renames or (de)activates a product. The unit cannot change. Needs `product.write`. */
         patch: operations["update_product"];
+        trace?: never;
+    };
+    "/profit-loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profit and loss for a period and an optional comparison period: posted base-currency lines of income and expense accounts. Needs `finance.read`. */
+        get: operations["get_profit_loss"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/purchase-orders": {
@@ -4413,6 +4464,32 @@ export interface components {
             /** @description Expense accounts only. Default false. */
             requires_cost_centre?: boolean;
         };
+        AccountLine: {
+            /** @description Debits less credits from the beginning, including this line. */
+            balance: string;
+            credit: string;
+            debit: string;
+            description?: string | null;
+            /** Format: date */
+            entry_date: string;
+            /** Format: uuid */
+            entry_id: string;
+            entry_number: string;
+            /** Format: int32 */
+            line_no: number;
+            memo?: string | null;
+        };
+        AccountLines: {
+            account_code: string;
+            account_name: string;
+            account_type: string;
+            currency: string;
+            lines: components["schemas"]["AccountLine"][];
+            /** @description Debits less credits of everything posted before `from`. */
+            opening: string;
+            /** @description True when more than 2000 lines matched and the later ones are not shown. */
+            truncated: boolean;
+        };
         AccountPatch: {
             active?: boolean | null;
             name?: string | null;
@@ -4627,6 +4704,23 @@ export interface components {
              * @description Balances matching the search, ignoring paging.
              */
             total: number;
+        };
+        BalanceSheet: {
+            /** @description Asset, liability and equity accounts. */
+            accounts: components["schemas"]["StatementAccount"][];
+            assets: components["schemas"]["Figure"];
+            currency: string;
+            /** @description Assets less (liabilities plus equity); zero when the books balance. */
+            difference: components["schemas"]["Figure"];
+            /** @description Equity accounts plus the result. */
+            equity: components["schemas"]["Figure"];
+            /** Format: int64 */
+            excluded_entries: number;
+            /** Format: date-time */
+            generated_at: string;
+            liabilities: components["schemas"]["Figure"];
+            /** @description Income less expenses of every posted entry up to the date. Atlas has no year-end close yet, so it is not split by year. */
+            result_to_date: components["schemas"]["Figure"];
         };
         BaseCurrency: {
             base_currency: string;
@@ -5713,6 +5807,11 @@ export interface components {
             required?: boolean | null;
             /** Format: int32 */
             scale?: number | null;
+        };
+        /** @description A figure and, when a comparison period was asked for, the same figure for that period. */
+        Figure: {
+            amount: string;
+            compare?: string | null;
         };
         FilterInfo: {
             key: string;
@@ -7127,6 +7226,22 @@ export interface components {
             display_name: string;
             language: string;
         };
+        ProfitLoss: {
+            accounts: components["schemas"]["StatementAccount"][];
+            /** @description The company's base currency; every amount is in it. */
+            currency: string;
+            /**
+             * Format: int64
+             * @description Posted entries in another currency than the base, left out of every figure (ADR 0057 has no translation yet).
+             */
+            excluded_entries: number;
+            expenses: components["schemas"]["Figure"];
+            /** Format: date-time */
+            generated_at: string;
+            /** @description Revenue less expenses. */
+            net_result: components["schemas"]["Figure"];
+            revenue: components["schemas"]["Figure"];
+        };
         Progress: {
             /** @description True when the caller may decide the next step now (the Approve button). */
             can_act: boolean;
@@ -8032,6 +8147,22 @@ export interface components {
             /** Format: date */
             to: string;
         };
+        /**
+         * @description One account of a statement, in its natural sign (income, liabilities and equity as credits, expenses and assets as debits).
+         *     Header accounts are included so the screen can nest children under them; their own amount is zero.
+         */
+        StatementAccount: {
+            /** Format: uuid */
+            account_id: string;
+            /** @description asset, liability, equity, income or expense. */
+            account_type: string;
+            code: string;
+            figure: components["schemas"]["Figure"];
+            name: string;
+            /** Format: uuid */
+            parent_id?: string | null;
+            postable: boolean;
+        };
         StatementRow: {
             /** @description Added to what is owed (invoices) or taken off it (negative: payments and cancellations). */
             amount: string;
@@ -8629,6 +8760,54 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    get_account_lines: {
+        parameters: {
+            query: {
+                company_id: string;
+                account_id: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountLines"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_accounts: {
         parameters: {
             query?: {
@@ -9701,6 +9880,54 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_balance_sheet: {
+        parameters: {
+            query: {
+                company_id: string;
+                /** @description Every posted entry dated on or before this day is included. */
+                as_of: string;
+                compare_as_of?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BalanceSheet"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15770,6 +15997,56 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_profit_loss: {
+        parameters: {
+            query: {
+                company_id: string;
+                from: string;
+                to: string;
+                /** @description Comparison period; give both dates or neither. */
+                compare_from?: string;
+                compare_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitLoss"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

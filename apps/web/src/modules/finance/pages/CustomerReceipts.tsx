@@ -78,12 +78,12 @@ export default function CustomerReceipts() {
           {customers.length === 0 ? <p className="text-sm text-muted-foreground">No posted invoices are open.</p> : (
             <>
               <div className="grid gap-4 sm:grid-cols-3">
-                <OptionSelect label="Customer" className="w-full" value={customerId} onChange={(v) => { setPickedCustomer(v); setAmounts({}) }} options={customers} />
+                <Field label="Customer"><OptionSelect label="Customer" className="w-full" value={customerId} onChange={(v) => { setPickedCustomer(v); setAmounts({}) }} options={customers} /></Field>
                 <div className="space-y-1.5"><Label htmlFor="rc-date">Receipt date</Label><Input id="rc-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></div>
                 <div className="space-y-1.5"><Label htmlFor="rc-ref">Reference</Label><Input id="rc-ref" maxLength={100} value={reference} onChange={(e) => setReference(e.target.value)} /></div>
               </div>
               {mine.map((i) => (
-                <div key={i.id} className="grid grid-cols-[minmax(0,1fr)_9rem_auto] items-center gap-3 text-sm">
+                <div key={i.id} className="grid grid-cols-[minmax(0,1fr)_11rem_auto] items-center gap-4 border-t border-border/60 pt-4 text-sm">
                   <span><CodeChip>{i.number}</CodeChip> {i.sales_order_number}, due {i.due_date}, open {i.open} {i.currency}</span>
                   <Input aria-label={`Amount for ${i.number}`} placeholder="Amount" inputMode="decimal" pattern={AMOUNT} value={amounts[i.id] ?? ''} onChange={(e) => setAmounts((a) => ({ ...a, [i.id]: e.target.value }))} />
                   <Button type="button" variant="ghost" size="sm" onClick={() => setAmounts((a) => ({ ...a, [i.id]: i.open }))}>Collect in full</Button>

@@ -71,3 +71,23 @@ export const approvalPolicy: HelpTopic = {
   },
   keywords: 'thresholds steps approvers limits requisition',
 }
+
+export const statements: HelpTopic = {
+  id: 'financial-statements',
+  title: 'Profit and loss, balance sheet',
+  path: '/profit-loss',
+  purpose: 'Revenue less expenses for a period, and what the company owns and owes on a date, from posted entries.',
+  how: [
+    'Only posted entries count; drafts never appear. Amounts are in the company base currency.',
+    'The balance sheet adds the result so far to equity, so assets equal liabilities plus equity. The check line shows the difference.',
+    'Click an account to see the posted lines behind its number (Account lines).',
+    'Negative amounts are in parentheses. Export CSV saves what is on screen.',
+  ],
+  steps: ['Pick the company and the dates.', 'Optionally choose a comparison period.', 'Open an account to see its lines, or export.'],
+  example: {
+    title: 'A sale and a rent payment',
+    text: 'A posted sale of 300.00 and rent of 30.50 give a net result of 269.50, which the balance sheet shows under equity as Result to date.',
+  },
+  notBuilt: 'No gross margin (there are no account report groups yet), no year-end close, no budget column, no translation of entries in a foreign currency. Not a statutory format for any country.',
+  keywords: 'income statement p&l financial position assets liabilities equity',
+}
