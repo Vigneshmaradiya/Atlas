@@ -175,7 +175,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
         <p data-grid-title className="flex items-center gap-2.5 text-base font-semibold tracking-tight">{title ?? caption}{count !== undefined && <span className="inline-flex h-6 items-center rounded-pill bg-muted px-2.5 text-xs font-semibold text-muted-foreground tabular-nums">{count.toLocaleString("en-IN")}</span>}</p>
         <div data-grid-actions className="flex items-center gap-2">
           {actions}
-          {exportAll && <Button variant="secondary" size="sm" disabled={exporting || !rows?.length} onClick={() => void exportCsv()}><Download className="size-4" aria-hidden />{exporting ? 'Exporting' : 'Export'}</Button>}
+          {exportAll && <Button variant="secondary" size="sm" disabled={exporting || loading || !rows?.length} onClick={() => void exportCsv()}><Download className="size-4" aria-hidden />{exporting ? 'Exporting' : 'Export'}</Button>}
            <Button variant="secondary" size="icon-sm" aria-pressed={dense} aria-label="Compact rows" title={dense ? 'Switch to comfortable rows' : 'Switch to compact rows'} onClick={toggleDense}>
              {dense ? <Rows3 className="size-4" aria-hidden /> : <Rows2 className="size-4" aria-hidden />}
            </Button>

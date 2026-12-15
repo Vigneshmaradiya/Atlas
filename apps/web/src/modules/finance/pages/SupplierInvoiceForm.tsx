@@ -70,7 +70,7 @@ export default function SupplierInvoiceForm() {
         ))}
       </section>
       {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
-      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t bg-background/95 px-1 py-3 backdrop-blur">
+      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t bg-background px-1 py-3">
         <Button type="button" variant="outline" render={<Link to="/supplier-invoices" />}>Cancel</Button>
         <Button type="submit" disabled={save.isPending || !poId || lines.length === 0}>Save draft</Button>
       </div>

@@ -1,7 +1,7 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useFieldId } from '@/components/field-context'
-import { Input } from '@/components/ui/input'
+import { fieldClass, Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
@@ -24,6 +24,8 @@ export function OptionSelect({ value, onChange, options, label, className, id, s
 }) {
   const items = options.map((o) => ({ value: o.value, label: o.label }))
   const fieldId = useFieldId(id)
+  // No options (an empty list loaded, or a permission gap): say so in a disabled field instead of an empty box with a popup that has nothing in it.
+  if (options.length === 0) return <div id={fieldId} role="combobox" aria-label={label} aria-disabled="true" aria-expanded="false" className={cn(fieldClass, 'flex items-center text-muted-foreground opacity-60', size === 'sm' && 'h-(--control-sm)', className)}>No options</div>
   return (
     <Select items={items} value={value} onValueChange={(v) => onChange(String(v ?? ''))}>
       <SelectTrigger id={fieldId} aria-label={label} size={size === 'sm' ? 'sm' : 'default'} className={cn('min-w-36', className)}>
@@ -72,7 +74,7 @@ export function SearchField({ value, onSearch, label, placeholder, className, de
   return (
     <div className={cn('relative w-72 max-w-full', className)}>
       <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-      <Input type="search" aria-label={label} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} className="pl-11 pr-11 [&::-webkit-search-cancel-button]:appearance-none" />
+      <Input type="search" aria-label={label} placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onSearch(text) }} className="pl-11 pr-11 [&::-webkit-search-cancel-button]:appearance-none" />
       {text && (
         <button type="button" aria-label="Clear search" onClick={() => { setText(''); onSearch('') }}
           className="absolute right-2 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">

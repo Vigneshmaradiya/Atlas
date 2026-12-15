@@ -136,7 +136,7 @@ export default function RequisitionForm() {
 
       {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
       {optionsError && <p role="alert" className="text-sm text-destructive">Could not load warehouses or products. Reload the page to try again.</p>}
-      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t bg-background/95 px-1 py-3 backdrop-blur">
+      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t bg-background px-1 py-3">
         <Button type="button" variant="outline" render={<Link to={id ? `/requisitions/${id}` : '/requisitions'} />}>Cancel</Button>
         <Button type="submit" disabled={save.isPending || optionsLoading || !!optionsError}>{id ? 'Save draft' : 'Create draft'}</Button>
       </div>

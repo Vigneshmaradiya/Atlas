@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { EmptyState, PageHeader, Section } from '@/components/page'
 import { Input } from '@/components/ui/input'
 import { gettingStarted, HELP_GROUPS, type HelpTopic } from '@/help'
+import { PageScrollProgress } from '@/components/page-scroll-progress'
 
 const text = (t: HelpTopic) => [t.title, t.purpose, t.keywords ?? '', ...t.how, ...t.steps, t.example.text].join(' ').toLowerCase()
 
@@ -15,6 +16,7 @@ export default function Help() {
     .filter((g) => g.topics.length > 0)
   return (
     <div className="space-y-8">
+      <PageScrollProgress />
       <PageHeader title="Help" description="What each page is for and how to set it up. Every page also has a guide at its top that you can close." />
       <Section title={gettingStarted.title} description={gettingStarted.intro}>
         <ol aria-label={gettingStarted.title} className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">

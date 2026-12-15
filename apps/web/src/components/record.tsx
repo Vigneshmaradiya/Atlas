@@ -87,7 +87,7 @@ export function AnchorBar({ items, title }: { items: { id: string; label: string
 /** A titled block of a record page: label and value pairs, or anything else, on a bordered surface. */
 export function RecordSection({ id, title, actions, children, className }: { id?: string; title: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section id={id} aria-label={title} className={cn('scroll-mt-14 rounded-card bg-card shadow-soft ring-1 ring-border/70', className)}>
+    <section id={id} aria-label={title} className={cn('scroll-mt-14 rounded-card bg-card shadow-soft ring-1 ring-border/70 [contain:content] [content-visibility:auto] [contain-intrinsic-size:auto_12rem]', className)}>
       <div className="flex items-center justify-between gap-2 border-b px-(--panel-pad) py-3">
         <h2 className="text-sm font-semibold">{title}</h2>
         {actions}

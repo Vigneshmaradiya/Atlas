@@ -26,6 +26,7 @@ test('select suppliers to deactivate them together, and export the filtered list
   expect(csv).toContain(`${stamp}A,'=cmd ${stamp} A`)
   expect(csv).toContain(`${stamp}B,"Bulk, ""quoted"" ${stamp} B"`)
   expect(csv.trim().split('\r\n')).toHaveLength(3)
+  expect(csv).not.toContain('STEELCO') // the export carries the search that was applied, never a stale unfiltered list
   expect(csv).not.toContain('Actions')
 
   // Bulk: select both, deactivate, and the selection bar goes away.
