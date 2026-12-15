@@ -251,3 +251,8 @@ Definition of done for any package: rules enforced server-side and tested; RLS a
 ## 8. Scorecard (review monthly)
 
 Measure, do not claim: time from `install.sh` to first posted invoice (target 30 minutes), number of documents with working successor/predecessor links (target all), setup steps needing a developer (target 0), e2e specs green, ledger rows handled at p95 latency under target, migrations tested forward on a copy of a previous release.
+
+
+## Workstream R: reporting, financial statements and dashboards
+
+See [reporting-and-dashboards-plan.md](reporting-and-dashboards-plan.md). R1 financial statements (general ledger, P&L, balance sheet, cash flow, budget vs actual), R2 administrator control tower and role dashboards, R3 other SAP-standard analytics (drill-through, pivots, consolidation, close cockpit). Status: planned; owner priority after the redesign sweep.
