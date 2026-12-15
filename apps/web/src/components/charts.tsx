@@ -13,12 +13,12 @@ export function BarList({ data, format = String, className }: { data: Datum[]; f
   return (
     <ul className={cn('space-y-3', className)}>
       {data.map((d) => (
-        <li key={d.label} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-3 text-sm">
+        <li key={d.label} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] items-center gap-3 text-sm">
           <span className="truncate text-muted-foreground">{d.label}</span>
           <span className="h-2.5 overflow-hidden rounded-full bg-muted" role="presentation">
             <span className={cn('block h-full rounded-full', FILL[d.tone ?? 'primary'])} style={{ width: `${(d.value / max) * 100}%` }} />
           </span>
-          <span className="w-16 text-right font-semibold tabular-nums">{format(d.value)}</span>
+          <span className="min-w-16 text-right font-semibold tabular-nums whitespace-nowrap">{format(d.value)}</span>
         </li>
       ))}
     </ul>

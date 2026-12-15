@@ -18,7 +18,7 @@ export function ReportView({ result, chart, compact, loading, error, onRetry }: 
       {drawn && (
         <div className={compact ? '' : 'rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4'}>
           <p className="mb-3 text-xs text-muted-foreground">{measure}{result && result.rows.length > MAX_POINTS ? `, first ${MAX_POINTS} rows` : ''}</p>
-          {chart === 'bar' && <BarList data={data} format={(n) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 })} />}
+          {chart === 'bar' && <BarList data={data.map(({ tone: _tone, ...d }) => d)} format={(n) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 })} />}
           {chart === 'donut' && <Donut data={data} total={Math.round(total * 100) / 100} caption={measure} />}
           {chart === 'line' && <Sparkline values={data.map((d) => d.value)} labels={[data[0].label, data[data.length - 1].label]} caption={measure} />}
         </div>
