@@ -55,6 +55,40 @@ cd apps/web && npm run build && npm run lint
 Edit handlers, then `UPDATE_OPENAPI=1 cargo test -p atlas-api openapi` rewrites `contracts/openapi/atlas.json`
 (a normal test fails if it drifts), then `cd apps/web && npm run gen:api` regenerates the TypeScript types.
 
+## Demo data
+
+`./scripts/seed-demo.sh` fills a running dev stack (API on :3000, tenant Acme) with believable data on every screen. It is a Node
+script (`tools/seed-demo/`, plain `fetch`, no dependency: the work is many dependent calls and several logins, which is clumsy in
+shell) that calls the real endpoints as different people, so numbers, audit rows and the hash chains come from Atlas itself.
+
+- **Only adds.** Nothing existing is changed or deleted. A second run prints that the demo is already loaded and does nothing (the
+  marker is a disabled webhook endpoint written last). It refuses to run if the ledger already has journal entries but no marker.
+  If it stops on a 409/422 it prints the request and the reason; fix the cause and resume with `--only <phase>` (phases are listed in
+  `tools/seed-demo/phases.mjs`), then `--finish` (closes the oldest three periods, self-check, marker). Resumed documents are added
+  again, so for a clean demo use `./scripts/reset-dev-db.sh` first.
+- **Where to look:** tenant Acme, company "Acme Manufacturing Pvt Ltd" (sign in as carol or alice). The seeded records live next to the
+  load-test data of that company (about 3,000 purchase orders, so Home's purchase-order tiles are mostly load-test numbers): tell them
+  apart by number (seeded orders are PO-000001 up to about PO-000060), codes (suppliers `SUP-*`, customers `C-*`), the warehouses
+  PUNE and BLR, and the eight people below. A tenant with only demo data needs `./scripts/create-first-admin.sh` and a seeder login
+  per tenant, which this script does not do.
+- **Creates** (Acme Manufacturing Pvt Ltd plus a small USD company, Acme Overseas Exports Inc, named to sort after the main one because
+  finance pages open on the first company by name and a company cannot be renamed): fiscal years 2025-26 and 2026-27 with monthly
+  periods, chart of accounts, posting rules, GST example tax codes, cost centres, budgets, daily-ish rates for USD and EUR; 8 people
+  (buyer, approver, two accountants, storekeeper, sales, production planner, viewer; password `Demo-Atlas-2026`, for example
+  `priya.nair@acme.test`); 44 products, 13 suppliers, 15 customers, 3 warehouses, opening stock with dated history; requisitions in every
+  status, about 45 purchase orders in every status (approval, a two-step workflow, partial receipts and back-orders), supplier invoices
+  and payments; quotations, sales orders, deliveries, customer invoices, receipts and a credit note; transfers, stock counts and
+  reservations; BOMs and production orders including a shortage; about 100 journal entries (with reversals and a USD one) giving a
+  year of revenue and expense; saved views and reports, branding, disabled webhooks, a custom role.
+- **Limits of the API, not the seeder:** goods receipts, deliveries, transfers and counts have no date field, so those stock movements
+  and their journals are dated the day you run it (invoices, payments, journals and opening-stock movements are back-dated; the seed
+  uses dated openings to give the stock ledger history over the last year and the last 90 days). The ledgers are append-only and
+  hash-chained, so the seeder never rewrites history with SQL; transfers post in one step
+  (no draft or in-transit state); paying or collecting foreign-currency invoices is refused (ADR 0057), so USD and EUR invoices stay
+  open; the partner invitation to Globex stays pending because the Globex dev user (bob) is a viewer and cannot accept it, so
+  Incoming orders stay empty.
+- `ATLAS_API` overrides the address; `SEED_PACE_MS` the pause between calls (default 25 ms, far below the 6000 requests per minute limit).
+
 ## Resetting
 `./scripts/reset-dev-db.sh` DESTROYS the dev Postgres volume, migrates and re-seeds. Dev only.
 
