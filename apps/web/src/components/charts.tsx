@@ -32,6 +32,9 @@ export function BarList({ data, format = String, className }: { data: Datum[]; f
 /** Short form for the donut hole (8.6 Cr), so a long total never spills over the ring. */
 const compact = (n: number) => n.toLocaleString('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
 
+// Twelve distinct hues so no two slices of one ring share a colour (the five theme tones repeated and made slices indistinguishable).
+const RING = ['#4660d6', '#1f9d55', '#d98b00', '#d9344a', '#0e9aa7', '#8a5cf6', '#e0528f', '#7b869c', '#6b8e23', '#c2570c', '#2c7be5', '#a0522d']
+
 export function Donut({ data, total, caption }: { data: Datum[]; total: number; caption: string }) {
   const sum = data.reduce((s, d) => s + d.value, 0)
   const r = 40, c = 2 * Math.PI * r
@@ -43,11 +46,12 @@ export function Donut({ data, total, caption }: { data: Datum[]; total: number; 
     <div className="flex flex-col items-center gap-5">
       <svg viewBox="0 0 100 100" className="size-48 shrink-0 -rotate-90" role="img" aria-label={`${caption}: ${data.map((d) => `${d.label} ${d.value}`).join(', ')}`}>
         <circle cx="50" cy="50" r={r} fill="none" strokeWidth="11" className="stroke-muted" />
-        {sum > 0 && data.filter((d) => d.value > 0).map((d, i, all) => {
-          const len = Math.max(0, (d.value / sum) * c - (all.length > 1 ? 2.4 : 0)) // a small gap between slices
-          const start = all.slice(0, i).reduce((t, x) => t + (x.value / sum) * c, 0)
+        {sum > 0 && data.map((d, i) => ({ d, i })).filter(({ d }) => d.value > 0).sort((a, b) => Number(a.d.label === active) - Number(b.d.label === active)).map(({ d, i }) => {
+          const share = (x: Datum) => Math.max((x.value / sum) * c, 0.012 * c) // every slice stays at least 1.2% wide so a small one can still be hovered
+          const len = Math.max(0.5, share(d) - 1.6) // a small gap between slices
+          const start = data.slice(0, i).filter((x) => x.value > 0).reduce((t, x) => t + share(x), 0)
           return (
-            <circle key={d.label} cx="50" cy="50" r={r} fill="none" strokeWidth={active === d.label ? 14 : 11} className={cn(STROKE[d.tone ?? 'primary'], 'cursor-pointer transition-opacity', active && active !== d.label && 'opacity-30')}
+            <circle key={d.label} cx="50" cy="50" r={r} fill="none" strokeWidth={active === d.label ? 14 : 11} stroke={RING[i % RING.length]} className={cn('cursor-pointer transition-opacity', active && active !== d.label && 'opacity-30')}
               strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-start} {...hover(d.label)}>
               <title>{`${d.label}: ${d.value.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (${pct(d)})`}</title>
             </circle>
@@ -62,7 +66,7 @@ export function Donut({ data, total, caption }: { data: Datum[]; total: number; 
       <ul className="flex w-full min-w-0 flex-wrap justify-center gap-2 text-sm">
         {data.map((d) => (
           <li key={d.label} tabIndex={0} className={cn('inline-flex items-center gap-2 rounded-pill bg-muted py-1 pr-3 pl-2.5 outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring', active && active !== d.label && 'opacity-40')} {...hover(d.label)}>
-            <span className={cn('size-2.5 shrink-0 rounded-full', FILL[d.tone ?? 'primary'])} aria-hidden />
+            <span className="size-2.5 shrink-0 rounded-full" style={{ background: RING[data.indexOf(d) % RING.length] }} aria-hidden />
             <span className="min-w-0 truncate text-muted-foreground">{d.label}</span>
             <span className="font-semibold tabular-nums">{d.value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
           </li>
