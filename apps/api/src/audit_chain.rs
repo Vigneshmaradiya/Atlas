@@ -30,7 +30,7 @@ pub struct ChainStatus {
     pub last_verified: Option<VerifyResult>,
 }
 
-async fn status_of(s: &AppState, user: &AuthUser) -> Result<Vec<ChainStatus>, ApiError> {
+pub(crate) async fn status_of(s: &AppState, user: &AuthUser) -> Result<Vec<ChainStatus>, ApiError> {
     let mut tx = s.tenant_tx(user).await?;
     let heads = chain::heads(&mut tx, Some(user.tenant_id)).await?;
     let last: Vec<(String, bool, i64, String, serde_json::Value)> = sqlx::query_as(

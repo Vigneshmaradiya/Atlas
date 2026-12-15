@@ -82,9 +82,9 @@ export function StatementTable({ accounts, sections, currency, hasCompare, colum
   const change = (a: string, b: string | null | undefined) => (b === null || b === undefined ? null : text(units(a) - units(b)))
   const cells = (amount: string, compare: string | null | undefined, bold?: boolean) => (
     <>
-      <td className="px-3 py-2 text-right"><Num value={amount} currency={currency} bold={bold} /></td>
-      {hasCompare && <td className="px-3 py-2 text-right"><Num value={compare} currency={currency} bold={bold} /></td>}
-      {hasCompare && <td className="px-3 py-2 text-right text-muted-foreground"><Num value={change(amount, compare)} currency={currency} /></td>}
+      <td className="px-3 py-2 text-right whitespace-nowrap"><Num value={amount} currency={currency} bold={bold} /></td>
+      {hasCompare && <td className="px-3 py-2 text-right whitespace-nowrap"><Num value={compare} currency={currency} bold={bold} /></td>}
+      {hasCompare && <td className="px-3 py-2 text-right whitespace-nowrap text-muted-foreground"><Num value={change(amount, compare)} currency={currency} /></td>}
     </>
   )
   const rows = (nodes: Node[], depth: number): ReactNode =>
@@ -112,7 +112,7 @@ export function StatementTable({ accounts, sections, currency, hasCompare, colum
     })
   return (
     <div className="overflow-x-auto rounded-card bg-card shadow-soft ring-1 ring-border/70">
-      <table className="w-full min-w-[32rem] text-sm">
+      <table className="w-full min-w-[18rem] text-sm">
         <caption className="sr-only">Statement in {currency}. Negative amounts are in parentheses.</caption>
         <thead>
           <tr className="sticky top-0 bg-card text-left text-xs text-muted-foreground">

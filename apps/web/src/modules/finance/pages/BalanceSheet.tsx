@@ -56,11 +56,11 @@ export default function BalanceSheet() {
             sections={[
               { type: 'asset', title: 'Assets', total: r.assets },
               { type: 'liability', title: 'Liabilities', total: r.liabilities },
-              { type: 'equity', title: 'Equity', total: r.equity, extra: [{ label: 'Result to date (revenue less expenses, all posted entries)', figure: r.result_to_date }] },
+              { type: 'equity', title: 'Equity', total: r.equity, extra: [{ label: 'Result to date', figure: r.result_to_date }] },
             ]}
             footer={<tr className="border-t-2 border-border bg-muted"><th scope="row" className="px-3 py-3 text-left font-semibold">
               <span className="inline-flex items-center gap-2">{balanced ? <CheckCircle2 className="size-4 text-success" aria-hidden /> : <TriangleAlert className="size-4 text-destructive" aria-hidden />}
-                Check: assets less liabilities and equity, {balanced ? 'balanced' : 'does not balance'}</span></th>
+                Check: {balanced ? 'balanced' : 'does not balance'} (assets less liabilities and equity)</span></th>
               <td className="px-3 py-3 text-right font-semibold tabular-nums">{plain(r.difference.amount, r.currency)}</td>
               {cmp && <td className="px-3 py-3 text-right font-semibold tabular-nums">{plain(r.difference.compare, r.currency)}</td>}
               {cmp && <td />}</tr>} />

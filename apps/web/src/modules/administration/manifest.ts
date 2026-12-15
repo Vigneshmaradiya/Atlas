@@ -1,4 +1,4 @@
-import { Blocks, Coins, Fingerprint, Building2, Handshake, Landmark, Download, Palette, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook, Workflow } from 'lucide-react'
+import { Blocks, LayoutDashboard, Coins, Fingerprint, Building2, Handshake, Landmark, Download, Palette, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook, Workflow } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -8,6 +8,7 @@ export const administration: ModuleManifest = {
     label: 'Administration',
     space: 'administration',
     items: [
+      { to: '/control-tower', label: 'Control tower', icon: LayoutDashboard, permission: 'audit.read', keywords: 'dashboard overview administrator kpi revenue cash aging integrity activity' },
       { to: '/setup', label: 'Setup', icon: ListChecks, permission: 'setup.run', keywords: 'wizard first run checklist onboarding organisation' },
       { to: '/organisation', label: 'Organisation', icon: Landmark, permission: 'organisation.manage', keywords: 'name address domain subdomain slug url custom join email domains sign-up' },
       { to: '/partners', space: ['administration', 'buying', 'selling'], label: 'Partners', icon: Handshake, permission: 'partner.read', keywords: 'connected companies suppliers customers invite network trading partner revoke' },
@@ -42,6 +43,7 @@ export const administration: ModuleManifest = {
     { path: 'imports', page: lazy(() => import('./pages/Imports')) },
     { path: 'data', page: lazy(() => import('./pages/Data')) },
     { path: 'ai', page: lazy(() => import('./pages/AiSettings')) },
+    { path: 'control-tower', page: lazy(() => import('./pages/ControlTower')) },
     { path: 'audit-chain', page: lazy(() => import('./pages/AuditChain')) },
     { path: 'modules', page: lazy(() => import('./pages/Modules')) },
     { path: 'users', page: lazy(() => import('./pages/Users')) },

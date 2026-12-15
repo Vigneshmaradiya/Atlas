@@ -35,3 +35,27 @@ Atlas had a trial balance, aging and a tax summary, but no profit and loss, no b
 
 Accuracy rests on the ledger's own rules (balanced entries, append-only). Not built: cash flow, budget column, cost-centre filter,
 PDF export, multi-currency translation, comparative columns by month.
+
+## Control tower (R2a), amended
+
+Route `/control-tower` in Administration, shown to people holding `audit.read` (the administrator role has it). Three read-only
+summaries, each also needing the permission of the data it shows, each answering `Cache-Control: private, max-age=60` and cached
+for 60 s in the browser:
+
+- `GET /control-tower/money` (+ `finance.read`): revenue, expenses and net result of the last 30 days against the 30 before;
+  cash, receivables and payables as balances of the accounts mapped in Finance settings, today against 30 days ago (an unmapped
+  account says so and links to Finance settings instead of showing 0); revenue and expenses per month for 12 months; receivable and
+  payable aging by days late today (open amount = total less posted allocations, times the document's frozen rate, in base
+  currency); top 5 customers and suppliers by posted invoice subtotal over 365 days. Flows and balances read the posted ledger
+  exactly as the statements do (rule 1 and 2 above), so the revenue tile equals Profit and loss for the same dates.
+- `GET /control-tower/operations` (+ `purchase_order.read`): open purchase orders (draft, approved, partly received) by count and
+  value; draft orders and submitted requisitions awaiting a decision by days waiting; stock value per warehouse as quantity times the
+  latest known cost (the newest stock-movement cost, else the newest order price in base currency). It is **not** a valuation
+  method (no FIFO or average); products with no known cost are left out and counted.
+- `GET /control-tower/control` (`audit.read`): ledger-chain status (verified, failed, never verified, last check) and the latest 12
+  audit entries as sentences ("Carol posted journal entry JE-1"), sign-ins left out.
+
+Every tile links to the screen that explains it; an empty tile says what to do. Figures over 99,999 are shown compact in en-IN
+("8.6Cr", "95L") with the exact grouped value in the aging pills and the screen-reader text. Insights are plain sums; no AI.
+Not built: role variants, on-time delivery, unusual-posting rules, failed sign-ins, backups, cash-position line.
+Dependency: `chrono` added to the API crate (already in the workspace) for the date windows.

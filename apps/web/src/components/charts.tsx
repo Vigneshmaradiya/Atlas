@@ -133,11 +133,12 @@ export function LineChart({ series, xLabels, caption, format = String, className
   const n = Math.max(1, ...series.map((s) => s.values.length))
   const all = series.flatMap((s) => s.values)
   const max = Math.max(1, ...all), min = Math.min(0, ...all)
-  const H = 232, L = 40, R = 12, T = 16, B = 40
-  const x = (i: number) => (n < 2 ? (L + W - R) / 2 : L + (i / (n - 1)) * (W - L - R))
-  const y = (v: number) => T + (1 - (v - min) / (max - min || 1)) * (H - T - B)
+  const H = 232, R = 12, T = 16, B = 40
   // Four evenly spaced ticks, rounded; when the range is small they collapse to whole numbers with no repeats.
   const ticks = [...new Set([0, 1, 2, 3].map((t) => Math.round(min + ((max - min) * t) / 3)))]
+  const L = Math.max(40, 18 + 6.5 * Math.max(...ticks.map((t) => format(t).length))) // room for the longest tick label ("13.3Cr")
+  const x = (i: number) => (n < 2 ? (L + W - R) / 2 : L + (i / (n - 1)) * (W - L - R))
+  const y = (v: number) => T + (1 - (v - min) / (max - min || 1)) * (H - T - B)
   const at = (i: number) => Math.max(0, Math.min(n - 1, i))
   return (
     <figure className={cn('space-y-3', className)}>

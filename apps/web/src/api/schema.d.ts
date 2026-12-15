@@ -611,6 +611,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/control-tower/control": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ledger integrity and the latest activity in plain words. Needs `audit.read`. */
+        get: operations["control_tower_control"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-tower/money": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revenue, expenses, cash, receivables and payables with their 30-day trend, twelve months of revenue and expenses, aging and the top five. Needs `audit.read` and `finance.read`. */
+        get: operations["control_tower_money"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/control-tower/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open purchase orders by status, approvals waiting with their age, and stock value by warehouse. Needs `audit.read` and `purchase_order.read`. */
+        get: operations["control_tower_operations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cost-centre-report": {
         parameters: {
             query?: never;
@@ -4549,6 +4600,14 @@ export interface components {
         ActiveInput: {
             active: boolean;
         };
+        Activity: {
+            /** Format: date-time */
+            at: string;
+            /** @description The screen that shows the record, when there is one. */
+            link?: string | null;
+            /** @description For example "Carol posted journal entry JE-2026-000112". */
+            text: string;
+        };
         AgingReport: {
             /** Format: date */
             as_of: string;
@@ -4590,6 +4649,12 @@ export interface components {
             invoice_id: string;
             invoice_number: string;
             supplier_invoice_number: string;
+        };
+        AmountBucket: {
+            amount: string;
+            /** Format: int64 */
+            count: number;
+            label: string;
         };
         Answer: {
             answer: string;
@@ -4991,6 +5056,10 @@ export interface components {
             /** @description 0 to the ordered quantity. */
             quantity: string;
         };
+        ControlSummary: {
+            activity: components["schemas"]["Activity"][];
+            integrity: components["schemas"]["IntegrityStatus"];
+        };
         Conversion: {
             amount: string;
             /** @description `amount * rate`, rounded half away from zero to the minor units of `to_currency`. */
@@ -5065,6 +5134,11 @@ export interface components {
         };
         Count: components["schemas"]["CountHeader"] & {
             lines: components["schemas"]["CountLine"][];
+        };
+        CountBucket: {
+            /** Format: int64 */
+            count: number;
+            label: string;
         };
         CountHeader: {
             /** Format: uuid */
@@ -6108,6 +6182,30 @@ export interface components {
             status: string;
             total: string;
         };
+        IntegrityStatus: {
+            /**
+             * Format: int64
+             * @description Chains of this organisation: the audit log and one journal per company.
+             */
+            chains: number;
+            /**
+             * Format: int64
+             * @description Chains whose last verification failed.
+             */
+            failed: number;
+            /** @description Time of the most recent verification of any chain (UTC, ISO 8601). */
+            last_verified_at?: string | null;
+            /**
+             * Format: int64
+             * @description Chains never verified.
+             */
+            never_verified: number;
+            /**
+             * Format: int64
+             * @description Chains whose last verification passed.
+             */
+            verified_ok: number;
+        };
         Invitation: {
             /** Format: date-time */
             created_at: string;
@@ -6312,6 +6410,13 @@ export interface components {
             key: string;
             label: string;
         };
+        /** @description A figure now and the same figure 30 days earlier. `value` is null when the figure cannot be computed (see `hint`). */
+        Kpi: {
+            /** @description What to do when there is no value, in words. */
+            hint?: string | null;
+            previous?: string | null;
+            value?: string | null;
+        };
         LedgerPage: {
             /** @description Oldest first. */
             items: components["schemas"]["LedgerRow"][];
@@ -6493,6 +6598,34 @@ export interface components {
             requires: string[];
             /** @description False for core modules, which are always on. */
             switchable: boolean;
+        };
+        MoneySummary: {
+            /** Format: date */
+            as_of: string;
+            cash: components["schemas"]["Kpi"];
+            currency: string;
+            expenses: components["schemas"]["Kpi"];
+            /** @description Twelve months ending with the current one, oldest first. */
+            months: components["schemas"]["MonthPoint"][];
+            net_result: components["schemas"]["Kpi"];
+            payables: components["schemas"]["Kpi"];
+            payables_aging: components["schemas"]["AmountBucket"][];
+            /**
+             * Format: int64
+             * @description The compared periods: the last 30 days against the 30 before them (balances: today against 30 days ago).
+             */
+            period_days: number;
+            receivables: components["schemas"]["Kpi"];
+            receivables_aging: components["schemas"]["AmountBucket"][];
+            revenue: components["schemas"]["Kpi"];
+            top_customers: components["schemas"]["Ranked"][];
+            top_suppliers: components["schemas"]["Ranked"][];
+        };
+        MonthPoint: {
+            expenses: string;
+            /** @description `YYYY-MM`. */
+            month: string;
+            revenue: string;
         };
         Movement: {
             /** Format: uuid */
@@ -6715,6 +6848,21 @@ export interface components {
             supplier_id: string;
             supplier_invoice_number: string;
             supplier_name: string;
+        };
+        OperationsSummary: {
+            /** @description Both kinds together, by how long they have waited. */
+            approval_ages: components["schemas"]["CountBucket"][];
+            currency: string;
+            /** Format: int64 */
+            oldest_approval_days?: number | null;
+            /** Format: int64 */
+            orders_awaiting_approval: number;
+            /** @description Draft, approved and partially received orders (open orders), with their value in base currency. */
+            purchase_orders: components["schemas"]["StatusCount"][];
+            /** Format: int64 */
+            requisitions_awaiting_approval: number;
+            /** @description Quantity in stock times the latest known cost (a stock cost, else the latest order price). Not a valuation method. */
+            stock_by_warehouse: components["schemas"]["WarehouseValue"][];
         };
         Order: components["schemas"]["OrderHeader"] & {
             lines: components["schemas"]["SalesLine"][];
@@ -7372,6 +7520,12 @@ export interface components {
              */
             rate_date: string;
             to_currency: string;
+        };
+        Ranked: {
+            amount: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         Rate: {
             /** Format: date-time */
@@ -8178,11 +8332,11 @@ export interface components {
             /** @description The supplier's invoice number or the payment reference. */
             reference?: string | null;
         };
-        /** @description Orders per status for the status tabs. */
         StatusCount: {
             /** Format: int64 */
             count: number;
             status: string;
+            value: string;
         };
         StepInput: {
             min_amount: string;
@@ -8727,6 +8881,17 @@ export interface components {
         WarehousePatch: {
             active?: boolean | null;
             name?: string | null;
+        };
+        WarehouseValue: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Products in stock here with no known cost, left out of `value`.
+             */
+            uncosted: number;
+            value: string;
         };
         /** @description The endpoint and, this once, its signing secret. */
         WithSecret: {
@@ -10602,6 +10767,115 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    control_tower_control: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ControlSummary"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    control_tower_money: {
+        parameters: {
+            query: {
+                company_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoneySummary"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    control_tower_operations: {
+        parameters: {
+            query: {
+                company_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationsSummary"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

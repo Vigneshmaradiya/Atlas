@@ -4,6 +4,7 @@ mod audit_chain;
 mod audit_cli;
 mod auth;
 mod branding;
+mod control_tower;
 mod controlling;
 mod counts;
 mod currencies;
@@ -128,6 +129,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         finance::list_periods, finance::create_period, finance::close_period, finance::reopen_period,
         finance::list_years, finance::create_year, finance::close_year, finance::reopen_year, audit_chain::numbering_status,
         finance::list_entries, finance::get_entry, finance::create_entry, finance::post_entry, finance::reverse_entry,
+        control_tower::money, control_tower::operations, control_tower::control,
         finance::trial_balance, finance::profit_loss, finance::balance_sheet, finance::account_lines,
         controlling::list_cost_centres, controlling::create_cost_centre, controlling::update_cost_centre, controlling::cost_centre_report,
         controlling::list_budgets, controlling::get_budget, controlling::create_budget, controlling::budget_variance,
@@ -214,6 +216,9 @@ async fn request_id(req: Request, next: Next) -> Response {
         finance::TemplateInput, atlas_finance::Account, atlas_finance::AccountInput, atlas_finance::AccountPatch,
         atlas_finance::Period, atlas_finance::PeriodInput, atlas_finance::fiscal::FiscalYear, atlas_finance::fiscal::FiscalYears, atlas_finance::fiscal::FiscalYearInput,
         atlas_finance::fiscal::NumberingReport, atlas_finance::fiscal::SeriesReport, atlas_finance::TrialBalance, atlas_finance::TrialBalanceRow, atlas_finance::CurrencyTotal,
+        control_tower::MoneySummary, control_tower::Kpi, control_tower::MonthPoint, control_tower::AmountBucket, control_tower::Ranked,
+        control_tower::OperationsSummary, control_tower::StatusCount, control_tower::CountBucket, control_tower::WarehouseValue,
+        control_tower::ControlSummary, control_tower::IntegrityStatus, control_tower::Activity,
         atlas_finance::statements::Figure, atlas_finance::statements::StatementAccount, atlas_finance::statements::ProfitLoss, atlas_finance::statements::BalanceSheet,
         atlas_finance::statements::AccountLine, atlas_finance::statements::AccountLines,
         atlas_finance::journal::Entry, atlas_finance::journal::EntryHeader, atlas_finance::journal::EntryLine, atlas_finance::journal::EntryPage,
@@ -480,6 +485,9 @@ fn routes(state: AppState) -> Router {
                 post(finance::reverse_entry),
             )
             .route("/trial-balance", get(finance::trial_balance))
+            .route("/control-tower/money", get(control_tower::money))
+            .route("/control-tower/operations", get(control_tower::operations))
+            .route("/control-tower/control", get(control_tower::control))
             .route("/profit-loss", get(finance::profit_loss))
             .route("/balance-sheet", get(finance::balance_sheet))
             .route("/account-lines", get(finance::account_lines))

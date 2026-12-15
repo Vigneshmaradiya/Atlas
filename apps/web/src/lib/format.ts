@@ -27,3 +27,15 @@ export const formatRate = (rate: string) => (Number.isFinite(Number(rate)) ? Str
 export const formatDate = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 export const formatDateTime = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+/** 86,00,000 as "86L", 8.6 crore as "8.6Cr" (Indian grouping); small numbers stay whole and grouped. Keeps big figures inside a tile or a chart axis. */
+export const compactNumber = (n: number) => n.toLocaleString('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
+
+/** A money figure for a key-figure tile: full and grouped up to 99,999.99, then compact with the currency symbol ("₹8.6Cr"). The exact value belongs in a title. */
+export function compactMoney(value: string, currency = 'INR'): string {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return value
+  if (Math.abs(n) < 100_000) return formatMoney(value, currency)
+  const sym = (money(currency).formatToParts(0).find((p) => p.type === 'currency')?.value ?? '')
+  return `${n < 0 ? '-' : ''}${sym}${compactNumber(Math.abs(n))}`
+}
