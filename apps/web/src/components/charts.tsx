@@ -35,23 +35,33 @@ const compact = (n: number) => n.toLocaleString('en-IN', { notation: 'compact', 
 export function Donut({ data, total, caption }: { data: Datum[]; total: number; caption: string }) {
   const sum = data.reduce((s, d) => s + d.value, 0)
   const r = 40, c = 2 * Math.PI * r
+  const [active, setActive] = useState<string | null>(null) // hover or focus on a slice or its pill
+  const on = data.find((d) => d.label === active)
+  const pct = (d: Datum) => (sum > 0 ? `${((d.value / sum) * 100).toFixed(1)}%` : '')
+  const hover = (label: string | null) => ({ onMouseEnter: () => setActive(label), onMouseLeave: () => setActive(null), onFocus: () => setActive(label), onBlur: () => setActive(null) })
   return (
     <div className="flex flex-col items-center gap-5">
-      <svg viewBox="0 0 100 100" className="size-40 shrink-0 -rotate-90" role="img" aria-label={`${caption}: ${data.map((d) => `${d.label} ${d.value}`).join(', ')}`}>
+      <svg viewBox="0 0 100 100" className="size-48 shrink-0 -rotate-90" role="img" aria-label={`${caption}: ${data.map((d) => `${d.label} ${d.value}`).join(', ')}`}>
         <circle cx="50" cy="50" r={r} fill="none" strokeWidth="11" className="stroke-muted" />
         {sum > 0 && data.filter((d) => d.value > 0).map((d, i, all) => {
           const len = Math.max(0, (d.value / sum) * c - (all.length > 1 ? 2.4 : 0)) // a small gap between slices
           const start = all.slice(0, i).reduce((t, x) => t + (x.value / sum) * c, 0)
-          return <circle key={d.label} cx="50" cy="50" r={r} fill="none" strokeWidth="11" className={STROKE[d.tone ?? 'primary']} strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-start} />
+          return (
+            <circle key={d.label} cx="50" cy="50" r={r} fill="none" strokeWidth={active === d.label ? 14 : 11} className={cn(STROKE[d.tone ?? 'primary'], 'cursor-pointer transition-opacity', active && active !== d.label && 'opacity-30')}
+              strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-start} {...hover(d.label)}>
+              <title>{`${d.label}: ${d.value.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (${pct(d)})`}</title>
+            </circle>
+          )
         })}
         <g className="rotate-90 origin-center fill-foreground" textAnchor="middle">
-          <text x="50" y="53" fontSize="14" fontWeight="600">{compact(total)}</text>
-          <text x="50" y="65" fontSize="6.5" className="fill-muted-foreground">{caption}</text>
+          <text x="50" y={on ? 49 : 53} fontSize="13" fontWeight="600">{compact(on ? on.value : total)}</text>
+          <text x="50" y={on ? 59 : 65} fontSize="5.5" className="fill-muted-foreground">{on ? `${pct(on)} of ${caption}` : caption}</text>
+          {on && <text x="50" y="67" fontSize="5.5">{on.label.length > 22 ? `${on.label.slice(0, 21)}…` : on.label}</text>}
         </g>
       </svg>
       <ul className="flex w-full min-w-0 flex-wrap justify-center gap-2 text-sm">
         {data.map((d) => (
-          <li key={d.label} className="inline-flex items-center gap-2 rounded-pill bg-muted py-1 pr-3 pl-2.5">
+          <li key={d.label} tabIndex={0} className={cn('inline-flex items-center gap-2 rounded-pill bg-muted py-1 pr-3 pl-2.5 outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring', active && active !== d.label && 'opacity-40')} {...hover(d.label)}>
             <span className={cn('size-2.5 shrink-0 rounded-full', FILL[d.tone ?? 'primary'])} aria-hidden />
             <span className="min-w-0 truncate text-muted-foreground">{d.label}</span>
             <span className="font-semibold tabular-nums">{d.value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
