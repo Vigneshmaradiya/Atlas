@@ -16,6 +16,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
+import { accessFor, spaceById } from '@/shell/spaces'
 import { AccessSummary } from './AccessSummary'
 import { GuidePanel, HelpHint } from '@/components/guide'
 import { roles as guide } from '@/help/people'
@@ -81,11 +82,20 @@ export default function Roles() {
     onError: (e) => { toast.error(e.message); setDeleting(undefined) },
   })
 
+  const spacesOf = (r: Role) => { const held = new Set(r.permissions); return accessFor((p) => held.has(p), () => true).spaces } // the areas of the app this role can open
+  const mostPermissions = Math.max(0, ...(roles.data ?? []).map((r) => r.permissions.length))
   const columns = useMemo<GridColumn<Role>[]>(() => [
     { id: 'name', header: 'Role', sortable: true, value: (r) => r.name, render: (r) => (
       <span className="flex items-center gap-2 font-medium"><span className="inline-block first-letter:uppercase">{r.name}</span>{r.standard && <><Badge variant="neutral">Built in</Badge><HelpHint label={`Why can't I edit ${r.name}?`}>Built-in roles cannot be edited or deleted, so every organisation keeps the same safe starting set. Open the row menu and choose Duplicate to make a copy you can change.</HelpHint></>}</span>) },
-    { id: 'count', header: 'Permissions', kind: 'number', sortable: true, value: (r) => r.permissions.length },
-    { id: 'summary', header: 'Covers', value: (r) => [...new Set(r.permissions.map((p) => pretty(p.split('.')[0])))].join(', ') },
+    { id: 'count', header: 'Share of all permissions', kind: 'number', sortable: true, value: (r) => r.permissions.length, render: (r) => (
+      <span className="flex min-w-40 items-center gap-3">
+        <span className="h-2 w-24 overflow-hidden rounded-full bg-muted" role="presentation"><span className="block h-full rounded-full bg-chart-1" style={{ width: `${(r.permissions.length / Math.max(1, mostPermissions)) * 100}%` }} /></span>
+        <span className="font-semibold tabular-nums">{r.permissions.length}</span>
+      </span>) },
+    { id: 'summary', header: 'Works in', value: (r) => spacesOf(r).map((id) => spaceById(id)?.label ?? id).join(', '), render: (r) => (
+      <span className="flex flex-wrap gap-1.5 py-1">
+        {spacesOf(r).map((id) => <span key={id} className="rounded-pill bg-muted px-2.5 py-1 text-xs font-medium">{spaceById(id)?.label ?? id}</span>)}
+      </span>) },
     ...(canWrite ? [{ id: 'actions', header: 'Actions', value: () => '', render: (r: Role) => (
       <RowActions label={`Actions for ${r.name}`} actions={[
         { label: 'Duplicate', onSelect: () => { save.reset(); setDraft({ name: `${r.name} copy`, permissions: r.permissions.filter((p) => held.has(p)) }) } },
@@ -94,7 +104,7 @@ export default function Roles() {
           { label: 'Delete', onSelect: () => setDeleting(r) },
         ]),
       ]} />) } satisfies GridColumn<Role>] : []),
-  ], [canWrite, held, save])
+  ], [canWrite, held, save, mostPermissions])
 
   return (
     <div className="space-y-6">
