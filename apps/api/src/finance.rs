@@ -8,6 +8,10 @@ use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use atlas_finance::fiscal::{FiscalYear, FiscalYearInput, FiscalYears};
 use atlas_finance::journal::{Entry, EntryInput, EntryPage, ListParams, ReverseInput};
+use atlas_finance::statements::{
+    AccountLines, AccountLinesParams, BalanceSheet, BalanceSheetParams, ProfitLoss,
+    ProfitLossParams,
+};
 use atlas_finance::{
     Account, AccountInput, AccountPatch, Period, PeriodInput, TrialBalance, TrialBalanceParams,
 };
@@ -409,4 +413,49 @@ pub async fn reopen_year(
     let y = atlas_finance::fiscal::reopen_year(&mut tx, &actor(&user, &rid), id).await?;
     tx.commit().await?;
     Ok(Json(y))
+}
+
+/// Profit and loss for a period and an optional comparison period: posted base-currency lines of income and expense accounts. Needs `finance.read`.
+#[utoipa::path(get, path = "/profit-loss", operation_id = "get_profit_loss", security(("bearer" = [])), params(ProfitLossParams), responses(
+    (status = 200, body = ProfitLoss), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn profit_loss(
+    State(s): State<AppState>,
+    user: AuthUser,
+    ApiQuery(p): ApiQuery<ProfitLossParams>,
+) -> Result<Json<ProfitLoss>, ApiError> {
+    user.require("finance.read", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(
+        atlas_finance::statements::profit_loss(&mut tx, &p).await?,
+    ))
+}
+
+/// Balance sheet as of a date (and an optional comparison date), with the result so far in equity and a check line. Needs `finance.read`.
+#[utoipa::path(get, path = "/balance-sheet", operation_id = "get_balance_sheet", security(("bearer" = [])), params(BalanceSheetParams), responses(
+    (status = 200, body = BalanceSheet), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn balance_sheet(
+    State(s): State<AppState>,
+    user: AuthUser,
+    ApiQuery(p): ApiQuery<BalanceSheetParams>,
+) -> Result<Json<BalanceSheet>, ApiError> {
+    user.require("finance.read", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(
+        atlas_finance::statements::balance_sheet(&mut tx, &p).await?,
+    ))
+}
+
+/// Posted lines of one account in a date range with a running balance (the drill-down of both statements). Needs `finance.read`.
+#[utoipa::path(get, path = "/account-lines", operation_id = "get_account_lines", security(("bearer" = [])), params(AccountLinesParams), responses(
+    (status = 200, body = AccountLines), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn account_lines(
+    State(s): State<AppState>,
+    user: AuthUser,
+    ApiQuery(p): ApiQuery<AccountLinesParams>,
+) -> Result<Json<AccountLines>, ApiError> {
+    user.require("finance.read", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(
+        atlas_finance::statements::account_lines(&mut tx, &p).await?,
+    ))
 }

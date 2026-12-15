@@ -20,6 +20,7 @@ test('a journal entry is drafted by one person, posted by another, then reversed
 
   // A period covering today, unless one exists.
   await alice.goto('/fiscal-periods')
+  await alice.waitForLoadState('networkidle') // the list must have loaded before we decide a period is missing
   if ((await alice.getByRole('row').filter({ hasText: 'Open' }).count()) === 0) {
     await alice.getByRole('button', { name: 'New period' }).click()
     const d = alice.getByRole('dialog')

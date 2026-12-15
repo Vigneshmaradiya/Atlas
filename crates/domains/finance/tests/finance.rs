@@ -543,3 +543,157 @@ async fn account_in(tx: &mut sqlx::PgConnection, code: &str) -> Uuid {
         .await
         .unwrap()
 }
+
+/// Posts one entry of arbitrary lines in `currency` (alice drafts, bob posts).
+async fn post_lines(pool: &PgPool, w: &W, day: &str, currency: &str, lines: Vec<LineInput>) {
+    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
+    let mut e = entry(w, day, lines);
+    e.currency = currency.into();
+    let id = create(&mut tx, &act(w.alice), e).await.unwrap().header.id;
+    tx.commit().await.unwrap();
+    post_as(pool, w, w.bob, id).await.unwrap();
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn statements_tie_to_the_trial_balance_and_the_sheet_balances(pool: PgPool) {
+    use atlas_finance::statements::*;
+    let w = world(&pool, "A").await;
+    sqlx::query("UPDATE companies SET base_currency = 'EUR' WHERE id = $1")
+        .bind(w.company)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (cash, recv, equity, sales, cogs, opex) = (
+        account(&pool, &w, "1100").await,
+        account(&pool, &w, "1200").await,
+        account(&pool, &w, "3100").await,
+        account(&pool, &w, "4100").await,
+        account(&pool, &w, "5100").await,
+        account(&pool, &w, "5200").await,
+    );
+    // Capital 1000; sales 300 on credit; cost of goods 120 and rent 30 paid in cash. A draft and a USD entry must not count.
+    post_lines(
+        &pool,
+        &w,
+        "2026-01-02",
+        "EUR",
+        vec![line(cash, "1000", "0"), line(equity, "0", "1000")],
+    )
+    .await;
+    post_lines(
+        &pool,
+        &w,
+        "2026-01-10",
+        "EUR",
+        vec![line(recv, "300", "0"), line(sales, "0", "300")],
+    )
+    .await;
+    post_lines(
+        &pool,
+        &w,
+        "2026-01-15",
+        "EUR",
+        vec![line(cogs, "120", "0"), line(cash, "0", "120")],
+    )
+    .await;
+    post_lines(
+        &pool,
+        &w,
+        "2026-01-20",
+        "EUR",
+        vec![line(opex, "30.50", "0"), line(cash, "0", "30.50")],
+    )
+    .await;
+    post_lines(
+        &pool,
+        &w,
+        "2026-01-25",
+        "USD",
+        vec![line(cash, "999", "0"), line(sales, "0", "999")],
+    )
+    .await;
+    draft(&pool, &w, "2026-01-26", "77").await;
+
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let pl = profit_loss(
+        &mut tx,
+        &ProfitLossParams {
+            company_id: w.company,
+            from: date("2026-01-01"),
+            to: date("2026-01-31"),
+            compare_from: Some(date("2026-01-01")),
+            compare_to: Some(date("2026-01-12")),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (pl.revenue.amount, pl.expenses.amount, pl.net_result.amount),
+        (d("300"), d("150.50"), d("149.50"))
+    );
+    assert_eq!(
+        pl.net_result.compare,
+        Some(d("300")),
+        "comparison period holds only the sale"
+    );
+    assert_eq!(pl.excluded_entries, 1);
+
+    // The net result is the credit-side of income less the debit-side of expenses of the trial balance.
+    let tb = trial_balance(
+        &mut tx,
+        &TrialBalanceParams {
+            company_id: w.company,
+            from: date("2026-01-01"),
+            to: date("2026-01-31"),
+        },
+    )
+    .await
+    .unwrap();
+    let net: Decimal = tb
+        .rows
+        .iter()
+        .filter(|r| r.currency == "EUR")
+        .map(|r| match r.account_type.as_str() {
+            "income" => r.credit - r.debit,
+            "expense" => r.credit - r.debit,
+            _ => Decimal::ZERO,
+        })
+        .sum();
+    assert_eq!(net, pl.net_result.amount);
+
+    let bs = balance_sheet(
+        &mut tx,
+        &BalanceSheetParams {
+            company_id: w.company,
+            as_of: date("2026-01-31"),
+            compare_as_of: Some(date("2026-01-05")),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (bs.assets.amount, bs.liabilities.amount, bs.equity.amount),
+        (d("1149.50"), d("0"), d("1149.50"))
+    );
+    assert_eq!(bs.result_to_date.amount, d("149.50"));
+    assert_eq!(bs.difference.amount, d("0"));
+    assert_eq!(
+        (bs.assets.compare, bs.difference.compare),
+        (Some(d("1000")), Some(d("0")))
+    );
+
+    // Drill-down: cash lines, opening before the 10th, running balance ends at the sheet figure.
+    let al = account_lines(
+        &mut tx,
+        &AccountLinesParams {
+            company_id: w.company,
+            account_id: cash,
+            from: date("2026-01-10"),
+            to: date("2026-01-31"),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!((al.opening, al.lines.len()), (d("1000"), 2));
+    assert_eq!(al.lines.last().unwrap().balance, d("849.50"));
+}

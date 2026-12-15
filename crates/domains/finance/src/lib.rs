@@ -16,6 +16,7 @@ pub mod fiscal;
 pub mod fx;
 pub mod journal;
 pub mod payments;
+pub mod statements;
 pub mod stock_posting;
 
 const TYPES: [&str; 5] = ["asset", "liability", "equity", "income", "expense"];

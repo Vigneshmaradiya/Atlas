@@ -10,6 +10,96 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/account-lines": {
+      "get": {
+        "tags": [
+          "finance"
+        ],
+        "summary": "Posted lines of one account in a date range with a running balance (the drill-down of both statements). Needs `finance.read`.",
+        "operationId": "get_account_lines",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLines"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/accounts": {
       "get": {
         "tags": [
@@ -1385,6 +1475,88 @@
             }
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/balance-sheet": {
+      "get": {
+        "tags": [
+          "finance"
+        ],
+        "summary": "Balance sheet as of a date (and an optional comparison date), with the result so far in equity and a check line. Needs `finance.read`.",
+        "operationId": "get_balance_sheet",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "description": "Every posted entry dated on or before this day is included.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "compare_as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceSheet"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9928,6 +10100,106 @@
             }
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/profit-loss": {
+      "get": {
+        "tags": [
+          "finance"
+        ],
+        "summary": "Profit and loss for a period and an optional comparison period: posted base-currency lines of income and expense accounts. Needs `finance.read`.",
+        "operationId": "get_profit_loss",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "compare_from",
+            "in": "query",
+            "description": "Comparison period; give both dates or neither.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "compare_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfitLoss"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -20562,6 +20834,97 @@
           }
         }
       },
+      "AccountLine": {
+        "type": "object",
+        "required": [
+          "entry_id",
+          "entry_number",
+          "entry_date",
+          "line_no",
+          "debit",
+          "credit",
+          "balance"
+        ],
+        "properties": {
+          "balance": {
+            "type": "string",
+            "description": "Debits less credits from the beginning, including this line."
+          },
+          "credit": {
+            "type": "string"
+          },
+          "debit": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "entry_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "entry_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "entry_number": {
+            "type": "string"
+          },
+          "line_no": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "memo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AccountLines": {
+        "type": "object",
+        "required": [
+          "currency",
+          "account_code",
+          "account_name",
+          "account_type",
+          "opening",
+          "lines",
+          "truncated"
+        ],
+        "properties": {
+          "account_code": {
+            "type": "string"
+          },
+          "account_name": {
+            "type": "string"
+          },
+          "account_type": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountLine"
+            }
+          },
+          "opening": {
+            "type": "string",
+            "description": "Debits less credits of everything posted before `from`."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when more than 2000 lines matched and the later ones are not shown."
+          }
+        }
+      },
       "AccountPatch": {
         "type": "object",
         "properties": {
@@ -21170,6 +21533,58 @@
             "type": "integer",
             "format": "int64",
             "description": "Balances matching the search, ignoring paging."
+          }
+        }
+      },
+      "BalanceSheet": {
+        "type": "object",
+        "required": [
+          "currency",
+          "generated_at",
+          "excluded_entries",
+          "accounts",
+          "assets",
+          "liabilities",
+          "equity",
+          "result_to_date",
+          "difference"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementAccount"
+            },
+            "description": "Asset, liability and equity accounts."
+          },
+          "assets": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "difference": {
+            "$ref": "#/components/schemas/Figure",
+            "description": "Assets less (liabilities plus equity); zero when the books balance."
+          },
+          "equity": {
+            "$ref": "#/components/schemas/Figure",
+            "description": "Equity accounts plus the result."
+          },
+          "excluded_entries": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "liabilities": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "result_to_date": {
+            "$ref": "#/components/schemas/Figure",
+            "description": "Income less expenses of every posted entry up to the date. Atlas has no year-end close yet, so it is not split by year."
           }
         }
       },
@@ -24434,6 +24849,24 @@
               "null"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "Figure": {
+        "type": "object",
+        "description": "A figure and, when a comparison period was asked for, the same figure for that period.",
+        "required": [
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "compare": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -28609,6 +29042,49 @@
           }
         }
       },
+      "ProfitLoss": {
+        "type": "object",
+        "required": [
+          "currency",
+          "generated_at",
+          "excluded_entries",
+          "accounts",
+          "revenue",
+          "expenses",
+          "net_result"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementAccount"
+            }
+          },
+          "currency": {
+            "type": "string",
+            "description": "The company's base currency; every amount is in it."
+          },
+          "excluded_entries": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Posted entries in another currency than the base, left out of every figure (ADR 0057 has no translation yet)."
+          },
+          "expenses": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "net_result": {
+            "$ref": "#/components/schemas/Figure",
+            "description": "Revenue less expenses."
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/Figure"
+          }
+        }
+      },
       "Progress": {
         "type": "object",
         "required": [
@@ -31315,6 +31791,47 @@
           "to": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "StatementAccount": {
+        "type": "object",
+        "description": "One account of a statement, in its natural sign (income, liabilities and equity as credits, expenses and assets as debits).\nHeader accounts are included so the screen can nest children under them; their own amount is zero.",
+        "required": [
+          "account_id",
+          "code",
+          "name",
+          "account_type",
+          "postable",
+          "figure"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "account_type": {
+            "type": "string",
+            "description": "asset, liability, equity, income or expense."
+          },
+          "code": {
+            "type": "string"
+          },
+          "figure": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "postable": {
+            "type": "boolean"
           }
         }
       },
