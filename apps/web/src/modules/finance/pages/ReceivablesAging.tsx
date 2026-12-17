@@ -17,11 +17,11 @@ type Item = components['schemas']['ArOpenItem']
 const ROWS: GridColumn<Row>[] = [
   { id: 'customer', header: 'Customer', value: (r) => r.customer_name },
   { id: 'currency', header: 'Currency', kind: 'mono', value: (r) => r.currency },
-  { id: 'current', header: 'Current', kind: 'number', value: (r) => r.current },
-  { id: 'd30', header: '1-30', kind: 'number', value: (r) => r.days_1_30 },
-  { id: 'd60', header: '31-60', kind: 'number', value: (r) => r.days_31_60 },
-  { id: 'd61', header: '61+', kind: 'number', value: (r) => r.days_61_plus },
-  { id: 'total', header: 'Total', kind: 'number', value: (r) => r.total },
+  { id: 'current', header: 'Current', kind: 'amount', value: (r) => r.current },
+  { id: 'd30', header: '1-30', kind: 'amount', value: (r) => r.days_1_30 },
+  { id: 'd60', header: '31-60', kind: 'amount', value: (r) => r.days_31_60 },
+  { id: 'd61', header: '61+', kind: 'amount', value: (r) => r.days_61_plus },
+  { id: 'total', header: 'Total', kind: 'amount', value: (r) => r.total },
 ]
 
 const ITEMS: GridColumn<Item>[] = [
@@ -31,7 +31,7 @@ const ITEMS: GridColumn<Item>[] = [
   { id: 'due', header: 'Due', kind: 'date', value: (i) => i.due_date },
   { id: 'days', header: 'Days overdue', kind: 'number', value: (i) => i.days_overdue },
   { id: 'bucket', header: 'Bucket', value: (i) => i.bucket },
-  { id: 'open', header: 'Open', kind: 'number', value: (i) => `${i.open} ${i.currency}` },
+  { id: 'open', header: 'Open', kind: 'amount', value: (i) => `${i.open} ${i.currency}` },
 ]
 
 /** What customers owe, by how long it is past due. Posted invoices with an open balance only. */

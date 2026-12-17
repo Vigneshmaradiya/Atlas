@@ -10,7 +10,7 @@ import type { GridColumn, SortState } from '@/components/data-grid/types'
 import { EmptyState, PageHeader } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatQty } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import ReorderLevels from './ReorderLevels'
 import { ProductCell } from '@/components/cells'
@@ -24,10 +24,10 @@ const BALANCE_COLUMNS: GridColumn<Balance>[] = [
   { id: 'product', header: 'Product', sortable: true, value: (b) => b.product_name, render: (b) => product(b.product_name, b.sku) },
   { id: 'warehouse', header: 'Warehouse', sortable: true, kind: 'mono', value: (b) => b.warehouse_code },
   { id: 'company', header: 'Company', sortable: true, value: (b) => b.company_name },
-  { id: 'quantity', header: 'On hand', kind: 'number', sortable: true, value: (b) => b.quantity, render: (b) => <span className="font-medium">{b.quantity} {b.unit_code}</span> },
-  { id: 'reserved', header: 'Reserved', kind: 'number', value: (b) => b.reserved },
+  { id: 'quantity', header: 'On hand', kind: 'number', sortable: true, value: (b) => b.quantity, render: (b) => <span className="font-medium">{formatQty(b.quantity)} {b.unit_code}</span> },
+  { id: 'reserved', header: 'Reserved', kind: 'number', value: (b) => `${b.reserved} ${b.unit_code}` },
   { id: 'available', header: 'Available', kind: 'number', value: (b) => String(Math.round((Number(b.quantity) - Number(b.reserved)) * 10000) / 10000),
-    render: (b) => { const v = Math.round((Number(b.quantity) - Number(b.reserved)) * 10000) / 10000; return <span className={v < 0 ? 'font-medium text-destructive' : ''}>{v} {b.unit_code}</span> } },
+    render: (b) => { const v = Math.round((Number(b.quantity) - Number(b.reserved)) * 10000) / 10000; return <span className={v < 0 ? 'font-medium text-destructive' : ''}>{formatQty(v)} {b.unit_code}</span> } },
 ]
 
 const MOVEMENT_COLUMNS: GridColumn<Movement>[] = [
@@ -37,7 +37,7 @@ const MOVEMENT_COLUMNS: GridColumn<Movement>[] = [
   { id: 'company', header: 'Company', value: (m) => m.company_name, defaultHidden: true },
   { id: 'type', header: 'Reason', value: (m) => m.movement_type, render: (m) => <Badge variant="neutral" className="capitalize">{m.movement_type} {m.source_type.replace('_', ' ')}</Badge> },
   { id: 'qty', header: 'Quantity', kind: 'number', value: (m) => m.quantity,
-    render: (m) => <span className={cn('font-medium', Number(m.quantity) > 0 ? 'text-success' : 'text-destructive')}>{Number(m.quantity) > 0 ? '+' : ''}{m.quantity} {m.unit_code}</span> },
+    render: (m) => <span className={cn('font-medium', Number(m.quantity) > 0 ? 'text-success' : 'text-destructive')}>{Number(m.quantity) > 0 ? '+' : ''}{formatQty(m.quantity)} {m.unit_code}</span> },
 ]
 
 const PAGE = 25

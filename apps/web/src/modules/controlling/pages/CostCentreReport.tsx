@@ -17,18 +17,18 @@ const ROLLUP: GridColumn<Rollup>[] = [
   { id: 'code', header: 'Code', kind: 'mono', value: (r) => r.code },
   { id: 'name', header: 'Cost centre', value: (r) => r.name },
   { id: 'currency', header: 'Currency', kind: 'mono', value: (r) => r.currency },
-  { id: 'od', header: 'Own debit', kind: 'number', value: (r) => r.own_debit },
-  { id: 'oc', header: 'Own credit', kind: 'number', value: (r) => r.own_credit },
-  { id: 'rd', header: 'Rolled-up debit', kind: 'number', value: (r) => r.rolled_debit },
-  { id: 'rc', header: 'Rolled-up credit', kind: 'number', value: (r) => r.rolled_credit },
+  { id: 'od', header: 'Own debit', kind: 'amount', value: (r) => r.own_debit },
+  { id: 'oc', header: 'Own credit', kind: 'amount', value: (r) => r.own_credit },
+  { id: 'rd', header: 'Rolled-up debit', kind: 'amount', value: (r) => r.rolled_debit },
+  { id: 'rc', header: 'Rolled-up credit', kind: 'amount', value: (r) => r.rolled_credit },
 ]
 const DETAIL: GridColumn<Row>[] = [
   { id: 'cc', header: 'Cost centre', kind: 'mono', value: (r) => r.cost_centre_code },
   { id: 'code', header: 'Account', kind: 'mono', value: (r) => r.account_code },
   { id: 'name', header: 'Name', value: (r) => r.account_name },
   { id: 'currency', header: 'Currency', kind: 'mono', value: (r) => r.currency },
-  { id: 'debit', header: 'Debit', kind: 'number', value: (r) => r.debit },
-  { id: 'credit', header: 'Credit', kind: 'number', value: (r) => r.credit },
+  { id: 'debit', header: 'Debit', kind: 'amount', value: (r) => r.debit },
+  { id: 'credit', header: 'Credit', kind: 'amount', value: (r) => r.credit },
 ]
 const year = new Date().getFullYear()
 

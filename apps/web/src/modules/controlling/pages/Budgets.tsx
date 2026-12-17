@@ -62,7 +62,7 @@ export default function Budgets() {
   })
 
   const columns: GridColumn<Header>[] = [
-    { id: 'year', header: 'Year', kind: 'number', value: (b) => String(b.fiscal_year) },
+    { id: 'year', header: 'Year', value: (b) => String(b.fiscal_year) },
     { id: 'cc', header: 'Cost centre', kind: 'mono', value: (b) => b.cost_centre_code },
     { id: 'cur', header: 'Currency', kind: 'mono', value: (b) => b.currency },
     { id: 'ver', header: 'Version', kind: 'number', value: (b) => String(b.version) },

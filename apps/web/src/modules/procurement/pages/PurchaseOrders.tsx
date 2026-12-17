@@ -65,7 +65,7 @@ export default function PurchaseOrders() {
       <PageHeader title="Purchase orders" description="Orders to suppliers, from draft to received."
         actions={<Button render={<Link to="/purchase-orders/new" />}>New purchase order</Button>} />
       <GuidePanel topic={guide} />
-      <DataGrid
+      <DataGrid cards
         caption="Purchase orders"
         exportAll={exportAll}
         columns={COLUMNS}

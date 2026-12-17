@@ -10,22 +10,22 @@ import { DataGrid } from '@/components/data-grid/DataGrid'
 import type { GridColumn } from '@/components/data-grid/types'
 import { EmptyState, PageHeader } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatQty } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type Row = components['schemas']['LedgerRow']
 
 const TYPES = ['receipt', 'reversal', 'adjustment', 'transfer', 'issue']
 const ALL = 'all'
-const sign = (q: string) => (Number(q) > 0 ? '+' : '') + q
+const sign = (q: string) => (Number(q) > 0 ? '+' : '') + formatQty(q)
 
 const COLUMNS: GridColumn<Row>[] = [
   { id: 'when', header: 'When', kind: 'datetime', value: (r) => r.created_at, render: (r) => formatDateTime(r.created_at) },
   { id: 'warehouse', header: 'Warehouse', kind: 'mono', value: (r) => r.warehouse_code },
   { id: 'type', header: 'Reason', value: (r) => `${r.movement_type} ${r.source_type.replace('_', ' ')}`, render: (r) => <Badge variant="neutral" className="capitalize">{r.movement_type} {r.source_type.replace('_', ' ')}</Badge> },
-  { id: 'qty', header: 'Quantity', kind: 'number', value: (r) => sign(r.quantity),
+  { id: 'qty', header: 'Quantity', kind: 'number', value: (r) => r.quantity,
     render: (r) => <span className={cn('font-medium', Number(r.quantity) > 0 ? 'text-success' : 'text-destructive')}>{sign(r.quantity)} {r.unit_code}</span> },
-  { id: 'balance', header: 'Balance', kind: 'number', value: (r) => r.balance, render: (r) => <span className="font-medium">{r.balance} {r.unit_code}</span> },
+  { id: 'balance', header: 'Balance', kind: 'number', value: (r) => r.balance, render: (r) => <span className="font-medium">{formatQty(r.balance)} {r.unit_code}</span> },
 ]
 
 /** Every movement of one product with the stock after each, filterable and exportable. The ledger is append-only, so this is the audit trail of a quantity. */

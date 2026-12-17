@@ -63,7 +63,7 @@ export default function CustomerReceipts() {
     { id: 'customer', header: 'Customer', value: (r) => r.customer_name },
     { id: 'date', header: 'Date', kind: 'date', value: (r) => r.receipt_date },
     { id: 'ref', header: 'Reference', value: (r) => r.reference ?? '' },
-    { id: 'amount', header: 'Amount', kind: 'number', value: (r) => `${r.amount} ${r.currency}` },
+    { id: 'amount', header: 'Amount', kind: 'amount', value: (r) => `${r.amount} ${r.currency}` },
     { id: 'status', header: 'Status', value: (r) => r.status, render: (r) => <StatusBadge status={r.status} /> },
     { id: 'act', header: '', value: () => '', render: (r) => r.status === 'draft' && can('receipt.post')
       ? <Button size="sm" disabled={post.isPending} aria-label={`Post receipt ${r.number}`} onClick={() => post.mutate(r.id)}>Post</Button> : null },

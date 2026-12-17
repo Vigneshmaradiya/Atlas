@@ -22,8 +22,8 @@ const COLUMNS: GridColumn<Row>[] = [
   { id: 'kind', header: 'Type', value: (r) => r.kind },
   { id: 'number', header: 'Document', kind: 'mono', value: (r) => r.number },
   { id: 'ref', header: 'Reference', value: (r) => r.reference ?? '' },
-  { id: 'amount', header: 'Amount', kind: 'number', value: (r) => r.amount },
-  { id: 'balance', header: 'Balance owed', kind: 'number', value: (r) => r.balance },
+  { id: 'amount', header: 'Amount', kind: 'amount', value: (r) => r.amount },
+  { id: 'balance', header: 'Balance owed', kind: 'amount', value: (r) => r.balance },
 ]
 
 const today = () => new Date().toISOString().slice(0, 10)

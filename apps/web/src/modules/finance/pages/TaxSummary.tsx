@@ -35,8 +35,8 @@ export default function TaxSummary() {
     { id: 'kind', header: 'Kind', value: (r) => r.kind },
     { id: 'code', header: 'Code', kind: 'mono', value: (r) => r.code },
     { id: 'rate', header: 'Rate %', kind: 'number', value: (r) => r.rate },
-    { id: 'base', header: 'Base', kind: 'number', value: (r) => r.base },
-    { id: 'tax', header: 'Tax', kind: 'number', value: (r) => r.tax },
+    { id: 'base', header: 'Base', kind: 'amount', value: (r) => r.base },
+    { id: 'tax', header: 'Tax', kind: 'amount', value: (r) => r.tax },
     { id: 'docs', header: '', value: () => '', render: (r) => <Button type="button" size="sm" variant="outline" onClick={() => setDrill(r)}>Documents</Button> },
   ]
   const docColumns: GridColumn<Doc>[] = [
@@ -44,8 +44,8 @@ export default function TaxSummary() {
     { id: 'type', header: 'Type', value: (d) => d.doc_type.replace('_', ' ') },
     { id: 'date', header: 'Counted on', kind: 'date', value: (d) => d.date },
     { id: 'sign', header: '', value: (d) => (d.sign < 0 ? 'reversal' : '') },
-    { id: 'base', header: 'Base', kind: 'number', value: (d) => d.base },
-    { id: 'tax', header: 'Tax', kind: 'number', value: (d) => d.tax },
+    { id: 'base', header: 'Base', kind: 'amount', value: (d) => d.base },
+    { id: 'tax', header: 'Tax', kind: 'amount', value: (d) => d.tax },
   ]
   return (
     <div className="space-y-6">

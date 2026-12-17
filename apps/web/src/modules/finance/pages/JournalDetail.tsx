@@ -9,7 +9,7 @@ import { ErrorState, Section, StatusBadge } from '@/components/page'
 import { RecordHeader } from '@/components/record'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDateTime } from '@/lib/format'
+import { formatAmount, formatDate, formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { EntityCell } from '@/components/cells'
@@ -19,8 +19,8 @@ type Line = components['schemas']['EntryLine']
 const COLUMNS: GridColumn<Line>[] = [
   { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
   { id: 'account', header: 'Account', value: (l) => `${l.account_code} ${l.account_name}`, render: (l) => <EntityCell codeFirst code={l.account_code} name={l.account_name} /> },
-  { id: 'debit', header: 'Debit', kind: 'number', value: (l) => (Number(l.debit) > 0 ? l.debit : '') },
-  { id: 'credit', header: 'Credit', kind: 'number', value: (l) => (Number(l.credit) > 0 ? l.credit : '') },
+  { id: 'debit', header: 'Debit', kind: 'amount', value: (l) => (Number(l.debit) > 0 ? l.debit : '') },
+  { id: 'credit', header: 'Credit', kind: 'amount', value: (l) => (Number(l.credit) > 0 ? l.credit : '') },
   { id: 'desc', header: 'Description', value: (l) => l.description ?? '' },
 ]
 
@@ -52,9 +52,9 @@ export default function JournalDetail() {
           {posted && !h.reversed_by_id && !h.reverses_id && can('journal.write') && <Button variant="outline" disabled={reverse.isPending} onClick={() => reverse.mutate()}>Reverse</Button>}
         </>}
         facts={[
-          { label: 'Date', value: h.entry_date },
+          { label: 'Date', value: formatDate(h.entry_date) },
           { label: 'Currency', value: h.currency },
-          { label: 'Amount', value: h.total },
+          { label: 'Amount', value: formatAmount(h.total) },
           { label: 'Created', value: formatDateTime(h.created_at) },
           ...(h.posted_at ? [{ label: 'Posted', value: formatDateTime(h.posted_at) }] : []),
           ...(h.reverses_id ? [{ label: 'Reverses', value: link(h.reverses_id, 'original entry') }] : []),

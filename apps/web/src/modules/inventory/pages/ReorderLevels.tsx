@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { formatQty } from '@/lib/format'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { allPages } from '@/api/all-pages'
@@ -21,7 +22,7 @@ const COLUMNS: GridColumn<Low>[] = [
   { id: 'product', header: 'Product', sortable: true, value: (l) => l.product_name, render: (l) => <ProductCell name={l.product_name} sku={l.sku} /> },
   { id: 'warehouse', header: 'Warehouse', kind: 'mono', sortable: true, value: (l) => l.warehouse_code },
   { id: 'qty', header: 'On hand', kind: 'number', value: (l) => l.quantity, render: (l) => <span className="font-medium text-destructive">{l.quantity} {l.unit_code}</span> },
-  { id: 'level', header: 'Reorder level', kind: 'number', value: (l) => l.level, render: (l) => `${l.level} ${l.unit_code}` },
+  { id: 'level', header: 'Reorder level', kind: 'number', value: (l) => l.level, render: (l) => `${formatQty(l.level)} ${l.unit_code}` },
 ]
 
 /** Items at or below their reorder level, and a dialog to set a level. The list is computed live by the API. */

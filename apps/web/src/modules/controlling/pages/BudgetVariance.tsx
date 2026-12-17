@@ -18,9 +18,9 @@ const COLUMNS: GridColumn<Row>[] = [
   { id: 'name', header: 'Name', value: (r) => r.account_name },
   { id: 'currency', header: 'Currency', kind: 'mono', value: (r) => r.currency },
   { id: 'ver', header: 'Version', kind: 'number', value: (r) => String(r.version) },
-  { id: 'budget', header: 'Budget', kind: 'number', value: (r) => r.budget },
-  { id: 'actual', header: 'Actual', kind: 'number', value: (r) => r.actual },
-  { id: 'variance', header: 'Variance', kind: 'number', value: (r) => r.variance },
+  { id: 'budget', header: 'Budget', kind: 'amount', value: (r) => r.budget },
+  { id: 'actual', header: 'Actual', kind: 'amount', value: (r) => r.actual },
+  { id: 'variance', header: 'Variance', kind: 'amount', value: (r) => r.variance },
 ]
 
 export default function BudgetVariance() {

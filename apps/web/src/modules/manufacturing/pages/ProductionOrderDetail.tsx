@@ -13,7 +13,7 @@ import { RecordHeader } from '@/components/record'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDateTime } from '@/lib/format'
+import { formatDate, formatDateTime, formatQty } from '@/lib/format'
 import { RelatedDocuments } from '@/components/related-documents'
 import { useStockJournalDocs } from '@/components/stock-journals'
 import { useMe } from '@/shell/me'
@@ -101,11 +101,11 @@ export default function ProductionOrderDetail() {
         </>}
         facts={[
           { label: 'Product', value: `${o.product_name} (${o.sku})` },
-          { label: 'Planned', value: `${o.quantity_planned} ${o.unit_code}` },
-          { label: 'Produced', value: `${o.quantity_produced} ${o.unit_code}` },
+          { label: 'Planned', value: `${formatQty(o.quantity_planned)} ${o.unit_code}` },
+          { label: 'Produced', value: `${formatQty(o.quantity_produced)} ${o.unit_code}` },
           { label: 'Bill of materials', value: `Version ${o.bom_version}` },
           { label: 'Component warehouse', value: o.warehouse_code },
-          { label: 'Due', value: o.due_date ?? 'Not set' },
+          { label: 'Due', value: o.due_date ? formatDate(o.due_date) : 'Not set' },
         ]} />
       {act.error && <p role="alert" className="text-sm text-destructive">{act.error.message}</p>}
       {reverse.error && <p role="alert" className="text-sm text-destructive">{reverse.error.message}</p>}

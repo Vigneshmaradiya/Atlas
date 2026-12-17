@@ -68,7 +68,7 @@ export function AnchorBar({ items, title }: { items: { id: string; label: string
     return () => io.disconnect()
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <nav aria-label="Sections" className="sticky top-0 z-10 -mx-4 flex gap-5 overflow-x-auto border-b bg-background px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+    <nav aria-label="Sections" className="sticky top-0 z-10 -mx-4 flex gap-5 overflow-x-auto border-b bg-card px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
       {title && (
         <span aria-hidden className={cn('flex h-11 shrink-0 items-center gap-2 border-r pr-5 text-sm font-semibold transition-opacity', collapsed ? 'opacity-100' : 'hidden')}>{title}</span>
       )}

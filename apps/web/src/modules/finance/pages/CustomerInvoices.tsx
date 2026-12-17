@@ -20,9 +20,9 @@ const COLUMNS: GridColumn<Row>[] = [
   { id: 'so', header: 'Sales order', kind: 'mono', value: (r) => r.sales_order_number },
   { id: 'date', header: 'Invoice date', kind: 'date', value: (r) => r.invoice_date },
   { id: 'due', header: 'Due', kind: 'date', value: (r) => r.due_date },
-  { id: 'total', header: 'Total', kind: 'number', value: (r) => `${r.total} ${r.currency}` },
+  { id: 'total', header: 'Total', kind: 'amount', value: (r) => `${r.total} ${r.currency}` },
   { id: 'base_total', header: 'In base currency', kind: 'money', value: (r) => r.base_total, currency: (r) => r.base_currency },
-  { id: 'open', header: 'Open', kind: 'number', value: (r) => r.open },
+  { id: 'open', header: 'Open', kind: 'amount', value: (r) => r.open },
   { id: 'status', header: 'Status', value: (r) => r.payment_status ?? r.status, render: (r) => <StatusBadge status={r.payment_status ?? r.status} /> },
 ]
 

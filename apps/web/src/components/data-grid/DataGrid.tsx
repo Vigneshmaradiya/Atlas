@@ -12,13 +12,13 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { toast } from 'sonner'
 import { download, toCsv } from '@/lib/csv'
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
+import { formatAmount, formatDate, formatDateTime, formatMoney, formatQty } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { GridColumn, PageState, SortState } from './types'
 
 const features = tableFeatures({ rowSortingFeature, columnVisibilityFeature })
 const PAGE_SIZES = [10, 25, 50, 100]
-const right = new Set(['number', 'money'])
+const right = new Set(['number', 'amount', 'money'])
 
 /** A missing value is a quiet dash for the eye and the word "none" for a screen reader. */
 const Missing = () => <span className="text-muted-foreground"><span aria-hidden className="inline-block h-px w-3 bg-current align-middle opacity-60" /><span className="sr-only">none</span></span>
@@ -27,6 +27,8 @@ function cellText<T>(col: GridColumn<T>, row: T): ReactNode {
   const v = col.value(row)
   if (v === null || v === undefined || v === '') return <Missing />
   switch (col.kind) {
+    case 'number': return formatQty(String(v))
+    case 'amount': return formatAmount(String(v))
     case 'money': return formatMoney(String(v), col.currency?.(row))
     case 'date': return formatDate(String(v))
     case 'datetime': return formatDateTime(String(v))
@@ -37,7 +39,7 @@ function cellText<T>(col: GridColumn<T>, row: T): ReactNode {
 /** Sorts rows in the browser, for lists the API returns whole. Compares numbers as numbers, text with locale rules. */
 function sortRows<T>(rows: T[], col: GridColumn<T> | undefined, desc: boolean): T[] {
   if (!col) return rows
-  const num = col.kind === 'number' || col.kind === 'money'
+  const num = col.kind === 'number' || col.kind === 'amount' || col.kind === 'money'
   const key = (r: T) => { const v = col.value(r); return v === null || v === undefined ? '' : String(v) }
   const out = [...rows].sort((a, b) => num ? Number(key(a)) - Number(key(b)) : key(a).localeCompare(key(b), undefined, { numeric: true, sensitivity: 'base' }))
   return desc ? out.reverse() : out
@@ -74,13 +76,15 @@ type Props<T> = {
   exportAll?: () => Promise<{ rows: T[]; truncated?: boolean }>
   /** Adds a checkbox to each row. The grid keeps the selection (cleared when the rows change) and shows what this returns above the table. */
   bulk?: (selected: T[], clear: () => void) => ReactNode
+  /** Under 640px show each row as a compact card (first column as the title, the rest as label and value) instead of a sideways-scrolling table. */
+  cards?: boolean
 }
 
 /**
  * The one table for lists. Columns are data (`GridColumn`), so every list gets sorting, a column picker, paging, loading,
  * empty and error states the same way. Built on TanStack Table; React owns the markup and accessibility.
  */
-export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, tabs, toolbar, title, actions, empty, columnPicker = true, exportAll, bulk }: Props<T>) {
+export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, onRetry, sort, onSortChange, page, onPageChange, onLimitChange, tabs, toolbar, title, actions, empty, columnPicker = true, exportAll, bulk, cards }: Props<T>) {
   // Row density is a per-person habit, shared by every list and remembered between visits.
   const [dense, setDense] = useState(() => { try { return localStorage.getItem('atlas-density') === 'compact' } catch { return false } })
   const toggleDense = () => setDense((d) => { try { localStorage.setItem('atlas-density', d ? 'comfortable' : 'compact') } catch { /* private mode: keep it for this visit */ } return !d })
@@ -217,7 +221,29 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
       {error ? <ErrorState error={error} onRetry={onRetry} className={bare} /> : loading && !rows ? <div className="px-[calc(var(--panel-pad)-1rem)] pb-3"><TableSkeleton cols={Math.max(visible.length, 3)} dense={dense} /></div> : rows && rows.length === 0 ? (
         <div className={bare}>{empty ?? <EmptyState title="Nothing to show" />}</div>
       ) : (
-        <div className={cn('max-h-[70vh] overflow-auto px-[calc(var(--panel-pad)-1rem)] pb-3 transition-opacity', loading && 'opacity-60')} aria-busy={loading}>
+        <>
+        {cards && (
+          <ul aria-label={caption} className={cn('space-y-3 px-(--panel-pad) pb-4 sm:hidden', loading && 'opacity-60')}>
+            {table.getRowModel().rows.map((row) => {
+              const cols = row.getAllCells().filter((c) => visibility[c.column.id] !== false).map((c) => byId.get(c.column.id)!)
+              const [head, ...rest] = cols
+              const fields = rest.filter((c) => c.header).slice(0, 6)
+              const actions = rest.filter((c) => !c.header)
+              return (
+                <li key={row.id} className="space-y-2 rounded-card bg-muted/40 p-4 ring-1 ring-border/60">
+                  <div className="font-medium break-words">{head && (head.render ? head.render(row.original) : cellText(head, row.original))}</div>
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                    {fields.map((c) => (
+                      <div key={c.id} className="min-w-0"><dt className="text-xs text-muted-foreground">{c.header}</dt><dd className="break-words tabular-nums">{c.render ? c.render(row.original) : cellText(c, row.original)}</dd></div>
+                    ))}
+                  </dl>
+                  {actions.length > 0 && <div className="flex flex-wrap gap-2">{actions.map((c) => <span key={c.id}>{c.render ? c.render(row.original) : null}</span>)}</div>}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <div className={cn('max-h-[70vh] overflow-auto px-[calc(var(--panel-pad)-1rem)] pb-3 transition-opacity', loading && 'opacity-60', cards && 'max-sm:hidden')} aria-busy={loading}>
           <Table>
             <caption className="sr-only">{caption}</caption>
             <TableHeader className="sticky top-0 z-10 bg-card">
@@ -261,6 +287,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
             </TableBody>
           </Table>
         </div>
+        </>
       )}
 
       {page && page.total > 0 && !error && (

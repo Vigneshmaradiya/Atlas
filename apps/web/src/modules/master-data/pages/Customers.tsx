@@ -81,7 +81,7 @@ export default function Customers() {
     { id: 'email', header: 'Email', value: (c) => c.email },
     { id: 'phone', header: 'Phone', value: (c) => c.phone },
     { id: 'terms', header: 'Payment terms', kind: 'number', value: (c) => `${c.payment_terms_days} days` },
-    { id: 'limit', header: 'Credit limit', kind: 'number', value: (c) => (c.credit_limit == null ? 'No limit' : formatMoney(c.credit_limit)) },
+    { id: 'limit', header: 'Credit limit', kind: 'amount', value: (c) => (c.credit_limit == null ? 'No limit' : formatMoney(c.credit_limit)) },
     { id: 'status', header: 'Status', value: (c) => (c.active ? 'Active' : 'Inactive'), render: (c) => <ActiveBadge active={c.active} /> },
     ...(partners.data ? [{ id: 'connection', header: 'Atlas connection', value: (c: Customer) => linkOf(partners.data, 'customer', c.id)?.status ?? 'none',
       render: (c: Customer) => <ConnectionBadge link={linkOf(partners.data, 'customer', c.id)} /> } satisfies GridColumn<Customer>] : []),
@@ -100,7 +100,7 @@ export default function Customers() {
       <PageHeader title="Customers" description="Who you sell to, with payment terms and an optional credit limit that sales orders are checked against."
         actions={canWrite && <Button onClick={() => openDialog('new')}>Add customer</Button>} />
       <GuidePanel topic={guide} onUseExample={canWrite ? () => { save.reset(); setForm({ ...blank, code: 'CUS-001', name: 'Globex Ltd', terms: '30', limit: '50000.00' }); setEditing('new') } : undefined} />
-      <DataGrid caption="Customers" columns={columns} exportAll={exportAll} rows={customers.data?.items} getRowId={(c) => c.id} loading={customers.isFetching} error={customers.error} onRetry={() => customers.refetch()}
+      <DataGrid cards caption="Customers" columns={columns} exportAll={exportAll} rows={customers.data?.items} getRowId={(c) => c.id} loading={customers.isFetching} error={customers.error} onRetry={() => customers.refetch()}
         page={customers.data && { offset, limit, total: customers.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
         tabs={<StatusTabs label="Customer status" tabs={tabs} value={tab} onChange={reset(setTab)} />}
         empty={<EmptyState title={q || tab ? 'No customers match' : 'No customers yet'} hint={q || tab ? 'Try a different search or tab.' : canWrite ? 'A customer is who you sell to, with payment terms and an optional credit limit. Add the first one before quoting or selling.' : undefined} action={!q && !tab && canWrite ? <Button variant="outline" onClick={() => openDialog('new')}>Add the first customer</Button> : undefined} />}

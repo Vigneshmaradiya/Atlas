@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '@/auth-context'
 import { pushRecent } from '@/lib/recent'
+import { cn } from '@/lib/utils'
 import type { components } from '@/api/schema'
 
 import { crumbsFor, isId } from '@/shell/crumbs'
@@ -33,10 +34,10 @@ export function Breadcrumbs() {
       <button type="button" aria-label="Go back" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(crumbs.length > 1 ? crumbs[crumbs.length - 2].to : '/'))}
         className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-foreground shadow-soft ring-1 ring-border/70 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"><ArrowLeft className="size-4" aria-hidden /></button>
       <ol className="flex min-w-0 flex-wrap items-center gap-1 text-[0.8125rem] text-muted-foreground">
-        <li><Link to="/" className="rounded-pill px-2 py-0.5 transition-colors hover:bg-card hover:text-foreground">Home</Link></li>
+        <li className="max-sm:hidden"><Link to="/" className="rounded-pill px-2 py-0.5 transition-colors hover:bg-card hover:text-foreground">Home</Link></li>
         {crumbs.map((c, i) => (
-          <li key={c.to} className="flex min-w-0 items-center gap-1">
-            <ChevronRight className="size-3.5 shrink-0 opacity-60" aria-hidden />
+          <li key={c.to} className={cn('flex min-w-0 items-center gap-1', i < crumbs.length - 1 && 'max-sm:hidden')}>
+            <ChevronRight className="size-3.5 shrink-0 opacity-60 max-sm:hidden" aria-hidden />
             {i === crumbs.length - 1 ? <span aria-current="page" className="truncate rounded-pill bg-card px-2.5 py-0.5 font-semibold text-foreground shadow-soft">{c.label}</span> : <Link to={c.to} className="truncate rounded-pill px-2 py-0.5 transition-colors hover:bg-card hover:text-foreground">{c.label}</Link>}
           </li>
         ))}

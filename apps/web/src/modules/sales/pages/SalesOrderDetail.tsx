@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { formatDate, formatMoney } from '@/lib/format'
+import { formatAmount, formatDate, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { fxFacts } from '@/components/doc-rate'
@@ -33,7 +33,7 @@ const lineColumns = (currency: string): GridColumn<Line>[] => [
   { id: 'delivered', header: 'Delivered', kind: 'number', value: (l) => `${l.delivered_quantity} ${l.unit_code}` },
   { id: 'price', header: 'Unit price', kind: 'money', value: (l) => l.unit_price, currency: () => currency },
   { id: 'total', header: 'Line total', kind: 'money', value: (l) => l.line_total, currency: () => currency },
-  { id: 'tax', header: 'Tax', kind: 'money', value: (l) => l.tax_amount, currency: () => currency, render: (l) => <span>{l.tax_amount}{l.tax_inclusive ? ' (incl.)' : ''}</span> },
+  { id: 'tax', header: 'Tax', kind: 'money', value: (l) => l.tax_amount, currency: () => currency, render: (l) => <span>{formatAmount(l.tax_amount)}{l.tax_inclusive ? ' (incl.)' : ''}</span> },
 ]
 
 const deliveryColumns: GridColumn<Delivery>[] = [

@@ -18,7 +18,7 @@ const COLUMNS: GridColumn<Row>[] = [
   { id: 'number', header: 'Number', kind: 'mono', value: (r) => r.number, render: (r) => <Link className="font-medium underline-offset-4 hover:underline" to={`/journal-entries/${r.id}`}>{r.number}</Link> },
   { id: 'date', header: 'Date', kind: 'date', value: (r) => r.entry_date },
   { id: 'memo', header: 'Memo', value: (r) => r.memo ?? '' },
-  { id: 'total', header: 'Amount', kind: 'number', value: (r) => `${r.total} ${r.currency}` },
+  { id: 'total', header: 'Amount', kind: 'amount', value: (r) => `${r.total} ${r.currency}` },
   { id: 'status', header: 'Status', value: (r) => r.status, render: (r) => <StatusBadge status={r.status} /> },
 ]
 

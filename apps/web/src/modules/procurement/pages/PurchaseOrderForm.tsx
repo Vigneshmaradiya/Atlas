@@ -187,7 +187,7 @@ export default function PurchaseOrderForm() {
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="po-notes">Notes</Label>
-            <Input id="po-notes" value={notes} maxLength={1000} placeholder="Anything the approver or receiver should know" onChange={(e) => setNotes(e.target.value)} />
+            <Input id="po-notes" value={notes} maxLength={1000} placeholder="Note for the approver or receiver" onChange={(e) => setNotes(e.target.value)} />
           </div>
         </div>
         <CustomFieldInputs defs={defs.data} values={ext} onChange={(v) => { setTouched(true); setExt(v) }} />

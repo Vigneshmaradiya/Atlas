@@ -25,9 +25,9 @@ const LINES: GridColumn<Line>[] = [
   { id: 'no', header: '#', kind: 'number', value: (l) => l.line_no },
   { id: 'po', header: 'Order line', kind: 'number', value: (l) => l.po_line_no },
   { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => l.quantity },
-  { id: 'price', header: 'Unit price', kind: 'number', value: (l) => l.unit_price },
-  { id: 'total', header: 'Amount', kind: 'number', value: (l) => l.line_total },
-  { id: 'tax', header: 'Tax', kind: 'number', value: (l) => l.tax_amount },
+  { id: 'price', header: 'Unit price', kind: 'amount', value: (l) => l.unit_price },
+  { id: 'total', header: 'Amount', kind: 'amount', value: (l) => l.line_total },
+  { id: 'tax', header: 'Tax', kind: 'amount', value: (l) => l.tax_amount },
 ]
 
 type Tax = components['schemas']['LineTaxRow']
@@ -35,18 +35,18 @@ const TAXES: GridColumn<Tax>[] = [
   { id: 'line', header: 'Line', kind: 'number', value: (t) => t.line_no },
   { id: 'code', header: 'Code', kind: 'mono', value: (t) => t.code ?? 'Ad-hoc' },
   { id: 'rate', header: 'Rate %', kind: 'number', value: (t) => t.rate },
-  { id: 'base', header: 'Base', kind: 'number', value: (t) => t.base },
-  { id: 'amount', header: 'Tax', kind: 'number', value: (t) => t.amount },
+  { id: 'base', header: 'Base', kind: 'amount', value: (t) => t.base },
+  { id: 'amount', header: 'Tax', kind: 'amount', value: (t) => t.amount },
 ]
 
 const MATCH: GridColumn<MatchLine>[] = [
   { id: 'line', header: 'Line', kind: 'number', value: (l) => l.line_no },
   { id: 'ordered', header: 'Ordered', kind: 'number', value: (l) => l.ordered },
   { id: 'received', header: 'Received', kind: 'number', value: (l) => l.received },
-  { id: 'prev', header: 'Invoiced before', kind: 'number', value: (l) => l.previously_invoiced },
-  { id: 'inv', header: 'Invoiced now', kind: 'number', value: (l) => l.invoiced },
-  { id: 'op', header: 'Ordered price', kind: 'number', value: (l) => l.ordered_unit_price },
-  { id: 'ip', header: 'Invoiced price', kind: 'number', value: (l) => l.invoiced_unit_price },
+  { id: 'prev', header: 'Invoiced before', kind: 'amount', value: (l) => l.previously_invoiced },
+  { id: 'inv', header: 'Invoiced now', kind: 'amount', value: (l) => l.invoiced },
+  { id: 'op', header: 'Ordered price', kind: 'amount', value: (l) => l.ordered_unit_price },
+  { id: 'ip', header: 'Invoiced price', kind: 'amount', value: (l) => l.invoiced_unit_price },
   { id: 'result', header: 'Result', value: (l) => (l.issues.length ? l.issues.join('; ') : 'Matches') },
 ]
 

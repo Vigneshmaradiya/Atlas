@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApprovalTimeline } from '@/components/approval-timeline'
 import { Textarea } from '@/components/ui/textarea'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatAmount, formatDate, formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { ProductCell } from '@/components/cells'
 
@@ -119,7 +119,7 @@ export default function RequisitionDetail() {
           { label: 'Deliver to warehouse', value: r.warehouse_code },
           { label: 'Needed by', value: r.needed_by ? formatDate(r.needed_by) : 'Not set' },
           { label: 'Created', value: formatDateTime(r.created_at) },
-          ...(r.estimated_amount ? [{ label: 'Estimated amount', value: r.estimated_amount }] : []),
+          ...(r.estimated_amount ? [{ label: 'Estimated amount', value: formatAmount(r.estimated_amount) }] : []),
           ...(r.purchase_order_id ? [{ label: 'Purchase order', value: <Link className="underline-offset-4 hover:underline" to={`/purchase-orders/${r.purchase_order_id}`}>{r.purchase_order_number}</Link> }] : []),
         ]} />
 

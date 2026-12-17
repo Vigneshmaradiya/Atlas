@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /** What a column holds. Decides alignment and formatting, so screens never style cells one by one. */
-export type ColumnKind = 'text' | 'number' | 'money' | 'date' | 'datetime' | 'mono'
+export type ColumnKind = 'text' | 'number' | 'amount' | 'money' | 'date' | 'datetime' | 'mono'
 
 /**
  * A column described as data. Screens declare these; the grid renders them. Custom fields (ADR 0014) become more of

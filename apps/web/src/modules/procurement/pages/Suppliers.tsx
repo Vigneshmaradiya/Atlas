@@ -99,7 +99,7 @@ export default function Suppliers() {
       <PageHeader title="Suppliers" description="Who you buy from. Deactivate a supplier to stop new orders without losing history."
         actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add supplier</Button>} />
       <GuidePanel topic={guide} onUseExample={canWrite ? () => { create.reset(); setForm({ code: 'SUP-001', name: 'Acme Metals', email: 'sales@acme.example', phone: '' }); setOpen(true) } : undefined} />
-      <DataGrid caption="Suppliers" columns={columns} exportAll={exportAll} bulk={bulk} rows={suppliers.data?.items} getRowId={(s) => s.id} loading={suppliers.isFetching} error={suppliers.error} onRetry={() => suppliers.refetch()}
+      <DataGrid cards caption="Suppliers" columns={columns} exportAll={exportAll} bulk={bulk} rows={suppliers.data?.items} getRowId={(s) => s.id} loading={suppliers.isFetching} error={suppliers.error} onRetry={() => suppliers.refetch()}
         sort={sort} onSortChange={reset(setSort)} page={suppliers.data && { offset, limit, total: suppliers.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
         tabs={suppliers.data && <StatusTabs label="Supplier status" tabs={tabs} value={tab} onChange={reset(setTab)} />}
         empty={<EmptyState title={q || tab ? 'No suppliers match' : 'No suppliers yet'} hint={q || tab ? 'Try a different search or tab.' : canWrite ? 'A supplier is who you buy from. Every purchase order names one, so add the first one before raising an order.' : undefined} action={!q && !tab && canWrite ? <Button variant="outline" onClick={() => { create.reset(); setOpen(true) }}>Add the first supplier</Button> : undefined} />}

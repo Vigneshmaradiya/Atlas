@@ -39,3 +39,19 @@ export function compactMoney(value: string, currency = 'INR'): string {
   const sym = (money(currency).formatToParts(0).find((p) => p.type === 'currency')?.value ?? '')
   return `${n < 0 ? '-' : ''}${sym}${compactNumber(Math.abs(n))}`
 }
+
+const qty = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 4 })
+const amount = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const plain = /^(-?\d+(?:\.\d+)?)(\s.*)?$/
+
+/** A quantity grouped the Indian way, at most 4 decimals, no trailing zeros: "7,876,800.69" becomes "78,76,800.69". A trailing unit ("12.5000 KG") is kept. */
+export function formatQty(value: string | number): string {
+  const m = plain.exec(String(value))
+  return m ? qty.format(Number(m[1])) + (m[2] ?? '') : String(value)
+}
+
+/** A bare amount (no currency symbol) with 2 decimals, grouped: "78,77,715.02". */
+export function formatAmount(value: string | number): string {
+  const m = plain.exec(String(value))
+  return m ? amount.format(Number(m[1])) + (m[2] ?? '') : String(value)
+}

@@ -23,10 +23,10 @@ const LINES: GridColumn<Line>[] = [
   { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <ProductCell name={l.product_name} sku={l.sku} /> },
   { id: 'delivery', header: 'Delivery', kind: 'mono', value: (l) => l.delivery_number, render: (l) => <Link className="underline-offset-4 hover:underline" to={`/deliveries/${l.delivery_id}`}>{l.delivery_number}</Link> },
   { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => l.quantity },
-  { id: 'price', header: 'Unit price', kind: 'number', value: (l) => l.unit_price },
-  { id: 'amount', header: 'Amount', kind: 'number', value: (l) => l.line_total },
+  { id: 'price', header: 'Unit price', kind: 'amount', value: (l) => l.unit_price },
+  { id: 'amount', header: 'Amount', kind: 'amount', value: (l) => l.line_total },
   { id: 'rate', header: 'Tax %', kind: 'number', value: (l) => l.tax_rate },
-  { id: 'tax', header: 'Tax', kind: 'number', value: (l) => l.tax_amount },
+  { id: 'tax', header: 'Tax', kind: 'amount', value: (l) => l.tax_amount },
 ]
 
 type Tax = components['schemas']['LineTaxRow']
@@ -34,8 +34,8 @@ const TAXES: GridColumn<Tax>[] = [
   { id: 'line', header: 'Line', kind: 'number', value: (t) => t.line_no },
   { id: 'code', header: 'Code', kind: 'mono', value: (t) => t.code ?? 'Ad-hoc' },
   { id: 'rate', header: 'Rate %', kind: 'number', value: (t) => t.rate },
-  { id: 'base', header: 'Base', kind: 'number', value: (t) => t.base },
-  { id: 'amount', header: 'Tax', kind: 'number', value: (t) => t.amount },
+  { id: 'base', header: 'Base', kind: 'amount', value: (t) => t.base },
+  { id: 'amount', header: 'Tax', kind: 'amount', value: (t) => t.amount },
 ]
 
 export default function CustomerInvoiceDetail() {

@@ -34,9 +34,9 @@ export default function AccountLines() {
     { id: 'date', header: 'Date', kind: 'date', value: (l) => l.entry_date },
     { id: 'entry', header: 'Entry', kind: 'mono', value: (l) => l.entry_number, render: (l) => <Link className="underline-offset-4 hover:underline" to={`/journal-entries/${l.entry_id}`}>{l.entry_number}</Link> },
     { id: 'text', header: 'Text', value: (l) => l.description ?? l.memo ?? '' },
-    { id: 'debit', header: 'Debit', kind: 'number', value: (l) => l.debit, render: (l) => (Number(l.debit) ? <Num value={l.debit} currency={cur} /> : '') },
-    { id: 'credit', header: 'Credit', kind: 'number', value: (l) => l.credit, render: (l) => (Number(l.credit) ? <Num value={l.credit} currency={cur} /> : '') },
-    { id: 'balance', header: 'Balance', kind: 'number', value: (l) => l.balance, render: (l) => <Num value={l.balance} currency={cur} /> },
+    { id: 'debit', header: 'Debit', kind: 'amount', value: (l) => l.debit, render: (l) => (Number(l.debit) ? <Num value={l.debit} currency={cur} /> : '') },
+    { id: 'credit', header: 'Credit', kind: 'amount', value: (l) => l.credit, render: (l) => (Number(l.credit) ? <Num value={l.credit} currency={cur} /> : '') },
+    { id: 'balance', header: 'Balance', kind: 'amount', value: (l) => l.balance, render: (l) => <Num value={l.balance} currency={cur} /> },
   ]
   const opts = (accounts.data ?? []).filter((a) => a.postable).map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))
   return (

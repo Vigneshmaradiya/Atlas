@@ -70,9 +70,9 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   // Stock history shows the three movements this order caused, newest first.
   await carol.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Stock' }).click()
   await carol.getByRole('tab', { name: 'Movement history' }).click()
-  await expect(carol.getByRole('cell', { name: '+2.0000 KG' }).first()).toBeVisible()
-  await expect(carol.getByRole('cell', { name: '+2.5000 KG' }).first()).toBeVisible()
-  await expect(carol.getByRole('cell', { name: '+1.5000 KG' }).first()).toBeVisible()
+  await expect(carol.getByRole('cell', { name: '+2 KG' }).first()).toBeVisible()
+  await expect(carol.getByRole('cell', { name: '+2.5 KG' }).first()).toBeVisible()
+  await expect(carol.getByRole('cell', { name: '+1.5 KG' }).first()).toBeVisible()
 
   // The second delivery was a mistake: reverse it. The order goes back to partially received and the
   // ledger gains counter-movements (the original rows stay).
@@ -87,8 +87,8 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   await expect(carol.getByRole('button', { name: 'Reverse' })).toHaveCount(1) // only the first receipt is left
   await carol.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Stock' }).click()
   await carol.getByRole('tab', { name: 'Movement history' }).click()
-  await expect(carol.getByRole('cell', { name: '-2.0000 KG' }).first()).toBeVisible()
-  await expect(carol.getByRole('cell', { name: '-2.5000 KG' }).first()).toBeVisible()
+  await expect(carol.getByRole('cell', { name: '-2 KG' }).first()).toBeVisible()
+  await expect(carol.getByRole('cell', { name: '-2.5 KG' }).first()).toBeVisible()
   await expect(carol.getByRole('cell', { name: /reversal/ }).first()).toBeVisible()
 
   // A reorder level far above what is on hand puts the product on the "Needs reordering" list straight away.
@@ -98,7 +98,7 @@ test('order -> approve (by someone else) -> receive in two parts -> stock', asyn
   await carol.getByRole('option', { name: /NUT-M8/ }).click()
   await carol.getByRole('dialog').getByLabel('Reorder level', { exact: true }).fill('1000000')
   await carol.getByRole('button', { name: 'Save level' }).click()
-  await expect(carol.getByRole('row', { name: /NUT-M8.*1000000\.0000 KG/ })).toBeVisible()
+  await expect(carol.getByRole('row', { name: /NUT-M8.*10,00,000 KG/ })).toBeVisible()
 
   await alice.context().close()
   await carol.context().close()

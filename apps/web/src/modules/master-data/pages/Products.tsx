@@ -91,7 +91,7 @@ export default function Products() {
       <PageHeader title="Products" description="Items you buy and stock. Each product is counted in one unit; orders can use other units that convert to it."
         actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add product</Button>} />
       <GuidePanel topic={guide} onUseExample={canWrite ? () => { create.reset(); setForm({ sku: 'BOLT-M8', name: 'M8 bolt', unitId: units.data?.find((u) => u.code === 'PCS')?.id ?? '' }); setOpen(true) } : undefined} />
-      <DataGrid caption="Products" columns={columns} exportAll={exportAll} bulk={bulk} rows={products.data?.items} getRowId={(p) => p.id} loading={products.isFetching} error={products.error} onRetry={() => products.refetch()}
+      <DataGrid cards caption="Products" columns={columns} exportAll={exportAll} bulk={bulk} rows={products.data?.items} getRowId={(p) => p.id} loading={products.isFetching} error={products.error} onRetry={() => products.refetch()}
         sort={sort} onSortChange={reset(setSort)} page={products.data && { offset, limit, total: products.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
         tabs={products.data && <StatusTabs label="Product status" tabs={tabs} value={tab} onChange={reset(setTab)} />}
         empty={<EmptyState title={q || tab ? 'No products match' : 'No products yet'} hint={q || tab ? 'Try a different search or tab.' : canWrite ? 'A product is an item you buy, stock or sell. Each is counted in one unit, such as pieces. Add one to put it on an order.' : undefined} action={!q && !tab && canWrite ? <Button variant="outline" onClick={() => { create.reset(); setOpen(true) }}>Add the first product</Button> : undefined} />}

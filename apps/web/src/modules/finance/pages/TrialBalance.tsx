@@ -17,8 +17,8 @@ const COLUMNS: GridColumn<Row>[] = [
   { id: 'name', header: 'Account', value: (r) => r.name },
   { id: 'type', header: 'Type', value: (r) => r.account_type },
   { id: 'currency', header: 'Currency', kind: 'mono', value: (r) => r.currency },
-  { id: 'debit', header: 'Debit', kind: 'number', value: (r) => r.debit },
-  { id: 'credit', header: 'Credit', kind: 'number', value: (r) => r.credit },
+  { id: 'debit', header: 'Debit', kind: 'amount', value: (r) => r.debit },
+  { id: 'credit', header: 'Credit', kind: 'amount', value: (r) => r.credit },
 ]
 
 const year = new Date().getFullYear()
