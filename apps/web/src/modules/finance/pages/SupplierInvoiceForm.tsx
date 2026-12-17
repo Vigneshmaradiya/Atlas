@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { api } from '@/api/client'
 import { ok } from '@/api/call'
 import { OptionSelect } from '@/components/controls'
+import { Field } from '@/components/form'
 import { PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -49,7 +50,7 @@ export default function SupplierInvoiceForm() {
       <section aria-labelledby="si-details" className="space-y-4 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4">
         <h2 id="si-details" className="text-base font-semibold">Details</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <OptionSelect label="Purchase order" className="w-full" value={poId} onChange={(v) => { setPicked(v); setQty({}); setPrice({}); setTax({}) }} options={options} />
+          <Field label="Purchase order"><OptionSelect label="Purchase order" className="w-full" value={poId} onChange={(v) => { setPicked(v); setQty({}); setPrice({}); setTax({}) }} options={options} /></Field>
           <div className="space-y-1.5"><Label htmlFor="si-number">Supplier invoice number</Label><Input id="si-number" required maxLength={50} value={number} onChange={(e) => setNumber(e.target.value)} /></div>
           <div className="space-y-1.5"><Label htmlFor="si-date">Invoice date</Label><Input id="si-date" type="date" required value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} /></div>
           <div className="space-y-1.5"><Label htmlFor="si-due">Due date</Label><Input id="si-due" type="date" required min={invoiceDate} value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></div>
@@ -70,7 +71,7 @@ export default function SupplierInvoiceForm() {
         ))}
       </section>
       {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
-      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t bg-background px-1 py-3">
+      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t bg-panel px-1 py-3">
         <Button type="button" variant="outline" render={<Link to="/supplier-invoices" />}>Cancel</Button>
         <Button type="submit" disabled={save.isPending || !poId || lines.length === 0}>Save draft</Button>
       </div>

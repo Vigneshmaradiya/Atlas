@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatMoney } from '@/lib/format'
-import { useMarkRead } from '@/lib/notifications'
+import { dedupeNotifications, useMarkRead } from '@/lib/notifications'
 import { useSummary, type Summary } from '@/lib/home-summary'
 import { QUICK_ACTIONS } from '@/lib/quick-actions'
 import { readRecent } from '@/lib/recent'
@@ -185,12 +185,12 @@ export function MyWork({ s, space }: { s?: Summary; space?: SpaceId }) {
   ] as const).filter(([sp, n]) => (n ?? 0) > 0 && (!space || sp === space)) : []
   return (
     <section aria-label="My work" className="overflow-hidden rounded-card bg-card shadow-soft ring-1 ring-border/70">
-      <header className="flex min-h-12 items-center justify-between border-b px-4">
+      <header className="flex min-h-16 items-center justify-between border-b px-5">
         <h2 className="text-base font-semibold tracking-tight">My work</h2>
         <Button variant="ghost" size="sm" disabled={!unread.data?.unread || all.isPending} onClick={() => all.mutate()}><CheckCheck className="size-4" aria-hidden />Mark read</Button>
       </header>
       {!s || unread.isPending ? <div className="space-y-3 p-4"><Skeleton className="h-5 w-full" /><Skeleton className="h-5 w-3/4" /></div> : (
-        <>
+        <div className="max-h-[26rem] overflow-y-auto">
           {queue.length > 0 && (
             <ul className="divide-y border-b">
               {queue.map(([, n, to, Icon, text]) => (
@@ -206,15 +206,15 @@ export function MyWork({ s, space }: { s?: Summary; space?: SpaceId }) {
           )}
           {unread.data && unread.data.items.length > 0 && (
             <ul className="divide-y">
-              {still ? unread.data.items.map((n) => <li key={n.id}><NotificationRow n={n} onOpen={() => one.mutate(n.id)} /></li>)
-                : <AnimatedList delay={150}>{[...unread.data.items].reverse().map((n) => <li key={n.id} className="list-none"><NotificationRow n={n} onOpen={() => one.mutate(n.id)} /></li>)}</AnimatedList>}
+              {still ? dedupeNotifications(unread.data.items).map((n) => <li key={n.id}><NotificationRow n={n} onOpen={() => one.mutate(n.id)} /></li>)
+                : <AnimatedList delay={150}>{dedupeNotifications(unread.data.items).reverse().map((n) => <li key={n.id} className="list-none"><NotificationRow n={n} onOpen={() => one.mutate(n.id)} /></li>)}</AnimatedList>}
             </ul>
           )}
           {queue.length === 0 && (unread.data?.items.length ?? 0) === 0 && (
             <EmptyState icon={<BellRing className="size-5" aria-hidden />} title="You are all caught up" hint="Approvals, shortages, overdue invoices and news about your documents show up here." className="m-3 border-0" />
           )}
           {(unread.data?.total ?? 0) > 5 && <div className="border-t px-4 py-2 text-sm"><Link to="/notifications" className="text-muted-foreground hover:text-foreground">All {unread.data?.total} unread notifications</Link></div>}
-        </>
+        </div>
       )}
     </section>
   )

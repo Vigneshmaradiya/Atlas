@@ -40,7 +40,7 @@ function SpaceSwitcher() {
   if (access.spaces.length < 2) return null
   const options = [{ value: 'all', label: 'Overview' }, ...access.spaces.map((id) => ({ value: id, label: spaceById(id)?.label ?? id }))]
   return (
-    <OptionSelect label="Space" className="min-w-36 border-transparent bg-primary pr-4 font-semibold text-primary-foreground shadow-soft hover:border-transparent hover:bg-primary/85 [&_svg]:text-primary-foreground" value={active} options={options}
+    <OptionSelect label="Space" className="min-w-28 max-sm:pl-3 max-sm:pr-2 sm:min-w-36 border-transparent bg-primary pr-4 font-semibold text-primary-foreground shadow-soft hover:border-transparent hover:bg-primary/85 [&_svg]:text-primary-foreground" value={active} options={options}
       onChange={(v) => { setActive(v as typeof active); void navigate('/') }} />
   )
 }
@@ -54,12 +54,12 @@ export function ShellBar({ collapsed, onToggle, onMenu, onSearch }: { collapsed:
   const showLogo = useBranding().data?.show_logo_in_shell
   const logo = useLogoUrl()
   return (
-    <header className="z-30 flex h-18 shrink-0 items-center gap-3 px-4 sm:px-6">
+    <header className="z-30 flex h-18 shrink-0 items-center gap-1.5 px-3 sm:gap-3 sm:px-6">
       <Button variant="secondary" size="icon" className="md:hidden" onClick={onMenu} aria-label="Open navigation"><Menu className="size-5" aria-hidden /></Button>
       <Button variant="secondary" size="icon" className="hidden md:inline-flex" onClick={onToggle} aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}>
         {collapsed ? <PanelLeftOpen className="size-[1.125rem]" aria-hidden /> : <PanelLeftClose className="size-[1.125rem]" aria-hidden />}
       </Button>
-      <Link to="/" aria-label="Atlas home" className="rounded-pill outline-offset-4"><Brand /></Link>
+      <Link to="/" aria-label="Atlas home" className="hidden rounded-pill outline-offset-4 sm:block"><Brand /></Link>
       {me && <span className="hidden h-(--control-md) items-center rounded-pill bg-card/70 px-4 text-sm font-medium text-foreground shadow-soft lg:flex"><span className="sr-only">Organisation </span>{me.tenant_name}</span>}
       <SpaceSwitcher />
       {showLogo && logo && <img src={logo} alt="" className="hidden h-7 max-w-28 object-contain sm:block" />}
@@ -72,13 +72,13 @@ export function ShellBar({ collapsed, onToggle, onMenu, onSearch }: { collapsed:
         <span className="flex-1 truncate whitespace-nowrap text-left">Search documents, suppliers and pages</span>
         <kbd className="rounded-pill bg-muted px-2 py-0.5 font-sans text-xs">{mac ? '⌘' : 'Ctrl'} K</kbd>
       </button>
-      <div className="ml-auto flex items-center gap-2 sm:ml-0">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:ml-0 sm:gap-2">
         <Button variant="secondary" size="icon" className="sm:hidden" onClick={onSearch} aria-label="Search"><Search className="size-4" aria-hidden /></Button>
-        <AskAtlas />
+        <span className="hidden sm:contents"><AskAtlas /></span>
         <InboxLink />
         <NotificationBell />
-        <ThemeToggle />
-        <span className="ml-1"><UserMenu /></span>
+        <span className="hidden sm:contents"><ThemeToggle /></span>
+        <span className="sm:ml-1"><UserMenu /></span>
       </div>
     </header>
   )

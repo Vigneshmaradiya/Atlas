@@ -6,7 +6,7 @@ import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { useMarkRead } from '@/lib/notifications'
+import { dedupeNotifications, useMarkRead } from '@/lib/notifications'
 import { NotificationRow } from '@/screens/Notifications'
 
 /** The bell: how many things are new for you, and the latest few without leaving the page. */
@@ -34,7 +34,7 @@ export function NotificationBell() {
             latest.error ? <p className="px-4 py-6 text-center text-sm text-destructive">Could not load notifications.</p> :
             latest.data.items.length === 0 ? <p className="px-4 py-6 text-center text-sm text-muted-foreground">You are all caught up.</p> : (
               <ul className="divide-y">
-                {latest.data.items.map((x) => <li key={x.id}><NotificationRow n={x} onOpen={() => { setOpen(false); if (!x.read_at) one.mutate(x.id) }} /></li>)}
+                {dedupeNotifications(latest.data.items).map((x) => <li key={x.id}><NotificationRow n={x} onOpen={() => { setOpen(false); if (!x.read_at) one.mutate(x.id) }} /></li>)}
               </ul>
             )}
         </div>

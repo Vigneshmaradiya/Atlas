@@ -158,7 +158,7 @@ export default function SalesDocForm({ kind }: { kind: Kind }) {
       </section>
       {save.error && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
       {failed && <p role="alert" className="text-sm text-destructive">Could not load the form. Reload the page to try again.</p>}
-      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t bg-background px-1 py-3">
+      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t bg-panel px-1 py-3">
         <Button type="button" variant="outline" render={<Link to={id ? `${w.path}/${id}` : w.path} />}>Cancel</Button>
         <Button type="submit" disabled={save.isPending || loading || !!failed || !customer || !warehouse}>{id ? 'Save changes' : `Create ${w.one}`}</Button>
       </div>

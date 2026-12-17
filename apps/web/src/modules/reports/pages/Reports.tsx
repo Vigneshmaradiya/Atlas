@@ -132,7 +132,7 @@ export default function Reports() {
       <GuidePanel topic={guide} />
 
       {catalogue.error ? <ErrorState error={catalogue.error} onRetry={() => void catalogue.refetch()} /> : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Section title="Saved reports">
             {saved.isPending ? <Skeleton className="h-16 w-full" /> : saved.error ? <ErrorState error={saved.error} onRetry={() => void saved.refetch()} /> : saved.data.length === 0 ? (
               <EmptyState title="No saved reports yet" hint="Run a report and choose Save report, or start from an example." className="py-6" />

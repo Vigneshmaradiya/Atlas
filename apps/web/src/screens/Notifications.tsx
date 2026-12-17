@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
-import { KIND, useMarkRead, type Notification } from '@/lib/notifications'
+import { dedupeNotifications, KIND, useMarkRead, type Notification } from '@/lib/notifications'
 import { cn } from '@/lib/utils'
 
 const PAGE = 20
@@ -57,7 +57,7 @@ export default function Notifications() {
           list.isPending ? <div className="space-y-3 p-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div> :
           list.data.items.length === 0 ? <EmptyState icon={<Bell className="size-5" aria-hidden />} title={unreadOnly ? 'Nothing unread' : 'No notifications yet'} hint="You will be told here when something needs you." className="m-3 border-0" /> : (
             <ul className="divide-y">
-              {list.data.items.map((n) => <li key={n.id}><NotificationRow n={n} onOpen={() => { if (!n.read_at) one.mutate(n.id) }} /></li>)}
+              {dedupeNotifications(list.data.items).map((n) => <li key={n.id}><NotificationRow n={n} onOpen={() => { if (!n.read_at) one.mutate(n.id) }} /></li>)}
             </ul>
           )}
       </section>

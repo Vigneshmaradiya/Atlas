@@ -29,3 +29,9 @@ export function useMarkRead() {
   const all = useMutation({ mutationFn: () => done(api.POST('/notifications/read-all')), onSuccess: refresh })
   return { one, all }
 }
+
+/** The same document can notify twice (a resubmission, two steps). Show it once per kind and target, newest first as sent. */
+export function dedupeNotifications<T extends { kind: string; link?: string | null; title: string }>(items: T[]): T[] {
+  const seen = new Set<string>()
+  return items.filter((n) => { const k = `${n.kind}|${n.link ?? n.title}`; if (seen.has(k)) return false; seen.add(k); return true })
+}
