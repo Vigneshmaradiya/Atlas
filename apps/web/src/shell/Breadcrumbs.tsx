@@ -1,7 +1,7 @@
-import { ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { skipToken, useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '@/auth-context'
 import { pushRecent } from '@/lib/recent'
 import type { components } from '@/api/schema'
@@ -11,6 +11,7 @@ import { crumbsFor, isId } from '@/shell/crumbs'
 /** Where you are, from the URL. Every ancestor is a link. */
 export function Breadcrumbs() {
   const parts = useLocation().pathname.split('/').filter(Boolean)
+  const navigate = useNavigate()
   // A record's crumb shows its number or name once its page has loaded it; this only watches the cache, it never fetches.
   const id = isId(parts[1] ?? '') ? parts[1] : ''
   const order = useQuery<components['schemas']['PurchaseOrder']>({ queryKey: ['purchase-order', parts[0] === 'purchase-orders' ? id : ''], queryFn: skipToken })
@@ -27,8 +28,11 @@ export function Breadcrumbs() {
   if (parts.length === 0) return null
   const crumbs = crumbsFor(path, recordName)
   return (
-    <nav aria-label="Breadcrumb" className="min-w-0">
-      <ol className="flex flex-wrap items-center gap-1 text-[0.8125rem] text-muted-foreground">
+    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
+      {/* Back goes to the page you came from (browser history), or one level up when this page was opened directly. */}
+      <button type="button" aria-label="Go back" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(crumbs.length > 1 ? crumbs[crumbs.length - 2].to : '/'))}
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-foreground shadow-soft ring-1 ring-border/70 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"><ArrowLeft className="size-4" aria-hidden /></button>
+      <ol className="flex min-w-0 flex-wrap items-center gap-1 text-[0.8125rem] text-muted-foreground">
         <li><Link to="/" className="rounded-pill px-2 py-0.5 transition-colors hover:bg-card hover:text-foreground">Home</Link></li>
         {crumbs.map((c, i) => (
           <li key={c.to} className="flex min-w-0 items-center gap-1">
