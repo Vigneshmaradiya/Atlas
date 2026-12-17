@@ -7983,6 +7983,136 @@
         ]
       }
     },
+    "/me/signature": {
+      "get": {
+        "tags": [
+          "signatures"
+        ],
+        "summary": "The caller's own signature image. 404 when none is stored.",
+        "operationId": "get_own_signature",
+        "responses": {
+          "200": {
+            "description": "PNG or JPEG",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "signatures"
+        ],
+        "summary": "Sets the caller's own signature from the raw request body (PNG or JPEG, at most 200 KB; the type is read from the\nbytes). Any signed-in user, for themselves only.",
+        "operationId": "put_own_signature",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "signatures"
+        ],
+        "summary": "Removes the caller's own signature. 404 when there is none.",
+        "operationId": "delete_own_signature",
+        "responses": {
+          "204": {},
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/modules": {
       "get": {
         "tags": [
@@ -11360,6 +11490,150 @@
             }
           },
           "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/purchase-orders/{id}/signers": {
+      "get": {
+        "tags": [
+          "signatures"
+        ],
+        "summary": "Who prepared (created) and who approved a purchase order, with when. For the print sheet. Needs `purchase_order.read`.",
+        "operationId": "purchase_order_signers",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Purchase order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Signers"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/purchase-orders/{id}/signers/{user_id}/signature": {
+      "get": {
+        "tags": [
+          "signatures"
+        ],
+        "summary": "The signature image of one signer of this order. 404 unless that person created or approved this very order, or has\nno signature. Needs `purchase_order.read`.",
+        "operationId": "purchase_order_signer_signature",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Purchase order id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "A signer of the order",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PNG or JPEG",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -27089,6 +27363,7 @@
           "tenant_id",
           "tenant_name",
           "language",
+          "has_signature",
           "roles",
           "permissions",
           "modules"
@@ -27105,6 +27380,10 @@
               "string",
               "null"
             ]
+          },
+          "has_signature": {
+            "type": "boolean",
+            "description": "True when the caller has stored a signature image (ADR 0060)."
           },
           "language": {
             "type": "string",
@@ -32104,6 +32383,52 @@
           },
           "warehouse_code": {
             "type": "string"
+          }
+        }
+      },
+      "Signer": {
+        "type": "object",
+        "description": "Someone who prepared or approved an order, and when.",
+        "required": [
+          "user_id",
+          "name",
+          "at",
+          "has_signature"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "has_signature": {
+            "type": "boolean",
+            "description": "True when this person has a signature image on file; fetch it from the order's signer endpoint."
+          },
+          "name": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Signers": {
+        "type": "object",
+        "description": "The people whose names (and signature images) belong on a printed order: its creator and those who approved it.",
+        "required": [
+          "prepared",
+          "authorised"
+        ],
+        "properties": {
+          "authorised": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Signer"
+            }
+          },
+          "prepared": {
+            "$ref": "#/components/schemas/Signer"
           }
         }
       },

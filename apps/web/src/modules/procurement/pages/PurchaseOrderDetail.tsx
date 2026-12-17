@@ -24,6 +24,7 @@ import { partnerSummary, usePoPartner, type ShipSuggestion } from '@/lib/po-part
 import { PrintButton, PrintSheet } from '@/components/print'
 import { fxFacts } from '@/components/doc-rate'
 import { ProductCell } from '@/components/cells'
+import { usePurchaseOrderSigners } from '@/lib/signers'
 
 type Order = components['schemas']['PurchaseOrder']
 type Line = Order['lines'][number]
@@ -83,6 +84,8 @@ export default function PurchaseOrderDetail() {
   const [suggestion, setSuggestion] = useState<ShipSuggestion>()
   const partner = usePoPartner(id)
   const order = useQuery({ queryKey: ['purchase-order', id], queryFn: () => ok(api.GET('/purchase-orders/{id}', { params: { path: { id } } })) })
+  const signers = usePurchaseOrderSigners(id)
+  const signatures = signers.length ? signers : ['Prepared by', 'Authorised by']
   const approval = useQuery({ queryKey: ['purchase-order', id, 'approval'], queryFn: () => ok(api.GET('/purchase-orders/{id}/approval', { params: { path: { id } } })) })
   const act = useMutation({
     mutationFn: async (action: 'approve' | 'cancel') => {
@@ -210,7 +213,7 @@ export default function PurchaseOrderDetail() {
         columns={[{ header: '#' }, { header: 'Product' }, { header: 'Quantity', align: 'right' }, { header: 'Unit price', align: 'right' }, { header: 'Tax', align: 'right' }, { header: 'Line total', align: 'right' }]}
         rows={o.lines.map((l) => [l.line_no, `${l.product_name} (${l.sku})`, `${l.quantity} ${l.unit_code}`, money(l.unit_price), `${money(l.tax_amount)} (${l.tax_rate}%)`, money(l.line_total)])}
         totals={[['Subtotal', money(o.subtotal)], ['Tax', money(o.tax_total)], ['Total', money(o.total)]]}
-        notes={o.notes} signatures={['Prepared by', 'Authorised by']} />
+        notes={o.notes} signatures={signatures} />
 
       <FormDialog title={`Send back ${o.number}`} description="The creator sees your reason on the order. Decisions recorded so far are cleared, and the order returns to the approvers once it is edited."
         open={sendingBack} onOpenChange={setSendingBack} onSubmit={() => sendBack.mutate()} pending={sendBack.isPending} error={sendBack.error} submitLabel="Send back">

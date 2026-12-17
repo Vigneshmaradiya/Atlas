@@ -9,6 +9,7 @@
 pub mod reports;
 pub mod saved_reports;
 pub mod saved_views;
+pub mod signature;
 
 use atlas_audit::{record, Actor, Entry};
 use atlas_errors::{validate, ApiError};

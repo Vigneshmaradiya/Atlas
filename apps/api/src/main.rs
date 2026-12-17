@@ -33,6 +33,7 @@ mod requisitions;
 mod reservations;
 mod sales;
 mod saved_views;
+mod signatures;
 mod signup;
 mod stock_posting;
 mod stock_reports;
@@ -154,6 +155,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         onboarding::packs, onboarding::status, onboarding::apply, onboarding::list, onboarding::create, onboarding::resend,
         onboarding::revoke, onboarding::lookup, onboarding::accept,
         branding::get, branding::put, branding::get_logo, branding::put_logo, branding::delete_logo,
+        signatures::get_own, signatures::put_own, signatures::delete_own, signatures::po_signers, signatures::po_signature,
         audit_chain::status, audit_chain::verify,
         organisation::list_companies, organisation::create_company,
         organisation::list_warehouses, organisation::create_warehouse, organisation::update_warehouse,
@@ -183,6 +185,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         onboarding::InviteInput, onboarding::InvitationPreview, onboarding::AcceptInput, onboarding::Accepted,
         audit_chain::ChainStatus, audit_chain::VerifyResult,
         atlas_organisation::branding::Branding, atlas_organisation::branding::BrandingInput,
+        atlas_procurement::approvals::Signers, atlas_procurement::approvals::Signer,
         atlas_organisation::Company, atlas_organisation::NewCompany, atlas_organisation::Warehouse,
         atlas_organisation::NewWarehouse, atlas_organisation::WarehousePatch,
         atlas_procurement::PurchaseOrder, atlas_procurement::PurchaseOrderInput, atlas_procurement::NewLine,
@@ -713,6 +716,17 @@ fn routes(state: AppState) -> Router {
                 get(requisitions::get_policy).put(requisitions::put_policy),
             )
             .route("/approvals/inbox", get(approvals::inbox))
+            .route(
+                "/me/signature",
+                get(signatures::get_own)
+                    .put(signatures::put_own)
+                    .delete(signatures::delete_own),
+            )
+            .route("/purchase-orders/{id}/signers", get(signatures::po_signers))
+            .route(
+                "/purchase-orders/{id}/signers/{user_id}/signature",
+                get(signatures::po_signature),
+            )
             .route("/branding", get(branding::get).put(branding::put))
             .route(
                 "/branding/logo",

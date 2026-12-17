@@ -19,6 +19,8 @@ pub struct Me {
     pub display_name: Option<String>,
     /// The caller's display language code ("en"; the only one today).
     pub language: String,
+    /// True when the caller has stored a signature image (ADR 0060).
+    pub has_signature: bool,
     /// The caller's role names, sorted.
     pub roles: Vec<String>,
     /// What this user may do, sorted. For showing or hiding controls only: the API enforces every permission itself.
@@ -52,6 +54,9 @@ pub async fn me(State(s): State<AppState>, user: AuthUser) -> Result<Json<Me>, A
         email: me.email,
         display_name: me.display_name,
         language: atlas_administration::user_language(&mut tx, user.user_id).await?,
+        has_signature: atlas_administration::signature::get(&mut tx, user.user_id)
+            .await?
+            .is_some(),
         roles: me.roles,
         permissions,
         modules,

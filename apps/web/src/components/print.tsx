@@ -7,6 +7,8 @@ import { useMe } from '@/shell/me'
 
 type Cell = string | number | null | undefined
 
+export type SignPerson = { name: string; date: string; image?: string }
+
 export type PrintSheetProps = {
   /** Picks the legal text set in Administration > Branding (terms, payment details). */
   docType: string
@@ -22,8 +24,9 @@ export type PrintSheetProps = {
   /** Label and amount pairs; the last is drawn as the grand total. */
   totals?: [string, string][]
   notes?: string | null
-  /** Labels of signature lines, for example `['Prepared by', 'Authorised by']`. */
-  signatures?: string[]
+  /** Signature lines, for example `['Prepared by', 'Authorised by']`. An entry with people prints their signature image (when
+   * they have one), name and date above the line; only pass people who really prepared or approved this document. */
+  signatures?: (string | { label: string; people: SignPerson[] })[]
   children?: ReactNode
 }
 
@@ -106,7 +109,22 @@ export function PrintSheet({ docType, title, number, date, parties = [], facts =
       {notes && <section className="ps-block"><h2>Notes</h2><p>{notes}</p></section>}
       {legal && <section className="ps-block"><h2>Terms</h2><p>{legal}</p></section>}
       {signatures.length > 0 && (
-        <div className="ps-signs">{signatures.map((s) => <div key={s}><span>{s}</span></div>)}</div>
+        <div className="ps-signs">
+          {signatures.map((s) => {
+            const { label, people } = typeof s === 'string' ? { label: s, people: [] } : s
+            return (
+              <div key={label}>
+                {people.map((p) => (
+                  <div key={p.name} className="ps-sign-person">
+                    {p.image && <img src={p.image} alt={`Signature of ${p.name}`} />}
+                    {p.name}, {p.date}
+                  </div>
+                ))}
+                <span>{label}</span>
+              </div>
+            )
+          })}
+        </div>
       )}
       {branding?.footer_text && <footer className="ps-foot">{branding.footer_text}</footer>}
     </div>,

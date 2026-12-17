@@ -633,6 +633,64 @@ pub async fn progress(
     })
 }
 
+/// Someone who prepared or approved an order, and when.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Signer {
+    pub user_id: Uuid,
+    pub name: String,
+    pub at: DateTime<Utc>,
+    /// True when this person has a signature image on file; fetch it from the order's signer endpoint.
+    pub has_signature: bool,
+}
+
+/// The people whose names (and signature images) belong on a printed order: its creator and those who approved it.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Signers {
+    pub prepared: Signer,
+    pub authorised: Vec<Signer>,
+}
+
+async fn has_signature(c: &mut PgConnection, user: Uuid) -> Result<bool, ApiError> {
+    Ok(
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_signatures WHERE user_id = $1)")
+            .bind(user)
+            .fetch_one(c)
+            .await?,
+    )
+}
+
+/// The creator and the approvers recorded in the approval trail, nobody else (ADR 0060).
+pub async fn signers(c: &mut PgConnection, id: Uuid) -> Result<Signers, ApiError> {
+    let (user_id, name, at): (Uuid, Option<String>, DateTime<Utc>) = sqlx::query_as(
+        "SELECT po.created_by, COALESCE(u.display_name, u.email), po.created_at
+         FROM purchase_orders po JOIN users u ON u.tenant_id = po.tenant_id AND u.id = po.created_by WHERE po.id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&mut *c)
+    .await?
+    .ok_or(ApiError::NotFound("purchase order"))?;
+    let mut authorised = Vec::new();
+    for s in progress(c, id, Uuid::nil(), false).await?.steps {
+        if let (Some(user_id), Some(at)) = (s.decided_by, s.decided_at) {
+            authorised.push(Signer {
+                user_id,
+                name: s.decided_by_name.unwrap_or_default(),
+                at,
+                has_signature: has_signature(c, user_id).await?,
+            });
+        }
+    }
+    Ok(Signers {
+        prepared: Signer {
+            user_id,
+            name: name.unwrap_or_default(),
+            at,
+            has_signature: has_signature(c, user_id).await?,
+        },
+        authorised,
+    })
+}
+
 /// Paging for the inbox, same contract as the order list.
 #[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
