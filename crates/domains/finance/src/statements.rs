@@ -211,6 +211,20 @@ fn plus(a: Figure, b: Figure) -> Figure {
     }
 }
 
+/// Both comparison dates or neither; the end not before the start.
+fn compare_range(
+    from: Option<NaiveDate>,
+    to: Option<NaiveDate>,
+) -> Result<Option<(Option<NaiveDate>, NaiveDate)>, ApiError> {
+    match (from, to) {
+        (None, None) => Ok(None),
+        (Some(f), Some(t)) if t >= f => Ok(Some((Some(f), t))),
+        _ => Err(bad(
+            "give both comparison dates, the end not before the start",
+        )),
+    }
+}
+
 /// Income and expense accounts for a period and an optional comparison period.
 pub async fn profit_loss(
     c: &mut PgConnection,
@@ -219,15 +233,7 @@ pub async fn profit_loss(
     if p.to < p.from {
         return Err(bad("to must not be before from"));
     }
-    let cmp = match (p.compare_from, p.compare_to) {
-        (None, None) => None,
-        (Some(f), Some(t)) if t >= f => Some((Some(f), t)),
-        _ => {
-            return Err(bad(
-                "give both comparison dates, the end not before the start",
-            ))
-        }
-    };
+    let cmp = compare_range(p.compare_from, p.compare_to)?;
     let currency = base_currency(c, p.company_id).await?;
     let rows = raw(
         c,
@@ -293,6 +299,170 @@ pub async fn balance_sheet(
     })
 }
 
+// ---- Cash flow (indirect method) ----
+
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct CashFlowParams {
+    pub company_id: Uuid,
+    pub from: NaiveDate,
+    pub to: NaiveDate,
+    /// Comparison period; give both dates or neither.
+    pub compare_from: Option<NaiveDate>,
+    pub compare_to: Option<NaiveDate>,
+}
+
+/// Indirect cash flow statement (ADR 0061). Every account figure is its effect on cash: a rise in an asset (not cash) or a fall
+/// in a liability or equity account is negative.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct CashFlow {
+    pub currency: String,
+    pub generated_at: DateTime<Utc>,
+    pub excluded_entries: i64,
+    /// Code and name of the cash account chosen in Finance settings (its sub-accounts count as cash too).
+    pub cash_account: String,
+    /// Non-cash asset, liability and equity accounts with their effect on cash for the period.
+    pub accounts: Vec<StatementAccount>,
+    /// Profit and loss net result of the period.
+    pub net_result: Figure,
+    /// Effect of the change in other assets (receivables, stock, ...).
+    pub assets: Figure,
+    /// Effect of the change in liabilities (payables, tax, ...).
+    pub liabilities: Figure,
+    /// Net result plus the effects of assets and liabilities.
+    pub operating: Figure,
+    /// Effect of the change in equity accounts (capital, drawings). There is no investing section: the chart has no asset classes.
+    pub financing: Figure,
+    /// Operating plus financing.
+    pub net_movement: Figure,
+    pub opening_cash: Figure,
+    pub closing_cash: Figure,
+    /// Opening cash plus net movement less closing cash; zero when the books balance.
+    pub difference: Figure,
+}
+
+fn scale(f: Figure, k: Decimal) -> Figure {
+    Figure {
+        amount: f.amount * k,
+        compare: f.compare.map(|v| v * k),
+    }
+}
+
+/// Sum of `cur` and `cmp` over the rows in `ids`.
+fn sum_of(rows: &[Raw], ids: &std::collections::HashSet<Uuid>, has_cmp: bool) -> Figure {
+    let it = rows.iter().filter(|r| ids.contains(&r.account_id));
+    Figure {
+        amount: it.clone().map(|r| r.cur).sum(),
+        compare: has_cmp.then(|| it.map(|r| r.cmp).sum()),
+    }
+}
+
+/// Cash flow of a period from posted entries: net result, then the cash effect of every other balance-sheet movement, ending at
+/// the closing cash read independently from the ledger (the check line).
+pub async fn cash_flow(c: &mut PgConnection, p: &CashFlowParams) -> Result<CashFlow, ApiError> {
+    if p.to < p.from {
+        return Err(bad("to must not be before from"));
+    }
+    let cmp = compare_range(p.compare_from, p.compare_to)?;
+    let has = cmp.is_some();
+    let currency = base_currency(c, p.company_id).await?;
+    let cash_id: Option<Uuid> = sqlx::query_scalar::<_, Option<Uuid>>(
+        "SELECT bank_account_id FROM finance_account_settings WHERE company_id = $1",
+    )
+    .bind(p.company_id)
+    .fetch_optional(&mut *c)
+    .await?
+    .flatten();
+    let cash_id = cash_id.ok_or_else(|| {
+        bad("choose the bank account in Finance settings first: it is the cash of this statement")
+    })?;
+    let all = ["asset", "liability", "equity", "income", "expense"];
+    let day_before = |d: NaiveDate| d.pred_opt().unwrap_or(d);
+    let period = raw(c, p.company_id, &currency, (Some(p.from), p.to), cmp, &all).await?;
+    let opening = raw(
+        c,
+        p.company_id,
+        &currency,
+        (None, day_before(p.from)),
+        cmp.and_then(|(f, _)| f).map(|f| (None, day_before(f))),
+        &all,
+    )
+    .await?;
+    let closing = raw(
+        c,
+        p.company_id,
+        &currency,
+        (None, p.to),
+        cmp.map(|(_, t)| (None, t)),
+        &all,
+    )
+    .await?;
+    // The cash account and everything below it.
+    let mut cash = std::collections::HashSet::from([cash_id]);
+    while let Some(r) = period
+        .iter()
+        .find(|r| !cash.contains(&r.account_id) && r.parent_id.is_some_and(|x| cash.contains(&x)))
+    {
+        cash.insert(r.account_id);
+    }
+    let cash_account = period
+        .iter()
+        .find(|r| r.account_id == cash_id)
+        .map(|r| format!("{} {}", r.code, r.name))
+        .ok_or_else(|| {
+            bad("the bank account chosen in Finance settings is not an asset account")
+        })?;
+    let natural = accounts(&period, has);
+    let net_result = minus(
+        total(&natural, "income", has),
+        total(&natural, "expense", has),
+    );
+    // Cash effect of an account = minus its debit-less-credit movement: assets are shown debit-natural, the rest credit-natural.
+    let list: Vec<StatementAccount> = natural
+        .into_iter()
+        .filter(|a| {
+            matches!(a.account_type.as_str(), "asset" | "liability" | "equity")
+                && !cash.contains(&a.account_id)
+        })
+        .map(|mut a| {
+            a.figure = scale(
+                a.figure,
+                if a.account_type == "asset" {
+                    -Decimal::ONE
+                } else {
+                    Decimal::ONE
+                },
+            );
+            a
+        })
+        .collect();
+    let (assets, liabilities, financing) = (
+        total(&list, "asset", has),
+        total(&list, "liability", has),
+        total(&list, "equity", has),
+    );
+    let operating = plus(plus(net_result, assets), liabilities);
+    let net_movement = plus(operating, financing);
+    let (opening_cash, closing_cash) = (sum_of(&opening, &cash, has), sum_of(&closing, &cash, has));
+    let difference = minus(plus(opening_cash, net_movement), closing_cash);
+    Ok(CashFlow {
+        excluded_entries: excluded(c, p.company_id, &currency, Some(p.from), p.to).await?,
+        currency,
+        generated_at: Utc::now(),
+        cash_account,
+        accounts: list,
+        net_result,
+        assets,
+        liabilities,
+        operating,
+        financing,
+        net_movement,
+        opening_cash,
+        closing_cash,
+        difference,
+    })
+}
+
 // ---- Account lines (general ledger view) ----
 
 const LINE_LIMIT: i64 = 2000;
@@ -304,6 +474,8 @@ pub struct AccountLinesParams {
     pub account_id: Uuid,
     pub from: NaiveDate,
     pub to: NaiveDate,
+    /// Only lines booked on this cost centre (the drill-down of Budget vs actual).
+    pub cost_centre_id: Option<Uuid>,
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
@@ -362,19 +534,22 @@ pub async fn account_lines(
     let opening: Decimal = sqlx::query_scalar(
         "SELECT COALESCE(SUM(l.debit - l.credit), 0) FROM journal_lines l
            JOIN journal_entries e ON e.tenant_id = l.tenant_id AND e.id = l.entry_id
-          WHERE l.account_id = $1 AND e.company_id = $2 AND e.status = 'posted' AND e.currency = $3 AND e.entry_date < $4",
+          WHERE l.account_id IN (WITH RECURSIVE t(id) AS (SELECT $1::uuid UNION ALL SELECT a.id FROM accounts a JOIN t ON a.parent_id = t.id) SELECT id FROM t) AND e.company_id = $2 AND e.status = 'posted' AND e.currency = $3 AND e.entry_date < $4
+            AND ($5::uuid IS NULL OR l.cost_centre_id = $5)",
     )
     .bind(p.account_id)
     .bind(p.company_id)
     .bind(&currency)
     .bind(p.from)
+    .bind(p.cost_centre_id)
     .fetch_one(&mut *c)
     .await?;
     let mut lines: Vec<AccountLine> = sqlx::query_as(
         "SELECT e.id AS entry_id, e.number AS entry_number, e.entry_date, l.line_no, l.description, e.memo, l.debit, l.credit
            FROM journal_lines l
            JOIN journal_entries e ON e.tenant_id = l.tenant_id AND e.id = l.entry_id
-          WHERE l.account_id = $1 AND e.company_id = $2 AND e.status = 'posted' AND e.currency = $3 AND e.entry_date BETWEEN $4 AND $5
+          WHERE l.account_id IN (WITH RECURSIVE t(id) AS (SELECT $1::uuid UNION ALL SELECT a.id FROM accounts a JOIN t ON a.parent_id = t.id) SELECT id FROM t) AND e.company_id = $2 AND e.status = 'posted' AND e.currency = $3 AND e.entry_date BETWEEN $4 AND $5
+            AND ($7::uuid IS NULL OR l.cost_centre_id = $7)
           ORDER BY e.entry_date, e.number, l.line_no
           LIMIT $6",
     )
@@ -384,6 +559,7 @@ pub async fn account_lines(
     .bind(p.from)
     .bind(p.to)
     .bind(LINE_LIMIT + 1)
+    .bind(p.cost_centre_id)
     .fetch_all(&mut *c)
     .await?;
     let truncated = lines.len() as i64 > LINE_LIMIT;

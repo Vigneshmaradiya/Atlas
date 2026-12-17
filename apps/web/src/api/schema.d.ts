@@ -576,6 +576,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cash-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cash flow statement (indirect method) for a period and an optional comparison period, with a check that opening cash plus the net movement equals closing cash. Needs `finance.read`. */
+        get: operations["get_cash_flow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies": {
         parameters: {
             query?: never;
@@ -5035,6 +5052,37 @@ export interface components {
              */
             entry_date?: string | null;
         };
+        /**
+         * @description Indirect cash flow statement (ADR 0061). Every account figure is its effect on cash: a rise in an asset (not cash) or a fall
+         *     in a liability or equity account is negative.
+         */
+        CashFlow: {
+            /** @description Non-cash asset, liability and equity accounts with their effect on cash for the period. */
+            accounts: components["schemas"]["StatementAccount"][];
+            /** @description Effect of the change in other assets (receivables, stock, ...). */
+            assets: components["schemas"]["Figure"];
+            /** @description Code and name of the cash account chosen in Finance settings (its sub-accounts count as cash too). */
+            cash_account: string;
+            closing_cash: components["schemas"]["Figure"];
+            currency: string;
+            /** @description Opening cash plus net movement less closing cash; zero when the books balance. */
+            difference: components["schemas"]["Figure"];
+            /** Format: int64 */
+            excluded_entries: number;
+            /** @description Effect of the change in equity accounts (capital, drawings). There is no investing section: the chart has no asset classes. */
+            financing: components["schemas"]["Figure"];
+            /** Format: date-time */
+            generated_at: string;
+            /** @description Effect of the change in liabilities (payables, tax, ...). */
+            liabilities: components["schemas"]["Figure"];
+            /** @description Operating plus financing. */
+            net_movement: components["schemas"]["Figure"];
+            /** @description Profit and loss net result of the period. */
+            net_result: components["schemas"]["Figure"];
+            opening_cash: components["schemas"]["Figure"];
+            /** @description Net result plus the effects of assets and liabilities. */
+            operating: components["schemas"]["Figure"];
+        };
         Catalogue: {
             /** @description Only the datasets the caller may run. */
             datasets: components["schemas"]["DatasetInfo"][];
@@ -8879,6 +8927,9 @@ export interface components {
             account_name: string;
             /** @description Posted debits minus credits on the account and its descendants for the cost centre, in the budget's currency. */
             actual: string;
+            /** @description The annual amount. */
+            annual_budget: string;
+            /** @description The share of the annual amount that falls in the period: a twelfth per month, a part month by its days. */
             budget: string;
             /** Format: uuid */
             budget_id: string;
@@ -8888,6 +8939,8 @@ export interface components {
             currency: string;
             /** @description Budget minus actual; negative means overspent. */
             variance: string;
+            /** @description Variance as a percentage of the period budget (2 places); none when the budget is 0. */
+            variance_pct?: string | null;
             /** Format: int32 */
             version: number;
         };
@@ -9008,6 +9061,8 @@ export interface operations {
                 account_id: string;
                 from: string;
                 to: string;
+                /** @description Only lines booked on this cost centre (the drill-down of Budget vs actual). */
+                cost_centre_id?: string;
             };
             header?: never;
             path?: never;
@@ -10523,6 +10578,10 @@ export interface operations {
                 fiscal_year: number;
                 /** @description Only this cost centre. */
                 cost_centre_id?: string;
+                /** @description First day of the period, inside `fiscal_year`; the whole year when left out. */
+                from?: string;
+                /** @description Last day of the period, inside `fiscal_year`; the whole year when left out. */
+                to?: string;
             };
             header?: never;
             path?: never;
@@ -10695,6 +10754,56 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_cash_flow: {
+        parameters: {
+            query: {
+                company_id: string;
+                from: string;
+                to: string;
+                /** @description Comparison period; give both dates or neither. */
+                compare_from?: string;
+                compare_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashFlow"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

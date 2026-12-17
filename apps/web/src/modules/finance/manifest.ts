@@ -1,4 +1,4 @@
-import { BookOpen, CalendarRange, Clock, FileText, HandCoins, ListTree, Percent, Receipt, ReceiptText, Scale, TrendingUp, Landmark, Settings, Users, Wallet } from 'lucide-react'
+import { BookOpen, CalendarRange, Clock, FileText, HandCoins, ListTree, Percent, Receipt, ReceiptText, Scale, TrendingUp, Landmark, Settings, Waves, Users, Wallet } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -22,6 +22,7 @@ export const finance: ModuleManifest = {
       { to: '/trial-balance', label: 'Trial balance', icon: Scale, permission: 'finance.read', keywords: 'balances totals report' },
       { to: '/profit-loss', label: 'Profit and loss', icon: TrendingUp, permission: 'finance.read', keywords: 'income statement revenue expenses net result p&l' },
       { to: '/balance-sheet', label: 'Balance sheet', icon: Landmark, permission: 'finance.read', keywords: 'assets liabilities equity financial position statement' },
+      { to: '/cash-flow', label: 'Cash flow', icon: Waves, permission: 'finance.read', keywords: 'cash flow statement indirect operating financing bank movement' },
       { to: '/tax-codes', label: 'Tax codes', icon: Percent, permission: 'tax_code.read', keywords: 'vat gst sales tax rate group exempt exemption rounding preset input output' },
       { to: '/tax-summary', label: 'Tax summary', icon: Scale, permission: 'tax_report.read', keywords: 'vat gst return output input net payable report' },
     ],
@@ -47,6 +48,7 @@ export const finance: ModuleManifest = {
     { path: 'trial-balance', page: lazy(() => import('./pages/TrialBalance')) },
     { path: 'profit-loss', page: lazy(() => import('./pages/ProfitLoss')) },
     { path: 'balance-sheet', page: lazy(() => import('./pages/BalanceSheet')) },
+    { path: 'cash-flow', page: lazy(() => import('./pages/CashFlow')) },
     { path: 'account-lines', page: lazy(() => import('./pages/AccountLines')) },
     { path: 'tax-codes', page: lazy(() => import('./pages/TaxCodes')) },
     { path: 'tax-summary', page: lazy(() => import('./pages/TaxSummary')) },

@@ -53,6 +53,16 @@
               "type": "string",
               "format": "date"
             }
+          },
+          {
+            "name": "cost_centre_id",
+            "in": "query",
+            "description": "Only lines booked on this cost centre (the drill-down of Budget vs actual).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "responses": {
@@ -2056,6 +2066,26 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First day of the period, inside `fiscal_year`; the whole year when left out.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last day of the period, inside `fiscal_year`; the whole year when left out.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {
@@ -2298,6 +2328,106 @@
             }
           },
           "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/cash-flow": {
+      "get": {
+        "tags": [
+          "finance"
+        ],
+        "summary": "Cash flow statement (indirect method) for a period and an optional comparison period, with a check that opening cash plus the net movement equals closing cash. Needs `finance.read`.",
+        "operationId": "get_cash_flow",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "compare_from",
+            "in": "query",
+            "description": "Comparison period; give both dates or neither.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "compare_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashFlow"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
@@ -22582,6 +22712,84 @@
           }
         }
       },
+      "CashFlow": {
+        "type": "object",
+        "description": "Indirect cash flow statement (ADR 0061). Every account figure is its effect on cash: a rise in an asset (not cash) or a fall\nin a liability or equity account is negative.",
+        "required": [
+          "currency",
+          "generated_at",
+          "excluded_entries",
+          "cash_account",
+          "accounts",
+          "net_result",
+          "assets",
+          "liabilities",
+          "operating",
+          "financing",
+          "net_movement",
+          "opening_cash",
+          "closing_cash",
+          "difference"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementAccount"
+            },
+            "description": "Non-cash asset, liability and equity accounts with their effect on cash for the period."
+          },
+          "assets": {
+            "$ref": "#/components/schemas/Figure",
+            "description": "Effect of the change in other assets (receivables, stock, ...)."
+          },
+          "cash_account": {
+            "type": "string",
+            "description": "Code and name of the cash account chosen in Finance settings (its sub-accounts count as cash too)."
+          },
+          "closing_cash": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "difference": {
+            "$ref": "#/components/schemas/Figure",
+            "description": "Opening cash plus net movement less closing cash; zero when the books balance."
+          },
+          "excluded_entries": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "financing": {
+            "$ref": "#/components/schemas/Figure",
+            "description": "Effect of the change in equity accounts (capital, drawings). There is no investing section: the chart has no asset classes."
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "liabilities": {
+            "$ref": "#/components/schemas/Figure",
+            "description": "Effect of the change in liabilities (payables, tax, ...)."
+          },
+          "net_movement": {
+            "$ref": "#/components/schemas/Figure",
+            "description": "Operating plus financing."
+          },
+          "net_result": {
+            "$ref": "#/components/schemas/Figure",
+            "description": "Profit and loss net result of the period."
+          },
+          "opening_cash": {
+            "$ref": "#/components/schemas/Figure"
+          },
+          "operating": {
+            "$ref": "#/components/schemas/Figure",
+            "description": "Net result plus the effects of assets and liabilities."
+          }
+        }
+      },
       "Catalogue": {
         "type": "object",
         "required": [
@@ -34147,6 +34355,7 @@
           "account_id",
           "account_code",
           "account_name",
+          "annual_budget",
           "budget",
           "actual",
           "variance"
@@ -34166,8 +34375,13 @@
             "type": "string",
             "description": "Posted debits minus credits on the account and its descendants for the cost centre, in the budget's currency."
           },
+          "annual_budget": {
+            "type": "string",
+            "description": "The annual amount."
+          },
           "budget": {
-            "type": "string"
+            "type": "string",
+            "description": "The share of the annual amount that falls in the period: a twelfth per month, a part month by its days."
           },
           "budget_id": {
             "type": "string",
@@ -34186,6 +34400,13 @@
           "variance": {
             "type": "string",
             "description": "Budget minus actual; negative means overspent."
+          },
+          "variance_pct": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Variance as a percentage of the period budget (2 places); none when the budget is 0."
           },
           "version": {
             "type": "integer",

@@ -20,13 +20,14 @@ export default function AccountLines() {
   const [sp, setSp] = useSearchParams()
   const { companyId: first, picker } = useCompany()
   const companyId = sp.get('company') ?? first
+  const cc = sp.get('cc') ?? ''
   const [account, setAccount] = useState(sp.get('account') ?? '')
   const [from, setFrom] = useState(sp.get('from') ?? `${year}-01-01`)
   const [to, setTo] = useState(sp.get('to') ?? `${year}-12-31`)
   const accounts = useQuery({ queryKey: ['accounts', companyId], enabled: !!companyId, queryFn: () => ok(api.GET('/accounts', { params: { query: { company_id: companyId } } })) })
   const q = useQuery({
-    queryKey: ['account-lines', companyId, account, from, to], enabled: !!companyId && !!account && !!from && !!to && to >= from,
-    queryFn: () => ok(api.GET('/account-lines', { params: { query: { company_id: companyId, account_id: account, from, to } } })),
+    queryKey: ['account-lines', companyId, account, from, to, cc], enabled: !!companyId && !!account && !!from && !!to && to >= from,
+    queryFn: () => ok(api.GET('/account-lines', { params: { query: { company_id: companyId, account_id: account, from, to, cost_centre_id: cc || undefined } } })),
   })
   const cur = q.data?.currency ?? 'INR'
   const set = (k: string, v: string, f: (s: string) => void) => { f(v); setSp((p) => { const n = new URLSearchParams(p); n.set(k, v); return n }, { replace: true }) }
@@ -49,6 +50,7 @@ export default function AccountLines() {
         <FilterField label="To" width="w-44"><DateField value={to} onChange={(v) => set('to', v, setTo)} /></FilterField>
       </FilterBar>
       {!account && <EmptyState title="Choose an account" hint="Or open it from a line of Profit and loss or Balance sheet." />}
+      {cc && <MessageStrip tone="info">Only lines booked on one cost centre, from Budget vs actual. <Link className="underline underline-offset-4" to={`/account-lines?company=${companyId}&account=${account}&from=${from}&to=${to}`}>Show all lines</Link></MessageStrip>}
       {to < from && <MessageStrip tone="warning">The end date is before the start date.</MessageStrip>}
       {q.data && (
         <>

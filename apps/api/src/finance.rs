@@ -9,8 +9,8 @@ use atlas_errors::ApiError;
 use atlas_finance::fiscal::{FiscalYear, FiscalYearInput, FiscalYears};
 use atlas_finance::journal::{Entry, EntryInput, EntryPage, ListParams, ReverseInput};
 use atlas_finance::statements::{
-    AccountLines, AccountLinesParams, BalanceSheet, BalanceSheetParams, ProfitLoss,
-    ProfitLossParams,
+    AccountLines, AccountLinesParams, BalanceSheet, BalanceSheetParams, CashFlow, CashFlowParams,
+    ProfitLoss, ProfitLossParams,
 };
 use atlas_finance::{
     Account, AccountInput, AccountPatch, Period, PeriodInput, TrialBalance, TrialBalanceParams,
@@ -442,6 +442,21 @@ pub async fn balance_sheet(
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(
         atlas_finance::statements::balance_sheet(&mut tx, &p).await?,
+    ))
+}
+
+/// Cash flow statement (indirect method) for a period and an optional comparison period, with a check that opening cash plus the net movement equals closing cash. Needs `finance.read`.
+#[utoipa::path(get, path = "/cash-flow", operation_id = "get_cash_flow", security(("bearer" = [])), params(CashFlowParams), responses(
+    (status = 200, body = CashFlow), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn cash_flow(
+    State(s): State<AppState>,
+    user: AuthUser,
+    ApiQuery(p): ApiQuery<CashFlowParams>,
+) -> Result<Json<CashFlow>, ApiError> {
+    user.require("finance.read", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(
+        atlas_finance::statements::cash_flow(&mut tx, &p).await?,
     ))
 }
 

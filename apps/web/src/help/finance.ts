@@ -81,13 +81,53 @@ export const statements: HelpTopic = {
     'Only posted entries count; drafts never appear. Amounts are in the company base currency.',
     'The balance sheet adds the result so far to equity, so assets equal liabilities plus equity. The check line shows the difference.',
     'Click an account to see the posted lines behind its number (Account lines).',
-    'Negative amounts are in parentheses. Export CSV saves what is on screen.',
+    'Negative amounts are in parentheses. Export CSV saves the screen.',
   ],
   steps: ['Pick the company and the dates.', 'Optionally choose a comparison period.', 'Open an account to see its lines, or export.'],
   example: {
     title: 'A sale and a rent payment',
     text: 'A posted sale of 300.00 and rent of 30.50 give a net result of 269.50, which the balance sheet shows under equity as Result to date.',
   },
-  notBuilt: 'No gross margin (there are no account report groups yet), no year-end close, no budget column, no translation of entries in a foreign currency. Not a statutory format for any country.',
+  notBuilt: 'No gross margin (there are no account report groups yet), no year-end close, no budget column (see Budget vs actual and Cash flow), no translation of entries in a foreign currency. Not a statutory format for any country.',
   keywords: 'income statement p&l financial position assets liabilities equity',
+}
+
+export const cashFlow: HelpTopic = {
+  id: 'cash-flow',
+  title: 'Cash flow statement',
+  path: '/cash-flow',
+  purpose: 'Where the cash of a period came from and went, starting from the net result and adding back what did not move cash.',
+  how: [
+    'Cash is the bank account chosen in Finance settings, with any accounts below it.',
+    'Operating starts with the net result; a rise in receivables or stock reduces cash, a rise in payables adds to it.',
+    'Financing is the change in equity accounts, such as capital paid in.',
+    'The check line compares opening cash plus movement with the closing cash in the ledger. It must be zero.',
+  ],
+  steps: ['Choose the bank account in Finance settings.', 'Pick the company and the dates, and optionally a comparison.', 'Open an account to see the posted lines behind it.'],
+  example: {
+    title: 'A sale on credit',
+    text: 'Capital of 1,000.00 is paid in, 300.00 is sold on credit and 150.50 of costs are paid. The net result is 149.50, receivables rise by 300.00 so operating cash is (150.50), financing is 1,000.00 and cash rises by 849.50.',
+  },
+  notBuilt: 'No investing section, no direct method, no foreign-currency entries. Not a statutory format.',
+  keywords: 'cash flow statement indirect operating financing bank movement',
+}
+
+export const budgetVsActual: HelpTopic = {
+  id: 'budget-vs-actual',
+  title: 'Budget vs actual',
+  path: '/budget-variance',
+  purpose: 'Compares what a cost centre planned to spend with what was posted, for any period inside a budget year.',
+  how: [
+    'The current version of each budget is used. An annual amount counts a twelfth per month; a part month counts by its days.',
+    'Variance is budget less actual; the percentage is that over the budget. Over is red, Under is green.',
+    'A budget on a header account covers the accounts below it.',
+    'Click an account to see the posted lines of that cost centre behind the actual.',
+  ],
+  steps: ['Pick the company, year, dates and optionally a cost centre.', 'Read the variance and percentage.', 'Open an account to see its lines.'],
+  example: {
+    title: 'Half a month',
+    text: 'A budget of 1,200.00 a year is 100.00 for March. For 1 to 15 March it is 48.39; 100.00 spent gives a variance of (51.61), minus 106.67%.',
+  },
+  notBuilt: 'Budgets stay annual: no monthly phasing, no income budgets, no other currency than the actuals.',
+  keywords: 'variance overspend underspend plan cost centre',
 }

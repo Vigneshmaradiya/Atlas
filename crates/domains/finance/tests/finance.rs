@@ -690,10 +690,182 @@ async fn statements_tie_to_the_trial_balance_and_the_sheet_balances(pool: PgPool
             account_id: cash,
             from: date("2026-01-10"),
             to: date("2026-01-31"),
+            cost_centre_id: None,
         },
     )
     .await
     .unwrap();
     assert_eq!((al.opening, al.lines.len()), (d("1000"), 2));
     assert_eq!(al.lines.last().unwrap().balance, d("849.50"));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn cash_flow_reconciles_opening_plus_movement_to_closing(pool: PgPool) {
+    use atlas_finance::statements::*;
+    let w = world(&pool, "A").await;
+    sqlx::query("UPDATE companies SET base_currency = 'EUR' WHERE id = $1")
+        .bind(w.company)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (cash, recv, equity, sales, cogs, opex) = (
+        account(&pool, &w, "1100").await,
+        account(&pool, &w, "1200").await,
+        account(&pool, &w, "3100").await,
+        account(&pool, &w, "4100").await,
+        account(&pool, &w, "5100").await,
+        account(&pool, &w, "5200").await,
+    );
+    let params = |from: &str, to: &str, cmp: Option<(&str, &str)>| CashFlowParams {
+        company_id: w.company,
+        from: date(from),
+        to: date(to),
+        compare_from: cmp.map(|c| date(c.0)),
+        compare_to: cmp.map(|c| date(c.1)),
+    };
+    // No cash account chosen yet: refused with a message that says where to choose it.
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let err = cash_flow(&mut tx, &params("2026-01-01", "2026-01-31", None))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&err, ApiError::Validation(m) if m.contains("Finance settings")),
+        "{err}"
+    );
+    drop(tx);
+    sqlx::query("INSERT INTO finance_account_settings (tenant_id, company_id, bank_account_id, updated_by) VALUES ($1, $2, $3, $4)")
+        .bind(w.tenant)
+        .bind(w.company)
+        .bind(cash)
+        .bind(w.alice)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    create_period(
+        &mut tx,
+        &act(w.alice),
+        PeriodInput {
+            company_id: w.company,
+            name: "2025-12".into(),
+            start_date: date("2025-12-01"),
+            end_date: date("2025-12-31"),
+        },
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    // December's capital 500 is opening cash. This year: capital 1000, a sale of 300 on credit, goods 120 and rent 30.50 paid in
+    // cash. A USD entry is left out, as on the other statements.
+    post_lines(
+        &pool,
+        &w,
+        "2025-12-20",
+        "EUR",
+        vec![line(cash, "500", "0"), line(equity, "0", "500")],
+    )
+    .await;
+    post_lines(
+        &pool,
+        &w,
+        "2026-01-02",
+        "EUR",
+        vec![line(cash, "1000", "0"), line(equity, "0", "1000")],
+    )
+    .await;
+    post_lines(
+        &pool,
+        &w,
+        "2026-01-10",
+        "EUR",
+        vec![line(recv, "300", "0"), line(sales, "0", "300")],
+    )
+    .await;
+    post_lines(
+        &pool,
+        &w,
+        "2026-01-15",
+        "EUR",
+        vec![line(cogs, "120", "0"), line(cash, "0", "120")],
+    )
+    .await;
+    post_lines(
+        &pool,
+        &w,
+        "2026-01-20",
+        "EUR",
+        vec![line(opex, "30.50", "0"), line(cash, "0", "30.50")],
+    )
+    .await;
+    post_lines(
+        &pool,
+        &w,
+        "2026-01-25",
+        "USD",
+        vec![line(cash, "999", "0"), line(sales, "0", "999")],
+    )
+    .await;
+    draft(&pool, &w, "2026-01-26", "77").await;
+
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let cf = cash_flow(
+        &mut tx,
+        &params(
+            "2026-01-01",
+            "2026-01-31",
+            Some(("2026-01-01", "2026-01-12")),
+        ),
+    )
+    .await
+    .unwrap();
+    // Operating: result 149.50 less the 300 still owed by customers = -150.50. Financing: the 1000 capital. Net 849.50.
+    let f = |a: Figure| (a.amount, a.compare);
+    assert_eq!(f(cf.net_result), (d("149.50"), Some(d("300"))));
+    assert_eq!(f(cf.assets), (d("-300"), Some(d("-300"))));
+    assert_eq!(f(cf.operating), (d("-150.50"), Some(d("0"))));
+    assert_eq!(f(cf.financing), (d("1000"), Some(d("1000"))));
+    assert_eq!(f(cf.net_movement), (d("849.50"), Some(d("1000"))));
+    assert_eq!(f(cf.opening_cash), (d("500"), Some(d("500"))));
+    assert_eq!(f(cf.closing_cash), (d("1349.50"), Some(d("1500"))));
+    assert_eq!(f(cf.difference), (d("0"), Some(d("0"))));
+    assert_eq!(cf.excluded_entries, 1);
+    // Cash itself is not a line; receivables and capital are, each as its effect on cash.
+    assert!(cf.accounts.iter().all(|a| a.account_id != cash));
+    let effect = |id| {
+        cf.accounts
+            .iter()
+            .find(|a| a.account_id == id)
+            .unwrap()
+            .figure
+            .amount
+    };
+    assert_eq!((effect(recv), effect(equity)), (d("-300"), d("1000")));
+    // The closing cash is the balance sheet's cash at the end date.
+    let bs = balance_sheet(
+        &mut tx,
+        &BalanceSheetParams {
+            company_id: w.company,
+            as_of: date("2026-01-31"),
+            compare_as_of: None,
+        },
+    )
+    .await
+    .unwrap();
+    let bs_cash = bs
+        .accounts
+        .iter()
+        .find(|a| a.account_id == cash)
+        .unwrap()
+        .figure
+        .amount;
+    assert_eq!(bs_cash, cf.closing_cash.amount);
+    // Backwards and half comparisons are refused.
+    assert!(
+        cash_flow(&mut tx, &params("2026-02-01", "2026-01-01", None))
+            .await
+            .is_err()
+    );
+    let mut half = params("2026-01-01", "2026-01-31", None);
+    half.compare_from = Some(date("2025-01-01"));
+    assert!(cash_flow(&mut tx, &half).await.is_err());
 }

@@ -4,7 +4,7 @@
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use chrono::{DateTime, NaiveDate, Utc};
-use rust_decimal::Decimal;
+use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgConnection;
@@ -528,6 +528,10 @@ pub struct VarianceParams {
     pub fiscal_year: i32,
     /// Only this cost centre.
     pub cost_centre_id: Option<Uuid>,
+    /// First day of the period, inside `fiscal_year`; the whole year when left out.
+    pub from: Option<NaiveDate>,
+    /// Last day of the period, inside `fiscal_year`; the whole year when left out.
+    pub to: Option<NaiveDate>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -540,6 +544,11 @@ pub struct VarianceRow {
     pub account_id: Uuid,
     pub account_code: String,
     pub account_name: String,
+    /// The annual amount.
+    #[serde(with = "rust_decimal::serde::str")]
+    #[schema(value_type = String)]
+    pub annual_budget: Decimal,
+    /// The share of the annual amount that falls in the period: a twelfth per month, a part month by its days.
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub budget: Decimal,
@@ -551,6 +560,32 @@ pub struct VarianceRow {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub variance: Decimal,
+    /// Variance as a percentage of the period budget (2 places); none when the budget is 0.
+    #[serde(with = "rust_decimal::serde::str_option")]
+    #[schema(value_type = Option<String>)]
+    pub variance_pct: Option<Decimal>,
+}
+
+/// `annual` times the months of `from..=to`, each month counting `days covered / days in month` of a twelfth.
+fn prorate(annual: Decimal, year: i32, from: NaiveDate, to: NaiveDate) -> Decimal {
+    let mut months = Decimal::ZERO;
+    for m in 1..=12u32 {
+        let first = NaiveDate::from_ymd_opt(year, m, 1).expect("month");
+        let last = (if m == 12 {
+            NaiveDate::from_ymd_opt(year + 1, 1, 1)
+        } else {
+            NaiveDate::from_ymd_opt(year, m + 1, 1)
+        })
+        .and_then(|d| d.pred_opt())
+        .expect("month end");
+        let (lo, hi) = (from.max(first), to.min(last));
+        if hi >= lo {
+            months += Decimal::from((hi - lo).num_days() + 1)
+                / Decimal::from((last - first).num_days() + 1);
+        }
+    }
+    (annual * months / Decimal::from(12))
+        .round_dp_with_strategy(4, RoundingStrategy::MidpointAwayFromZero)
 }
 
 /// Current version of each budget for the year against posted actuals from 1 January to 31 December of the year.
@@ -561,10 +596,16 @@ pub async fn variance_report(
     if !(1900..=9999).contains(&p.fiscal_year) {
         return Err(bad("fiscal_year must be 1900-9999"));
     }
-    let (from, to) = (
+    let (year_start, year_end) = (
         NaiveDate::from_ymd_opt(p.fiscal_year, 1, 1).expect("year checked"),
         NaiveDate::from_ymd_opt(p.fiscal_year, 12, 31).expect("year checked"),
     );
+    let (from, to) = (p.from.unwrap_or(year_start), p.to.unwrap_or(year_end));
+    if from < year_start || to > year_end || to < from {
+        return Err(bad(
+            "the period must lie inside the fiscal year, the end not before the start",
+        ));
+    }
     let current: Vec<BudgetHeader> = sqlx::query_as(concat!(budget_select!(), " WHERE b.company_id = $1 AND b.fiscal_year = $2 AND ($3::uuid IS NULL OR b.cost_centre_id = $3)
            AND b.version = (SELECT max(o.version) FROM budgets o WHERE o.tenant_id = b.tenant_id AND o.company_id = b.company_id
                              AND o.cost_centre_id = b.cost_centre_id AND o.fiscal_year = b.fiscal_year AND o.currency = b.currency)
@@ -598,6 +639,7 @@ pub async fn variance_report(
         .fetch_all(&mut *c)
         .await?;
         for (account_id, account_code, account_name, budget, actual) in rows {
+            let period_budget = prorate(budget, p.fiscal_year, from, to);
             out.push(VarianceRow {
                 budget_id: b.id,
                 version: b.version,
@@ -607,9 +649,14 @@ pub async fn variance_report(
                 account_id,
                 account_code,
                 account_name,
-                budget,
+                annual_budget: budget,
+                budget: period_budget,
                 actual,
-                variance: budget - actual,
+                variance: period_budget - actual,
+                variance_pct: (!period_budget.is_zero()).then(|| {
+                    ((period_budget - actual) * Decimal::from(100) / period_budget)
+                        .round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero)
+                }),
             });
         }
     }

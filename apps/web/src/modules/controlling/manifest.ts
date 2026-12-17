@@ -10,7 +10,7 @@ export const controlling: ModuleManifest = {
     items: [
       { to: '/cost-centres', label: 'Cost centres', icon: FolderTree, permission: 'cost_centre.read', keywords: 'cost center hierarchy responsible' },
       { to: '/budgets', label: 'Budgets', icon: PiggyBank, permission: 'budget.read', keywords: 'plan annual version' },
-      { to: '/budget-variance', label: 'Actual vs budget', icon: BarChart3, permission: 'budget.read', keywords: 'variance report overspend' },
+      { to: '/budget-variance', label: 'Budget vs actual', icon: BarChart3, permission: 'budget.read', keywords: 'variance report overspend actual vs budget underspend' },
       { to: '/cost-centre-report', label: 'Cost centre report', icon: Network, permission: 'cost_centre.read', keywords: 'actuals roll-up costs' },
     ],
   },

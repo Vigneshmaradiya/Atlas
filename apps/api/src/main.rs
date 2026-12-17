@@ -131,7 +131,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         finance::list_years, finance::create_year, finance::close_year, finance::reopen_year, audit_chain::numbering_status,
         finance::list_entries, finance::get_entry, finance::create_entry, finance::post_entry, finance::reverse_entry,
         control_tower::money, control_tower::operations, control_tower::control,
-        finance::trial_balance, finance::profit_loss, finance::balance_sheet, finance::account_lines,
+        finance::trial_balance, finance::profit_loss, finance::balance_sheet, finance::cash_flow, finance::account_lines,
         controlling::list_cost_centres, controlling::create_cost_centre, controlling::update_cost_centre, controlling::cost_centre_report,
         controlling::list_budgets, controlling::get_budget, controlling::create_budget, controlling::budget_variance,
         manufacturing::list_boms, manufacturing::get_bom, manufacturing::create_bom,
@@ -223,7 +223,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         control_tower::OperationsSummary, control_tower::StatusCount, control_tower::CountBucket, control_tower::WarehouseValue,
         control_tower::ControlSummary, control_tower::IntegrityStatus, control_tower::Activity,
         atlas_finance::statements::Figure, atlas_finance::statements::StatementAccount, atlas_finance::statements::ProfitLoss, atlas_finance::statements::BalanceSheet,
-        atlas_finance::statements::AccountLine, atlas_finance::statements::AccountLines,
+        atlas_finance::statements::AccountLine, atlas_finance::statements::AccountLines, atlas_finance::statements::CashFlow,
         atlas_finance::journal::Entry, atlas_finance::journal::EntryHeader, atlas_finance::journal::EntryLine, atlas_finance::journal::EntryPage,
         atlas_finance::journal::EntryInput, atlas_finance::journal::LineInput, atlas_finance::journal::ReverseInput,
         atlas_controlling::CostCentre, atlas_controlling::CostCentreInput, atlas_controlling::CostCentreUpdate, atlas_controlling::CostCentreReport,
@@ -493,6 +493,7 @@ fn routes(state: AppState) -> Router {
             .route("/control-tower/control", get(control_tower::control))
             .route("/profit-loss", get(finance::profit_loss))
             .route("/balance-sheet", get(finance::balance_sheet))
+            .route("/cash-flow", get(finance::cash_flow))
             .route("/account-lines", get(finance::account_lines))
             .route(
                 "/cost-centres",

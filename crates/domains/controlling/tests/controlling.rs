@@ -369,6 +369,8 @@ async fn budgets_are_versioned_and_variance_uses_the_current_one(pool: PgPool) {
             company_id: w.company,
             fiscal_year: 2026,
             cost_centre_id: None,
+            from: None,
+            to: None,
         },
     )
     .await
@@ -393,6 +395,8 @@ async fn budgets_are_versioned_and_variance_uses_the_current_one(pool: PgPool) {
             company_id: w.company,
             fiscal_year: 2026,
             cost_centre_id: Some(k.id),
+            from: None,
+            to: None,
         },
     )
     .await
@@ -455,4 +459,178 @@ async fn tenants_cannot_see_or_use_each_others_controlling_data(pool: PgPool) {
     .await
     .unwrap_err();
     assert!(matches!(err, ApiError::NotFound(_)), "{err}");
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn variance_prorates_the_budget_to_the_period_and_drills_to_the_lines(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let (k, other) = (
+        cc(&pool, &w, "K", None).await,
+        cc(&pool, &w, "O", None).await,
+    );
+    let (group, opex) = (
+        account(&pool, &w, "5000").await,
+        account(&pool, &w, "5200").await,
+    );
+    spend(&pool, &w, k.id, "100").await; // 10 March 2026
+    spend(&pool, &w, other.id, "40").await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    create_budget(
+        &mut tx,
+        &act(w.alice),
+        BudgetInput {
+            company_id: w.company,
+            cost_centre_id: k.id,
+            fiscal_year: 2026,
+            currency: "EUR".into(),
+            note: None,
+            lines: vec![BudgetLineInput {
+                account_id: opex,
+                amount: d("1200"),
+            }],
+        },
+    )
+    .await
+    .unwrap();
+    // (period, budget, actual, variance, variance %)
+    let cases = [
+        (None, None, "1200", "100", "1100", Some("91.67")),
+        (
+            Some("2026-03-01"),
+            Some("2026-03-31"),
+            "100",
+            "100",
+            "0",
+            Some("0.00"),
+        ),
+        (
+            Some("2026-01-01"),
+            Some("2026-01-31"),
+            "100",
+            "0",
+            "100",
+            Some("100.00"),
+        ),
+        // 15 of March's 31 days: 1200 / 12 * 15 / 31 = 48.3871; spent 100.
+        (
+            Some("2026-03-01"),
+            Some("2026-03-15"),
+            "48.3871",
+            "100",
+            "-51.6129",
+            Some("-106.67"),
+        ),
+        // February whole (100) and 14 of March's 31 days (45.1613); 100 spent on 10 March.
+        (
+            Some("2026-02-01"),
+            Some("2026-03-14"),
+            "145.1613",
+            "100",
+            "45.1613",
+            Some("31.11"),
+        ),
+    ];
+    for (from, to, budget, actual, variance, pct) in cases {
+        let rows = run(&mut tx, &w, from, to).await.unwrap();
+        assert_eq!(rows.len(), 1);
+        let r = &rows[0];
+        assert_eq!(
+            (
+                r.annual_budget,
+                r.budget,
+                r.actual,
+                r.variance,
+                r.variance_pct
+            ),
+            (d("1200"), d(budget), d(actual), d(variance), pct.map(d)),
+            "{from:?} {to:?}"
+        );
+    }
+    // Outside the year, or backwards, is refused.
+    assert!(run(&mut tx, &w, Some("2025-12-01"), Some("2026-01-31"))
+        .await
+        .is_err());
+    assert!(run(&mut tx, &w, Some("2026-05-01"), Some("2026-04-30"))
+        .await
+        .is_err());
+    // A budget of 0 has no percentage.
+    create_budget(
+        &mut tx,
+        &act(w.alice),
+        BudgetInput {
+            company_id: w.company,
+            cost_centre_id: k.id,
+            fiscal_year: 2026,
+            currency: "EUR".into(),
+            note: None,
+            lines: vec![BudgetLineInput {
+                account_id: group,
+                amount: d("0"),
+            }],
+        },
+    )
+    .await
+    .unwrap();
+    let rows = variance_report(
+        &mut tx,
+        &VarianceParams {
+            company_id: w.company,
+            fiscal_year: 2026,
+            cost_centre_id: None,
+            from: None,
+            to: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (rows[0].budget, rows[0].variance, rows[0].variance_pct),
+        (d("0"), d("-100"), None)
+    );
+
+    // The drill-down reads base-currency entries only.
+    sqlx::query("UPDATE companies SET base_currency = 'EUR' WHERE id = $1")
+        .bind(w.company)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    // Drill-down: the header account on this cost centre lists only its 100 line, not the other centre's 40.
+    use atlas_finance::statements::{account_lines, AccountLinesParams};
+    let lines = |cost_centre_id| AccountLinesParams {
+        company_id: w.company,
+        account_id: group,
+        from: date("2026-01-01"),
+        to: date("2026-12-31"),
+        cost_centre_id,
+    };
+    let own = account_lines(&mut tx, &lines(Some(k.id))).await.unwrap();
+    assert_eq!(own.lines.len(), 1);
+    assert_eq!(own.lines[0].debit, d("100"));
+    assert_eq!(
+        account_lines(&mut tx, &lines(None))
+            .await
+            .unwrap()
+            .lines
+            .len(),
+        2
+    );
+}
+
+async fn run(
+    tx: &mut sqlx::PgConnection,
+    w: &W,
+    from: Option<&str>,
+    to: Option<&str>,
+) -> Result<Vec<VarianceRow>, ApiError> {
+    variance_report(
+        tx,
+        &VarianceParams {
+            company_id: w.company,
+            fiscal_year: 2026,
+            cost_centre_id: None,
+            from: from.map(date),
+            to: to.map(date),
+        },
+    )
+    .await
 }
