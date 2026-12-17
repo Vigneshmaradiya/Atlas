@@ -6247,6 +6247,97 @@
         ]
       }
     },
+    "/fx/settlement-preview": {
+      "get": {
+        "tags": [
+          "fx"
+        ],
+        "summary": "What settling these invoices would book: each part at the invoice's rate and at the settlement-date rate, and the exchange\ngain or loss. Writes nothing. Needs `finance.read` for a payment, `customer_invoice.read` for a receipt.",
+        "operationId": "get_settlement_preview",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "`payment` (supplier invoices) or `receipt` (customer invoices).",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Side"
+            }
+          },
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "description": "The payment or receipt date; the settlement rate is the one on or before it.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "allocations",
+            "in": "query",
+            "description": "Comma-separated `invoice_id:amount` pairs, amounts in the invoices' currency.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/goods-receipts/{id}/reverse": {
       "post": {
         "tags": [
@@ -21529,6 +21620,22 @@
             "format": "uuid",
             "description": "Debited for the rest of an invoice (not yet received, and tax carried as data). An expense account."
           },
+          "fx_gain_account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Realised exchange gain (ADR 0062), credited when a foreign-currency settlement is better than booked. An income account."
+          },
+          "fx_loss_account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Realised exchange loss, debited when it is worse. An expense account without a mandatory cost centre."
+          },
           "grni_account_id": {
             "type": [
               "string",
@@ -21581,6 +21688,20 @@
             "format": "uuid"
           },
           "expense_account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "fx_gain_account_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "fx_loss_account_id": {
             "type": [
               "string",
               "null"
@@ -32374,6 +32495,105 @@
           }
         }
       },
+      "Settlement": {
+        "type": "object",
+        "required": [
+          "currency",
+          "base_currency",
+          "settlement_rate",
+          "rate_date",
+          "lines",
+          "booked_total",
+          "settled_total",
+          "difference"
+        ],
+        "properties": {
+          "base_currency": {
+            "type": "string"
+          },
+          "booked_total": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "string",
+            "description": "Positive: exchange gain; negative: exchange loss; in base units."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettlementLine"
+            }
+          },
+          "rate_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "settled_total": {
+            "type": "string"
+          },
+          "settlement_rate": {
+            "type": "string",
+            "description": "The rate on the payment date (1 for a base-currency settlement)."
+          }
+        }
+      },
+      "SettlementLine": {
+        "type": "object",
+        "required": [
+          "invoice_id",
+          "invoice_number",
+          "amount",
+          "booked_rate",
+          "booked_base",
+          "settled_base"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "booked_base": {
+            "type": "string",
+            "description": "`amount * booked_rate` in base units: what the ledger carries for this part of the invoice."
+          },
+          "booked_rate": {
+            "type": "string",
+            "description": "The invoice's frozen rate to the base currency."
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoice_number": {
+            "type": "string"
+          },
+          "settled_base": {
+            "type": "string",
+            "description": "`amount * settlement rate` in base units: what the bank moves."
+          }
+        }
+      },
+      "SettlementPreview": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Settlement"
+          },
+          {
+            "type": "object",
+            "required": [
+              "accounts_configured"
+            ],
+            "properties": {
+              "accounts_configured": {
+                "type": "boolean",
+                "description": "False when a foreign-currency settlement lacks the gain or loss account (posting would be refused)."
+              }
+            }
+          }
+        ]
+      },
       "SetupInput": {
         "type": "object",
         "required": [
@@ -32593,6 +32813,14 @@
             "type": "string"
           }
         }
+      },
+      "Side": {
+        "type": "string",
+        "description": "Which ledger a payment or receipt settles; decides the table and the direction of a gain.",
+        "enum": [
+          "payment",
+          "receipt"
+        ]
       },
       "Signer": {
         "type": "object",

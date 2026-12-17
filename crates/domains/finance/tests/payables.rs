@@ -131,6 +131,8 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
                 bank_account_id: Some(ids[2]),
                 receivable_account_id: None,
                 revenue_account_id: None,
+                fx_gain_account_id: None,
+                fx_loss_account_id: None,
             },
         )
         .await
@@ -522,6 +524,8 @@ async fn entering_user_cannot_post_and_unset_settings_refuse(pool: PgPool) {
             bank_account_id: None,
             receivable_account_id: None,
             revenue_account_id: None,
+            fx_gain_account_id: None,
+            fx_loss_account_id: None,
         },
     )
     .await
@@ -1233,8 +1237,8 @@ async fn a_foreign_currency_supplier_invoice_posts_in_the_base_currency(pool: Pg
         e.lines.iter().map(|l| l.credit).sum(),
     );
     assert_eq!(dr, cr);
-    // Paying it is not built: refused.
-    let err = create_payment(
+    // Paying it (ADR 0062): 10.00 USD booked at 0.90 = 9.00 GBP, paid at 0.95 = 9.50 GBP, an exchange loss of 0.50.
+    let pay = create_payment(
         &mut tx,
         &act(w.alice),
         PaymentInput {
@@ -1248,6 +1252,70 @@ async fn a_foreign_currency_supplier_invoice_posts_in_the_base_currency(pool: Pg
         },
     )
     .await
-    .unwrap_err();
-    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+    .unwrap();
+    atlas_currency::add_rate(
+        &mut tx,
+        &act(w.alice),
+        atlas_currency::RateInput {
+            from_currency: "USD".into(),
+            to_currency: "GBP".into(),
+            rate: d("0.95"),
+            rate_date: date("2026-01-20"),
+        },
+        date("2026-12-13"),
+    )
+    .await
+    .unwrap();
+    // Without the gain and loss accounts posting is refused.
+    let err = post_payment(&mut tx, &act(w.bob), pay.header.id)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(&err, ApiError::Conflict(m) if m.contains("exchange gain")),
+        "{err}"
+    );
+    let ids: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM accounts WHERE code IN ('4100', '5200') ORDER BY code")
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap();
+    let cur = get_account_settings(&mut tx, w.company).await.unwrap();
+    put_account_settings(
+        &mut tx,
+        &act(w.alice),
+        AccountSettingsInput {
+            company_id: w.company,
+            payable_account_id: cur.payable_account_id,
+            grni_account_id: cur.grni_account_id,
+            expense_account_id: cur.expense_account_id,
+            bank_account_id: cur.bank_account_id,
+            receivable_account_id: cur.receivable_account_id,
+            revenue_account_id: cur.revenue_account_id,
+            fx_gain_account_id: Some(ids[0]),
+            fx_loss_account_id: Some(ids[1]),
+        },
+    )
+    .await
+    .unwrap();
+    let paid = post_payment(&mut tx, &act(w.bob), pay.header.id)
+        .await
+        .unwrap();
+    let e = journal::get(&mut tx, paid.header.journal_entry_id.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(e.header.currency, "GBP");
+    let of = |acct: Uuid| {
+        e.lines
+            .iter()
+            .find(|l| l.account_id == acct)
+            .map(|l| (l.debit, l.credit))
+    };
+    assert_eq!(of(w.payable), Some((d("9.00"), d("0"))));
+    assert_eq!(of(ids[1]), Some((d("0.50"), d("0"))));
+    assert_eq!(e.lines.len(), 3);
+    let (dr, cr): (Decimal, Decimal) = (
+        e.lines.iter().map(|l| l.debit).sum(),
+        e.lines.iter().map(|l| l.credit).sum(),
+    );
+    assert_eq!((dr, cr), (d("9.50"), d("9.50")));
 }

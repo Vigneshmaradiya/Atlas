@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { useMe } from '@/shell/me'
 import { Field } from '@/components/form'
 import { useCompany } from '../CompanyPicker'
+import { SettlementPreview } from '../SettlementPreview'
 import { CodeChip } from '@/components/cells'
 
 type Receipt = components['schemas']['CustomerReceiptHeader']
@@ -83,12 +84,14 @@ export default function CustomerReceipts() {
                 <div className="space-y-1.5"><Label htmlFor="rc-ref">Reference</Label><Input id="rc-ref" maxLength={100} value={reference} onChange={(e) => setReference(e.target.value)} /></div>
               </div>
               {mine.map((i) => (
-                <div key={i.id} className="grid grid-cols-[minmax(0,1fr)_11rem_auto] items-center gap-4 border-t border-border/60 pt-4 text-sm">
+                <div key={i.id} className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_11rem_auto] sm:gap-4 border-t border-border/60 pt-4 text-sm">
                   <span><CodeChip>{i.number}</CodeChip> {i.sales_order_number}, due {i.due_date}, open {i.open} {i.currency}</span>
                   <Input aria-label={`Amount for ${i.number}`} placeholder="Amount" inputMode="decimal" pattern={AMOUNT} value={amounts[i.id] ?? ''} onChange={(e) => setAmounts((a) => ({ ...a, [i.id]: e.target.value }))} />
                   <Button type="button" variant="ghost" size="sm" onClick={() => setAmounts((a) => ({ ...a, [i.id]: i.open }))}>Collect in full</Button>
                 </div>
               ))}
+              <SettlementPreview kind="receipt" companyId={companyId} date={date} allocations={allocations}
+                foreign={mine.some((i) => allocations.some((a) => a.invoice_id === i.id) && i.currency !== i.base_currency)} />
               {create.error && <p role="alert" className="text-sm text-destructive">{create.error.message}</p>}
               <Button type="submit" disabled={create.isPending || allocations.length === 0}>Save draft receipt</Button>
             </>

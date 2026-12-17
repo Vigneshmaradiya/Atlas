@@ -116,6 +116,8 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
                 bank_account_id: Some(ids[0]),
                 receivable_account_id: Some(ids[1]),
                 revenue_account_id: Some(ids[2]),
+                fx_gain_account_id: None,
+                fx_loss_account_id: None,
             },
         )
         .await
@@ -492,6 +494,8 @@ async fn posting_refuses_while_accounts_are_unmapped_or_a_delivery_was_reversed(
             bank_account_id: Some(w.bank),
             receivable_account_id: Some(w.receivable),
             revenue_account_id: Some(w.revenue),
+            fx_gain_account_id: None,
+            fx_loss_account_id: None,
         },
     )
     .await
@@ -824,9 +828,10 @@ async fn a_foreign_currency_invoice_posts_in_the_base_currency_and_balances(pool
             .is_err()
     );
     drop(tx);
-    // Collecting a foreign-currency invoice is not built: refused, not mispriced.
-    let err = receipt(&pool, &w, h.id, "5").await.unwrap_err();
-    assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+    // A foreign invoice can be collected (ADR 0062), but posting needs a rate for the receipt date: none exists here, so refused.
+    let rc = receipt(&pool, &w, h.id, "5").await.unwrap();
+    let err = post_rc(&pool, &w, rc.header.id, w.bob).await.unwrap_err();
+    assert!(matches!(err, ApiError::Validation(_)), "{err:?}");
     // The void mirrors the base-currency entry.
     let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
     let v = void_invoice(
@@ -885,4 +890,224 @@ async fn a_foreign_invoice_at_rate_one_is_refused_at_posting(pool: PgPool) {
     .await
     .unwrap_err();
     assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
+}
+
+/// ADR 0062: a USD invoice booked at 83.50 INR is collected in two parts at 84.20 (gain) and 82.00 (loss); each entry balances
+/// in INR and the difference lands on the gain or loss account. Without those accounts posting is refused.
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn collecting_a_foreign_invoice_books_realised_gain_and_loss(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    {
+        let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+        atlas_currency::set_base_currency(&mut tx, &act(w.alice), w.company, "INR")
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+    }
+    let rate = |r: &'static str| {
+        let (pool, w) = (pool.clone(), (w.tenant, w.alice));
+        async move {
+            let mut tx = begin_tenant(&pool, w.0).await.unwrap();
+            atlas_currency::add_rate(
+                &mut tx,
+                &act(w.1),
+                atlas_currency::RateInput {
+                    from_currency: "USD".into(),
+                    to_currency: "INR".into(),
+                    rate: d(r),
+                    rate_date: date("2026-01-20"),
+                },
+                date("2026-12-13"),
+            )
+            .await
+            .unwrap();
+            tx.commit().await.unwrap();
+        }
+    };
+    let d1 = deliver(&pool, &w, "10").await;
+    let f = facts(&pool, &w).await;
+    let mut inp = input(&w, d1, "10", None);
+    inp.exchange_rate = Some(d("83.50"));
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let inv = create_invoice(&mut tx, &act(w.alice), inp, &f)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(inv.header.base_total, d("4175.00")); // 50.00 USD * 83.50
+    post_inv(&pool, &w, inv.header.id, w.bob).await.unwrap();
+
+    // 20.00 USD collected at 84.20: booked 1670.00, received 1684.00, gain 14.00. No gain account yet: refused.
+    rate("84.20").await;
+    let rc1 = receipt(&pool, &w, inv.header.id, "20").await.unwrap();
+    let err = post_rc(&pool, &w, rc1.header.id, w.bob).await.unwrap_err();
+    assert!(
+        matches!(&err, ApiError::Conflict(m) if m.contains("exchange gain")),
+        "{err}"
+    );
+    {
+        let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+        let ids: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM accounts WHERE code IN ('4100', '5200') ORDER BY code",
+        )
+        .fetch_all(&mut *tx)
+        .await
+        .unwrap();
+        let cur = atlas_finance::ap::get_account_settings(&mut tx, w.company)
+            .await
+            .unwrap();
+        atlas_finance::ap::put_account_settings(
+            &mut tx,
+            &act(w.alice),
+            atlas_finance::ap::AccountSettingsInput {
+                company_id: w.company,
+                payable_account_id: cur.payable_account_id,
+                grni_account_id: cur.grni_account_id,
+                expense_account_id: cur.expense_account_id,
+                bank_account_id: cur.bank_account_id,
+                receivable_account_id: cur.receivable_account_id,
+                revenue_account_id: cur.revenue_account_id,
+                fx_gain_account_id: Some(ids[0]),
+                fx_loss_account_id: Some(ids[1]),
+            },
+        )
+        .await
+        .unwrap();
+        // Preview: same numbers as the posting will use, nothing written.
+        let st = atlas_finance::fx::settlement(
+            &mut tx,
+            atlas_finance::fx::Side::Receipt,
+            w.company,
+            date("2026-01-20"),
+            &[(inv.header.id, d("20"))],
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            (st.booked_total, st.settled_total, st.difference),
+            (d("1670.00"), d("1684.00"), d("14.00"))
+        );
+        tx.commit().await.unwrap();
+    }
+    let p1 = post_rc(&pool, &w, rc1.header.id, w.bob).await.unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let e = journal::get(&mut tx, p1.header.journal_entry_id.unwrap())
+        .await
+        .unwrap();
+    assert_eq!(e.header.currency, "INR");
+    let of = |a: Uuid| {
+        e.lines
+            .iter()
+            .find(|l| l.account_id == a)
+            .map(|l| (l.debit, l.credit))
+    };
+    assert_eq!(of(w.bank), Some((d("1684.00"), d("0"))));
+    assert_eq!(of(w.receivable), Some((d("0"), d("1670.00"))));
+    assert_eq!(e.lines.len(), 3);
+    let gain = e.lines.iter().find(|l| l.credit == d("14.00")).unwrap();
+    assert_eq!(gain.description.as_deref(), Some("exchange gain"));
+    drop(tx);
+
+    // The remaining 30.00 USD at 82.00 (the newest row of the day wins): booked 2505.00, received 2460.00, loss 45.00.
+    rate("82.00").await;
+    let rc2 = receipt(&pool, &w, inv.header.id, "30").await.unwrap();
+    let p2 = post_rc(&pool, &w, rc2.header.id, w.bob).await.unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let e = journal::get(&mut tx, p2.header.journal_entry_id.unwrap())
+        .await
+        .unwrap();
+    let of = |a: Uuid| {
+        e.lines
+            .iter()
+            .find(|l| l.account_id == a)
+            .map(|l| (l.debit, l.credit))
+    };
+    assert_eq!(of(w.bank), Some((d("2460.00"), d("0"))));
+    assert_eq!(of(w.receivable), Some((d("0"), d("2505.00"))));
+    let loss = e.lines.iter().find(|l| l.debit == d("45.00")).unwrap();
+    assert_eq!(loss.description.as_deref(), Some("exchange loss"));
+    let (dr, cr): (Decimal, Decimal) = (
+        e.lines.iter().map(|l| l.debit).sum(),
+        e.lines.iter().map(|l| l.credit).sum(),
+    );
+    assert_eq!(dr, cr);
+    // Together the receivable booked at 4175.00 is cleared exactly (1670.00 + 2505.00).
+    assert_eq!(d("1670.00") + d("2505.00"), inv.header.base_total);
+}
+
+/// ADR 0062: three partial collections of an invoice at an awkward rate book exactly the invoice's posted base value to the
+/// receivable (no residue), whatever the rounding of each part.
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn partial_collections_clear_the_receivable_exactly(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    atlas_currency::set_base_currency(&mut tx, &act(w.alice), w.company, "INR")
+        .await
+        .unwrap();
+    let ids: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM accounts WHERE code IN ('4100', '5200') ORDER BY code")
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap();
+    let cur = atlas_finance::ap::get_account_settings(&mut tx, w.company)
+        .await
+        .unwrap();
+    atlas_finance::ap::put_account_settings(
+        &mut tx,
+        &act(w.alice),
+        atlas_finance::ap::AccountSettingsInput {
+            company_id: w.company,
+            payable_account_id: cur.payable_account_id,
+            grni_account_id: cur.grni_account_id,
+            expense_account_id: cur.expense_account_id,
+            bank_account_id: cur.bank_account_id,
+            receivable_account_id: cur.receivable_account_id,
+            revenue_account_id: cur.revenue_account_id,
+            fx_gain_account_id: Some(ids[0]),
+            fx_loss_account_id: Some(ids[1]),
+        },
+    )
+    .await
+    .unwrap();
+    atlas_currency::add_rate(
+        &mut tx,
+        &act(w.alice),
+        atlas_currency::RateInput {
+            from_currency: "USD".into(),
+            to_currency: "INR".into(),
+            rate: d("84.20"),
+            rate_date: date("2026-01-20"),
+        },
+        date("2026-12-13"),
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    let d1 = deliver(&pool, &w, "10").await;
+    let f = facts(&pool, &w).await;
+    let mut inp = input(&w, d1, "10", None);
+    inp.exchange_rate = Some(d("83.4567"));
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let inv = create_invoice(&mut tx, &act(w.alice), inp, &f)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(inv.header.base_total, d("4172.84")); // 50.00 * 83.4567 = 4172.835
+    post_inv(&pool, &w, inv.header.id, w.bob).await.unwrap();
+    let mut cleared = Decimal::ZERO;
+    for part in ["20", "20", "10"] {
+        let rc = receipt(&pool, &w, inv.header.id, part).await.unwrap();
+        let p = post_rc(&pool, &w, rc.header.id, w.bob).await.unwrap();
+        let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+        let e = journal::get(&mut tx, p.header.journal_entry_id.unwrap())
+            .await
+            .unwrap();
+        cleared += e
+            .lines
+            .iter()
+            .filter(|l| l.account_id == w.receivable)
+            .map(|l| l.credit)
+            .sum::<Decimal>();
+    }
+    // 1669.13 + 1669.14 + 834.57: the last part takes the rounding, so the whole invoice clears.
+    assert_eq!(cleared, inv.header.base_total);
 }

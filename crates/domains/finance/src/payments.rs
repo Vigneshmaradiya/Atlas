@@ -196,12 +196,6 @@ async fn check_allocations(
         if co != company || su != supplier {
             return Err(bad("an invoice belongs to another supplier or company"));
         }
-        let base = atlas_currency::base_currency(c, company).await?;
-        if cur != base {
-            return Err(ApiError::Conflict(format!(
-                "an invoice is in {cur} and the company's base currency is {base}: paying foreign-currency invoices is not built yet (ADR 0057)"
-            )));
-        }
         if st != "posted" {
             return Err(ApiError::Conflict(format!(
                 "an invoice is {st}, only posted invoices are paid"
@@ -339,28 +333,34 @@ pub async fn post_payment(
             .fetch_all(&mut *c)
             .await?;
     allocs.sort_by_key(|a| a.0);
-    let currency = check_allocations(c, company, supplier, &allocs).await?;
+    check_allocations(c, company, supplier, &allocs).await?;
+    // Booked at the invoices' frozen rates, paid at the rate of the payment date; the difference is the realised gain or loss
+    // (ADR 0062). For a base-currency payment both sides are the amount and there is no extra line.
+    let st = crate::fx::settlement(c, crate::fx::Side::Payment, company, date, &allocs).await?;
+    let diff = crate::fx::difference_line(c, company, &st).await?;
+    let mut lines = vec![
+        LineInput {
+            account_id: map.payable,
+            debit: st.booked_total,
+            credit: Decimal::ZERO,
+            description: Some("accounts payable".into()),
+            cost_centre_id: None,
+        },
+        LineInput {
+            account_id: map.bank.expect("checked"),
+            debit: Decimal::ZERO,
+            credit: st.settled_total,
+            description: Some("bank".into()),
+            cost_centre_id: None,
+        },
+    ];
+    lines.extend(diff);
     let entry = EntryInput {
         company_id: company,
         entry_date: date,
-        currency,
+        currency: st.base_currency.clone(),
         memo: Some(format!("Supplier payment {number}")),
-        lines: vec![
-            LineInput {
-                account_id: map.payable,
-                debit: amount,
-                credit: Decimal::ZERO,
-                description: Some("accounts payable".into()),
-                cost_centre_id: None,
-            },
-            LineInput {
-                account_id: map.bank.expect("checked"),
-                debit: Decimal::ZERO,
-                credit: amount,
-                description: Some("bank".into()),
-                cost_centre_id: None,
-            },
-        ],
+        lines,
     };
     let je = journal::insert_entry(c, actor, &entry, None, created_by).await?;
     journal::post(c, actor, je).await?;
@@ -376,7 +376,9 @@ pub async fn post_payment(
             "supplier_payment.posted",
             "supplier_payment",
             id,
-            json!({ "number": number, "journal_entry_id": je }),
+            json!({ "number": number, "journal_entry_id": je, "currency": st.currency, "amount": amount.to_string(),
+                    "settlement_rate": st.settlement_rate.to_string(), "booked_base": st.booked_total.to_string(),
+                    "settled_base": st.settled_total.to_string(), "exchange_difference": st.difference.to_string() }),
         )
         .await?;
     get_payment(c, id).await

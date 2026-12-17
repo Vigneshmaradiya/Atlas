@@ -96,8 +96,8 @@ document post to the ledger in the company's base currency.
 
 ## Not built (read before relying on this)
 
-- **Realised exchange gain or loss.** Settling a foreign-currency invoice with a receipt or payment is **refused (409)** in this
-  slice: a receipt or payment that allocates to an invoice in a currency other than the company base is not accepted, because the
+- **Realised exchange gain or loss.** (Superseded by ADR 0062: settling now books the difference.) Settling a foreign-currency
+  invoice with a receipt or payment was **refused (409)** in this slice: a receipt or payment that allocates to an invoice in a currency other than the company base is not accepted, because the
   bank amount would need the settlement-date rate and a gain or loss line. Such invoices can be posted and voided or cancelled
   but not paid in Atlas yet.
 - **Unrealised gain or loss / period-end revaluation** of open receivables, payables and foreign bank balances. No account setting

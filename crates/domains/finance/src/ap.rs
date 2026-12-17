@@ -66,6 +66,10 @@ pub struct AccountSettings {
     pub receivable_account_id: Option<Uuid>,
     /// Receivables: credited when a customer invoice is posted. An income account.
     pub revenue_account_id: Option<Uuid>,
+    /// Realised exchange gain (ADR 0062), credited when a foreign-currency settlement is better than booked. An income account.
+    pub fx_gain_account_id: Option<Uuid>,
+    /// Realised exchange loss, debited when it is worse. An expense account without a mandatory cost centre.
+    pub fx_loss_account_id: Option<Uuid>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -77,6 +81,8 @@ pub struct AccountSettingsInput {
     pub bank_account_id: Option<Uuid>,
     pub receivable_account_id: Option<Uuid>,
     pub revenue_account_id: Option<Uuid>,
+    pub fx_gain_account_id: Option<Uuid>,
+    pub fx_loss_account_id: Option<Uuid>,
 }
 
 pub async fn get_account_settings(
@@ -85,7 +91,7 @@ pub async fn get_account_settings(
 ) -> Result<AccountSettings, ApiError> {
     let s: Option<AccountSettings> = sqlx::query_as(
         "SELECT company_id, payable_account_id, grni_account_id, expense_account_id, bank_account_id,
-                receivable_account_id, revenue_account_id FROM finance_account_settings WHERE company_id = $1",
+                receivable_account_id, revenue_account_id, fx_gain_account_id, fx_loss_account_id FROM finance_account_settings WHERE company_id = $1",
     )
     .bind(company_id)
     .fetch_optional(&mut *c)
@@ -98,6 +104,8 @@ pub async fn get_account_settings(
         bank_account_id: None,
         receivable_account_id: None,
         revenue_account_id: None,
+        fx_gain_account_id: None,
+        fx_loss_account_id: None,
     }))
 }
 
@@ -177,13 +185,41 @@ pub async fn put_account_settings(
         "income",
     )
     .await?;
+    check_account(
+        c,
+        i.company_id,
+        i.fx_gain_account_id,
+        "exchange gain account",
+        "income",
+    )
+    .await?;
+    check_account(
+        c,
+        i.company_id,
+        i.fx_loss_account_id,
+        "exchange loss account",
+        "expense",
+    )
+    .await?;
+    if let Some(loss) = i.fx_loss_account_id {
+        let needs: bool =
+            sqlx::query_scalar("SELECT requires_cost_centre FROM accounts WHERE id = $1")
+                .bind(loss)
+                .fetch_one(&mut *c)
+                .await?;
+        if needs {
+            return Err(bad(
+                "the exchange loss account must not require a cost centre",
+            ));
+        }
+    }
     sqlx::query(
         "INSERT INTO finance_account_settings (tenant_id, company_id, payable_account_id, grni_account_id, expense_account_id, bank_account_id, updated_by,
-           receivable_account_id, revenue_account_id)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8)
+           receivable_account_id, revenue_account_id, fx_gain_account_id, fx_loss_account_id)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (tenant_id, company_id) DO UPDATE SET payable_account_id = $2, grni_account_id = $3,
            expense_account_id = $4, bank_account_id = $5, updated_by = $6, updated_at = now(),
-           receivable_account_id = $7, revenue_account_id = $8",
+           receivable_account_id = $7, revenue_account_id = $8, fx_gain_account_id = $9, fx_loss_account_id = $10",
     )
     .bind(i.company_id)
     .bind(i.payable_account_id)
@@ -193,6 +229,8 @@ pub async fn put_account_settings(
     .bind(actor.user_id)
     .bind(i.receivable_account_id)
     .bind(i.revenue_account_id)
+    .bind(i.fx_gain_account_id)
+    .bind(i.fx_loss_account_id)
     .execute(&mut *c)
     .await?;
     actor
@@ -203,7 +241,8 @@ pub async fn put_account_settings(
             i.company_id,
             json!({ "payable": i.payable_account_id, "grni": i.grni_account_id,
                     "expense": i.expense_account_id, "bank": i.bank_account_id,
-                    "receivable": i.receivable_account_id, "revenue": i.revenue_account_id }),
+                    "receivable": i.receivable_account_id, "revenue": i.revenue_account_id,
+                    "fx_gain": i.fx_gain_account_id, "fx_loss": i.fx_loss_account_id }),
         )
         .await?;
     get_account_settings(c, i.company_id).await

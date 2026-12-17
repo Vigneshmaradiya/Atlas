@@ -13,6 +13,7 @@ mod customers;
 mod exports;
 mod extract;
 mod finance;
+mod fx;
 mod hardening;
 mod idempotency;
 mod imports;
@@ -140,7 +141,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         payables::get_account_settings, payables::put_account_settings, payables::get_ap_settings, payables::put_ap_settings,
         payables::list_invoices, payables::get_invoice, payables::create_invoice, payables::match_invoice, payables::post_invoice,
         payables::cancel_invoice, payables::list_payments, payables::get_payment, payables::create_payment, payables::post_payment,
-        payables::aging, payables::statement,
+        payables::aging, payables::statement, fx::settlement_preview,
         receivables::order_billing, receivables::list_invoices, receivables::get_invoice, receivables::create_invoice,
         receivables::post_invoice, receivables::void_invoice, receivables::list_receipts, receivables::get_receipt,
         receivables::create_receipt, receivables::post_receipt, receivables::aging, receivables::statement,
@@ -236,6 +237,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_finance::stock_posting::PostingRule, atlas_finance::stock_posting::RuleInput, atlas_finance::stock_posting::RulesInput,
         atlas_finance::stock_posting::DefaultRule, atlas_finance::stock_posting::RuleDefaults, atlas_finance::stock_posting::DocumentJournal,
         atlas_finance::stock_posting::ValuationRow, atlas_finance::stock_posting::Reconciliation, atlas_finance::stock_posting::ValuationReport,
+        fx::SettlementPreview, atlas_finance::fx::Settlement, atlas_finance::fx::SettlementLine, atlas_finance::fx::Side,
         payables::PostInvoiceInput, atlas_finance::ap::AccountSettings, atlas_finance::ap::AccountSettingsInput, atlas_finance::ap::ApSettings,
         atlas_finance::ap::Invoice, atlas_finance::ap::InvoiceHeader, atlas_finance::ap::InvoiceLine, atlas_finance::ap::InvoicePage,
         atlas_finance::ap::InvoiceInput, atlas_finance::ap::InvoiceLineInput, atlas_finance::ap::CancelInput,
@@ -562,6 +564,7 @@ fn routes(state: AppState) -> Router {
             )
             .route("/supplier-payments/{id}", get(payables::get_payment))
             .route("/supplier-payments/{id}/post", post(payables::post_payment))
+            .route("/fx/settlement-preview", get(fx::settlement_preview))
             .route("/ap/aging", get(payables::aging))
             .route("/suppliers/{id}/statement", get(payables::statement))
             .route(

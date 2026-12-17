@@ -1349,6 +1349,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fx/settlement-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What settling these invoices would book: each part at the invoice's rate and at the settlement-date rate, and the exchange
+         *     gain or loss. Writes nothing. Needs `finance.read` for a payment, `customer_invoice.read` for a receipt.
+         */
+        get: operations["get_settlement_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/goods-receipts/{id}/reverse": {
         parameters: {
             query?: never;
@@ -4637,6 +4657,16 @@ export interface components {
             expense_account_id?: string | null;
             /**
              * Format: uuid
+             * @description Realised exchange gain (ADR 0062), credited when a foreign-currency settlement is better than booked. An income account.
+             */
+            fx_gain_account_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Realised exchange loss, debited when it is worse. An expense account without a mandatory cost centre.
+             */
+            fx_loss_account_id?: string | null;
+            /**
+             * Format: uuid
              * @description Goods received not invoiced (clearing). Debited for the part of an invoice covered by receipts. A liability account.
              */
             grni_account_id?: string | null;
@@ -4663,6 +4693,10 @@ export interface components {
             company_id: string;
             /** Format: uuid */
             expense_account_id?: string | null;
+            /** Format: uuid */
+            fx_gain_account_id?: string | null;
+            /** Format: uuid */
+            fx_loss_account_id?: string | null;
             /** Format: uuid */
             grni_account_id?: string | null;
             /** Format: uuid */
@@ -8288,6 +8322,35 @@ export interface components {
             name?: string | null;
             slug?: string | null;
         };
+        Settlement: {
+            base_currency: string;
+            booked_total: string;
+            currency: string;
+            /** @description Positive: exchange gain; negative: exchange loss; in base units. */
+            difference: string;
+            lines: components["schemas"]["SettlementLine"][];
+            /** Format: date */
+            rate_date: string;
+            settled_total: string;
+            /** @description The rate on the payment date (1 for a base-currency settlement). */
+            settlement_rate: string;
+        };
+        SettlementLine: {
+            amount: string;
+            /** @description `amount * booked_rate` in base units: what the ledger carries for this part of the invoice. */
+            booked_base: string;
+            /** @description The invoice's frozen rate to the base currency. */
+            booked_rate: string;
+            /** Format: uuid */
+            invoice_id: string;
+            invoice_number: string;
+            /** @description `amount * settlement rate` in base units: what the bank moves. */
+            settled_base: string;
+        };
+        SettlementPreview: components["schemas"]["Settlement"] & {
+            /** @description False when a foreign-currency settlement lacks the gain or loss account (posting would be refused). */
+            accounts_configured: boolean;
+        };
         SetupInput: {
             /** @description Two letters (ISO 3166), e.g. `GB`. */
             country: string;
@@ -8361,6 +8424,11 @@ export interface components {
             unit_code: string;
             warehouse_code: string;
         };
+        /**
+         * @description Which ledger a payment or receipt settles; decides the table and the direction of a gain.
+         * @enum {string}
+         */
+        Side: "payment" | "receipt";
         /** @description Someone who prepared or approved an order, and when. */
         Signer: {
             /** Format: date-time */
@@ -13432,6 +13500,57 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_settlement_preview: {
+        parameters: {
+            query: {
+                /** @description `payment` (supplier invoices) or `receipt` (customer invoices). */
+                kind: components["schemas"]["Side"];
+                company_id: string;
+                /** @description The payment or receipt date; the settlement rate is the one on or before it. */
+                date: string;
+                /** @description Comma-separated `invoice_id:amount` pairs, amounts in the invoices' currency. */
+                allocations: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementPreview"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -14,7 +14,7 @@ export const postingRules: HelpTopic = {
   ],
   steps: [
     'Pick the company.',
-    'Choose the six accounts under Account mapping.',
+    'Choose the accounts under Account mapping.',
     'Under Stock posting rules, choose Suggest from starter chart, then adjust.',
     'Save each section.',
   ],
@@ -23,6 +23,29 @@ export const postingRules: HelpTopic = {
     text: 'Debit your Inventory account, credit your Goods received not invoiced account. Receiving 10 items at 5.00 posts 50.00 to each; the supplier invoice later clears the second account.',
   },
   keywords: 'account mapping payable grni bank tolerance stock inventory ledger',
+}
+
+export const exchangeDifferences: HelpTopic = {
+  id: 'exchange-differences',
+  title: 'Exchange gains and losses',
+  path: '/finance-settings',
+  purpose: 'Paying or collecting a foreign-currency invoice at a different rate than it was booked at leaves a gain or loss.',
+  how: [
+    'The payment or receipt form shows it before you save.',
+    'Posting books the difference to the exchange gain or loss account, in the same entry.',
+    'Without those two accounts, posting a foreign settlement is refused.',
+    'The rate is the newest one on or before the payment date.',
+  ],
+  steps: [
+    'Set both accounts in Finance settings.',
+    'Add the day’s rate under Currencies.',
+    'Enter the payment or receipt and read the preview.',
+  ],
+  example: {
+    title: 'A dollar invoice',
+    text: '100 USD booked at 83.50 is 8,350.00. Paid at 84.20 it is 8,420.00, so the payment posts 70.00 to the gain account.',
+  },
+  keywords: 'fx realised gain loss foreign currency settlement rate difference',
 }
 
 export const fiscalPeriods: HelpTopic = {

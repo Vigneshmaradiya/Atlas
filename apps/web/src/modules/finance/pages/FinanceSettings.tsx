@@ -24,6 +24,8 @@ const SLOTS = [
   { key: 'bank_account_id', label: 'Bank account', type: 'asset', hint: 'Credited when a payment is posted, debited when a customer receipt is posted.' },
   { key: 'receivable_account_id', label: 'Receivable account', type: 'asset', hint: 'Debited when a customer invoice is posted, credited by a receipt.' },
   { key: 'revenue_account_id', label: 'Revenue account', type: 'income', hint: 'Credited when a customer invoice is posted (net of any tax booked to the tax code accounts).' },
+  { key: 'fx_gain_account_id', label: 'Exchange gain account', type: 'income', hint: 'Credited when a foreign-currency invoice is settled for more (receipt) or less (payment) than it was booked at.' },
+  { key: 'fx_loss_account_id', label: 'Exchange loss account', type: 'expense', hint: 'Debited when it is settled for less (receipt) or more (payment). Must not need a cost centre.' },
 ] as const
 type Key = (typeof SLOTS)[number]['key']
 
@@ -56,6 +58,8 @@ export default function FinanceSettings() {
         bank_account_id: value('bank_account_id') === NONE ? null : value('bank_account_id'),
         receivable_account_id: value('receivable_account_id') === NONE ? null : value('receivable_account_id'),
         revenue_account_id: value('revenue_account_id') === NONE ? null : value('revenue_account_id'),
+        fx_gain_account_id: value('fx_gain_account_id') === NONE ? null : value('fx_gain_account_id'),
+        fx_loss_account_id: value('fx_loss_account_id') === NONE ? null : value('fx_loss_account_id'),
       } }))
       if (tolerance !== null) await ok(api.PUT('/finance/ap-settings', { body: { match_tolerance_percent: tolerance } }))
     },

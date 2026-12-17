@@ -129,6 +129,8 @@ async fn world(pool: &PgPool, name: &str) -> W {
             bank_account_id: Some(ids[4]),
             receivable_account_id: None,
             revenue_account_id: None,
+            fx_gain_account_id: None,
+            fx_loss_account_id: None,
         },
     )
     .await

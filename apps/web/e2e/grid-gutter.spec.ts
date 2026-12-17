@@ -51,7 +51,7 @@ test('grid gutter: a record page items grid', async ({ browser }) => {
   await page.locator('[data-grid]').first().waitFor()
   const link = page.locator('main table a').first()
   // shortcut: needs one purchase order in the database; an empty database skips this page (the other five pages still run).
-  test.skip(!(await link.isVisible({ timeout: 5000 }).catch(() => false)), 'no purchase order to open')
+  test.skip(!(await link.waitFor({ timeout: 5000 }).then(() => true, () => false)), 'no purchase order to open') // isVisible() ignores its timeout, so it raced the rows loading
   await link.click()
   await page.getByRole('heading', { level: 1 }).waitFor()
   await page.locator('[data-grid] [data-grid-title]').first().waitFor()
