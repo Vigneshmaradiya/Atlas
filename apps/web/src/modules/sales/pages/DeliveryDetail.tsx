@@ -14,16 +14,16 @@ import { useStockJournalDocs } from '@/components/stock-journals'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatQty } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { ProductCell } from '@/components/cells'
 
 type Line = components['schemas']['DeliveryLine']
 
-const COLUMNS: GridColumn<Line>[] = [
+const columns = (unit: Map<string, string>): GridColumn<Line>[] => [
   { id: 'product', header: 'Product', value: (l) => l.product_name, render: (l) => <ProductCell name={l.product_name} sku={l.sku} /> },
-  { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => l.quantity },
+  { id: 'qty', header: 'Quantity', kind: 'number', value: (l) => `${l.quantity} ${unit.get(l.sales_order_line_id) ?? ''}`.trim() },
 ]
 
 export default function DeliveryDetail() {
@@ -38,6 +38,8 @@ export default function DeliveryDetail() {
     queryKey: ['order-billing', orderId], enabled: !!orderId && can('customer_invoice.read'),
     queryFn: () => ok(api.GET('/sales-orders/{id}/billing', { params: { path: { id: orderId ?? '' } } })),
   })
+  // The delivery lines carry no unit; the order they came from does.
+  const order = useQuery({ queryKey: ['sales-order', orderId], enabled: !!orderId, queryFn: () => ok(api.GET('/sales-orders/{id}', { params: { path: { id: orderId ?? '' } } })) })
   const journals = useStockJournalDocs('delivery', [id])
   const reverse = useMutation({
     mutationFn: () => ok(api.POST('/deliveries/{id}/reverse', { params: { path: { id } }, body: { reason } })),
@@ -67,7 +69,7 @@ export default function DeliveryDetail() {
       {r.reversal_reason && <MessageStrip tone="warning" title={`Reversed ${r.reversed_at ? formatDateTime(r.reversed_at) : ''}`}>{r.reversal_reason}. The stock went back into the warehouse.</MessageStrip>}
       {r.notes && <p className="rounded-card bg-muted px-5 py-3 text-sm"><span className="text-muted-foreground">Notes </span>{r.notes}</p>}
       <Section title="Items" description="What left the warehouse.">
-        <DataGrid caption="Delivery items" columns={COLUMNS} rows={r.lines} getRowId={(l) => l.sales_order_line_id} columnPicker={false} />
+        <DataGrid caption="Delivery items" columns={columns(new Map((order.data?.lines ?? []).map((l) => [l.id, l.unit_code])))} rows={r.lines} getRowId={(l) => l.sales_order_line_id} columnPicker={false} />
       </Section>
       <RelatedDocuments
         before={[{ kind: 'Sales order', label: r.order_number, to: `/sales-orders/${r.sales_order_id}` }]}
@@ -76,7 +78,7 @@ export default function DeliveryDetail() {
         parties={[{ label: 'Deliver to', lines: [r.customer_name] }, { label: 'Order', lines: [r.order_number] }]}
         facts={[['Ship from', r.warehouse_code], ['Status', r.reversal_reason ? `Reversed: ${r.reversal_reason}` : null]]}
         columns={[{ header: 'Product' }, { header: 'Quantity', align: 'right' }]}
-        rows={r.lines.map((l) => [`${l.product_name} (${l.sku})`, l.quantity])}
+        rows={r.lines.map((l) => [`${l.product_name} (${l.sku})`, `${formatQty(l.quantity)} ${order.data?.lines.find((o) => o.id === l.sales_order_line_id)?.unit_code ?? ''}`.trim()])}
         notes={r.notes} signatures={['Dispatched by', 'Received by (name, date)']} />
       <FormDialog title={`Reverse ${r.number}`} description="The stock goes back by a reversing movement and the order's quantities re-open. This can be done once."
         open={reversing} onOpenChange={setReversing} onSubmit={() => reverse.mutate()} pending={reverse.isPending} error={reverse.error} submitLabel="Reverse delivery">

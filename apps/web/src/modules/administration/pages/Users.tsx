@@ -160,7 +160,7 @@ export default function Users() {
         actions={canWrite && <Button onClick={() => { setExample(false); setCreating(true) }}>Add user</Button>} />
       <GuidePanel topic={guide} onUseExample={canWrite ? () => { setExample(true); setCreating(true) } : undefined} />
       {canWrite && <StatusTabs label="Users view" tabs={[{ value: 'people', label: 'People' }, { value: 'pending', label: 'Pending', count: pending.data?.length ?? 0 }]} value={view} onChange={setView} />}
-      {view === 'pending' ? <PendingList /> : <DataGrid caption="Users" columns={columns} rows={users.data?.items} getRowId={(u) => u.id} loading={users.isFetching} error={users.error} onRetry={() => users.refetch()}
+      {view === 'pending' ? <PendingList /> : <DataGrid cards caption="Users" columns={columns} rows={users.data?.items} getRowId={(u) => u.id} loading={users.isFetching} error={users.error} onRetry={() => users.refetch()}
         sort={sort} onSortChange={resetPage(setSort)} page={users.data && { offset, limit, total: users.data.total }} onPageChange={setOffset} onLimitChange={resetPage(setLimit)}
         tabs={users.data && <StatusTabs label="User status" tabs={tabs} value={tab} onChange={resetPage(setTab)} />}
         empty={<EmptyState title="No users match" hint="Try a different search." />}

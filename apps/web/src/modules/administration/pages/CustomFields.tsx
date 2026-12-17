@@ -83,7 +83,7 @@ export default function CustomFields() {
       <Tabs value={entity} onValueChange={(v) => setEntity(v as CustomEntity)}>
         <TabsList variant="line"><TabsTrigger value="supplier">Suppliers</TabsTrigger><TabsTrigger value="product">Products</TabsTrigger><TabsTrigger value="purchase_order">Purchase orders</TabsTrigger><TabsTrigger value="purchase_order_line">Order lines</TabsTrigger></TabsList>
       </Tabs>
-      <DataGrid caption="Custom fields" columns={columns} rows={defs.data} getRowId={(f) => f.id} loading={defs.isFetching} error={defs.error} onRetry={() => defs.refetch()} columnPicker={false}
+      <DataGrid cards caption="Custom fields" columns={columns} rows={defs.data} getRowId={(f) => f.id} loading={defs.isFetching} error={defs.error} onRetry={() => defs.refetch()} columnPicker={false}
         empty={<EmptyState title="No custom fields yet" hint="Add one to keep something Atlas does not track out of the box." />} />
       <FormDialog title={editing ? 'Edit field' : 'New field'} description={editing ? 'The key and type are fixed once a field exists.' : undefined} open={!!draft} onOpenChange={(o) => !o && setDraft(undefined)}
         onSubmit={() => draft && save.mutate(draft)} pending={save.isPending} error={save.error} submitLabel="Save field" disabled={!draft?.label.trim()}>

@@ -28,7 +28,7 @@ export default function Inbox() {
   return (
     <div className="space-y-6">
       <PageHeader title="My inbox" description="Purchase orders waiting for your approval, oldest first." />
-      <DataGrid caption="Orders awaiting your approval" columns={COLUMNS} rows={inbox.data?.items} getRowId={(o) => o.id} loading={inbox.isFetching} error={inbox.error}
+      <DataGrid cards caption="Orders awaiting your approval" columns={COLUMNS} rows={inbox.data?.items} getRowId={(o) => o.id} loading={inbox.isFetching} error={inbox.error}
         onRetry={() => inbox.refetch()} columnPicker={false}
         page={inbox.data && { offset, limit, total: inbox.data.total }} onPageChange={setOffset} onLimitChange={(n) => { setLimit(n); setOffset(0) }}
         empty={<EmptyState title="Nothing is waiting for you" hint="Orders you can approve appear here. Orders you created are never listed." />} />

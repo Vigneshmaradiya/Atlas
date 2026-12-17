@@ -42,7 +42,7 @@ export default function CustomerInvoices() {
     <div className="space-y-6">
       <PageHeader title="Customer invoices" description="Billed from the deliveries of a sales order, in full or in part. Posting writes the journal entry (receivable against revenue) and is done by someone other than the person who entered the invoice."
         actions={<>{picker}{can('customer_invoice.write') && <Button render={<Link to="/customer-invoices/new" />}>New invoice</Button>}</>} />
-      <DataGrid caption="Customer invoices" columns={COLUMNS} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+      <DataGrid cards caption="Customer invoices" columns={COLUMNS} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         page={list.data && { offset, limit, total: list.data.total }} onPageChange={setOffset} onLimitChange={(l) => { setLimit(l); setOffset(0) }}
         empty={<EmptyState title="No customer invoices" hint="Deliver a sales order, then create an invoice from it." />}
         tabs={<StatusTabs label="Invoice status" tabs={tabs} value={status} onChange={(s) => { setStatus(s); setOffset(0) }} />} />

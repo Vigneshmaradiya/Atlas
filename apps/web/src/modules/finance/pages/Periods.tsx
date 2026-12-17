@@ -55,7 +55,7 @@ export default function Periods() {
       <PageHeader title="Fiscal periods" description="Entries can only be posted into an open period that covers their date. Closing and reopening are recorded in the audit trail; reopening needs its own permission."
         actions={<>{picker}{can('period.close') && <Button disabled={!companyId} onClick={() => { create.reset(); setOpen(true) }}>New period</Button>}</>} />
       <GuidePanel topic={guide} onUseExample={can('period.close') && companyId ? () => { create.reset(); setForm({ name: '2026-03', start: '2026-03-01', end: '2026-03-31' }); setOpen(true) } : undefined} />
-      <DataGrid caption="Fiscal periods" columns={columns} rows={list.data} getRowId={(p) => p.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+      <DataGrid cards caption="Fiscal periods" columns={columns} rows={list.data} getRowId={(p) => p.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         empty={<EmptyState title="No periods yet" hint="Add a period before posting any journal entry." />} />
       <FormDialog title="New fiscal period" description="Periods of one company cannot overlap." open={open} onOpenChange={setOpen} onSubmit={() => create.mutate()} pending={create.isPending} error={create.error} submitLabel="Add period">
         <Field label="Name" htmlFor="fp-name"><Input id="fp-name" required maxLength={100} placeholder="2026-01" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>

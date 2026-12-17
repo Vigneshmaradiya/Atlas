@@ -44,7 +44,7 @@ export default function ReorderLevels() {
   return (
     <Section title="Needs reordering" description="Items at or below the level you set for their warehouse."
       actions={canWrite && <Button variant="outline" onClick={() => { save.reset(); setOpen(true) }}>Set reorder level</Button>}>
-      <DataGrid caption="Items needing reorder" columns={COLUMNS} rows={low.data} getRowId={(l) => `${l.product_id}-${l.warehouse_id}`} loading={low.isFetching} error={low.error} onRetry={() => low.refetch()}
+      <DataGrid cards caption="Items needing reorder" columns={COLUMNS} rows={low.data} getRowId={(l) => `${l.product_id}-${l.warehouse_id}`} loading={low.isFetching} error={low.error} onRetry={() => low.refetch()}
         columnPicker={false} empty={<EmptyState title="Nothing to reorder" hint="Everything is above its reorder level." />} />
       <FormDialog title="Set reorder level" description="You are warned when stock in this warehouse falls to this level." open={open} onOpenChange={setOpen} onSubmit={() => save.mutate()} pending={save.isPending} error={save.error} submitLabel="Save level" disabled={!productOptions.length || !warehouseOptions.length}>
         <Field label="Product"><OptionSelect label="Product" className="w-full" value={form.product || productOptions[0]?.value || ''} onChange={(v) => setForm({ ...form, product: v })} options={productOptions} /></Field>

@@ -146,7 +146,7 @@ function Specimen() {
       </Block>
 
       <Block title="Charts" rule="Thin lines with dot markers, a dashed grid and a value chip on hover or with the arrow keys; every chart has a text reading.">
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card><CardContent><LineChart caption="Invoices, last week against this week" xLabels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']} series={[{ label: 'Last week', values: [40, 62, 35, 48, 90, 70, 55], tone: 'ink' }, { label: 'This week', values: [52, 48, 80, 66, 120, 95, 110], tone: 'success' }]} /></CardContent></Card>
           <Card><CardContent><Donut caption="orders" total={26} data={[{ label: 'Approved', value: 12, tone: 'primary' }, { label: 'Received', value: 9, tone: 'success' }, { label: 'Draft', value: 5, tone: 'muted' }]} /></CardContent></Card>
           <Card><CardContent><BarList data={[{ label: 'Main warehouse', value: 120 }, { label: 'North depot', value: 64, tone: 'success' }]} /></CardContent></Card>

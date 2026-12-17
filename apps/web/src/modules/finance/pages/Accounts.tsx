@@ -74,7 +74,7 @@ export default function Accounts() {
           {canWrite && <Button disabled={!companyId} onClick={() => { create.reset(); setOpen(true) }}>New account</Button>}
         </>} />
       <p className="max-w-3xl text-xs text-muted-foreground">The starter chart is a small generic example, not a statutory chart of accounts for any country. Edit it to suit your business and your accountant's advice.</p>
-      <DataGrid caption="Accounts" columns={columns} rows={list.data} getRowId={(a) => a.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+      <DataGrid cards caption="Accounts" columns={columns} rows={list.data} getRowId={(a) => a.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         empty={<EmptyState title="No accounts yet" hint="Add the starter chart or create accounts one by one." />} />
       <FormDialog title="New account" open={open} onOpenChange={setOpen} onSubmit={() => create.mutate()} pending={create.isPending} error={create.error} submitLabel="Add account">
         <Field label="Code" htmlFor="ac-code"><Input id="ac-code" required maxLength={20} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>

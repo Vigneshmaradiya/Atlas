@@ -1,25 +1,21 @@
 import { ArrowLeft, ChevronRight } from 'lucide-react'
-import { skipToken, useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '@/auth-context'
 import { pushRecent } from '@/lib/recent'
 import { cn } from '@/lib/utils'
-import type { components } from '@/api/schema'
 
 import { crumbsFor, isId } from '@/shell/crumbs'
+import { useCurrentRecordTitle } from '@/shell/record-title'
 
 /** Where you are, from the URL. Every ancestor is a link. */
 export function Breadcrumbs() {
   const parts = useLocation().pathname.split('/').filter(Boolean)
   const navigate = useNavigate()
-  // A record's crumb shows its number or name once its page has loaded it; this only watches the cache, it never fetches.
+  // A record's crumb shows its number or name once its page has loaded it (RecordHeader reports it).
   const id = isId(parts[1] ?? '') ? parts[1] : ''
-  const order = useQuery<components['schemas']['PurchaseOrder']>({ queryKey: ['purchase-order', parts[0] === 'purchase-orders' ? id : ''], queryFn: skipToken })
-  const supplier = useQuery<components['schemas']['Supplier']>({ queryKey: ['supplier', parts[0] === 'suppliers' ? id : ''], queryFn: skipToken })
-  const product = useQuery<components['schemas']['Product']>({ queryKey: ['product', parts[0] === 'products' ? id : ''], queryFn: skipToken })
+  const recordName = useCurrentRecordTitle()
   const sub = useAuth().user?.profile.sub
-  const recordName = parts[0] === 'purchase-orders' ? order.data?.number : parts[0] === 'suppliers' ? supplier.data?.name : parts[0] === 'products' ? product.data?.name : undefined
   // Remember the record once it has loaded, for the Recently opened list on Home (a record page is /<list>/<id> and nothing deeper).
   const kind = ({ 'purchase-orders': 'Order', suppliers: 'Supplier', products: 'Product' } as const)[parts[0] as 'suppliers']
   const path = '/' + parts.join('/')

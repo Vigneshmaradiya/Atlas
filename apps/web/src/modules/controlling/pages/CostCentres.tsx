@@ -69,7 +69,7 @@ export default function CostCentres() {
     <div className="space-y-6">
       <PageHeader title="Cost centres" description="Where costs are collected inside one company, arranged as a tree. Code cannot change once created; an inactive cost centre takes no new postings."
         actions={<>{picker}{canWrite && <Button disabled={!companyId} onClick={() => { create.reset(); setOpen(true) }}>New cost centre</Button>}</>} />
-      <DataGrid caption="Cost centres" columns={columns} rows={rows.map((r) => r.row)} getRowId={(c) => c.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+      <DataGrid cards caption="Cost centres" columns={columns} rows={rows.map((r) => r.row)} getRowId={(c) => c.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         empty={<EmptyState title="No cost centres yet" hint="Add one, then pick it on journal lines." />} />
       <FormDialog title="New cost centre" open={open} onOpenChange={setOpen} onSubmit={() => create.mutate()} pending={create.isPending} error={create.error} submitLabel="Add cost centre">
         <Field label="Code" htmlFor="cc-code"><Input id="cc-code" required maxLength={20} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} /></Field>

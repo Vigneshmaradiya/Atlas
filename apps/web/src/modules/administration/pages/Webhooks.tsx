@@ -70,7 +70,7 @@ function Deliveries({ endpoint, onClose }: { endpoint: Endpoint; onClose: () => 
           <DialogTitle>Delivery log</DialogTitle>
           <DialogDescription className="break-all">{endpoint.url}. The newest 100 deliveries.</DialogDescription>
         </DialogHeader>
-        <DataGrid caption="Webhook deliveries" columns={columns} rows={list.data} getRowId={(d) => d.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()} columnPicker={false}
+        <DataGrid cards caption="Webhook deliveries" columns={columns} rows={list.data} getRowId={(d) => d.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()} columnPicker={false}
           empty={<EmptyState title="Nothing sent yet" hint="Deliveries appear here when a subscribed event happens." />} />
       </DialogContent>
     </Dialog>
@@ -126,7 +126,7 @@ export default function Webhooks() {
         Each request carries an <code className="font-mono">Atlas-Signature</code> header: <code className="font-mono">t=&lt;time&gt;,v1=&lt;HMAC-SHA256 of "time.body" with your secret&gt;</code>.
         Reject calls with an old time, and use <code className="font-mono">Atlas-Event-Id</code> to ignore a call you already handled.
       </MessageStrip>
-      <DataGrid caption="Webhook endpoints" columns={columns} rows={endpoints.data} getRowId={(e) => e.id} loading={endpoints.isFetching} error={endpoints.error} onRetry={() => endpoints.refetch()} columnPicker={false}
+      <DataGrid cards caption="Webhook endpoints" columns={columns} rows={endpoints.data} getRowId={(e) => e.id} loading={endpoints.isFetching} error={endpoints.error} onRetry={() => endpoints.refetch()} columnPicker={false}
         empty={<EmptyState title="No endpoints yet" hint="Add an address to start receiving events such as an approved purchase order." />} />
       <FormDialog title={draft?.id ? 'Edit endpoint' : 'Add endpoint'} open={!!draft} onOpenChange={(o) => !o && setDraft(undefined)}
         onSubmit={() => draft && save.mutate(draft)} pending={save.isPending} error={save.error} submitLabel="Save endpoint" disabled={!draft?.url.trim() || !draft?.events.length}>

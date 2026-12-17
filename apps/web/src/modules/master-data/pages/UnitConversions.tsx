@@ -37,7 +37,7 @@ export default function UnitConversions() {
     <div className="space-y-6">
       <PageHeader title="Unit conversions" description="Lets an order line use a unit such as BOX for a product counted in PCS. Stock is always counted in the product's own unit. Each conversion goes one way; add the reverse if you need it."
         actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add conversion</Button>} />
-      <DataGrid caption="Unit conversions" columns={columns} rows={conversions.data} getRowId={(c) => c.id} loading={conversions.isFetching} error={conversions.error} onRetry={() => conversions.refetch()}
+      <DataGrid cards caption="Unit conversions" columns={columns} rows={conversions.data} getRowId={(c) => c.id} loading={conversions.isFetching} error={conversions.error} onRetry={() => conversions.refetch()}
         columnPicker={false} empty={<EmptyState title="No conversions yet" hint="Add one, for example 1 BOX equals 12 PCS." />} />
       <FormDialog title="Add conversion" description="For example: 1 BOX equals 12 PCS." open={open} onOpenChange={setOpen} onSubmit={() => create.mutate()} pending={create.isPending} error={create.error} submitLabel="Add conversion" disabled={options.length < 2}>
         <div className="grid gap-4 sm:grid-cols-3">

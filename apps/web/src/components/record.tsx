@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { isValidElement, useEffect, useRef, useState, type ReactNode } from 'react'
 import { type FieldDef } from '@/components/custom-fields-lib'
 import { cn } from '@/lib/utils'
+import { useRecordTitle } from '@/shell/record-title'
+
+/** The record's name from a title: a string, or the first text of a fragment such as `<>{o.number} <StatusBadge /></>`. */
+function nameOf(title: ReactNode): string | undefined {
+  if (typeof title === 'string') return title
+  if (isValidElement<{ children?: ReactNode }>(title)) return [title.props.children].flat().find((c): c is string => typeof c === 'string' && c.trim() !== '')?.trim()
+  return undefined
+}
 
 export type Fact = { label: string; value: ReactNode }
 
@@ -15,6 +23,7 @@ export function RecordHeader({ title, meta, actions, facts }: {
   actions?: ReactNode
   facts?: Fact[]
 }) {
+  useRecordTitle(nameOf(title))
   return (
     <header className="space-y-4 border-b pb-4">
       <div className="flex flex-wrap items-center justify-between gap-3">

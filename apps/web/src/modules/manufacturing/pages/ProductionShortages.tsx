@@ -27,7 +27,7 @@ export default function ProductionShortages() {
   return (
     <div className="space-y-6">
       <PageHeader title="Component shortages" description="Components of draft, released and in-progress orders that free stock does not cover. Free stock is on hand minus other reservations." />
-      <DataGrid caption="Component shortages" columns={COLUMNS} rows={list.data} getRowId={(r) => `${r.order_id}-${r.product_id}`} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+      <DataGrid cards caption="Component shortages" columns={COLUMNS} rows={list.data} getRowId={(r) => `${r.order_id}-${r.product_id}`} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         empty={<EmptyState title="No shortages" hint="Every open order's components are covered by stock." />} />
     </div>
   )

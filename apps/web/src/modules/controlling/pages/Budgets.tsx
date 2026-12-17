@@ -74,7 +74,7 @@ export default function Budgets() {
     <div className="space-y-6">
       <PageHeader title="Budgets" description="An annual amount per expense account for one cost centre. Saving again adds a new version; the highest version is the one the variance report uses. Earlier versions are kept."
         actions={<>{picker}{canWrite && <Button disabled={!companyId} onClick={() => { save.reset(); setOpen(true) }}>New budget version</Button>}</>} />
-      <DataGrid caption="Budgets" columns={columns} rows={list.data} getRowId={(b) => b.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+      <DataGrid cards caption="Budgets" columns={columns} rows={list.data} getRowId={(b) => b.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         empty={<EmptyState title="No budgets yet" hint="Add a cost centre first, then a budget for it." />} />
       {detail.data && (
         <section aria-label="Budget lines" className="space-y-1 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4 text-sm">

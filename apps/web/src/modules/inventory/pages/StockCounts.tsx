@@ -48,7 +48,7 @@ export default function StockCounts() {
     <div className="space-y-6">
       <PageHeader title="Stock counts" description="Count what is on the shelf, then post the differences. Someone other than the person who opened a count posts it."
         actions={can('stock.count') && <Button render={<Link to="/stock-counts/new" />}>New count</Button>} />
-      <DataGrid
+      <DataGrid cards
         caption="Stock counts"
         exportAll={exportAll}
         columns={COLUMNS}

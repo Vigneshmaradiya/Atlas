@@ -41,7 +41,7 @@ export function PinnedReports() {
   return (
     <section aria-label="Pinned reports" className="space-y-2">
       <h2 className="text-sm font-semibold">Pinned reports</h2>
-      <div className="grid gap-6 lg:grid-cols-2">{pinned.data.map((r) => <Tile key={r.id} r={r} />)}</div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">{pinned.data.map((r) => <Tile key={r.id} r={r} />)}</div>
     </section>
   )
 }

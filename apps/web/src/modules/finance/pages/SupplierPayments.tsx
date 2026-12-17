@@ -94,7 +94,7 @@ export default function SupplierPayments() {
       )}
       {post.error && <p role="alert" className="text-sm text-destructive">{post.error.message}</p>}
       <Section title="Payments">
-        <DataGrid caption="Payments" columns={columns} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+        <DataGrid cards caption="Payments" columns={columns} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
           page={list.data && { offset, limit, total: list.data.total }} onPageChange={setOffset} onLimitChange={(l) => { setLimit(l); setOffset(0) }}
           empty={<EmptyState title="No payments" hint="Pay a posted invoice to see it here." />} />
       </Section>

@@ -53,7 +53,7 @@ export default function SpaceHome({ space }: { space: SpaceId }) {
       <PageHeader title={sp?.label ?? 'Space'} description={sp?.blurb} />
       {space === 'administration' && can('setup.run') && <SetupCard />}
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <MyWork s={s} space={space} />
         <div className="space-y-6 lg:col-span-2">
           <QuickCreate space={space} />

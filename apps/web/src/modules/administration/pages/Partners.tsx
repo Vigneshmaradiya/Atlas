@@ -42,7 +42,7 @@ export default function Partners() {
     <div className="space-y-6">
       <PageHeader title="Partners" description="Companies connected to yours on Atlas. Invite a supplier or customer from their record in Master data; once they accept, you can send them purchase orders and they can answer." />
       <GuidePanel topic={guide} />
-      <DataGrid caption="Partners" columns={columns} rows={links.data} getRowId={(l) => l.id} loading={links.isFetching} error={links.error} onRetry={() => links.refetch()}
+      <DataGrid cards caption="Partners" columns={columns} rows={links.data} getRowId={(l) => l.id} loading={links.isFetching} error={links.error} onRetry={() => links.refetch()}
         empty={<EmptyState title="No partners yet" hint="Open a supplier or customer and choose Invite to Atlas." />} />
       <AlertDialog open={!!ending} onOpenChange={(o) => !o && setEnding(null)}>
         <AlertDialogContent>

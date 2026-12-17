@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDateTime } from '@/lib/format'
+import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { fxFacts, SetRate } from '@/components/doc-rate'
@@ -83,14 +83,14 @@ export default function SupplierInvoiceDetail() {
           { label: 'Supplier', value: h.supplier_name },
           { label: 'Supplier invoice no.', value: h.supplier_invoice_number },
           { label: 'Order', value: <Link className="underline-offset-4 hover:underline" to={`/purchase-orders/${h.purchase_order_id}`}>{h.purchase_order_number}</Link> },
-          { label: 'Invoice date', value: h.invoice_date },
-          { label: 'Due', value: h.due_date },
-          { label: 'Subtotal', value: `${h.subtotal} ${h.currency}` },
-          { label: 'Tax', value: `${h.tax_total} ${h.currency}` },
-          { label: 'Total', value: `${h.total} ${h.currency}` },
+          { label: 'Invoice date', value: formatDate(h.invoice_date) },
+          { label: 'Due', value: formatDate(h.due_date) },
+          { label: 'Subtotal', value: formatMoney(h.subtotal, h.currency) },
+          { label: 'Tax', value: formatMoney(h.tax_total, h.currency) },
+          { label: 'Total', value: formatMoney(h.total, h.currency) },
           ...fxFacts(h),
-          { label: 'Paid', value: h.paid },
-          { label: 'Open', value: h.open },
+          { label: 'Paid', value: formatMoney(h.paid, h.currency) },
+          { label: 'Open', value: formatMoney(h.open, h.currency) },
           { label: 'Entered', value: formatDateTime(h.created_at) },
           ...(h.posted_at ? [{ label: 'Posted', value: formatDateTime(h.posted_at) }] : []),
           ...(h.journal_entry_id ? [{ label: 'Journal entry', value: entry(h.journal_entry_id, 'posting entry') }] : []),

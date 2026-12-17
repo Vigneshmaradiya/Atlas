@@ -31,7 +31,7 @@ export default function LandingPreview() {
         {tab === 'Home' && (
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{KPIS.map((k) => <KpiTile key={k.label} label={k.label} value={k.value} tone={k.tone} />)}</div>
-            <div className="grid gap-4 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
               <div className="rounded-card bg-card p-5 shadow-soft ring-1 ring-border/60 lg:col-span-3">
                 <p className="mb-2 text-sm font-semibold">Stock movements per day</p>
                 <LineChart series={[{ label: 'Movements', values: MOVES.values, tone: 'success' }]} xLabels={MOVES.labels} caption="Sample stock movements per day" />

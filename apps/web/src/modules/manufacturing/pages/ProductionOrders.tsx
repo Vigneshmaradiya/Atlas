@@ -73,7 +73,7 @@ export default function ProductionOrders() {
           <Button variant="outline" render={<Link to="/production-shortages" />}>Shortages</Button>
           {can('production_order.write') && <Button onClick={() => { create.reset(); setOpen(true) }}>New production order</Button>}
         </>} />
-      <DataGrid
+      <DataGrid cards
         caption="Production orders"
         columns={columns}
         rows={list.data?.items}

@@ -54,7 +54,7 @@ function Balances() {
     queryFn: () => ok(api.GET('/stock/balances', { params: { query: { q: q || undefined, limit, offset, sort: sort?.id, dir: sort ? (sort.desc ? 'desc' : 'asc') : undefined } } })),
   })
   return (
-    <DataGrid caption="Stock balances" columns={BALANCE_COLUMNS} rows={balances.data?.items} getRowId={(b) => `${b.product_id}-${b.warehouse_id}`} loading={balances.isFetching} error={balances.error} onRetry={() => balances.refetch()}
+    <DataGrid cards caption="Stock balances" columns={BALANCE_COLUMNS} rows={balances.data?.items} getRowId={(b) => `${b.product_id}-${b.warehouse_id}`} loading={balances.isFetching} error={balances.error} onRetry={() => balances.refetch()}
       sort={sort} onSortChange={reset(setSort)} page={balances.data && { offset, limit, total: balances.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
       empty={<EmptyState title="No stock yet" hint="Receive goods against an approved purchase order to see it here." />}
       toolbar={<SearchField label="Search stock" placeholder="Search product or warehouse" value={q} onSearch={reset(setQ)} />} />
@@ -69,7 +69,7 @@ function Movements() {
     queryFn: () => ok(api.GET('/stock/movements', { params: { query: { limit, offset } } })),
   })
   return (
-    <DataGrid caption="Stock movement history" columns={MOVEMENT_COLUMNS} rows={moves.data?.items} getRowId={(m) => m.id} loading={moves.isFetching} error={moves.error} onRetry={() => moves.refetch()}
+    <DataGrid cards caption="Stock movement history" columns={MOVEMENT_COLUMNS} rows={moves.data?.items} getRowId={(m) => m.id} loading={moves.isFetching} error={moves.error} onRetry={() => moves.refetch()}
       page={moves.data && { offset, limit, total: moves.data.total }} onPageChange={setOffset} onLimitChange={(l) => { setLimit(l); setOffset(0) }}
       empty={<EmptyState title="No movements yet" hint="Every receipt, reversal and adjustment is recorded here and never edited." />} />
   )

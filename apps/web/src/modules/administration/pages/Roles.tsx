@@ -111,7 +111,7 @@ export default function Roles() {
       <PageHeader title="Roles" description="What each role may do. Built-in roles cannot be changed; duplicate one to start a custom role."
         actions={canWrite && <Button onClick={() => { save.reset(); setDraft({ name: '', permissions: [] }) }}>New role</Button>} />
       <GuidePanel topic={guide} onUseExample={canWrite ? () => { save.reset(); const buyer = roles.data?.find((r) => r.name === 'buyer'); setDraft({ name: 'Buyer who receives goods', permissions: [...new Set([...(buyer?.permissions ?? []), 'goods_receipt.write'])].filter((p) => held.has(p)) }) } : undefined} />
-      <DataGrid caption="Roles" columns={columns} rows={roles.data} getRowId={(r) => r.id} loading={roles.isFetching} error={roles.error} onRetry={() => roles.refetch()}
+      <DataGrid cards caption="Roles" columns={columns} rows={roles.data} getRowId={(r) => r.id} loading={roles.isFetching} error={roles.error} onRetry={() => roles.refetch()}
         columnPicker={false} empty={<EmptyState title="No roles" />} />
       {roles.data && roles.data.length > 0 && (() => {
         const role = roles.data.find((r) => r.id === seen) ?? roles.data[0]

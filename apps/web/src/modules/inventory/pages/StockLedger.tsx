@@ -72,7 +72,7 @@ export default function StockLedger() {
       </FilterBar>
       {bad && <p role="alert" className="text-sm text-destructive">From must not be after To.</p>}
       {from && ledger.data && <p className="text-sm text-muted-foreground">Opening balance before {from}: <span className="font-medium text-foreground">{ledger.data.opening_balance}</span></p>}
-      <DataGrid caption="Stock ledger" columns={COLUMNS} exportAll={exportAll} rows={bad ? [] : ledger.data?.items} getRowId={(r) => r.id}
+      <DataGrid cards caption="Stock ledger" columns={COLUMNS} exportAll={exportAll} rows={bad ? [] : ledger.data?.items} getRowId={(r) => r.id}
         loading={ledger.isFetching} error={ledger.error} onRetry={() => ledger.refetch()}
         page={ledger.data && { offset, limit, total: ledger.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
         empty={<EmptyState title="No movements match" hint="Pick another product or widen the filters." />} />

@@ -231,7 +231,11 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
               const actions = rest.filter((c) => !c.header)
               return (
                 <li key={row.id} className="space-y-2 rounded-card bg-muted/40 p-4 ring-1 ring-border/60">
-                  <div className="font-medium break-words">{head && (head.render ? head.render(row.original) : cellText(head, row.original))}</div>
+                  <div className="flex items-start gap-3">
+                    {bulk && <Checkbox aria-label={`Select ${columns[0]?.value(row.original) ?? 'row'}`} checked={picked.has(row.id)} className="mt-0.5"
+                      onCheckedChange={(c) => setPicked((s) => { const n = new Set(s); if (c) n.add(row.id); else n.delete(row.id); return n })} />}
+                    <div className="min-w-0 font-medium break-words">{head && (head.render ? head.render(row.original) : cellText(head, row.original))}</div>
+                  </div>
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                     {fields.map((c) => (
                       <div key={c.id} className="min-w-0"><dt className="text-xs text-muted-foreground">{c.header}</dt><dd className="break-words tabular-nums">{c.render ? c.render(row.original) : cellText(c, row.original)}</dd></div>

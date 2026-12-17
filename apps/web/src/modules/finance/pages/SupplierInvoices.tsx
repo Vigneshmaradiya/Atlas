@@ -41,7 +41,7 @@ export default function SupplierInvoices() {
     <div className="space-y-6">
       <PageHeader title="Supplier invoices" description="Entered against an approved purchase order and checked against what was ordered and received. Someone other than the person who entered an invoice posts it."
         actions={<>{picker}{can('supplier_invoice.write') && <Button render={<Link to="/supplier-invoices/new" />}>New invoice</Button>}</>} />
-      <DataGrid caption="Supplier invoices" columns={COLUMNS} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+      <DataGrid cards caption="Supplier invoices" columns={COLUMNS} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         page={list.data && { offset, limit, total: list.data.total }} onPageChange={setOffset} onLimitChange={(l) => { setLimit(l); setOffset(0) }}
         empty={<EmptyState title="No supplier invoices" hint="Enter an invoice against an approved purchase order." />}
         tabs={<StatusTabs label="Invoice status" tabs={tabs} value={status} onChange={(s) => { setStatus(s); setOffset(0) }} />} />

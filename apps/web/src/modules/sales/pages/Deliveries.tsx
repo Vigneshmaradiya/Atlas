@@ -40,10 +40,10 @@ export default function Deliveries() {
   return (
     <div className="space-y-6">
       <PageHeader title="Deliveries" description="Goods issued against sales orders. Deliver from a confirmed sales order; reverse a delivery here if it was a mistake." />
-      <DataGrid caption="Deliveries" exportAll={exportAll} columns={deliveryColumns} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+      <DataGrid cards caption="Deliveries" exportAll={exportAll} columns={deliveryColumns} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         page={list.data && { offset, limit, total: list.data.total }} onPageChange={setOffset} onLimitChange={reset(setLimit)}
         empty={<EmptyState title={q ? 'No deliveries match' : 'No deliveries yet'} hint={q ? 'Try a different search.' : 'Confirm a sales order, then deliver it.'} />}
-        toolbar={<SearchField label="Search deliveries" placeholder="Search delivery, order or customer" value={q} onSearch={reset(setQ)} />} />
+        toolbar={<SearchField label="Search deliveries" placeholder="Search deliveries" value={q} onSearch={reset(setQ)} />} />
     </div>
   )
 }

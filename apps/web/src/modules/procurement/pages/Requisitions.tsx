@@ -52,7 +52,7 @@ export default function Requisitions() {
       <PageHeader title="Requisitions" description="Internal requests to buy. An approved one becomes a purchase order."
         actions={can('requisition.write') && <Button render={<Link to="/requisitions/new" />}>New requisition</Button>} />
       <GuidePanel topic={guide} />
-      <DataGrid
+      <DataGrid cards
         caption="Requisitions"
         exportAll={exportAll}
         columns={COLUMNS}

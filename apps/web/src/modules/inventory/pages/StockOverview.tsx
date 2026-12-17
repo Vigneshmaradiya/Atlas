@@ -26,7 +26,7 @@ export default function StockOverview() {
   return (
     <div className="space-y-6">
       <PageHeader title="Stock overview" description="What each warehouse holds, how much of it is spoken for, and how many products have fallen to their reorder level. No values: valuation needs finance." />
-      <DataGrid caption="Stock overview by warehouse" columns={COLUMNS} rows={rows.data} getRowId={(r) => r.warehouse_id} loading={rows.isFetching} error={rows.error} onRetry={() => rows.refetch()}
+      <DataGrid cards caption="Stock overview by warehouse" columns={COLUMNS} rows={rows.data} getRowId={(r) => r.warehouse_id} loading={rows.isFetching} error={rows.error} onRetry={() => rows.refetch()}
         exportAll={async () => ({ rows: rows.data ?? [] })}
         empty={<EmptyState title="No warehouses yet" hint="Add a warehouse, then receive goods into it." />} />
     </div>

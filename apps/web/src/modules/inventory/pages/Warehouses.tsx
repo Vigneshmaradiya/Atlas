@@ -54,7 +54,7 @@ export default function Warehouses() {
       <PageHeader title="Warehouses" description="Where stock is held. Goods are received into a warehouse of the company that ordered them."
         actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add warehouse</Button>} />
       <GuidePanel topic={guide} onUseExample={canWrite ? () => { create.reset(); setForm({ code: 'MAIN', name: 'Main warehouse', companyId: '' }); setOpen(true) } : undefined} />
-      <DataGrid caption="Warehouses" columns={columns} rows={shown} getRowId={(w) => w.id} loading={warehouses.isFetching} error={warehouses.error} onRetry={() => warehouses.refetch()}
+      <DataGrid cards caption="Warehouses" columns={columns} rows={shown} getRowId={(w) => w.id} loading={warehouses.isFetching} error={warehouses.error} onRetry={() => warehouses.refetch()}
         empty={<EmptyState title="No warehouses yet" hint={canWrite ? 'A warehouse is a place where stock is held. Goods are received into one, so add one before receiving anything.' : undefined} action={canWrite ? <Button variant="outline" onClick={() => { create.reset(); setOpen(true) }}>Add the first warehouse</Button> : undefined} />}
         toolbar={<SearchField label="Search warehouses" placeholder="Search code, name or company" value={q} onSearch={setQ} />} />
       <FormDialog title="Add warehouse" open={open} onOpenChange={setOpen} onSubmit={() => create.mutate()} pending={create.isPending} error={create.error} submitLabel="Add warehouse" disabled={!companyOptions.length}>

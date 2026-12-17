@@ -81,7 +81,7 @@ export default function StockReservations() {
       <PageHeader title="Reservations" description="Stock set aside for a purpose. Issuing one takes the stock out of the warehouse; releasing it frees the stock again."
         actions={can('stock.reserve') && <Button onClick={() => { create.reset(); setOpen(true) }}>New reservation</Button>} />
       {act.error && <p role="alert" className="text-sm text-destructive">{act.error.message}</p>}
-      <DataGrid
+      <DataGrid cards
         caption="Reservations"
         columns={columns}
         rows={list.data?.items}

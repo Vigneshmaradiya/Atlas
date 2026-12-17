@@ -43,7 +43,7 @@ export default function StockTransfers() {
     <div className="space-y-6">
       <PageHeader title="Stock transfers" description="Stock moved between warehouses of one company. A transfer posts at once and cannot be edited; move it back to correct it."
         actions={can('stock.transfer') && <Button render={<Link to="/stock-transfers/new" />}>New transfer</Button>} />
-      <DataGrid
+      <DataGrid cards
         caption="Stock transfers"
         exportAll={exportAll}
         columns={COLUMNS}

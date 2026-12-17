@@ -158,7 +158,7 @@ export default function Currencies() {
           <FilterField label="Dated from" width="w-44"><DateField value={dateFrom} onChange={setDateFrom} /></FilterField>
           <FilterField label="Dated to" width="w-44"><DateField value={dateTo} onChange={setDateTo} /></FilterField>
         </FilterBar>
-        <DataGrid caption="Exchange rates" columns={RATE_COLUMNS} rows={rates.data} getRowId={(r) => r.id} loading={rates.isFetching} error={rates.error} onRetry={() => rates.refetch()}
+        <DataGrid cards caption="Exchange rates" columns={RATE_COLUMNS} rows={rates.data} getRowId={(r) => r.id} loading={rates.isFetching} error={rates.error} onRetry={() => rates.refetch()}
           empty={<EmptyState title="No rates yet" hint={canWrite ? 'Add one by hand, or turn on the daily ECB fetch.' : undefined} />} />
       </Section>
 

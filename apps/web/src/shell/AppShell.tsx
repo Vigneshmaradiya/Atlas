@@ -8,6 +8,7 @@ import { Breadcrumbs } from '@/shell/Breadcrumbs'
 import { CommandPalette } from '@/shell/CommandPalette'
 import { ShellBar } from '@/shell/ShellBar'
 import { NavList, Sidebar } from '@/shell/Sidebar'
+import { RecordTitleProvider } from '@/shell/record-title'
 import { SpaceProvider } from '@/shell/SpaceProvider'
 
 const KEY = 'atlas-nav-collapsed'
@@ -48,7 +49,7 @@ export function AppShell() {
           </SheetContent>
         </Sheet>
         <main id="main" ref={main} tabIndex={-1} className="min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 outline-none sm:px-4 sm:pb-4">
-          <div className="mx-auto min-h-full w-full max-w-[96rem] space-y-6 rounded-panel bg-panel p-4 shadow-soft ring-1 ring-white/60 sm:p-6 lg:p-8 dark:ring-white/5"><Breadcrumbs /><PageEntrance key={pathname}><Outlet /></PageEntrance></div>
+          <div className="mx-auto min-h-full w-full max-w-[96rem] space-y-6 rounded-panel bg-panel p-4 shadow-soft ring-1 ring-white/60 sm:p-6 lg:p-8 dark:ring-white/5"><RecordTitleProvider><Breadcrumbs /><PageEntrance key={pathname}><Outlet /></PageEntrance></RecordTitleProvider></div>
         </main>
       </div>
       <CommandPalette open={palette} onOpenChange={setPalette} />

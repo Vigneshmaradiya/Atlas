@@ -71,7 +71,7 @@ export default function Companies() {
       <PageHeader title="Companies" description="The legal entities in your organisation. Orders, numbering and warehouses belong to a company."
         actions={canWrite && <Button onClick={() => { create.reset(); setOpen(true) }}>Add company</Button>} />
       <GuidePanel topic={guide} onUseExample={canYear ? () => { addYear.reset(); setYf({ ...blankYear, company: companies.data?.[0]?.id ?? '', label: '2027' }); setYearOpen(true) } : undefined} />
-      <DataGrid caption="Companies" columns={columns} rows={shown} getRowId={(c) => c.id} loading={companies.isFetching} error={companies.error} onRetry={() => companies.refetch()}
+      <DataGrid cards caption="Companies" columns={columns} rows={shown} getRowId={(c) => c.id} loading={companies.isFetching} error={companies.error} onRetry={() => companies.refetch()}
         empty={<EmptyState title="No companies yet" hint={canWrite ? 'Add your first legal entity.' : undefined} />}
         toolbar={<SearchField label="Search companies" placeholder="Search company name" value={q} onSearch={setQ} />} />
       <div className="space-y-3">
@@ -82,7 +82,7 @@ export default function Companies() {
           </div>
           {canYear && <Button variant="outline" onClick={() => { addYear.reset(); setYf({ ...blankYear, company: companies.data?.[0]?.id ?? '' }); setYearOpen(true) }}>New fiscal year</Button>}
         </div>
-        <DataGrid caption="Fiscal years" columns={yearColumns} rows={years.data?.years} getRowId={(y) => y.id} loading={years.isFetching} error={years.error} onRetry={() => years.refetch()}
+        <DataGrid cards caption="Fiscal years" columns={yearColumns} rows={years.data?.years} getRowId={(y) => y.id} loading={years.isFetching} error={years.error} onRetry={() => years.refetch()}
           empty={<EmptyState title="No fiscal years yet" hint="Add a period, or a fiscal year here, before posting." />} />
         {years.data?.warnings.map((w) => <p key={w} className="text-sm text-amber-700">{w}</p>)}
       </div>

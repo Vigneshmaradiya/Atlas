@@ -66,7 +66,7 @@ export default function Boms() {
     <div className="space-y-6">
       <PageHeader title="Bills of materials" description="What goes into one unit of a finished product. Saving again adds a new version; production orders use the highest version unless told otherwise. Earlier versions are kept."
         actions={can('bom.write') && <Button onClick={() => { save.reset(); setLines([blank]); setOpen(true) }}>New BOM version</Button>} />
-      <DataGrid caption="Bills of materials" columns={columns} rows={list.data} getRowId={(b) => b.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+      <DataGrid cards caption="Bills of materials" columns={columns} rows={list.data} getRowId={(b) => b.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         empty={<EmptyState title="No bills of materials yet" hint="Add one for a finished product, then plan production orders from it." />} />
       {detail.data && (
         <section aria-label="BOM components" className="space-y-1 rounded-card bg-card shadow-soft ring-1 ring-border/70 p-4 text-sm">

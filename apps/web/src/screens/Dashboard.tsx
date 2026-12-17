@@ -342,9 +342,9 @@ function Overview() {
 
       <QuickCreate />
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
         <MyWork s={s} />
-        <div className="grid gap-6 lg:col-span-2 xl:grid-cols-2">
+        <div className="grid gap-6 sm:grid-cols-2 xl:col-span-2">
           {orders && <OrdersPanel s={s} />}
           {stock && <StockPanel />}
         </div>
@@ -365,7 +365,7 @@ function Overview() {
 
       {can('finance.read') && <PayablesPanel />}
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         {orders && (
           <div className={stock ? 'lg:col-span-3' : 'lg:col-span-5'}>
             <Panel title={approver ? 'Waiting for your decision' : 'Draft orders'} to={approver ? '/approvals' : '/purchase-orders?status=draft'} link="View all">

@@ -37,7 +37,7 @@ export default function Journals() {
     <div className="space-y-6">
       <PageHeader title="Journal entries" description="Balanced debits and credits in one currency. A draft is posted by someone other than its creator and cannot change afterwards; a mistake is corrected by a reversing entry."
         actions={<>{picker}{can('journal.write') && <Button render={<Link to="/journal-entries/new" />}>New entry</Button>}</>} />
-      <DataGrid caption="Journal entries" columns={COLUMNS} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
+      <DataGrid cards caption="Journal entries" columns={COLUMNS} rows={list.data?.items} getRowId={(r) => r.id} loading={list.isFetching} error={list.error} onRetry={() => list.refetch()}
         page={list.data && { offset, limit, total: list.data.total }} onPageChange={setOffset} onLimitChange={(l) => { setLimit(l); setOffset(0) }}
         empty={<EmptyState title="No journal entries" hint="Write a draft entry to start the ledger." />}
         tabs={<StatusTabs label="Entry status" tabs={tabs} value={status} onChange={(s) => { setStatus(s); setOffset(0) }} />} />

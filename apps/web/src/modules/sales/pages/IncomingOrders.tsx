@@ -29,7 +29,7 @@ export default function IncomingOrders() {
   return (
     <div className="space-y-6">
       <PageHeader title="Incoming orders" description="Purchase orders your customers sent you from their own Atlas. Confirm or reject each one; after confirming you can send a ship notice and an invoice." />
-      <DataGrid caption="Incoming orders" columns={columns} rows={orders.data} getRowId={(o) => o.id} loading={orders.isFetching} error={orders.error} onRetry={() => orders.refetch()}
+      <DataGrid cards caption="Incoming orders" columns={columns} rows={orders.data} getRowId={(o) => o.id} loading={orders.isFetching} error={orders.error} onRetry={() => orders.refetch()}
         tabs={<StatusTabs label="Order status" tabs={tabs} value={tab} onChange={setTab} />}
         empty={<EmptyState title="No incoming orders" hint="When a connected customer sends you a purchase order it appears here." />} />
     </div>
