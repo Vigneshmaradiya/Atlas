@@ -64,7 +64,7 @@ export default function TaxCodes() {
 
   const columns: GridColumn<Code>[] = [
     { id: 'code', header: 'Code', kind: 'mono', value: (c) => c.code },
-    { id: 'name', header: 'Name', value: (c) => c.name, render: (c) => <span>{c.name}{c.illustrative && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">illustrative</span>}</span> },
+    { id: 'name', header: 'Name', value: (c) => c.name, render: (c) => <span>{c.name}{c.illustrative && !/illustrative/i.test(c.name) && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">illustrative</span>}</span> },
     { id: 'kind', header: 'Kind', value: (c) => c.kind },
     { id: 'rate', header: 'Rate %', kind: 'number', value: (c) => c.rate },
     { id: 'pricing', header: 'Pricing', value: (c) => (c.price_inclusive ? 'Inclusive' : 'Exclusive') },

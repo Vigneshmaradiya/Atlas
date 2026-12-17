@@ -59,7 +59,7 @@ export default function ProductionOrders() {
     { id: 'product', header: 'Product', value: (r) => r.product_name, render: (r) => <ProductCell name={r.product_name} sku={r.sku} /> },
     { id: 'planned', header: 'Planned', kind: 'number', value: (r) => `${r.quantity_planned} ${r.unit_code}` },
     { id: 'produced', header: 'Produced', kind: 'number', value: (r) => `${r.quantity_produced} ${r.unit_code}` },
-    { id: 'warehouse', header: 'Component warehouse', kind: 'mono', value: (r) => r.warehouse_code },
+    { id: 'warehouse', header: 'Warehouse', kind: 'mono', value: (r) => r.warehouse_code },
     { id: 'due', header: 'Due', kind: 'date', value: (r) => r.due_date ?? '' },
     { id: 'status', header: 'Status', value: (r) => r.status, render: (r) => <StatusBadge status={r.status} /> },
   ]

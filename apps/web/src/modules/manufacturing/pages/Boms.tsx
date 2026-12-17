@@ -59,7 +59,7 @@ export default function Boms() {
     { id: 'current', header: 'Current', value: (b) => (b.current ? 'Current' : 'Superseded') },
     { id: 'lines', header: 'Components', kind: 'number', value: (b) => String(b.line_count) },
     { id: 'note', header: 'Note', value: (b) => b.note ?? '' },
-    { id: 'open', header: '', value: () => '', render: (b) => <Button size="sm" variant="ghost" aria-label={`Show version ${b.version} of ${b.sku}`} onClick={() => setShown(b.id)}>Components</Button> },
+    { id: 'open', header: '', value: () => '', render: (b) => <Button size="sm" variant="ghost" aria-label={`Show version ${b.version} of ${b.sku}`} onClick={() => setShown(b.id)}>View</Button> },
   ]
 
   return (

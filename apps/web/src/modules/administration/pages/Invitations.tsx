@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Field } from '@/components/form'
 import { formatDateTime } from '@/lib/format'
 import { OptionSelect } from '@/components/controls'
 
@@ -67,11 +67,10 @@ export default function Invitations() {
     <div className="space-y-6">
       <PageHeader title="Invitations" description="Invite someone by email with a role. They open the link, choose a name and get an account." />
       <form onSubmit={submit} className="flex max-w-3xl flex-wrap items-end gap-3 rounded-card bg-card p-5 shadow-soft ring-1 ring-border/70" aria-label="Invite someone">
-        <div className="min-w-56 flex-1 space-y-1.5"><Label htmlFor="i-email">Email</Label><Input id="i-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required /></div>
-        <div className="space-y-1.5">
-          <Label htmlFor="i-role">Role</Label>
-          <OptionSelect label="Role" className="w-full capitalize" value={roleId} onChange={setRoleId} options={[{ value: '', label: 'Choose a role' }, ...(roles.data ?? []).map((r) => ({ value: r.id, label: r.name }))]} />
-        </div>
+        <Field label="Email" htmlFor="i-email" className="min-w-56 flex-1"><Input id="i-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required /></Field>
+        <Field label="Role" className="min-w-48">
+          <OptionSelect label="Role" className="w-full" value={roleId} onChange={setRoleId} options={[{ value: '', label: 'Choose a role' }, ...(roles.data ?? []).map((r) => ({ value: r.id, label: r.name }))]} />
+        </Field>
         <Button type="submit" disabled={invite.isPending}>Create invitation</Button>
         {invite.error && <p role="alert" className="w-full text-sm text-destructive">{invite.error.message}</p>}
       </form>
@@ -82,8 +81,8 @@ export default function Invitations() {
         <ul className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70" aria-label="Invitations">
           {list.data.map((i) => (
             <li key={i.id} className="flex flex-wrap items-center gap-3 p-4">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2"><span className="font-medium">{i.email}</span><Badge variant={tone(i.status)}>{i.status}</Badge></div>
+              <div className="min-w-60 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2"><span className="font-medium break-all">{i.email}</span><Badge variant={tone(i.status)}>{i.status}</Badge></div>
                 <p className="text-sm text-muted-foreground"><span className="capitalize">{i.role_name}</span>, {i.status === 'accepted' || i.status === 'revoked' ? `created ${formatDateTime(i.created_at)}` : `expires ${formatDateTime(i.expires_at)}`}</p>
               </div>
               {(i.status === 'pending' || i.status === 'expired') && (

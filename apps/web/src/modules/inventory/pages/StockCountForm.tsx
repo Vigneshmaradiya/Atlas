@@ -49,7 +49,7 @@ export default function StockCountForm() {
       </section>
       {open.error && <p role="alert" className="text-sm text-destructive">{open.error.message}</p>}
       {warehouses.error && <p role="alert" className="text-sm text-destructive">Could not load warehouses. Reload the page to try again.</p>}
-      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t bg-panel px-1 py-3">
+      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-2 border-t bg-card px-1 py-3">
         <Button type="button" variant="outline" render={<Link to="/stock-counts" />}>Cancel</Button>
         <Button type="submit" disabled={open.isPending || warehouses.isPending || !!warehouses.error || active.length === 0}>Open count</Button>
       </div>
