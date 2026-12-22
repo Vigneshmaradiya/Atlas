@@ -1,7 +1,15 @@
 # Hosting Atlas publicly on a free tier
 
-Prices and limits checked on **2026-12-11** from each provider's own page (source in the last column of the table). They change
-without notice: re-check before you commit. Read the "what not to do" note at the end first.
+Prices and limits first checked on **2026-12-11** and re-checked on **2026-12-22** from each provider's own pages (source in the
+last column of the table). Anything I could not confirm from a provider page is marked **UNVERIFIED**. Limits change without
+notice: re-check before you commit. Read the "what not to do" note at the end first.
+
+## Verdict in one paragraph
+
+Free with no expiry, in practice: **Oracle Always Free A1** (whole app), **your own hardware plus Cloudflare Tunnel** (whole app),
+**Cloudflare Pages/Workers static** and **GitHub Pages** (docs or landing only), and **Cloudflare R2 10 GB** (backup target).
+Everything else is a trial, a sleeper, or too small. Real data needs tested, off-machine backups either way: rehearse
+[`scripts/restore.sh`](../../scripts/restore.sh) before you trust any of this.
 
 ## What Atlas needs
 
@@ -15,23 +23,35 @@ the API, and none of them is a place for a persistent disk except a virtual mach
   and it runs the whole stack unchanged, with automatic HTTPS from Caddy.
 - **Fallback: any machine you already own (an office PC, a Raspberry Pi 4/5 with 4 GB+, a spare laptop) plus a Cloudflare Tunnel**
   for public HTTPS without opening router ports. Same compose file. The Tunnel service is described by Cloudflare as outbound-only
-  connections from `cloudflared`; I could not confirm its price or domain requirements from that page, so check
-  https://www.cloudflare.com/products/tunnel/ yourself (a domain you control, with its DNS on Cloudflare, is the usual requirement).
+  connections from `cloudflared`. A **named tunnel needs a domain whose DNS is on Cloudflare**. The Zero Trust Free plan is $0 up to
+  50 users and lists an "app connector (tunnels)" (inference: the pricing page does not use the word "Tunnel"). Quick tunnels
+  (`trycloudflare.com`) need no domain but give a random hostname with no uptime guarantee and are documented as "for testing":
+  do not use one for a public ERP.
 
-Split hosting (API on one free service, database on Neon/Supabase, web on Pages) is **not recommended**, see the table.
+Split hosting (API on one free service, database on Neon/Supabase, web on Pages) is **not recommended**, see the table. The one
+split that is reasonable is static web on Cloudflare Pages with the API and database on your own VM, see
+[Split: static web on Cloudflare Pages](#split-static-web-on-cloudflare-pages--apidb-elsewhere).
 
 ## Free tiers checked
 
 | Provider | What is free (as stated by the provider) | Catches | Fits Atlas? | Source |
 |---|---|---|---|---|
-| Oracle Cloud Always Free | Arm A1: 2 OCPU + 12 GB total (one VM or two); 200 GB block+boot storage; 5 volume backups; 2 AMD micro VMs (1 GB, 1/8 OCPU); 10 TB/month outbound | Idle VMs can be reclaimed (7 days with CPU, network and, on A1, memory all under 20% at the 95th percentile). Arm capacity is often "out of capacity" in a region. Sign-up asks for a card for identity verification (from Oracle's free-tier FAQ; not re-verified on 2026-12-11, the marketing page returned 403). | **Yes (primary)** | docs.oracle.com Always Free Resources |
+| Oracle Cloud Always Free | Arm A1: 2 OCPU + 12 GB total (one VM or two); 200 GB block+boot storage; 5 volume backups; 2 AMD micro VMs (1 GB, 1/8 OCPU); 10 TB/month outbound | Idle VMs can be reclaimed (7 days with CPU, network and, on A1, memory all under 20% at the 95th percentile). "Out of host capacity" is common for Arm in a region. Sign-up asks for a card for identity verification (**UNVERIFIED**: from Oracle's free-tier FAQ, the marketing page returned 403). Upgrading to pay-as-you-go stays $0 within the free limits and avoids reclamation. | **Yes (primary)** | docs.oracle.com Always Free Resources |
 | Fly.io | $1 credit with no card; $5 monthly usage once a card is added; up to 3 Machines | "All organizations require a credit card on file" appears on the same page; usage beyond the credit is billed. Small shared Machines are too small for the whole stack. | No | docs.fly.io/about/pricing |
 | Render | Free web service 512 MB, 750 h/month; free Postgres 256 MB RAM / 1 GB | Web service spins down after 15 min idle (about 1 min to wake). **Free Postgres expires 30 days after creation** (14 days grace) and has **no backups**. | No | render.com/docs/free |
 | Railway | Free plan: $5 credit/month, up to 1 vCPU / 0.5 GB per service, 3 services, **no custom domains**; no card | Services sleep after 5 to 10 min without outbound traffic. | No | railway.com/pricing |
 | Koyeb | 1 free web service (512 MB, 0.1 vCPU, 2 GB SSD); 1 free Postgres (5 h active time, 1 GB) | Card required ("to prevent fraud and abuse", $29 hold). Sleep behaviour not stated on the page. | No | koyeb.com/docs/faqs/pricing |
 | Neon (Postgres) | 1 GB per project, 100 CU-hours per project, no card | Suspends after 5 min idle (cannot be turned off); only 6 hours of history, no scheduled snapshots. | Database only | neon.com/pricing |
 | Supabase (Postgres) | 500 MB per project, 2 active projects | **Pauses after 1 week of inactivity**; automatic backups not included. | Database only | supabase.com/pricing |
-| Cloudflare Pages | Free: 500 builds/month, 20,000 files, 25 MiB per file | Serves static files only. The web tier can be exported for it (see cloudflare-pages.md) but the API and database still need a host, and Functions share Workers' 100,000 requests/day. | Web tier only | developers.cloudflare.com/pages/platform/limits |
+| Google Cloud e2-micro | One VM in us-west1, us-central1 or us-east1; 30 GB disk; 1 GB egress/month | Billing account required. "No end date", but Google may change it with 30 days' notice. **1 GB RAM is too small** for Postgres + Rust API + web (CPU spec **UNVERIFIED**). | No | docs.cloud.google.com/free/docs/free-cloud-features |
+| AWS free plan | Account closes after 6 months or when credits run out ($100, up to $200 total) | A trial, not a standing free tier. | Trial only | aws.amazon.com/free |
+| Azure free account | 12 months of free monthly amounts for some services (new customers); 65+ other services stay free within monthly limits | A trial for the main services, not a standing free VM. | Trial only | azure.microsoft.com/en-us/pricing/free-services |
+| Cloudflare Containers | No free tier: needs Workers Paid ($5/month); basic instance 1 GiB, 1/4 vCPU | Too small and not free. | No | developers.cloudflare.com/containers/pricing |
+| Cloudflare Workers Free | 100k requests/day, 10 ms CPU, 128 MB | Cannot host Postgres or the Rust API. Pages Functions count against this quota. | No | developers.cloudflare.com/workers/platform/limits |
+| Cloudflare D1 / Hyperdrive | D1 is SQLite | Atlas needs Postgres RLS, roles, `NUMERIC` and its migrations: none of that runs on SQLite. Hyperdrive is a connection pool in front of a Postgres you host elsewhere, not a database. | No | not re-opened |
+| Cloudflare Pages | Free: 500 builds/month, 20,000 files, 25 MiB per file, 100 custom domains per project | Serves static files only. The web tier can be exported for it (see cloudflare-pages.md) but the API and database still need a host, and Functions share Workers' 100,000 requests/day. | Web tier only | developers.cloudflare.com/pages/platform/limits |
+| Cloudflare R2 | Free: 10 GB-month, 1M class A and 10M class B operations, no egress fees | Card requirement **UNVERIFIED**. A good off-machine backup target: `rclone` the output of `scripts/backup.sh`. | Backups only | developers.cloudflare.com/r2/pricing |
+| GitHub Pages | 1 GB site, 100 GB/month soft bandwidth cap | Terms say not for commercial SaaS or sensitive data. | Docs and landing only, never the app | docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits |
 
 Neon and Supabase are PostgreSQL, but Atlas relies on row level security and the app/owner role split from its migrations; I have
 not tested either, so treat them as unsupported.
@@ -63,7 +83,7 @@ a domain and create its DNS records, and own the backups. None of this can be do
    `--build` compiles natively on arm64 (10 to 20 minutes the first time) and so works before any image is published. Once you have run
    `scripts/release-images.sh` (multi-arch) you can drop `--build` and the VM will pull instead.
 7. **Backups (do this today).** `./scripts/backup.sh /home/ubuntu/backups`, a cron entry for it, and copy the files **and
-   `deploy/.env`** off the VM (`scp`, or `rclone` to any free storage you own). Rehearse `./scripts/restore.sh` once.
+   `deploy/.env`** off the VM (`scp`, or `rclone` to any free storage you own, for example Cloudflare R2's 10 GB free tier). Rehearse `./scripts/restore.sh` once.
 8. **Keep it alive.** Idle reclamation applies to the A1 shape; a lightly used ERP can look idle. Oracle's own policy
    is the reference; a paid account upgrade (pay-as-you-go, still free within Always Free limits) removes the reclamation risk and is
    worth it for anything people depend on.
@@ -80,6 +100,16 @@ Needs a domain whose DNS you can move to Cloudflare, and a free Cloudflare accou
    account (ADR 0021), so set it before the first `up` and before creating the first administrator; changing it later locks
    everyone out.
 4. Backups as above. The machine must stay on, and your home or office connection is the availability ceiling.
+
+## Split: static web on Cloudflare Pages + API/DB elsewhere
+
+Setup steps are in [cloudflare-pages.md](cloudflare-pages.md). Summary of the trade:
+
+- For a demo, the all-in-one compose file on Oracle (above) is simpler and less risky.
+- A split puts the web and the API on different origins. That moves the cookie and token-issuer risk to you: the address Atlas
+  uses as issuer and cookie owner must match what browsers actually visit.
+- Set `ATLAS_WEB_URL` before the first administrator exists (ADR 0021). Changing it later locks everyone out.
+- Pages Functions count against the Workers Free quota above, and the database still needs a host (Oracle VM or your own machine).
 
 ## Cost and risk
 
@@ -98,5 +128,5 @@ declared ready for production business operations (README status note).
 
 ## Not done here
 
-No account was created, nothing was deployed and no image was pushed. Oracle's marketing page and Cloudflare Tunnel's pricing were
-not verifiable from the pages fetched; those lines are marked above.
+No account was created, nothing was deployed and no image was pushed. Items marked **UNVERIFIED** (Oracle card at sign-up, R2 card
+requirement, e2-micro CPU spec, "Tunnel" naming on the Zero Trust pricing page) could not be confirmed from provider pages.
