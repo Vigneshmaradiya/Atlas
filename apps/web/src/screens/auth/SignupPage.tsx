@@ -103,7 +103,7 @@ export default function SignupPage() {
 
 /** Sign-up is closed: say why, then give three ways forward. No demo accounts here. */
 function Closed() {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'' | 'ok' | 'manual'>('')
   return (
     <AuthShell title="Sign-up is closed">
       <p>On this installation, organisations are created by its administrator.</p>
@@ -117,9 +117,9 @@ function Closed() {
           <h2>Run it yourself</h2>
           <p>On your own server, one command installs Atlas and creates your organisation.</p>
           <div className="auth-cmd"><code>{INSTALL_CMD}</code>
-            <button type="button" className="btn" onClick={() => { void navigator.clipboard?.writeText(INSTALL_CMD); setCopied(true) }}>{copied ? 'Copied' : 'Copy'}<span className="sr-only"> install command</span></button>
+            <button type="button" className="btn" onClick={() => { void copyCommand(setCopied) }}>{copied === 'ok' ? 'Copied' : copied === 'manual' ? 'Select and copy' : 'Copy'}<span className="sr-only"> install command</span></button>
           </div>
-          <p role="status" className="sr-only">{copied ? 'Install command copied' : ''}</p>
+          <p role="status" className="sr-only">{copied === 'ok' ? 'Install command copied' : copied === 'manual' ? 'Copying is not available on this connection, select the command and copy it' : ''}</p>
         </li>
         <li>
           <h2>Read the install guide</h2>
@@ -129,4 +129,15 @@ function Closed() {
       </ol>
     </AuthShell>
   )
+}
+
+// The clipboard API exists only on https and localhost; on plain http say so instead of pretending.
+async function copyCommand(set: (v: 'ok' | 'manual') => void) {
+  try {
+    if (!navigator.clipboard) throw new Error('no clipboard')
+    await navigator.clipboard.writeText(INSTALL_CMD)
+    set('ok')
+  } catch {
+    set('manual')
+  }
 }
