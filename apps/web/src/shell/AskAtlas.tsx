@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ok } from '@/api/call'
 import { api } from '@/api/client'
 import { MessageStrip } from '@/components/page'
@@ -15,7 +15,13 @@ export function AskAtlas() {
   const [open, setOpen] = useState(false)
   const [question, setQuestion] = useState('')
   const status = useQuery({ queryKey: ['ai-status'], enabled: can('ai.use'), queryFn: () => ok(api.GET('/ai/status')) })
-  const ask = useMutation({ mutationFn: () => ok(api.POST('/ai/ask', { body: { question } })) })
+  const ask = useMutation({ mutationFn: (q: string) => ok(api.POST('/ai/ask', { body: { question: q } })) })
+  // The Home composer (AskComposer) hands its question over here, so there is one assistant and one set of rules.
+  useEffect(() => {
+    const h = (e: Event) => { const q = String((e as CustomEvent).detail ?? '').trim(); if (q) { setQuestion(q); setOpen(true); ask.mutate(q) } }
+    window.addEventListener('atlas:ask', h)
+    return () => window.removeEventListener('atlas:ask', h)
+  }, [ask])
   if (!can('ai.use') || !status.data?.available) return null
   return (
     <>
@@ -24,7 +30,7 @@ export function AskAtlas() {
         <DialogContent className="sm:max-w-xl">
           <DialogTitle>Ask Atlas</DialogTitle>
           <DialogDescription>Answers use only what you are allowed to see and can be wrong. Check anything important. Nothing is changed.</DialogDescription>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (question.trim()) ask.mutate() }}>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (question.trim()) ask.mutate(question) }}>
             <Input aria-label="Your question" value={question} maxLength={2000} onChange={(e) => setQuestion(e.target.value)} placeholder="Which products are low on stock?" />
             <Button type="submit" disabled={ask.isPending}>{ask.isPending ? 'Asking' : 'Ask'}</Button>
           </form>

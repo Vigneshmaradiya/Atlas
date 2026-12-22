@@ -29,3 +29,9 @@ The owner asked for the look of https://www.matys.ai/ in the app. The brief esti
 ## Consequences
 
 Every screen picks the look up through tokens; no per-page edits. Status colours of the donut on Home still use four hues (one accent per chart is not yet true for category charts; to be revisited with the dashboards work). Contrast pairs were chosen for AA and are checked by `e2e/a11y.spec.ts`.
+
+## Addendum: Home as a briefing and category charts
+
+- Home gets an "Ask Atlas" composer (dark pill-card). It hands the question to the existing assistant dialog, so the AI-on and `ai.use` rules are unchanged; without them it is visible but disabled and says why.
+- Home KPI tiles: Revenue and Net result for the last 30 days with their delta vs the previous 30 days, taken from `/control-tower/money` (only for people holding `audit.read` and `finance.read`); the two most important counts keep their tiles. Without that permission Home shows the four count tiles as before. Counts have no previous-period source, so they carry no delta.
+- Donut and StackedBar take `mode="ordered"` (graded shades of the one accent, for aging buckets); unordered categories (statuses) use the chart tokens muted 22% toward the card. Both follow light and dark through tokens (the old fixed twelve-hue ring is gone).

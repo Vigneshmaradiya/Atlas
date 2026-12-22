@@ -10,7 +10,7 @@ import { KpiTile } from '@/components/kpi'
 import { EmptyState, ErrorState, PageHeader } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDateTime, formatMoney } from '@/lib/format'
+import { compactMoney, formatDateTime, formatMoney } from '@/lib/format'
 import { dedupeNotifications, useMarkRead } from '@/lib/notifications'
 import { useSummary, type Summary } from '@/lib/home-summary'
 import { QUICK_ACTIONS } from '@/lib/quick-actions'
@@ -18,6 +18,8 @@ import { readRecent } from '@/lib/recent'
 import { cn } from '@/lib/utils'
 import SpaceHome from '@/screens/SpaceHome'
 import { NotificationRow } from '@/screens/Notifications'
+import { AskComposer } from '@/shell/AskComposer'
+import { trend } from '@/lib/trend'
 import { PinnedReports } from '@/modules/reports/PinnedReports'
 import type { SpaceId } from '@/modules/types'
 import { PendingInvitation } from '@/components/partner'
@@ -250,7 +252,7 @@ export function StockPanel() {
     <Panel title="Available stock by warehouse" to="/stock-overview" link="Warehouse overview">
       <div className="space-y-5 p-4">
         {byWarehouse.length === 0 ? <EmptyState title="No stock yet" hint="Receive goods against an approved order." className="border-0" /> : <BarList data={byWarehouse} />}
-        {moves.data && <div><p className="mb-2 text-xs font-medium text-muted-foreground">Stock movements per day, last 14 days</p><LineChart series={[{ label: 'Movements per day', values: perDay, tone: 'success' }]} xLabels={days.map((d) => d.slice(5))} caption="Movements per day, last 14 days" /></div>}
+        {moves.data && <div><p className="mb-2 text-xs font-medium text-muted-foreground">Stock movements per day, last 14 days</p><LineChart series={[{ label: 'Movements per day', values: perDay, tone: 'primary' }]} xLabels={days.map((d) => d.slice(5))} caption="Movements per day, last 14 days" /></div>}
       </div>
     </Panel>
   )
@@ -273,7 +275,7 @@ export function PayablesPanel() {
   ]
   return (
     <Panel title={`Payables by age${cur ? ` (${cur})` : ''}`} to="/payables-aging" link="Open aging report">
-      <div className="p-4">{aging.data && rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nothing owed: posted supplier invoices with an open balance appear here.</p> : <StackedBar data={agingData} format={(n) => n.toLocaleString('en-GB', { maximumFractionDigits: 0 })} />}</div>
+      <div className="p-4">{aging.data && rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nothing owed: posted supplier invoices with an open balance appear here.</p> : <StackedBar mode="ordered" data={agingData} format={(n) => n.toLocaleString('en-GB', { maximumFractionDigits: 0 })} />}</div>
     </Panel>
   )
 }
@@ -302,14 +304,23 @@ function Overview() {
       ? (await ok(api.GET('/approvals/inbox', { params: { query: { limit: 6 } } }))).items.map((o) => ({ ...o, note: o.step_no ? `Step ${o.step_no}${o.step_role ? `, ${o.step_role}` : ''}` : 'Final sign-off' }))
       : (await ok(api.GET('/purchase-orders', { params: { query: { status: 'draft', limit: 6 } } }))).items.map((o) => ({ ...o, note: 'Draft' })),
   })
+  // Revenue and net result with their change on the previous 30 days: the control tower's own figures, for people who may read them.
+  const money = can('audit.read') && can('finance.read')
+  const companies = useQuery({ queryKey: ['companies'], enabled: money, queryFn: () => ok(api.GET('/companies')), staleTime: 60_000 })
+  const companyId = companies.data?.[0]?.id ?? ''
+  const tower = useQuery({ queryKey: ['tower', 'money', companyId], enabled: money && !!companyId, staleTime: 60_000, queryFn: () => ok(api.GET('/control-tower/money', { params: { query: { company_id: companyId } } })) })
   const recent = readRecent(user?.profile.sub ?? '')
   const first = user?.profile.given_name ?? user?.profile.preferred_username ?? ''
   const ready = s ? (s.po_approved ?? 0) + (s.po_partially_received ?? 0) : undefined
   const toDeliver = s ? (s.sales_orders_confirmed ?? 0) + (s.sales_orders_partially_delivered ?? 0) : undefined
 
-  const kpis = [
+  const t = tower.data
+  const moneyTile = (key: string, label: string, k: NonNullable<typeof t>['revenue']) => k.value == null ? null
+    : <KpiTile key={key} to="/profit-loss" label={label} value={compactMoney(k.value, t!.currency)} trend={trend(k)}><p className="sr-only">{k.value} {t!.currency}</p></KpiTile>
+  const moneyTiles = t ? [moneyTile('rev', 'Revenue, last 30 days', t.revenue), moneyTile('net', 'Net result, last 30 days', t.net_result)].filter(Boolean) : []
+  const counts = [
     orders && <Kpi key="a" to={approver ? '/approvals' : '/purchase-orders?status=draft'} label="Awaiting approval" value={s && (approver ? s.approvals_waiting : s.po_draft)}
-      note={approver ? 'orders waiting for your decision' : 'draft orders not yet approved'} attention hero />,
+      note={approver ? 'orders waiting for your decision' : 'draft orders not yet approved'} attention hero={moneyTiles.length === 0} />,
     orders && <Kpi key="b" to="/purchase-orders?status=approved" icon={<PackageCheck className="size-4" aria-hidden />} label="Ready to receive" value={ready}
       note="approved or partly received" />,
     stock && <Kpi key="c" to="/stock" icon={<AlertTriangle className="size-4" aria-hidden />} label="Below reorder level" value={s?.low_stock}
@@ -317,6 +328,8 @@ function Overview() {
     sales && <Kpi key="d" to="/sales-orders" icon={<PackageCheck className="size-4" aria-hidden />} label="Sales orders to deliver" value={toDeliver}
       note="confirmed or partly delivered" />,
   ].filter(Boolean)
+  // Four tiles at most: with money figures they take two places, and the two counts that matter most keep theirs (the flow strip shows the rest).
+  const kpis = moneyTiles.length > 0 ? [...moneyTiles, counts[0], ...counts.filter((c) => c && (c as { key: string }).key === 'c')].filter(Boolean).slice(0, 4) : counts
 
   const flow = [
     reqs && <Step key="1" to="/requisitions" label="Requisitions to approve" count={s?.requisitions_submitted} />,
@@ -334,6 +347,8 @@ function Overview() {
   return (
     <div className="space-y-6">
       <PageHeader title={`${greeting()}${first ? `, ${first}` : ''}`} description={`${today}${me ? ` at ${me.tenant_name}` : ''}${me?.roles?.length ? ` as ${me.roles.join(', ')}` : ''}. Here is what needs attention.`} />
+
+      <AskComposer />
 
       {can('setup.run') && <SetupCard />}
 

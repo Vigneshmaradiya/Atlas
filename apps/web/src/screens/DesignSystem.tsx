@@ -62,7 +62,7 @@ function Specimen() {
         </div>
       </Block>
 
-      <Block title="Type and radius" rule="Manrope. 12 caption, 14 body, 16 lead, 20 section, 32 page title, 44 numeral. Radius: panel 24, card 16, control pill, dense 12. Headings are light (400) and tightly tracked; one orange accent (chart-1) per chart.">
+      <Block title="Type and radius" rule="Manrope. 12 caption, 14 body, 16 lead, 20 section, 36 page title, 44 numeral. Radius: panel 24, card 16, control pill, dense 12. Headings are light (400) and tightly tracked; one orange accent (chart-1) per chart.">
         <div className="flex flex-wrap items-end gap-6">
           <p className="font-display text-4xl leading-none font-normal tracking-[-0.02em]">Page title 36</p>
           <p className="text-xl font-semibold">Section 20</p>
@@ -184,7 +184,7 @@ export default function DesignSystem() {
         <h1 className="text-2xl font-semibold tracking-tight sm:text-[2rem]">Design system</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">One visual language for every Atlas screen (ADR 0058). Everything below is the real component, not a picture of it. Light on the left, dark on the right.</p>
       </header>
-      <div className="grid gap-6 2xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 2xl:grid-cols-2">
         {(['light', 'dark'] as const).map((theme) => (
           <Panel key={theme} data-theme={theme} aria-label={`${theme} theme`} className="bg-background text-foreground ring-1 ring-border sm:p-8">
             <p className="mb-6 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{theme}</p>

@@ -28,7 +28,7 @@ export function RecordHeader({ title, meta, actions, facts }: {
     <header className="space-y-4 border-b pb-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance">{title}</h1>
+          <h1 className="font-display text-[1.75rem] leading-tight font-normal tracking-[-0.02em] text-balance sm:text-4xl">{title}</h1>
           {meta}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

@@ -32,10 +32,16 @@ export function BarList({ data, format = (n) => n.toLocaleString('en-IN', { maxi
 /** Short form for the donut hole (8.6 Cr), so a long total never spills over the ring. */
 const compact = (n: number) => n.toLocaleString('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
 
-// Twelve distinct hues so no two slices of one ring share a colour (the five theme tones repeated and made slices indistinguishable).
-const RING = ['#4660d6', '#1f9d55', '#d98b00', '#d9344a', '#0e9aa7', '#8a5cf6', '#e0528f', '#7b869c', '#6b8e23', '#c2570c', '#2c7be5', '#a0522d']
+// Slice colours come from the theme tokens, so they follow light and dark. "categories": distinct but muted hues (unordered
+// things such as statuses). "ordered": graded shades of the one accent, weakest first (aging buckets, ranks), so a chart keeps one accent.
+const CATEGORY = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
+export type SliceMode = 'categories' | 'ordered'
+export function sliceColor(i: number, n: number, mode: SliceMode = 'categories'): string {
+  if (mode === 'ordered') return `color-mix(in oklch, var(--chart-1) ${n < 2 ? 100 : Math.round(30 + (70 * i) / (n - 1))}%, var(--card))`
+  return i < CATEGORY.length ? `color-mix(in oklch, ${CATEGORY[i]} 78%, var(--card))` : `color-mix(in oklch, var(--foreground) ${Math.max(15, 45 - 8 * (i - CATEGORY.length))}%, var(--card))`
+}
 
-export function Donut({ data, total, caption }: { data: Datum[]; total: number; caption: string }) {
+export function Donut({ data, total, caption, mode = 'categories' }: { data: Datum[]; total: number; caption: string; mode?: SliceMode }) {
   const sum = data.reduce((s, d) => s + d.value, 0)
   const r = 40, c = 2 * Math.PI * r
   const [active, setActive] = useState<string | null>(null) // hover or focus on a slice or its pill
@@ -51,7 +57,7 @@ export function Donut({ data, total, caption }: { data: Datum[]; total: number; 
           const len = Math.max(0.5, share(d) - 1.6) // a small gap between slices
           const start = data.slice(0, i).filter((x) => x.value > 0).reduce((t, x) => t + share(x), 0)
           return (
-            <circle key={d.label} cx="50" cy="50" r={r} fill="none" strokeWidth={active === d.label ? 14 : 11} stroke={RING[i % RING.length]} className={cn('cursor-pointer transition-opacity', active && active !== d.label && 'opacity-30')}
+            <circle key={d.label} cx="50" cy="50" r={r} fill="none" strokeWidth={active === d.label ? 14 : 11} stroke={sliceColor(i, data.length, mode)} className={cn('cursor-pointer transition-opacity', active && active !== d.label && 'opacity-30')}
               strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-start} {...hover(d.label)}>
               <title>{`${d.label}: ${d.value.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (${pct(d)})`}</title>
             </circle>
@@ -66,7 +72,7 @@ export function Donut({ data, total, caption }: { data: Datum[]; total: number; 
       <ul className="flex w-full min-w-0 flex-wrap justify-center gap-2 text-sm">
         {data.map((d) => (
           <li key={d.label} tabIndex={0} className={cn('inline-flex items-center gap-2 rounded-pill bg-muted py-1 pr-3 pl-2.5 outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ring', active && active !== d.label && 'opacity-40')} {...hover(d.label)}>
-            <span className="size-2.5 shrink-0 rounded-full" style={{ background: RING[data.indexOf(d) % RING.length] }} aria-hidden />
+            <span className="size-2.5 shrink-0 rounded-full" style={{ background: sliceColor(data.indexOf(d), data.length, mode) }} aria-hidden />
             <span className="min-w-0 truncate text-muted-foreground">{d.label}</span>
             <span className="font-semibold tabular-nums">{d.value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</span>
           </li>
@@ -185,16 +191,17 @@ export function LineChart({ series, xLabels, caption, format = String, className
 }
 
 /** One stacked bar split into segments, with a legend row under it. */
-export function StackedBar({ data, format = String }: { data: Datum[]; format?: (n: number) => string }) {
+export function StackedBar({ data, format = String, mode }: { data: Datum[]; format?: (n: number) => string; /** `ordered`: graded shades of the one accent instead of each datum's tone. */ mode?: SliceMode }) {
+  const paint = (d: Datum): { style?: React.CSSProperties; className?: string } => mode === 'ordered' ? { style: { background: sliceColor(data.indexOf(d), data.length, mode) } } : { className: FILL[d.tone ?? 'primary'] }
   const sum = data.reduce((s, d) => s + d.value, 0)
   return (
     <div className="space-y-3">
       <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={data.map((d) => `${d.label} ${format(d.value)}`).join(', ')}>
-        {sum > 0 && data.map((d) => d.value > 0 && <span key={d.label} className={FILL[d.tone ?? 'primary']} style={{ width: `${(d.value / sum) * 100}%` }} />)}
+        {sum > 0 && data.map((d) => d.value > 0 && <span key={d.label} {...paint(d)} style={{ ...paint(d).style, width: `${(d.value / sum) * 100}%` }} />)}
       </div>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-4">
         {data.map((d) => (
-          <li key={d.label} className="flex items-center gap-2"><span className={cn('size-2.5 shrink-0 rounded-full', FILL[d.tone ?? 'primary'])} aria-hidden /><span className="truncate text-muted-foreground">{d.label}</span><span className="ml-auto font-semibold tabular-nums">{format(d.value)}</span></li>
+          <li key={d.label} className="flex items-center gap-2"><span {...paint(d)} className={cn('size-2.5 shrink-0 rounded-full', paint(d).className)} aria-hidden /><span className="truncate text-muted-foreground">{d.label}</span><span className="ml-auto font-semibold tabular-nums">{format(d.value)}</span></li>
         ))}
       </ul>
     </div>

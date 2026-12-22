@@ -9,6 +9,7 @@ import { BarList, Donut, LineChart } from '@/components/charts'
 import { KpiTile } from '@/components/kpi'
 import { ErrorState, PageHeader } from '@/components/page'
 import { Skeleton } from '@/components/ui/skeleton'
+import { trend } from '@/lib/trend'
 import { compactMoney, compactNumber, formatDateTime, formatMoney } from '@/lib/format'
 import { Panel } from '@/screens/Dashboard'
 import { useCompany } from '@/modules/finance/CompanyPicker'
@@ -16,14 +17,6 @@ import { FilterBar, FilterField } from '@/components/filter-bar'
 
 type Kpi = components['schemas']['Kpi']
 type Bucket = components['schemas']['AmountBucket']
-
-/** Percent change as a trend. `inverse`: a rise is bad news. No previous figure to divide by: say so instead of inventing a percent. */
-function trend(k: Kpi, inverse = false) {
-  const [v, p] = [Number(k.value), Number(k.previous)]
-  const direction = v === p ? 'flat' : v > p ? 'up' : 'down'
-  const value = p === 0 ? (v === 0 ? 'No change' : 'New') : `${v > p ? '+' : '-'}${(Math.abs((v - p) / p) * 100).toFixed(1)}%`
-  return { value, direction, inverse, note: 'vs previous 30 days' } as const
-}
 
 function Tile({ label, k, currency, to, inverse }: { label: string; k: Kpi; currency: string; to: string; inverse?: boolean }) {
   if (k.value == null) return (
@@ -52,7 +45,7 @@ function Aging({ title, buckets, currency, caption, to, quiet }: { title: string
     <Panel title={title} to={to} link="Open aging">
       <div className="px-5 pb-5">
         {total === 0 ? quiet : <>
-          <Donut caption={caption} total={total} data={buckets.map((b) => ({ label: b.label, value: Number(b.amount) }))} />
+          <Donut mode="ordered" caption={caption} total={total} data={buckets.map((b) => ({ label: b.label, value: Number(b.amount) }))} />
           <p className="mt-3 text-center text-xs text-muted-foreground">Open invoices in {currency}, by how late they are today.</p>
         </>}
       </div>
@@ -112,7 +105,7 @@ export default function ControlTower() {
                 <div className="px-5 pb-5">{m.top_customers.length === 0 ? <Quiet title="No posted invoices yet" hint="Invoice a delivered order to rank customers." to="/customer-invoices" link="Customer invoices" /> : <BarList data={m.top_customers.map((r) => ({ label: r.name, value: Number(r.amount) }))} format={compactCur} />}</div>
               </Panel>
               <Panel title="Top suppliers, last 12 months" to="/supplier-invoices" link="Supplier invoices">
-                <div className="px-5 pb-5">{m.top_suppliers.length === 0 ? <Quiet title="No posted supplier invoices yet" hint="Post a supplier invoice to rank suppliers." to="/supplier-invoices" link="Supplier invoices" /> : <BarList data={m.top_suppliers.map((r) => ({ label: r.name, value: Number(r.amount), tone: 'warning' }))} format={compactCur} />}</div>
+                <div className="px-5 pb-5">{m.top_suppliers.length === 0 ? <Quiet title="No posted supplier invoices yet" hint="Post a supplier invoice to rank suppliers." to="/supplier-invoices" link="Supplier invoices" /> : <BarList data={m.top_suppliers.map((r) => ({ label: r.name, value: Number(r.amount) }))} format={compactCur} />}</div>
               </Panel>
             </div>
           </>
