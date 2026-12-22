@@ -8,12 +8,12 @@ const FILL = { primary: 'bg-chart-1', success: 'bg-chart-2', warning: 'bg-chart-
 const STROKE = { primary: 'stroke-chart-1', success: 'stroke-chart-2', warning: 'stroke-chart-3', destructive: 'stroke-chart-4', muted: 'stroke-chart-5/50' } as const
 
 /** Horizontal bars with the value at the end; every bar is as long as its share of the largest. */
-export function BarList({ data, format = (n) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 }), className }: { data: Datum[]; format?: (n: number) => string; className?: string }) {
+export function BarList({ data, format = (n) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 }), className, narrow }: { data: Datum[]; format?: (n: number) => string; className?: string; /** For a column about 20rem wide (a drawer): narrower label and value columns so the bars stay readable. */ narrow?: boolean }) {
   const max = Math.max(1, ...data.map((d) => d.value))
   return (
     <ul className={cn('space-y-3', className)}>
       {data.map((d) => (
-        <li key={d.label} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_7.5rem] items-center gap-3 text-sm">
+        <li key={d.label} className={cn('grid items-center gap-3 text-sm', narrow ? 'grid-cols-[minmax(0,6rem)_minmax(0,1fr)_5.5rem]' : 'grid-cols-[minmax(0,10rem)_minmax(0,1fr)_7.5rem]')}>
           <span className="truncate text-muted-foreground">{d.label}</span>
           <span className="h-2.5 overflow-hidden rounded-full bg-muted" role="presentation">
             <span className={cn('block h-full rounded-full', FILL[d.tone ?? 'primary'])} style={{ width: `${(d.value / max) * 100}%` }} />

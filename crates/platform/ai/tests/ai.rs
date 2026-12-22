@@ -112,7 +112,7 @@ async fn off_by_default_refuses_and_never_reaches_the_provider(pool: PgPool) {
     let f = Fake::new();
     // No settings row at all, then an explicit off.
     for _ in 0..2 {
-        let r = ask(&pool, t, u, "r", "hi", &Echo, |_| Ok(&f)).await;
+        let r = ask(&pool, t, u, "r", "hi", "", &Echo, |_| Ok(&f)).await;
         assert!(matches!(r, Err(ApiError::Conflict(_))));
         save(&pool, t, u, input(false, 10)).await.unwrap();
     }
@@ -130,7 +130,7 @@ async fn answers_audit_as_ai_with_the_human_and_treat_tool_output_as_data(pool: 
     let (t, u) = tenant_user(&pool, "A").await;
     save(&pool, t, u, input(true, 10)).await.unwrap();
     let f = Fake::new();
-    let a = ask(&pool, t, u, "req-1", "hi", &Echo, |_| Ok(&f))
+    let a = ask(&pool, t, u, "req-1", "hi", "", &Echo, |_| Ok(&f))
         .await
         .unwrap();
     assert_eq!(a.answer, "done");
@@ -175,11 +175,11 @@ async fn monthly_cap_stops_requests(pool: PgPool) {
     save(&pool, t, u, input(true, 2)).await.unwrap();
     let f = Fake::new();
     for _ in 0..2 {
-        ask(&pool, t, u, "r", "hi", &Echo, |_| Ok(&f))
+        ask(&pool, t, u, "r", "hi", "", &Echo, |_| Ok(&f))
             .await
             .unwrap();
     }
-    let r = ask(&pool, t, u, "r", "hi", &Echo, |_| Ok(&f)).await;
+    let r = ask(&pool, t, u, "r", "hi", "", &Echo, |_| Ok(&f)).await;
     assert!(matches!(r, Err(ApiError::Conflict(m)) if m.contains("limit")));
     let mut tx = begin_tenant(&pool, t).await.unwrap();
     assert_eq!(get_settings(&mut tx).await.unwrap().used_this_month, 2);
@@ -388,9 +388,9 @@ async fn per_user_hourly_limit_and_token_budget_are_enforced(pool: PgPool) {
     };
     save(&pool, t, u, one).await.unwrap();
     let f = Fake::new();
-    ask(&pool, t, u, "r", "hi", &Echo, |_| Ok(&f))
+    ask(&pool, t, u, "r", "hi", "", &Echo, |_| Ok(&f))
         .await
         .unwrap();
-    let r = ask(&pool, t, u, "r", "hi", &Echo, |_| Ok(&f)).await;
+    let r = ask(&pool, t, u, "r", "hi", "", &Echo, |_| Ok(&f)).await;
     assert!(matches!(r, Err(ApiError::Conflict(m)) if m.contains("hourly")));
 }

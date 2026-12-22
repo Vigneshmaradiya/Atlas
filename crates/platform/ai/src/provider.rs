@@ -379,14 +379,82 @@ impl Provider for Anthropic {
     }
 }
 
+/// A deterministic stand-in for a model, for tests and development only: it turns a few keywords in the question into one
+/// `run_report` call and then a fixed sentence. Selected by the server environment variable `ATLAS_AI_FAKE=1`, never by
+/// an organisation setting, so a tenant administrator cannot switch it on.
+pub struct Fake;
+
+impl Fake {
+    /// The report the fake asks for, by keyword: (dataset, dimension, measure).
+    fn pick(question: &str) -> Option<(&'static str, &'static str, &'static str)> {
+        let q = question.to_lowercase();
+        let has = |w: &[&str]| w.iter().any(|x| q.contains(x));
+        if has(&["supplier", "purchas", "spend"]) {
+            Some(("purchase_orders", "supplier", "spend"))
+        } else if has(&["customer", "sales"]) {
+            Some(("sales_orders", "customer", "amount"))
+        } else if has(&["stock", "warehouse"]) {
+            Some(("stock_movements", "warehouse", "net_quantity"))
+        } else if has(&["journal", "account", "finance", "ledger"]) {
+            Some(("journal_lines", "account", "net"))
+        } else {
+            None
+        }
+    }
+}
+
+impl Provider for Fake {
+    async fn chat(&self, m: &[Message], t: &[ToolSpec]) -> Result<Assistant, ProviderError> {
+        let say = |s: &str| Assistant {
+            content: Some(s.into()),
+            tool_calls: vec![],
+        };
+        if let Some(Message::Tool { content, .. }) = m.last() {
+            return Ok(say(if content.contains("error:") {
+                "Test provider: the report could not be run for you (see the steps)."
+            } else {
+                "Test provider: here is the report I ran. This answer comes from a fixed test script, not a model."
+            }));
+        }
+        let question = m
+            .iter()
+            .rev()
+            .find_map(|x| {
+                if let Message::User(q) = x {
+                    Some(q.as_str())
+                } else {
+                    None
+                }
+            })
+            .unwrap_or_default();
+        match Fake::pick(question) {
+            Some((dataset, dim, measure)) if t.iter().any(|x| x.name == "run_report") => {
+                Ok(Assistant {
+                    content: None,
+                    tool_calls: vec![ToolCall {
+                        id: "fake-1".into(),
+                        name: "run_report".into(),
+                        arguments: json!({"dataset": dataset, "dimensions": [dim], "measures": [measure], "sort": [{"key": measure, "desc": true}], "limit": 10}).to_string(),
+                    }],
+                })
+            }
+            _ => Ok(say("Test provider: ask about suppliers, customers, stock or accounts.")),
+        }
+    }
+}
+
 /// The provider chosen by the organisation's settings.
 pub enum ProviderKind {
     OpenAi(OpenAiCompatible),
     Anthropic(Anthropic),
+    Fake(Fake),
 }
 
 impl ProviderKind {
     pub fn from_settings(r: &Row) -> Result<Self, ApiError> {
+        if std::env::var("ATLAS_AI_FAKE").is_ok_and(|v| v == "1") {
+            return Ok(Self::Fake(Fake));
+        }
         if r.provider == "anthropic" {
             Anthropic::from_settings(r).map(Self::Anthropic)
         } else {
@@ -400,6 +468,7 @@ impl Provider for ProviderKind {
         match self {
             Self::OpenAi(p) => p.chat(m, t).await,
             Self::Anthropic(p) => p.chat(m, t).await,
+            Self::Fake(p) => p.chat(m, t).await,
         }
     }
 }

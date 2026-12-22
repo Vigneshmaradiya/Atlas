@@ -22311,6 +22311,13 @@
           "question": {
             "type": "string",
             "description": "The question, 1 to 2000 characters."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Data-source chips: `purchasing`, `sales`, `stock`, `finance`. Empty means everything the caller may read."
           }
         }
       },

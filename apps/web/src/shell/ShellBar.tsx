@@ -60,7 +60,7 @@ export function ShellBar({ collapsed, onToggle, onMenu, onSearch }: { collapsed:
         {collapsed ? <PanelLeftOpen className="size-[1.125rem]" aria-hidden /> : <PanelLeftClose className="size-[1.125rem]" aria-hidden />}
       </Button>
       <Link to="/" aria-label="Atlas home" className="hidden rounded-pill outline-offset-4 sm:block"><Brand /></Link>
-      {me && <span className="hidden h-(--control-md) items-center rounded-pill bg-card/70 px-4 text-sm font-medium text-foreground shadow-soft lg:flex"><span className="sr-only">Organisation </span>{me.tenant_name}</span>}
+      {me && <span className="hidden h-(--control-md) items-center rounded-pill bg-card/70 px-4 text-sm font-medium text-foreground shadow-soft xl:flex"><span className="sr-only">Organisation </span>{me.tenant_name}</span>}
       <SpaceSwitcher />
       {showLogo && logo && <img src={logo} alt="" className="hidden h-7 max-w-28 object-contain sm:block" />}
       <button

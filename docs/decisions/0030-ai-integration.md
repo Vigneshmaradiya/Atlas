@@ -177,6 +177,10 @@ Not done: `act=ai` token exchange (tools run in-process with the caller's permis
 per-tool and per-role switches, currency budgets, column-level "never send" fields, and acceptance tests A4 as a contract-level check
 (A4 is covered by the in-code allowlist), A9 beyond "the key is never stored or returned". Stage 0's exit criteria are therefore only partly met.
 
+## Stage 0 follow-up: Ask Atlas
+
+Two more read tools (`list_datasets`, `run_report`, wrapping the report engine) and a test provider are described in [0064](0064-ask-atlas.md); the catalogue now has seven read tools.
+
 ## Stage 0 follow-up: Anthropic provider and limits
 
 - **Anthropic provider**: a second implementation of the `Provider` trait using the Messages API (`POST {base_url}/v1/messages`, headers `x-api-key` and

@@ -22,7 +22,39 @@ const READ_TOOLS: &[(&str, &str, &str)] = &[
     ("list_customers", "list_customers", "customer.read"),
     ("list_suppliers", "list_suppliers", "supplier.read"),
     ("stock_balances", "balances", "stock.read"),
+    // The report engine (ADR 0045): fixed datasets, validated requests, the caller's own permissions. Never SQL.
+    ("list_datasets", "report_datasets", "report.read"),
+    ("run_report", "run_report", "report.read"),
 ];
+
+/// Data-source chips of Ask Atlas: the datasets each one allows. No chip means every dataset the caller may read.
+const SOURCES: &[(&str, &[&str])] = &[
+    ("purchasing", &["purchase_orders", "supplier_invoices"]),
+    ("sales", &["sales_orders", "customer_invoices"]),
+    ("stock", &["stock_movements"]),
+    (
+        "finance",
+        &["journal_lines", "supplier_invoices", "customer_invoices"],
+    ),
+];
+
+/// Rows the model gets from one report. The person sees the full result, which the screen runs itself.
+const MODEL_ROWS: i64 = 50;
+
+fn allowed_datasets(sources: &[String]) -> Result<Option<Vec<&'static str>>, ApiError> {
+    if sources.is_empty() {
+        return Ok(None);
+    }
+    let mut out = Vec::new();
+    for s in sources {
+        let (_, d) = SOURCES
+            .iter()
+            .find(|x| x.0 == s)
+            .ok_or_else(|| ApiError::Validation(format!("unknown data source {s:?}")))?;
+        out.extend(d.iter().copied());
+    }
+    Ok(Some(out))
+}
 
 /// Write operations that must never become AI tools, even as proposals (ADR 0030 section 3).
 const NEVER: &[&str] = &[
@@ -62,10 +94,26 @@ pub struct ToolInfo {
 pub struct AskInput {
     /// The question, 1 to 2000 characters.
     pub question: String,
+    /// Data-source chips: `purchasing`, `sales`, `stock`, `finance`. Empty means everything the caller may read.
+    #[serde(default)]
+    pub sources: Vec<String>,
 }
 
 /// Arguments object schema from an operation's parameters.
 fn schema_of(op: &Value) -> Value {
+    if op["operationId"] == "run_report" {
+        let list = json!({"type": "array", "items": {"type": "string"}});
+        let keys =
+            |d: &str| json!({"type": "array", "items": {"type": "string"}, "description": d});
+        return json!({"type": "object", "additionalProperties": false, "required": ["dataset", "measures"], "properties": {
+            "dataset": {"type": "string", "description": "A dataset key from list_datasets"},
+            "dimensions": keys("Dimension keys to group by (at most 3)"),
+            "measures": keys("Measure keys to total (1 to 6)"),
+            "filters": {"type": "array", "description": "Filters; each key must be one the dataset lists", "items": {"type": "object", "required": ["key", "op", "values"],
+                "properties": {"key": {"type": "string"}, "op": {"type": "string", "description": "eq, in, gte or lte"}, "values": list}}},
+            "sort": {"type": "array", "items": {"type": "object", "required": ["key"], "properties": {"key": {"type": "string"}, "desc": {"type": "boolean"}}}},
+            "limit": {"type": "integer", "description": "At most 50 rows are returned to you"}}});
+    }
     let (mut props, mut required) = (serde_json::Map::new(), Vec::new());
     for p in op["parameters"].as_array().into_iter().flatten() {
         let Some(name) = p["name"].as_str() else {
@@ -90,7 +138,9 @@ fn catalogue() -> Vec<ToolInfo> {
     for (_, item) in doc["paths"].as_object().into_iter().flatten() {
         for (method, op) in item.as_object().into_iter().flatten() {
             let id = op["operationId"].as_str().unwrap_or_default();
-            if let Some((name, _, perm)) = READ_TOOLS.iter().find(|t| t.1 == id && method == "get")
+            if let Some((name, _, perm)) = READ_TOOLS
+                .iter()
+                .find(|t| t.1 == id && (method == "get" || id == "run_report"))
             {
                 reads.push(ToolInfo {
                     name: name.to_string(),
@@ -135,6 +185,8 @@ fn catalogue() -> Vec<ToolInfo> {
 pub struct UserTools<'a> {
     pub pool: &'a PgPool,
     pub user: &'a AuthUser,
+    /// The datasets the person's data-source chips allow; `None` is no restriction.
+    pub datasets: Option<Vec<&'static str>>,
 }
 
 #[derive(Deserialize)]
@@ -144,6 +196,12 @@ struct IdArg {
 
 fn args<T: serde::de::DeserializeOwned>(v: Value) -> Result<T, ApiError> {
     serde_json::from_value(v).map_err(|e| ApiError::Validation(format!("invalid arguments: {e}")))
+}
+
+impl UserTools<'_> {
+    fn dataset_ok(&self, key: &str) -> bool {
+        self.datasets.as_ref().is_none_or(|d| d.contains(&key))
+    }
 }
 
 impl ToolRunner for UserTools<'_> {
@@ -188,6 +246,25 @@ impl ToolRunner for UserTools<'_> {
             }
             "stock_balances" => {
                 serde_json::to_value(atlas_inventory::list_balances(c, &args(a)?).await?)
+            }
+            "list_datasets" => {
+                let mut cat = atlas_administration::reports::catalogue(&self.user.permissions)?;
+                cat.datasets.retain(|d| self.dataset_ok(&d.key));
+                cat.examples.clear();
+                serde_json::to_value(cat)
+            }
+            "run_report" => {
+                let mut req: atlas_administration::reports::ReportRequest = args(a)?;
+                if !self.dataset_ok(&req.dataset) {
+                    return Err(ApiError::Validation(
+                        "that dataset is outside the data sources chosen for this question".into(),
+                    ));
+                }
+                req.limit = Some(req.limit.unwrap_or(MODEL_ROWS).clamp(1, MODEL_ROWS));
+                // The transaction is dropped (rolled back): a report never writes.
+                serde_json::to_value(
+                    atlas_administration::reports::run(c, &self.user.permissions, &req).await?,
+                )
             }
             _ => return Err(ApiError::Forbidden),
         };
@@ -264,9 +341,18 @@ pub async fn ask(
 ) -> Result<Json<Answer>, ApiError> {
     user.authorize(&s, &rid.0, "ai.use", Scope::Tenant, "ai.ask")
         .await?;
+    let datasets = allowed_datasets(&body.sources)?;
+    let context = match &datasets {
+        Some(d) => format!(
+            "\nThe person limited this question to these datasets: {}. Use no others.",
+            d.join(", ")
+        ),
+        None => String::new(),
+    };
     let tools = UserTools {
         pool: &s.pool,
         user: &user,
+        datasets,
     };
     let answer = atlas_ai::ask(
         &s.pool,
@@ -274,6 +360,7 @@ pub async fn ask(
         user.user_id,
         &rid.0,
         &body.question,
+        &context,
         &tools,
         ProviderKind::from_settings,
     )
@@ -349,6 +436,7 @@ mod tests {
         let out = UserTools {
             pool: &pool,
             user: &allowed,
+            datasets: None,
         }
         .run("list_products", json!({}))
         .await
@@ -361,6 +449,7 @@ mod tests {
         let r = UserTools {
             pool: &pool,
             user: &denied,
+            datasets: None,
         };
         assert!(matches!(
             r.run("list_products", json!({})).await,
@@ -378,7 +467,8 @@ mod tests {
                 matches!(
                     UserTools {
                         pool: &pool,
-                        user: &admin
+                        user: &admin,
+                        datasets: None
                     }
                     .run(n, json!({}))
                     .await,
@@ -467,13 +557,57 @@ mod tests {
             let tools = UserTools {
                 pool: &pool,
                 user: &me,
+                datasets: None,
             };
-            let a = atlas_ai::ask(&pool, t, u, "r", "what products?", &tools, |_| {
+            let a = atlas_ai::ask(&pool, t, u, "r", "what products?", "", &tools, |_| {
                 Ok(Scripted(Mutex::new(vec![])))
             })
             .await
             .unwrap();
             assert_eq!(a.answer.contains("SECRET-SKU"), leaks);
         }
+    }
+
+    #[sqlx::test(migrations = "../../database/migrations")]
+    async fn report_tool_respects_permissions_and_sources_and_is_audited(pool: PgPool) {
+        let (t, u) = tenant(&pool, "A", "SKU").await;
+        sqlx::query("INSERT INTO ai_settings (tenant_id, enabled, provider, base_url, model) VALUES ($1, true, 'local', 'http://x', 'm')").bind(t).execute(&pool).await.unwrap();
+        let cases = [
+            (&["report.read", "purchase_order.read"][..], None, true),
+            // No read permission on the dataset: the report engine refuses, exactly as /reports/run would.
+            (&["report.read"][..], None, false),
+            // A data-source chip that excludes the dataset.
+            (
+                &["report.read", "purchase_order.read"][..],
+                Some(vec!["stock_movements"]),
+                false,
+            ),
+        ];
+        for (perms, datasets, runs) in cases {
+            let me = user(t, u, perms);
+            let tools = UserTools {
+                pool: &pool,
+                user: &me,
+                datasets,
+            };
+            let a = atlas_ai::ask(&pool, t, u, "r", "spend by supplier?", "", &tools, |_| {
+                Ok(atlas_ai::Fake)
+            })
+            .await
+            .unwrap();
+            assert_eq!(a.tool_calls.len(), 1);
+            assert_eq!(a.tool_calls[0].tool, "run_report");
+            assert_eq!(a.tool_calls[0].ok, runs, "{:?}", a.tool_calls[0].error);
+        }
+        let (n, q): (i64, String) = sqlx::query_as("SELECT count(*), max(metadata->>'question') FROM audit_logs WHERE action = 'ai.request'")
+            .fetch_one(&pool).await.unwrap();
+        assert_eq!((n, q.as_str()), (3, "spend by supplier?"));
+        let tool: String = sqlx::query_scalar(
+            "SELECT metadata->>'arguments' FROM audit_logs WHERE action = 'ai.tool_call' LIMIT 1",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert!(tool.contains("purchase_orders"));
     }
 }

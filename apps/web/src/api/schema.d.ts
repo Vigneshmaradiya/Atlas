@@ -4890,6 +4890,8 @@ export interface components {
         AskInput: {
             /** @description The question, 1 to 2000 characters. */
             question: string;
+            /** @description Data-source chips: `purchasing`, `sales`, `stock`, `finance`. Empty means everything the caller may read. */
+            sources?: string[];
         };
         Balance: {
             /** Format: uuid */
