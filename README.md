@@ -52,9 +52,12 @@ Read in this order: [PROJECT_BLUEPRINT.md](PROJECT_BLUEPRINT.md) (vision and wor
 
 ## Install in about ten minutes
 
-Needs Docker Engine 24+ with the Compose plugin, `openssl`, and 1 GB RAM free. From a source checkout or a release bundle:
+Needs Docker Engine 24+ with the Compose plugin, `git` and `openssl`, and 1 GB RAM free to run. The images are not published for
+download yet, so the script builds them from your checkout on its own: the first build compiles the Rust API, takes much longer
+than the ten minutes and needs more memory than running it does (a Rust build is memory-hungry; the amount was not measured, so build on a machine with several GB free or expect it to fail on a 1 GB server).
 
 ```sh
+git clone https://github.com/Vigneshmaradiya/atlas.git && cd atlas
 ./scripts/install.sh --admin "Acme Ltd" you@example.com   # secrets, build or pull, start, first administrator
 # public host with automatic HTTPS: add --domain atlas.example.com (DNS for it first)
 ```

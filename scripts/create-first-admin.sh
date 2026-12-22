@@ -38,7 +38,7 @@ SQL
   exit 0
 fi
 [ "$OLD" = 0 ] || { echo "$EMAIL belongs to several accounts; copy a reset link for the right one from Users in the app." >&2; exit 1; }
-$PSQL -v "org=$ORG" -v "email=$EMAIL" -v "issuer=$PUBLIC" -v "token=$TOKEN" <<'SQL'
+$PSQL -o /dev/null -v "org=$ORG" -v "email=$EMAIL" -v "issuer=$PUBLIC" -v "token=$TOKEN" <<'SQL'
 BEGIN;
 WITH t AS (INSERT INTO tenants (name) VALUES (:'org') RETURNING id)
 INSERT INTO users (tenant_id, issuer, subject, email, display_name) SELECT id, :'issuer', gen_random_uuid()::text, lower(:'email'), 'Administrator' FROM t;

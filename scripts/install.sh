@@ -93,7 +93,7 @@ if [ -f "$ENVF" ]; then URL=$(grep '^ATLAS_WEB_URL=' "$ENVF" | cut -d= -f2-); el
 create_admin() {
   tmp=$(mktemp -d) && chmod 700 "$tmp" && trap 'rm -rf "$tmp"' EXIT
   mkdir "$tmp/scripts" && cp "$ROOT/scripts/create-first-admin.sh" "$tmp/scripts/" && cp "$ENVF" "$tmp/.env"
-  COMPOSE_FILE=$DEPLOY/docker-compose.yml COMPOSE_PROJECT_NAME=atlas-selfhost sh "$tmp/scripts/create-first-admin.sh" "$1" "$2"
+  COMPOSE_FILE=$DEPLOY/docker-compose.yml sh "$tmp/scripts/create-first-admin.sh" "$1" "$2"
 }
 
 if [ -n "$ORG" ]; then

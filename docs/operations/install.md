@@ -19,7 +19,9 @@ status note in the README first: Atlas is not yet declared ready for production 
 
 It writes `deploy/.env` (mode 600) with random secrets and a token signing key, pulls the images (or builds them with
 `--build`), starts the stack through `deploy/docker-compose.yml` and, with `--admin`, creates the first organisation. Re-running
-is safe: an existing `deploy/.env` is kept. Use `--dry-run` to see what would happen.
+is safe: an existing `deploy/.env` is kept. Use `--dry-run` to see what would happen. While the images are not published
+(the pull is refused), the script says so and builds them from your checkout; the first build compiles the Rust API and needs
+more memory than running it does (the amount was not measured; a 1 GB server will likely fail to build it). A rebuild with the Docker cache warm took about two minutes on the test machine.
 
 If you bring your own reverse proxy, use the root `docker-compose.prod.yml` instead: copy `.env.production.example` to `.env`,
 replace the `CHANGE_ME_*` value, append an `ATLAS_SIGNING_KEY` line (the comment in the file shows the command), and run
@@ -58,7 +60,7 @@ automatically. Migrations only move forward: take a backup before upgrading (bel
 
 ```sh
 ./scripts/backup.sh [directory]          # writes atlas-<date>.dump; keep it AND deploy/.env somewhere off this machine
-./scripts/restore.sh backups/atlas-<date>.dump
+./scripts/restore.sh backups/atlas-<date>.dump   # asks you to type the database name (atlas), then replaces the database
 ```
 
 By hand (the root `docker-compose.prod.yml` stack):

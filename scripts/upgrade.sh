@@ -100,7 +100,7 @@ for s in postgres api web; do
 done
 compose exec -T postgres pg_isready -U atlas -d atlas >/dev/null 2>&1 || die 1 "Postgres does not accept connections."
 if CUR=$(api_get /version 2>/dev/null); then
-  CUR_VERSION=$(printf '%s' "$CUR" | jget version); CUR_SCHEMA=$(printf '%s' "$CUR" | jget schema_version); CUR_SHA=$(printf '%s' "$CUR" | jget git_sha)
+  CUR_VERSION=$(printf '%s' "$CUR" | jget version); CUR_SCHEMA=$(printf '%s' "$CUR" | jget schema_version); CUR_SHA=$(printf '%s' "$CUR" | jget git_sha | sed "s/^null$//")
   api_get /readyz >/dev/null 2>&1 || die 1 "The running Atlas is not ready (/readyz fails). Fix that first; upgrading a sick system hides the cause."
 else
   # A build from before versions existed: take the schema from the database, readiness from the old /health.
@@ -128,7 +128,7 @@ else
   NEW=$(compose run --rm --no-deps -T api atlas-api version 2>&1 || true)
   printf '%s' "$NEW" | grep -q '"latest_migration"' || die 1 "The new image does not answer \`atlas-api version\` (not an Atlas image, or too old to upgrade with this script): $NEW"
   NEW=$(printf '%s\n' "$NEW" | grep '"latest_migration"' | tail -1)
-  NEW_VERSION=$(printf '%s' "$NEW" | jget version); NEW_SCHEMA=$(printf '%s' "$NEW" | jget latest_migration); NEW_SHA=$(printf '%s' "$NEW" | jget git_sha)
+  NEW_VERSION=$(printf '%s' "$NEW" | jget version); NEW_SCHEMA=$(printf '%s' "$NEW" | jget latest_migration); NEW_SHA=$(printf '%s' "$NEW" | jget git_sha | sed "s/^null$//")
   NEW_MIN=$(printf '%s' "$NEW" | jget min_schema_supported)
   PENDING=$(compose run --rm --no-deps -T -e ATLAS_AUTO_MIGRATE=false api atlas-api migrate --dry-run 2>&1) || die 1 "The new version refuses this database:
 $PENDING"
