@@ -16,6 +16,7 @@ pub mod fiscal;
 pub mod fx;
 pub mod journal;
 pub mod payments;
+pub mod reval;
 pub mod statements;
 pub mod stock_posting;
 

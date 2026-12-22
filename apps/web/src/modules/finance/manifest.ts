@@ -1,4 +1,4 @@
-import { BookOpen, CalendarRange, Clock, FileText, HandCoins, ListTree, Percent, Receipt, ReceiptText, Scale, TrendingUp, Landmark, Settings, Waves, Users, Wallet } from 'lucide-react'
+import { BookOpen, CalendarRange, Clock, FileText, HandCoins, ListTree, Percent, Receipt, ReceiptText, Scale, TrendingUp, Landmark, Settings, Waves, Users, Wallet, RefreshCw } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -23,6 +23,7 @@ export const finance: ModuleManifest = {
       { to: '/profit-loss', label: 'Profit and loss', icon: TrendingUp, permission: 'finance.read', keywords: 'income statement revenue expenses net result p&l' },
       { to: '/balance-sheet', label: 'Balance sheet', icon: Landmark, permission: 'finance.read', keywords: 'assets liabilities equity financial position statement' },
       { to: '/cash-flow', label: 'Cash flow', icon: Waves, permission: 'finance.read', keywords: 'cash flow statement indirect operating financing bank movement' },
+      { to: '/revaluation', label: 'Revaluation', icon: RefreshCw, permission: 'finance.read', keywords: 'month-end foreign currency exchange unrealised gain loss fx revalue' },
       { to: '/tax-codes', label: 'Tax codes', icon: Percent, permission: 'tax_code.read', keywords: 'vat gst sales tax rate group exempt exemption rounding preset input output' },
       { to: '/tax-summary', label: 'Tax summary', icon: Scale, permission: 'tax_report.read', keywords: 'vat gst return output input net payable report' },
     ],
@@ -50,6 +51,7 @@ export const finance: ModuleManifest = {
     { path: 'balance-sheet', page: lazy(() => import('./pages/BalanceSheet')) },
     { path: 'cash-flow', page: lazy(() => import('./pages/CashFlow')) },
     { path: 'account-lines', page: lazy(() => import('./pages/AccountLines')) },
+    { path: 'revaluation', page: lazy(() => import('./pages/Revaluation')) },
     { path: 'tax-codes', page: lazy(() => import('./pages/TaxCodes')) },
     { path: 'tax-summary', page: lazy(() => import('./pages/TaxSummary')) },
   ],

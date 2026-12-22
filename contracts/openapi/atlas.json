@@ -6247,6 +6247,150 @@
         ]
       }
     },
+    "/fx/revaluation": {
+      "post": {
+        "tags": [
+          "fx"
+        ],
+        "summary": "Posts the revaluation of a day: one entry dated that day and its reversal dated the next day, both in the base currency, in one\ntransaction. 409 when the day was already revalued, nothing differs, an account is not set, or no open period covers a date.\nNeeds `journal.post`.",
+        "operationId": "post_revaluation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevaluationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Revaluation"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fx/revaluation-preview": {
+      "get": {
+        "tags": [
+          "fx"
+        ],
+        "summary": "Open foreign-currency receivables and payables as of a day: booked rate and value, current rate and value, the difference per\ninvoice and in total. Writes nothing. Needs `finance.read`.",
+        "operationId": "get_revaluation_preview",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "description": "The day to value at; the rate is the newest on or before it. Default today.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevalPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/fx/settlement-preview": {
       "get": {
         "tags": [
@@ -31622,6 +31766,162 @@
             "items": {
               "$ref": "#/components/schemas/Group"
             }
+          }
+        }
+      },
+      "RevalLine": {
+        "type": "object",
+        "required": [
+          "kind",
+          "invoice_id",
+          "number",
+          "party",
+          "currency",
+          "open",
+          "booked_rate",
+          "booked_base",
+          "current_rate",
+          "new_base",
+          "difference"
+        ],
+        "properties": {
+          "booked_base": {
+            "type": "string"
+          },
+          "booked_rate": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "current_rate": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "string",
+            "description": "Positive: unrealised gain; negative: unrealised loss (base units)."
+          },
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`receivable` or `payable`."
+          },
+          "new_base": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "open": {
+            "type": "string"
+          },
+          "party": {
+            "type": "string"
+          }
+        }
+      },
+      "RevalPreview": {
+        "type": "object",
+        "required": [
+          "company_id",
+          "as_of",
+          "base_currency",
+          "lines",
+          "booked_total",
+          "new_total",
+          "difference_total",
+          "accounts_configured"
+        ],
+        "properties": {
+          "accounts_configured": {
+            "type": "boolean",
+            "description": "False when the receivable, payable, gain or loss account is not set (posting would be refused)."
+          },
+          "already_posted": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The entry of an earlier revaluation of this day, if any (posting would be refused)."
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
+          "base_currency": {
+            "type": "string"
+          },
+          "booked_total": {
+            "type": "string"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "difference_total": {
+            "type": "string",
+            "description": "Net of all differences: positive gain, negative loss."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RevalLine"
+            }
+          },
+          "new_total": {
+            "type": "string"
+          }
+        }
+      },
+      "Revaluation": {
+        "type": "object",
+        "required": [
+          "entry_id",
+          "reversal_entry_id",
+          "as_of",
+          "reversal_date",
+          "difference_total"
+        ],
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
+          "difference_total": {
+            "type": "string"
+          },
+          "entry_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reversal_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "reversal_entry_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "RevaluationInput": {
+        "type": "object",
+        "required": [
+          "company_id",
+          "as_of"
+        ],
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },

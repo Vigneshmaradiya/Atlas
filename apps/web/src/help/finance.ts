@@ -48,6 +48,29 @@ export const exchangeDifferences: HelpTopic = {
   keywords: 'fx realised gain loss foreign currency settlement rate difference',
 }
 
+export const revaluation: HelpTopic = {
+  id: 'revaluation',
+  title: 'Month-end revaluation',
+  path: '/revaluation',
+  purpose: 'Value open foreign-currency invoices at the rate of a day, so the books show what they are worth then.',
+  how: [
+    'The list is a preview. Nothing is posted from it.',
+    'Posting writes one entry on that day and its exact reversal the next day.',
+    'A day can be revalued once. Both days need an open fiscal period.',
+    'Payments in between settle at their own rate as usual.',
+  ],
+  steps: [
+    'Add the rate for the day under Currencies.',
+    'Pick the company and the last day of the month.',
+    'Read the preview, then press Post revaluation.',
+  ],
+  example: {
+    title: 'A dollar receivable',
+    text: '50 USD booked at 83.50 is 4,175.00. At 84.20 it is 4,210.00. The entry adds 35.00 to receivables and to the gain account; next day it reverses.',
+  },
+  keywords: 'unrealised fx foreign currency month end gain loss auto reverse',
+}
+
 export const fiscalPeriods: HelpTopic = {
   id: 'fiscal-periods',
   title: 'Fiscal periods',

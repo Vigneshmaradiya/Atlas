@@ -24,7 +24,7 @@ test('posting rules are set on the finance settings and the stock valuation repo
   await expect(alice.getByText('Posting rules saved')).toBeVisible()
 
   // The report names the inventory account and shows a reconciliation line for the company.
-  await alice.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Valuation' }).click()
+  await alice.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Valuation', exact: true }).click()
   await expect(alice.getByRole('heading', { name: 'Stock valuation' })).toBeVisible()
   await expect(alice.getByRole('columnheader', { name: 'Ledger balance' })).toBeVisible()
   await expect(alice.getByRole('columnheader', { name: 'Average cost' })).toBeVisible()

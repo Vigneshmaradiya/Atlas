@@ -1349,6 +1349,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fx/revaluation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Posts the revaluation of a day: one entry dated that day and its reversal dated the next day, both in the base currency, in one
+         *     transaction. 409 when the day was already revalued, nothing differs, an account is not set, or no open period covers a date.
+         *     Needs `journal.post`.
+         */
+        post: operations["post_revaluation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fx/revaluation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open foreign-currency receivables and payables as of a day: booked rate and value, current rate and value, the difference per
+         *     invoice and in total. Writes nothing. Needs `finance.read`.
+         */
+        get: operations["get_revaluation_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fx/settlement-preview": {
         parameters: {
             query?: never;
@@ -8033,6 +8074,58 @@ export interface components {
         Results: {
             groups: components["schemas"]["Group"][];
         };
+        RevalLine: {
+            booked_base: string;
+            booked_rate: string;
+            currency: string;
+            current_rate: string;
+            /** @description Positive: unrealised gain; negative: unrealised loss (base units). */
+            difference: string;
+            /** Format: uuid */
+            invoice_id: string;
+            /** @description `receivable` or `payable`. */
+            kind: string;
+            new_base: string;
+            number: string;
+            open: string;
+            party: string;
+        };
+        RevalPreview: {
+            /** @description False when the receivable, payable, gain or loss account is not set (posting would be refused). */
+            accounts_configured: boolean;
+            /**
+             * Format: uuid
+             * @description The entry of an earlier revaluation of this day, if any (posting would be refused).
+             */
+            already_posted?: string | null;
+            /** Format: date */
+            as_of: string;
+            base_currency: string;
+            booked_total: string;
+            /** Format: uuid */
+            company_id: string;
+            /** @description Net of all differences: positive gain, negative loss. */
+            difference_total: string;
+            lines: components["schemas"]["RevalLine"][];
+            new_total: string;
+        };
+        Revaluation: {
+            /** Format: date */
+            as_of: string;
+            difference_total: string;
+            /** Format: uuid */
+            entry_id: string;
+            /** Format: date */
+            reversal_date: string;
+            /** Format: uuid */
+            reversal_entry_id: string;
+        };
+        RevaluationInput: {
+            /** Format: date */
+            as_of: string;
+            /** Format: uuid */
+            company_id: string;
+        };
         ReverseBody: {
             /** @description Up to 200 characters. */
             reason?: string | null;
@@ -13500,6 +13593,108 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    post_revaluation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevaluationInput"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revaluation"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_revaluation_preview: {
+        parameters: {
+            query: {
+                company_id: string;
+                /** @description The day to value at; the rate is the newest on or before it. Default today. */
+                as_of?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevalPreview"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

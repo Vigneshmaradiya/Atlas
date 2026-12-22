@@ -1111,3 +1111,132 @@ async fn partial_collections_clear_the_receivable_exactly(pool: PgPool) {
     // 1669.13 + 1669.14 + 834.57: the last part takes the rounding, so the whole invoice clears.
     assert_eq!(cleared, inv.header.base_total);
 }
+
+/// ADR 0062: revaluing an open USD receivable books the unrealised difference, the reversal the next day undoes it exactly, and
+/// the same day cannot be revalued twice.
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn revaluation_then_reversal_nets_to_zero(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    atlas_currency::set_base_currency(&mut tx, &act(w.alice), w.company, "INR")
+        .await
+        .unwrap();
+    let ids: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM accounts WHERE code IN ('4100', '5200') ORDER BY code")
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap();
+    let cur = atlas_finance::ap::get_account_settings(&mut tx, w.company)
+        .await
+        .unwrap();
+    atlas_finance::ap::put_account_settings(
+        &mut tx,
+        &act(w.alice),
+        atlas_finance::ap::AccountSettingsInput {
+            company_id: w.company,
+            payable_account_id: cur.payable_account_id,
+            grni_account_id: cur.grni_account_id,
+            expense_account_id: cur.expense_account_id,
+            bank_account_id: cur.bank_account_id,
+            receivable_account_id: cur.receivable_account_id,
+            revenue_account_id: cur.revenue_account_id,
+            fx_gain_account_id: Some(ids[0]),
+            fx_loss_account_id: Some(ids[1]),
+        },
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    let d1 = deliver(&pool, &w, "10").await;
+    let f = facts(&pool, &w).await;
+    let mut inp = input(&w, d1, "10", None);
+    inp.exchange_rate = Some(d("83.50"));
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let inv = create_invoice(&mut tx, &act(w.alice), inp, &f)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    post_inv(&pool, &w, inv.header.id, w.bob).await.unwrap();
+    let day = date("2026-03-30");
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    // No rate yet: a clear refusal, nothing written.
+    let err = atlas_finance::reval::preview(&mut tx, w.company, day)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, ApiError::Validation(_)), "{err:?}");
+    atlas_currency::add_rate(
+        &mut tx,
+        &act(w.alice),
+        atlas_currency::RateInput {
+            from_currency: "USD".into(),
+            to_currency: "INR".into(),
+            rate: d("84.20"),
+            rate_date: day,
+        },
+        date("2026-12-13"),
+    )
+    .await
+    .unwrap();
+    // 50.00 USD: booked 4175.00, now 4210.00, an unrealised gain of 35.00. The preview posts nothing.
+    let pv = atlas_finance::reval::preview(&mut tx, w.company, day)
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            pv.lines.len(),
+            pv.booked_total,
+            pv.new_total,
+            pv.difference_total
+        ),
+        (1, d("4175.00"), d("4210.00"), d("35.00"))
+    );
+    assert!(pv.accounts_configured && pv.already_posted.is_none());
+    let before: i64 = sqlx::query_scalar("SELECT count(*) FROM journal_entries")
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    let r = atlas_finance::reval::post(&mut tx, &act(w.carol), w.company, day)
+        .await
+        .unwrap();
+    assert_eq!(r.reversal_date, date("2026-03-31"));
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM journal_entries")
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap(),
+        before + 2
+    );
+    let e = journal::get(&mut tx, r.entry_id).await.unwrap();
+    assert_eq!(
+        (e.header.currency.as_str(), e.header.status.as_str()),
+        ("INR", "posted")
+    );
+    let of = |a: Uuid| {
+        e.lines
+            .iter()
+            .find(|l| l.account_id == a)
+            .map(|l| (l.debit, l.credit))
+    };
+    assert_eq!(of(w.receivable), Some((d("35.00"), d("0"))));
+    assert_eq!(of(ids[0]), Some((d("0"), d("35.00"))));
+    let rev = journal::get(&mut tx, r.reversal_entry_id).await.unwrap();
+    assert_eq!(
+        (rev.header.entry_date, rev.header.reverses_id),
+        (date("2026-03-31"), Some(r.entry_id))
+    );
+    // Every account nets to zero across the pair.
+    let nets: Vec<Decimal> = sqlx::query_scalar(
+        "SELECT sum(debit - credit) FROM journal_lines WHERE entry_id IN ($1, $2) GROUP BY account_id",
+    )
+    .bind(r.entry_id)
+    .bind(r.reversal_entry_id)
+    .fetch_all(&mut *tx)
+    .await
+    .unwrap();
+    assert!(!nets.is_empty() && nets.iter().all(|n| n.is_zero()));
+    // The day is done.
+    let again = atlas_finance::reval::post(&mut tx, &act(w.carol), w.company, day)
+        .await
+        .unwrap_err();
+    assert!(matches!(again, ApiError::Conflict(_)), "{again:?}");
+}
