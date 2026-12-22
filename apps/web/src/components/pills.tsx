@@ -40,7 +40,7 @@ export function Chip({ children, count, onRemove, removeLabel, className }: { ch
 
 const initials = (s: string) => s.split(/[^a-zA-Z]+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('') || '?'
 // Soft pastel discs with dark ink (AA): the colour is picked from the name so one person always looks the same.
-const DISCS = ['bg-[#ffd9a8]', 'bg-[#c9d6ff]', 'bg-[#ffc9d6]', 'bg-[#c8ecd4]', 'bg-[#e1d0ff]']
+const DISCS = ['bg-[#ffd9a8]', 'bg-[#f6c9b0]', 'bg-[#f2d6a8]', 'bg-[#cfe3c8]', 'bg-[#e4d9c6]']
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
 
 /** A person as a circle of initials. No photographs: Atlas keeps none. Decorative unless `label` is given. */

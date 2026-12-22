@@ -19,7 +19,7 @@ export function BigNumber({ value, unit, className }: { value: string; unit?: st
   const m = /^(.*?)([.,]\d{1,4})$/.exec(value)
   const [whole, dec] = m && /\d/.test(m[1]) ? [m[1], m[2]] : [value, '']
   return (
-    <span className={cn('font-display text-4xl leading-none font-medium tracking-[-0.02em] tabular-nums sm:text-[2.75rem]', className)}>
+    <span className={cn('font-display text-[clamp(1.75rem,14cqw,2.75rem)] leading-none font-medium tracking-[-0.02em] tabular-nums', className)}>
       {unit && <span className="mr-1 align-top text-xl font-medium opacity-70">{unit}</span>}
       {whole}
       {dec && <span className="text-[0.62em] font-medium opacity-70">{dec}</span>}
@@ -72,7 +72,7 @@ export function KpiTile({ label, value, unit, trend, tone = 'white', to, childre
       {children && <div className="mt-4">{children}</div>}
     </>
   )
-  const box = cn('group/kpi relative block min-w-0 rounded-card p-5 shadow-soft transition-[transform,box-shadow] duration-150 sm:p-6', TILE[tone], className)
+  const box = cn('@container group/kpi relative block min-w-0 rounded-card p-5 shadow-soft transition-[transform,box-shadow] duration-150 sm:p-6', TILE[tone], className)
   return to
     ? <Link to={to} className={cn(box, 'hover:-translate-y-0.5 hover:shadow-float')}>{body}</Link>
     : <div className={box}>{body}</div>

@@ -1,16 +1,13 @@
-import { lazy, Suspense } from 'react'
 import { useNavigate } from 'react-router'
 import { beginSignIn } from '@/auth-client'
 import '@/landing.css'
 import { LogoMark } from '@/shell/Logo'
-import { AnimatedShinyText } from '@/components/magicui/animated-shiny-text'
-import { DotPattern } from '@/components/magicui/dot-pattern'
-import { ShimmerButton } from '@/components/magicui/shimmer-button'
 
 // The public front page, shown to signed-out visitors. Facts here are what is merged on main today; the roadmap
 // separates what is built from what is planned (ADR 0014, docs/strategy/roadmap.md). No metrics, quotes, logos,
 // compliance or comparison claims: none exist. Keep README.md and this list in step.
-const LandingPreview = lazy(() => import('./LandingPreview'))
+// Design direction 2 (ADR 0063): a dark warm hero with a green-to-orange mesh made in CSS, the optional assistant as the hero visual,
+// and real screenshots of the demo data. The trust row lists only facts that are true of Atlas.
 const REPO = 'https://github.com/Vigneshmaradiya/atlas'
 type Status = 'Working' | 'Foundation'
 const MODULES: { name: string; text: string; status: Status }[] = [
@@ -37,34 +34,69 @@ const PLANNED = ['Workflow designer', 'Localisation packs, one country at a time
 
 export default function Landing() {
   const navigate = useNavigate()
+  const start = () => navigate('/signup')
   return (
     <div className="landing">
-      <header className="container nav">
-        <a className="mark" href="/"><LogoMark />Atlas</a>
-        <nav aria-label="Page"><ul>
-          <li><a href="#modules">Modules</a></li>
-          <li><a href="#chain">Document chain</a></li>
-          <li><a href="#setup">Set up</a></li>
-          <li><a href="#rules">Rules</a></li>
-          <li><a href="#roadmap">Roadmap</a></li>
-        </ul></nav>
-      </header>
+      <div className="stage">
+        <header className="container nav">
+          <a className="mark" href="/"><LogoMark />Atlas</a>
+          <nav aria-label="Page"><ul>
+            <li><a href="#dashboards">Screens</a></li>
+            <li><a href="#modules">Modules</a></li>
+            <li><a href="#chain">Document chain</a></li>
+            <li><a href="#setup">Set up</a></li>
+            <li><a href="#rules">Rules</a></li>
+            <li><a href="#roadmap">Roadmap</a></li>
+          </ul></nav>
+          <button type="button" className="btn btn-glass nav-cta" onClick={start}>Get started free</button>
+        </header>
 
-      <main>
-        <section className="hero container relative">
-          <DotPattern aria-hidden className="-z-10 [mask-image:radial-gradient(520px_circle_at_30%_30%,white,transparent)]" />
+        <section className="hero container">
           <div className="hero-text">
-            <h1>One record for buying, stock, selling and the books.</h1>
+            <h1>One record for buying, stock,<span> selling and the books.</span></h1>
             <p className="lead">Atlas is an open-source ERP you run yourself, built to cover the same ground as the large suites over time.</p>
             <div className="actions">
-              <ShimmerButton type="button" background="var(--lp-color-accent)" shimmerColor="var(--lp-color-accent-ink)" className="min-h-11 px-6 font-semibold" onClick={() => beginSignIn(navigate)}>Sign in</ShimmerButton>
-              <button type="button" className="btn btn-ghost" onClick={() => navigate('/signup')}>Create your organisation</button>
-              <a className="btn btn-ghost" href={`${REPO}/blob/main/docs/operations/install.md`}>Run it yourself</a>
+              <button type="button" className="btn btn-light" onClick={() => navigate('/signup')}>Create your organisation</button>
+              <button type="button" className="btn btn-glass" onClick={() => beginSignIn(navigate)}>Sign in</button>
+              <a className="btn btn-glass" href={`${REPO}/blob/main/docs/operations/install.md`}>Run it yourself</a>
             </div>
-            <p className="note"><AnimatedShinyText>Early stage. Not yet declared ready for production use.</AnimatedShinyText></p>
+            <ul className="trust" aria-label="What is true of Atlas">
+              <li>Open source, Apache-2.0</li>
+              <li>Self-hostable with one Compose file</li>
+              <li>AI is optional and off by default</li>
+              <li>No credit card: it is free</li>
+            </ul>
+            <p className="note">Early stage. Not yet declared ready for production use.</p>
           </div>
-          <div className="shot">
-            <Suspense fallback={<div className="min-h-[30rem]" aria-hidden />}><LandingPreview /></Suspense>
+          <figure className="composer-shot">
+            <div className="composer" role="img" aria-label="An illustration of the optional Ask Atlas assistant: a question box with data-source chips">
+              <p className="q">Which products are below their reorder level?</p>
+              <div className="row">
+                <span className="chips"><span>Purchasing</span><span>Stock</span><span>Finance</span></span>
+                <span className="send" aria-hidden>&crarr;</span>
+              </div>
+            </div>
+            <details className="reasoning">
+              <summary>How it answers</summary>
+              <ol>
+                <li>It uses read-only lookups, the same ones the screens use.</li>
+                <li>It sees only what the person asking is allowed to see.</li>
+                <li>It lists every lookup it made, and it never changes data.</li>
+              </ol>
+            </details>
+            <figcaption>The optional Ask Atlas assistant. Off until an administrator turns it on. An illustration, not a recording.</figcaption>
+          </figure>
+        </section>
+      </div>
+
+      <main>
+        <section id="dashboards" className="container centered shots-section">
+          <h2>Dashboards when needed, not by default.</h2>
+          <p className="intro">Home shows what needs attention, and the control tower shows how the business is doing. These are the live screens, captured from the demo data that ships with Atlas.</p>
+          <div className="shots">
+            <figure className="shot-main"><img src="/landing/control-tower.jpg" width={1200} height={723} alt="The control tower: revenue, expenses and net result for the last 30 days, each with its change on the previous 30 days" loading="lazy" /><figcaption>Control tower</figcaption></figure>
+            <figure><img src="/landing/home.jpg" width={1200} height={723} alt="Home: a greeting, the Ask Atlas box, key figures and what needs attention" loading="lazy" /><figcaption>Home</figcaption></figure>
+            <figure><img src="/landing/aging.jpg" width={1200} height={723} alt="Receivables and payables aging as rings in shades of one colour" loading="lazy" /><figcaption>Receivables and payables aging</figcaption></figure>
           </div>
         </section>
 
@@ -124,6 +156,17 @@ export default function Landing() {
           </ul>
         </section>
       </main>
+
+      <section className="cta-band">
+        <div className="container">
+          <h2>Run your whole business from one record.</h2>
+          <p>Free and open source. Create an organisation in the browser, or install it yourself.</p>
+          <div className="actions">
+            <button type="button" className="btn btn-light" onClick={start}>Get started free</button>
+            <a className="btn btn-glass" href={`${REPO}/blob/main/docs/operations/install.md`}>Install it yourself</a>
+          </div>
+        </div>
+      </section>
 
       <footer>
         <div className="container">

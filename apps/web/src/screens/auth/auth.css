@@ -7,7 +7,7 @@
 .landing .auth-card form { display: grid; gap: 18px; }
 .landing .auth-field { display: grid; gap: 6px; }
 .landing .auth-field label { font-size: 0.8125rem; font-weight: 500; color: var(--lp-color-muted); }
-.landing .auth-input { width: 100%; min-height: 44px; padding: 0 20px; border-radius: var(--lp-radius-pill); border: 1px solid color-mix(in srgb, var(--lp-color-rule-2) 60%, transparent); background: var(--lp-color-paper-3); box-shadow: inset 0 2px 4px rgba(40, 52, 96, 0.09); color: var(--lp-color-ink); font: inherit; }
+.landing .auth-input { width: 100%; min-height: 44px; padding: 0 20px; border-radius: var(--lp-radius-pill); border: 1px solid color-mix(in srgb, var(--lp-color-rule-2) 60%, transparent); background: var(--lp-color-paper-3); box-shadow: inset 0 2px 4px rgba(60, 40, 20, 0.08); color: var(--lp-color-ink); font: inherit; }
 .landing .auth-input:focus-visible { outline: 2px solid var(--lp-color-focus); outline-offset: 2px; border-color: var(--lp-color-focus); }
 .landing .auth-input[aria-invalid="true"] { border-color: var(--lp-danger); }
 .landing .auth-pw { position: relative; }

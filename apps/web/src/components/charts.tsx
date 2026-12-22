@@ -37,7 +37,7 @@ const compact = (n: number) => n.toLocaleString('en-IN', { notation: 'compact', 
 const CATEGORY = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
 export type SliceMode = 'categories' | 'ordered'
 export function sliceColor(i: number, n: number, mode: SliceMode = 'categories'): string {
-  if (mode === 'ordered') return `color-mix(in oklch, var(--chart-1) ${n < 2 ? 100 : Math.round(30 + (70 * i) / (n - 1))}%, var(--card))`
+  if (mode === 'ordered') return `color-mix(in oklch, var(--chart-1) ${n < 2 ? 100 : Math.round(42 + (58 * i) / (n - 1))}%, var(--card))`
   return i < CATEGORY.length ? `color-mix(in oklch, ${CATEGORY[i]} 78%, var(--card))` : `color-mix(in oklch, var(--foreground) ${Math.max(15, 45 - 8 * (i - CATEGORY.length))}%, var(--card))`
 }
 

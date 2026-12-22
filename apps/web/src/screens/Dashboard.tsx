@@ -316,7 +316,7 @@ function Overview() {
 
   const t = tower.data
   const moneyTile = (key: string, label: string, k: NonNullable<typeof t>['revenue']) => k.value == null ? null
-    : <KpiTile key={key} to="/profit-loss" label={label} value={compactMoney(k.value, t!.currency)} trend={trend(k)}><p className="sr-only">{k.value} {t!.currency}</p></KpiTile>
+    : <KpiTile key={key} to="/profit-loss" label={label} value={compactMoney(k.value, t!.currency)} trend={trend(k)}>{(companies.data?.length ?? 0) > 1 && <p className="text-xs text-muted-foreground">{companies.data?.[0]?.name}</p>}<p className="sr-only">{k.value} {t!.currency}</p></KpiTile>
   const moneyTiles = t ? [moneyTile('rev', 'Revenue, last 30 days', t.revenue), moneyTile('net', 'Net result, last 30 days', t.net_result)].filter(Boolean) : []
   const counts = [
     orders && <Kpi key="a" to={approver ? '/approvals' : '/purchase-orders?status=draft'} label="Awaiting approval" value={s && (approver ? s.approvals_waiting : s.po_draft)}

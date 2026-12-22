@@ -132,7 +132,7 @@ export default function Reports() {
       <GuidePanel topic={guide} />
 
       {catalogue.error ? <ErrorState error={catalogue.error} onRetry={() => void catalogue.refetch()} /> : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           <Section title="Saved reports">
             {saved.isPending ? <Skeleton className="h-16 w-full" /> : saved.error ? <ErrorState error={saved.error} onRetry={() => void saved.refetch()} /> : saved.data.length === 0 ? (
               <EmptyState title="No saved reports yet" hint="Run a report and choose Save report, or start from an example." className="py-6" />
@@ -140,7 +140,7 @@ export default function Reports() {
               <ul className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
                 {saved.data.map((r) => (
                   <li key={r.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                    <button type="button" className="min-w-0 flex-1 truncate text-left font-medium hover:underline" onClick={() => load(r.definition as Def, asChart(r.chart_type), r)}>{r.name}</button>
+                    <button type="button" className="min-w-0 flex-1 text-left font-medium break-words hover:underline" onClick={() => load(r.definition as Def, asChart(r.chart_type), r)}>{r.name}</button>
                     {r.shared && <Badge variant="info">{r.mine ? 'Shared' : 'Shared with you'}</Badge>}
                     <Button variant="ghost" size="icon" aria-label={`${r.pinned ? 'Unpin' : 'Pin'} ${r.name} ${r.pinned ? 'from' : 'to'} Home`} onClick={() => pin.mutate(r)}>{r.pinned ? <PinOff className="size-4" aria-hidden /> : <Pin className="size-4" aria-hidden />}</Button>
                     {r.mine && writer && <Button variant="ghost" size="icon" aria-label={`Delete ${r.name}`} onClick={() => remove.mutate(r)}><Trash2 className="size-4" aria-hidden /></Button>}

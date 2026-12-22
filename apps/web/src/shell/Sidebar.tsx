@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, LayoutGrid } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { ok } from '@/api/call'
 import { api } from '@/api/client'
@@ -26,8 +26,11 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
     if (here) bumpUsage(here.label)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- counts a visit when the page changes, not when the menu is rebuilt
   }, [pathname])
+  // A short window must not hide the current page: bring its item into view whenever the page changes.
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => { nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' }) }, [pathname])
   return (
-    <nav aria-label="Main" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-2">
+    <nav ref={nav} aria-label="Main" className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain scroll-pb-4 px-3 pt-2 pb-4">
       {groups.map((group, gi) => {
         const here = group.items.some((i) => (i.to === '/' ? pathname === '/' : pathname === i.to || pathname.startsWith(`${i.to}/`)))
         const expanded = collapsed || here || open['*'] === true || (open[group.label] ?? (gi === 0 || group.label === favourite || active !== 'all'))
