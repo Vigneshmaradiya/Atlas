@@ -9,7 +9,10 @@ test('an administrator sees the modules and the server protects dependencies', a
   await expect(page.getByRole('heading', { name: 'Modules' })).toBeVisible()
   await expect(page.getByText('Always on')).toHaveCount(3)
   // Planned business modules are listed but cannot be switched.
-  await expect(page.getByRole('region', { name: 'Coming' }).getByText('Maintenance')).toBeVisible()
+  const planned = page.getByRole('region', { name: 'Planned' })
+  await expect(planned.getByText('Maintenance')).toBeVisible()
+  await expect(planned.getByText('Planned, no code yet')).toHaveCount(2)
+  await expect(page.getByText('Coming', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Turn on Maintenance/ })).toHaveCount(0)
 
   // Procurement needs inventory, so inventory cannot be turned off while procurement is on.

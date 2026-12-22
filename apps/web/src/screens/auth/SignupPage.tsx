@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '@/api/client'
 import { AuthFailure, signUp } from '@/auth-client'
 import { Splash } from '@/shell/Gate'
+import { INSTALL_CMD, INSTALL_DOC } from './install'
 import { AuthShell, Field, PasswordField, POLICY_HINT } from './parts'
 
 /** The same lower-case suggestion the server makes (crates/platform/identity/src/org.rs), so the field fills in as you type. */
@@ -44,22 +45,16 @@ export default function SignupPage() {
   }, [slug])
 
   if (cfg.isPending) return <Splash />
-  if (!cfg.data) {
+  if (cfg.isError || !cfg.data) {
     return (
-      <AuthShell title="Create your organisation">
-        <p>This Atlas does not offer sign-up (it signs people in with another identity service).</p>
+      <AuthShell title="Sign-up is unavailable">
+        <p role="alert" className="auth-error">Atlas could not load the sign-up settings. Check your connection and try again.</p>
+        <button type="button" className="btn" onClick={() => void cfg.refetch()} disabled={cfg.isFetching}>{cfg.isFetching ? 'Trying…' : 'Try again'}</button>
         <Link className="auth-foot" to="/">Back</Link>
       </AuthShell>
     )
   }
-  if (!cfg.data.open) {
-    return (
-      <AuthShell title="Sign-up is closed">
-        <p>Organisations on this installation are created by its administrator. If your organisation already uses Atlas, sign in at its own address.</p>
-        <Link className="auth-foot" to="/sign-in">Sign in</Link>
-      </AuthShell>
-    )
-  }
+  if (!cfg.data.open) return <Closed />
   const base = cfg.data.base_domain
 
   async function submit(e: FormEvent) {
@@ -79,6 +74,7 @@ export default function SignupPage() {
 
   return (
     <AuthShell title="Create your organisation">
+      {cfg.data.invite_code_required && <p className="auth-hint">This installation is invitation-only. Open the invitation link you were sent, or enter its invitation code below.</p>}
       <form onSubmit={submit}>
         <Field label="Organisation name" name="organisation" autoComplete="organization" autoFocus required maxLength={200} value={org}
           onChange={(e) => { setOrg(e.target.value); if (!slugEdited) setSlug(suggest(e.target.value)) }} />
@@ -101,6 +97,36 @@ export default function SignupPage() {
         <button type="submit" className="btn" disabled={pending || check.state === 'bad'} aria-busy={pending}>{pending ? 'Creating…' : 'Create organisation'}</button>
       </form>
       <Link className="auth-foot" to="/sign-in">Already have an account? Sign in</Link>
+    </AuthShell>
+  )
+}
+
+/** Sign-up is closed: say why, then give three ways forward. No demo accounts here. */
+function Closed() {
+  const [copied, setCopied] = useState(false)
+  return (
+    <AuthShell title="Sign-up is closed">
+      <p>On this installation, organisations are created by its administrator.</p>
+      <ol className="auth-steps">
+        <li>
+          <h2>Sign in</h2>
+          <p>If your organisation already uses Atlas, sign in at its own address.</p>
+          <Link className="btn" to="/sign-in">Sign in</Link>
+        </li>
+        <li>
+          <h2>Run it yourself</h2>
+          <p>On your own server, one command installs Atlas and creates your organisation.</p>
+          <div className="auth-cmd"><code>{INSTALL_CMD}</code>
+            <button type="button" className="btn" onClick={() => { void navigator.clipboard?.writeText(INSTALL_CMD); setCopied(true) }}>{copied ? 'Copied' : 'Copy'}<span className="sr-only"> install command</span></button>
+          </div>
+          <p role="status" className="sr-only">{copied ? 'Install command copied' : ''}</p>
+        </li>
+        <li>
+          <h2>Read the install guide</h2>
+          <p>Prerequisites, first login, backups and upgrades.</p>
+          <a className="auth-foot" href={INSTALL_DOC}>Open the install guide</a>
+        </li>
+      </ol>
     </AuthShell>
   )
 }

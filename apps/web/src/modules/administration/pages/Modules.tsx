@@ -23,7 +23,7 @@ const ABOUT: Record<string, string> = {
   manufacturing: 'Bills of materials, production orders and component shortages.',
 }
 
-/** Business modules on the roadmap (ADR 0020). Display only: nothing here can be switched, and none has code yet. */
+/** Business modules on the roadmap (ADR 0020). Display only: nothing here can be switched, and none has code yet. Not offered as available. */
 const COMING = [
   { name: 'Maintenance', code: 'PM', about: 'Equipment, preventive plans and work orders.' },
   { name: 'People', code: 'HCM', about: 'Employees, time off and payroll inputs.' },
@@ -70,8 +70,8 @@ export default function Modules() {
           </li>
         ))}
       </ul>
-      <section aria-labelledby="coming" className="space-y-3">
-        <h2 id="coming" className="text-base font-semibold">Coming</h2>
+      <section aria-labelledby="planned" className="space-y-3">
+        <h2 id="planned" className="text-base font-semibold">Planned</h2>
         <ul className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
           {COMING.map((c) => (
             <li key={c.code} className="flex flex-wrap items-center gap-4 p-4">
@@ -79,7 +79,7 @@ export default function Modules() {
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{c.name}</span>
                   <CodeChip>{c.code}</CodeChip>
-                  <Badge variant="neutral">Coming</Badge>
+                  <Badge variant="neutral">Planned, no code yet</Badge>
                 </div>
                 <p className="text-sm text-muted-foreground">{c.about}</p>
               </div>

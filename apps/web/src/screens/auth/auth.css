@@ -22,6 +22,12 @@
 .landing .auth-check input { width: 20px; height: 20px; accent-color: var(--lp-color-accent); }
 .landing .auth-card .btn { justify-content: center; width: 100%; }
 .landing .auth-card .btn[disabled] { opacity: 0.6; cursor: progress; }
-.landing .auth-foot { font-size: 0.9375rem; }
+.landing .auth-foot { font-size: 0.9375rem; text-decoration: underline; }
 /* A password is shown exactly as typed: spaces are characters like any other, so no trimming and no odd spacing between dots. */
 .landing .auth-input[type="password"] { font-family: system-ui, sans-serif; letter-spacing: normal; word-spacing: normal; font-variant-ligatures: none; }
+/* Closed sign-up: three next steps. The command wraps rather than scrolls the page. */
+.landing .auth-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.landing .auth-steps h2 { font-size: 1rem; margin: 0 0 4px; max-width: none; }
+.landing .auth-steps p { margin: 0 0 10px; font-size: 0.9375rem; max-width: none; }
+.landing .auth-cmd { display: grid; gap: 10px; }
+.landing .auth-cmd code { display: block; padding: 12px 14px; border-radius: 12px; background: var(--lp-color-paper-3); color: var(--lp-color-ink); font: 0.8125rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; user-select: all; }

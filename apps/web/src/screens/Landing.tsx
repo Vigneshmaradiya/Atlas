@@ -1,14 +1,16 @@
+import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
+import { api } from '@/api/client'
 import { beginSignIn } from '@/auth-client'
 import '@/landing.css'
 import { LogoMark } from '@/shell/Logo'
+import { INSTALL_DOC, REPO } from '@/screens/auth/install'
 
 // The public front page, shown to signed-out visitors. Facts here are what is merged on main today; the roadmap
 // separates what is built from what is planned (ADR 0014, docs/strategy/roadmap.md). No metrics, quotes, logos,
 // compliance or comparison claims: none exist. Keep README.md and this list in step.
 // Design direction 2 (ADR 0063): a dark warm hero with a green-to-orange mesh made in CSS, the optional assistant as the hero visual,
 // and real screenshots of the demo data. The trust row lists only facts that are true of Atlas.
-const REPO = 'https://github.com/Vigneshmaradiya/atlas'
 type Status = 'Working' | 'Foundation'
 const MODULES: { name: string; text: string; status: Status }[] = [
   { name: 'Procure', text: 'Requisitions, purchase orders with a second-person approval, partial goods receipts and suppliers.', status: 'Working' },
@@ -26,14 +28,17 @@ const CHAINS: { title: string; note?: string; steps: { label: string; planned?: 
 ]
 const SETUP = [
   { h: 'Install', p: 'One Compose file starts Postgres, the API, the worker and the web app. Sign-in is built in, so there is no separate identity service to run. A script writes the random secrets and the signing key.' },
-  { h: 'Create your organisation', p: 'Sign up in the browser (or run one script): the organisation gets its own address, the standard roles and a first administrator, then the setup wizard makes the company.' },
+  { h: 'Create your organisation', p: 'Run one script (or, where the installation allows it, sign up in the browser): the organisation gets its own address, the standard roles and a first administrator, then the setup wizard makes the company.' },
   { h: 'Import your data', p: 'Bring suppliers, products and customers in from CSV, checked row by row before anything is written.' },
   { h: 'Place the first order', p: 'Raise a purchase order, have a colleague approve it, receive it, and watch stock and the ledger follow.' },
 ]
-const PLANNED = ['Workflow designer', 'Localisation packs, one country at a time', 'Tax engine and banking', 'HR and payroll', 'Maintenance', 'Industry packs']
+const PLANNED = ['Workflow designer', 'Localisation packs, one country at a time', 'Tax engine and banking', 'HR and payroll', 'Maintenance (no code yet)', 'Industry packs']
 
 export default function Landing() {
   const navigate = useNavigate()
+  // Closed unless the server says open. While loading or failing we assume closed: never offer a button that may lead nowhere.
+  const cfg = useQuery({ queryKey: ['signup-config'], retry: false, queryFn: async () => (await api.GET('/signup/config')).data ?? null })
+  const open = cfg.data?.open === true
   const start = () => navigate('/signup')
   return (
     <div className="landing">
@@ -48,7 +53,9 @@ export default function Landing() {
             <li><a href="#rules">Rules</a></li>
             <li><a href="#roadmap">Roadmap</a></li>
           </ul></nav>
-          <button type="button" className="btn btn-glass nav-cta" onClick={start}>Get started free</button>
+          {open
+            ? <button type="button" className="btn btn-glass nav-cta" onClick={start}>Get started free</button>
+            : <a className="btn btn-glass nav-cta" href={INSTALL_DOC}>Run it yourself</a>}
         </header>
 
         <section className="hero container">
@@ -56,9 +63,18 @@ export default function Landing() {
             <h1>One record for buying, stock,<span> selling and the books.</span></h1>
             <p className="lead">Atlas is an open-source ERP you run yourself, built to cover the same ground as the large suites over time.</p>
             <div className="actions">
-              <button type="button" className="btn btn-light" onClick={() => navigate('/signup')}>Create your organisation</button>
-              <button type="button" className="btn btn-glass" onClick={() => beginSignIn(navigate)}>Sign in</button>
-              <a className="btn btn-glass" href={`${REPO}/blob/main/docs/operations/install.md`}>Run it yourself</a>
+              {open ? (
+                <>
+                  <button type="button" className="btn btn-light" onClick={start}>Create your organisation</button>
+                  <button type="button" className="btn btn-glass" onClick={() => beginSignIn(navigate)}>Sign in</button>
+                  <a className="btn btn-glass" href={INSTALL_DOC}>Run it yourself</a>
+                </>
+              ) : (
+                <>
+                  <a className="btn btn-light" href={INSTALL_DOC}>Run it yourself</a>
+                  <button type="button" className="btn btn-glass" onClick={() => beginSignIn(navigate)}>Sign in</button>
+                </>
+              )}
             </div>
             <ul className="trust" aria-label="What is true of Atlas">
               <li>Open source, Apache-2.0</li>
@@ -160,10 +176,12 @@ export default function Landing() {
       <section className="cta-band">
         <div className="container">
           <h2>Run your whole business from one record.</h2>
-          <p>Free and open source. Create an organisation in the browser, or install it yourself.</p>
+          <p>Free and open source. Install it on your own server{open ? ', or create an organisation in the browser' : ''}.</p>
           <div className="actions">
-            <button type="button" className="btn btn-light" onClick={start}>Get started free</button>
-            <a className="btn btn-glass" href={`${REPO}/blob/main/docs/operations/install.md`}>Install it yourself</a>
+            {open
+              ? <><button type="button" className="btn btn-light" onClick={start}>Get started free</button>
+                <a className="btn btn-glass" href={INSTALL_DOC}>Install it yourself</a></>
+              : <a className="btn btn-light" href={INSTALL_DOC}>Run it yourself</a>}
           </div>
         </div>
       </section>
