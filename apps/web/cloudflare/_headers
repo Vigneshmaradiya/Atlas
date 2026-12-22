@@ -1,0 +1,10 @@
+# The same headers next.config.ts sends from the Next server (ADR 0024). The CSP is Report-Only, as there.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+
+# File names carry a content hash.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable

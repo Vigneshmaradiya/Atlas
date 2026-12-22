@@ -8,3 +8,5 @@ playwright-report
 dist
 AGENTS.md
 .next-e2e
+out
+.wrangler

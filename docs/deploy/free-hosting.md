@@ -31,7 +31,7 @@ Split hosting (API on one free service, database on Neon/Supabase, web on Pages)
 | Koyeb | 1 free web service (512 MB, 0.1 vCPU, 2 GB SSD); 1 free Postgres (5 h active time, 1 GB) | Card required ("to prevent fraud and abuse", $29 hold). Sleep behaviour not stated on the page. | No | koyeb.com/docs/faqs/pricing |
 | Neon (Postgres) | 1 GB per project, 100 CU-hours per project, no card | Suspends after 5 min idle (cannot be turned off); only 6 hours of history, no scheduled snapshots. | Database only | neon.com/pricing |
 | Supabase (Postgres) | 500 MB per project, 2 active projects | **Pauses after 1 week of inactivity**; automatic backups not included. | Database only | supabase.com/pricing |
-| Cloudflare Pages | Free: 500 builds/month, 20,000 files, 25 MiB per file | Serves static files. Atlas web is a Next server (it proxies `/api`), not a static export, so Pages is not a drop-in. | No | developers.cloudflare.com/pages/platform/limits |
+| Cloudflare Pages | Free: 500 builds/month, 20,000 files, 25 MiB per file | Serves static files only. The web tier can be exported for it (see cloudflare-pages.md) but the API and database still need a host, and Functions share Workers' 100,000 requests/day. | Web tier only | developers.cloudflare.com/pages/platform/limits |
 
 Neon and Supabase are PostgreSQL, but Atlas relies on row level security and the app/owner role split from its migrations; I have
 not tested either, so treat them as unsupported.

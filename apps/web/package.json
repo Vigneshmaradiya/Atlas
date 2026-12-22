@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "next dev -p 5173",
     "build": "next build",
+    "build:pages": "ATLAS_STATIC_EXPORT=1 next build && cp cloudflare/_headers cloudflare/_redirects out/ && rm -f out/404.html && tsc -p functions",
     "gen:api": "openapi-typescript ../../contracts/openapi/atlas.json -o src/api/schema.d.ts",
     "lint": "oxlint",
     "start": "next start -p 5173",
