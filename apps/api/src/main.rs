@@ -15,6 +15,7 @@ mod exports;
 mod extract;
 mod finance;
 mod fx;
+mod glossary;
 mod hardening;
 mod idempotency;
 mod imports;
@@ -120,6 +121,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         modules::list, modules::set,
         custom_fields::list, custom_fields::create, custom_fields::update,
         saved_views::list, saved_views::save, saved_views::delete,
+        glossary::current, glossary::history, glossary::version, glossary::save,
         dashboards::list, dashboards::roles, dashboards::home, dashboards::get, dashboards::create, dashboards::update, dashboards::add_tile, dashboards::delete, dashboards::set_home, dashboards::clear_home,
         reports::datasets, reports::run, reports::list, reports::create, reports::update, reports::delete, reports::pin, reports::unpin,
         imports::list, imports::validate, imports::run,
@@ -217,6 +219,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_administration::reports::Catalogue, atlas_administration::reports::DatasetInfo, atlas_administration::reports::KeyLabel, atlas_administration::reports::MeasureInfo,
         atlas_administration::reports::FilterInfo, atlas_administration::reports::ExampleReport, atlas_administration::reports::ReportRequest, atlas_administration::reports::FilterSpec,
         atlas_administration::reports::SortSpec, atlas_administration::reports::ReportResult, atlas_administration::reports::Column,
+        atlas_administration::glossary::GlossaryVersion, atlas_administration::glossary::GlossaryHistoryItem, atlas_administration::glossary::GlossaryInput,
         atlas_administration::dashboards::Dashboard, atlas_administration::dashboards::DashboardDetail, atlas_administration::dashboards::DashboardInput,
         atlas_administration::dashboards::Tile, atlas_administration::dashboards::RoleOption, dashboards::AddTile,
         atlas_administration::saved_reports::SavedReport, atlas_administration::saved_reports::SavedReportInput,
@@ -402,6 +405,9 @@ fn routes(state: AppState) -> Router {
                 "/saved-reports/{id}/pin",
                 put(reports::pin).delete(reports::unpin),
             )
+            .route("/glossary", get(glossary::current).put(glossary::save))
+            .route("/glossary/versions", get(glossary::history))
+            .route("/glossary/versions/{version}", get(glossary::version))
             .route(
                 "/dashboards",
                 get(dashboards::list).post(dashboards::create),

@@ -7,6 +7,7 @@
 //! - the last active person able to manage users cannot be removed (changes are serialised per tenant).
 
 pub mod dashboards;
+pub mod glossary;
 pub mod reports;
 pub mod saved_reports;
 pub mod saved_views;

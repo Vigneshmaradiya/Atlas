@@ -103,7 +103,7 @@ export function AskPanel({ variant }: { variant: 'page' | 'drawer' }) {
         </MessageStrip>
       )}
       <div className="space-y-4" aria-live="polite">
-        {turns.length === 0 && modelOn && <p className="text-sm text-muted-foreground">Ask about purchasing, sales, stock or finance. Atlas runs your own reports to answer, shows each step, and never changes anything.</p>}
+        {turns.length === 0 && modelOn && <p className="text-sm text-muted-foreground">Ask about purchasing, sales, stock or finance. Atlas runs your own reports to answer, shows each step, and never changes anything.{can('glossary.read') && <> It also reads your <Link to="/glossary" className="underline">company glossary</Link>.</>}</p>}
         {turns.map((t) => <AnswerCard key={t.id} turn={t} cat={catalogue.data} full={!drawer} onPin={can('report.write') && t.report && !t.pinned ? () => { setPinName(t.question.slice(0, 80)); setPinning(t) } : undefined}
           onAdd={can('report.write') && t.report && !t.dashboard ? () => { setPinName(t.question.slice(0, 80)); setDashName(t.question.slice(0, 80)); setTarget(''); setAdding(t) } : undefined} />)}
         <div ref={end} />

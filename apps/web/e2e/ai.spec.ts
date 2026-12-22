@@ -142,3 +142,32 @@ test('with the test provider, a question runs a read-only report, shows its step
   }
   await page.context().close()
 })
+
+test('an administrator edits the glossary, sees the diff between versions, and another organisation never sees it', async ({ browser }) => {
+  const stamp = Date.now()
+  const page = await loginAs(browser, 'carol', 'carol-dev')
+  await page.goto('/glossary')
+  await expect(page.getByRole('heading', { name: 'Company glossary' })).toBeVisible()
+  const first = `# Terms ${stamp}\n\n- **Margin**: sales less cost`
+  await page.getByRole('button', { name: /Write the glossary|Edit/ }).first().click()
+  await page.getByLabel('Glossary (markdown)').fill(first)
+  await page.getByLabel('What changed (optional)').fill('first')
+  await page.getByRole('button', { name: 'Save new version' }).click()
+  await expect(page.getByRole('heading', { name: `Terms ${stamp}` })).toBeVisible()
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await page.getByLabel('Glossary (markdown)').fill(`${first}\n- **Lead time**: days from order to receipt`)
+  await page.getByRole('button', { name: 'Save new version' }).click()
+  await expect(page.getByText('Lead time', { exact: false }).first()).toBeVisible()
+  const diff = page.getByRole('group', { name: /Changes from version/ })
+  await expect(diff).toContainText('Added: - **Lead time**: days from order to receipt')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.context().close()
+
+  // Bob (Globex, viewer) has his own, empty glossary and cannot write; writing is refused by the API too (Rust test).
+  const bob = await loginAs(browser, 'bob', 'bob-dev')
+  await bob.goto('/glossary')
+  await expect(bob.getByRole('heading', { name: 'Company glossary' })).toBeVisible()
+  await expect(bob.getByText(`Terms ${stamp}`)).toHaveCount(0)
+  await expect(bob.getByRole('button', { name: 'Edit' })).toHaveCount(0)
+  await bob.context().close()
+})
