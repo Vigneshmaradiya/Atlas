@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatAmount, formatDate, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { useDocumentSigners } from '@/lib/signers'
 import { fxFacts } from '@/components/doc-rate'
 import { ProductCell } from '@/components/cells'
 
@@ -52,6 +53,7 @@ export default function SalesOrderDetail() {
   const [delivering, setDelivering] = useState(false)
   const [qty, setQty] = useState<Record<string, string>>({})
   const [notes, setNotes] = useState('')
+  const { signatures } = useDocumentSigners('sales-order', id, [{ label: 'Prepared by', action: 'prepared' }, { label: 'Authorised by', action: 'approved' }])
   const order = useQuery({ queryKey: ['sales-order', id], queryFn: () => ok(api.GET('/sales-orders/{id}', { params: { path: { id } } })) })
   const deliveries = useQuery({
     queryKey: ['sales-order', id, 'deliveries'], enabled: can('delivery.read'),
@@ -141,7 +143,7 @@ export default function SalesOrderDetail() {
         columns={[{ header: '#' }, { header: 'Product' }, { header: 'Quantity', align: 'right' }, { header: 'Unit price', align: 'right' }, { header: 'Line total', align: 'right' }]}
         rows={o.lines.map((l) => [l.line_no, `${l.product_name} (${l.sku})`, `${l.quantity} ${l.unit_code}`, formatMoney(l.unit_price, o.currency), formatMoney(l.line_total, o.currency)])}
         totals={[['Total', formatMoney(o.total, o.currency)]]}
-        notes={o.notes} signatures={['Authorised by', 'Customer acceptance']} />
+        notes={o.notes} signatures={[...signatures, 'Customer acceptance']} />
 
       <FormDialog title={`Deliver ${o.number}`} description="Enter what is leaving the warehouse now. Leave a line empty to deliver none of it. Part-deliveries are fine." open={delivering} onOpenChange={setDelivering}
         onSubmit={() => deliver.mutate()} pending={deliver.isPending} error={deliver.error} submitLabel="Post delivery" wide

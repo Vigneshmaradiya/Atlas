@@ -52,7 +52,7 @@ function ProfileForm({ me }: { me: Me }) {
 
 const MAX_SIGNATURE = 200 * 1024
 
-/** The signature printed under "Prepared by" or "Authorised by" on documents you prepared or approved: drawn here or uploaded. */
+/** The signature printed on documents you prepared, approved, posted or counted: drawn here or uploaded. */
 function SignatureCard({ hasSignature }: { hasSignature: boolean }) {
   const qc = useQueryClient()
   const canvas = useRef<HTMLCanvasElement>(null)

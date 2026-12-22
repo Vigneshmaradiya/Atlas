@@ -125,6 +125,7 @@ export const branding: HelpTopic = {
     'An empty legal name falls back to the organisation name.',
     'Terms are printed under the lines of that kind of document.',
     'To get a file, use Print on a document and Save as PDF.',
+    'Printed documents end with signature lines for the people the record names, with role, date and their saved signature picture, which is not a legal e-signature.',
   ],
   steps: [
     'Upload your logo.',

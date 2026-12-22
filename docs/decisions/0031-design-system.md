@@ -76,3 +76,11 @@ A person may store one PNG or JPEG of their own signature (at most 200 KB, type 
 prepared or approved. Only the owner sets or removes it (`/me/signature`, audited, image not in the entry). It is never listable by user
 id: a purchase order's `signers` endpoints return the image only for its creator or recorded approvers, and need `purchase_order.read`.
 It is a picture, not a qualified electronic signature, not bound to the document, and past documents print the current image.
+
+Addendum, signatures on every printed document: requisitions, supplier and customer invoices, quotations, sales orders, journal entries,
+goods receipts, stock transfers and stock counts print a "signed by" block like a purchase order. The people come only from the record
+and the audit log (creator, approver, poster, receiver, reverser, and for a quotation whoever sent it), never from a name anyone typed.
+`GET /documents/{kind}/{id}/signers` lists them (name, roles, what they did, when, whether they have an image) and
+`.../signers/{user_id}/signature` returns the image only for one of those people; both need the document's own read permission, and
+purchase orders keep their own endpoints because their approvers come from the approval engine. A line nobody has signed prints blank
+with its label. Still never listable by user id, and still only a picture.

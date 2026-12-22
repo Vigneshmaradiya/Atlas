@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { useDocumentSigners } from '@/lib/signers'
 import { fxFacts, SetRate } from '@/components/doc-rate'
 
 type Line = components['schemas']['InvoiceLine']
@@ -55,6 +56,7 @@ export default function SupplierInvoiceDetail() {
   const qc = useQueryClient()
   const { can } = useMe()
   const [reason, setReason] = useState('')
+  const { signatures } = useDocumentSigners('supplier-invoice', id, [{ label: 'Checked by', action: 'prepared' }, { label: 'Approved by', action: 'posted' }])
   const q = useQuery({ queryKey: ['supplier-invoice', id], queryFn: () => ok(api.GET('/supplier-invoices/{id}', { params: { path: { id } } })) })
   const draft = q.data?.header.status === 'draft'
   const match = useQuery({ queryKey: ['supplier-invoice-match', id], enabled: draft, queryFn: () => ok(api.GET('/supplier-invoices/{id}/match', { params: { path: { id } } })) })
@@ -113,7 +115,7 @@ export default function SupplierInvoiceDetail() {
         columns={[{ header: '#' }, { header: 'Order line' }, { header: 'Quantity', align: 'right' }, { header: 'Unit price', align: 'right' }, { header: 'Amount', align: 'right' }, { header: 'Tax', align: 'right' }]}
         rows={lines.map((l) => [l.line_no, l.po_line_no, l.quantity, l.unit_price, l.line_total, l.tax_amount])}
         totals={[['Subtotal', h.subtotal], ['Tax', h.tax_total], [`Total ${h.currency}`, h.total]]}
-        notes={h.match_override_reason ? `Match overridden: ${h.match_override_reason}` : null} signatures={['Checked by', 'Approved by']} />
+        notes={h.match_override_reason ? `Match overridden: ${h.match_override_reason}` : null} signatures={signatures} />
       {draft && match.data && (
         <Section title="Three-way match"
  description={`Ordered, received and invoiced. Tolerance ${match.data.tolerance_percent}%. ${match.data.matched ? 'The invoice matches.' : 'The invoice does not match.'}`}>

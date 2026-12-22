@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { useDocumentSigners } from '@/lib/signers'
 import { fxFacts, SetRate } from '@/components/doc-rate'
 import { ProductCell } from '@/components/cells'
 
@@ -42,6 +43,7 @@ export default function CustomerInvoiceDetail() {
   const { id = '' } = useParams()
   const qc = useQueryClient()
   const { can } = useMe()
+  const { signatures } = useDocumentSigners('customer-invoice', id, [{ label: 'Prepared by', action: 'prepared' }, { label: 'Authorised by', action: 'posted' }])
   const q = useQuery({ queryKey: ['customer-invoice', id], queryFn: () => ok(api.GET('/customer-invoices/{id}', { params: { path: { id } } })) })
   const refresh = async () => {
     for (const k of ['customer-invoice', 'customer-invoices', 'order-billing']) await qc.invalidateQueries({ queryKey: [k] })
@@ -104,7 +106,7 @@ export default function CustomerInvoiceDetail() {
         columns={[{ header: '#' }, { header: 'Product' }, { header: 'Delivery' }, { header: 'Quantity', align: 'right' }, { header: 'Unit price', align: 'right' }, { header: 'Amount', align: 'right' }, { header: 'Tax', align: 'right' }]}
         rows={lines.map((l) => [l.line_no, `${l.product_name} (${l.sku})`, l.delivery_number, l.quantity, l.unit_price, l.line_total, `${l.tax_amount} (${l.tax_rate}%)`])}
         totals={[['Subtotal', h.subtotal], ['Tax', h.tax_total], [`Total ${h.currency}`, h.total], ...(Number(h.paid) > 0 ? [['Paid', h.paid], ['Balance due', h.open]] as [string, string][] : [])]}
-        signatures={['Authorised signatory']} />
+        signatures={signatures} />
     </div>
   )
 }

@@ -5937,6 +5937,168 @@
         ]
       }
     },
+    "/documents/{kind}/{id}/signers": {
+      "get": {
+        "tags": [
+          "signatures"
+        ],
+        "summary": "Who prepared, approved, posted or reversed a document, with when and their roles, for its print sheet. `kind` is one of\n`requisition`, `supplier-invoice`, `customer-invoice`, `quotation`, `sales-order`, `journal`, `goods-receipt`,\n`stock-transfer`, `stock-count`. The names come from the record and the audit log. Needs the document's own read\npermission (for example `requisition.read`).",
+        "operationId": "document_signers",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "Document kind, for example requisition",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocSigners"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/documents/{kind}/{id}/signers/{user_id}/signature": {
+      "get": {
+        "tags": [
+          "signatures"
+        ],
+        "summary": "The signature image of one person who signed this document. 404 unless that person is one of its signers or has no\nsignature. Needs the document's own read permission.",
+        "operationId": "document_signer_signature",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "Document kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "A signer of the document",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PNG or JPEG",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/domains/allowed": {
       "get": {
         "tags": [
@@ -25997,6 +26159,61 @@
           "customer_invoice",
           "supplier_invoice"
         ]
+      },
+      "DocSigner": {
+        "type": "object",
+        "description": "Someone who signed a document, in the role the record says they had.",
+        "required": [
+          "user_id",
+          "name",
+          "roles",
+          "action",
+          "at",
+          "has_signature"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`prepared`, `approved`, `posted` or `reversed`."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "has_signature": {
+            "type": "boolean",
+            "description": "True when this person has a signature image on file; fetch it from the document's signer endpoint."
+          },
+          "name": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Their role names, sorted; empty when they have none."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "DocSigners": {
+        "type": "object",
+        "required": [
+          "signers"
+        ],
+        "properties": {
+          "signers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DocSigner"
+            },
+            "description": "Oldest first. Empty never happens for an existing document: the creator is always there."
+          }
+        }
       },
       "DocumentJournal": {
         "type": "object",

@@ -24,7 +24,7 @@ import { partnerSummary, usePoPartner, type ShipSuggestion } from '@/lib/po-part
 import { PrintButton, PrintSheet } from '@/components/print'
 import { fxFacts } from '@/components/doc-rate'
 import { ProductCell } from '@/components/cells'
-import { usePurchaseOrderSigners } from '@/lib/signers'
+import { PO_LINES, useDocumentSigners } from '@/lib/signers'
 
 type Order = components['schemas']['PurchaseOrder']
 type Line = Order['lines'][number]
@@ -84,8 +84,7 @@ export default function PurchaseOrderDetail() {
   const [suggestion, setSuggestion] = useState<ShipSuggestion>()
   const partner = usePoPartner(id)
   const order = useQuery({ queryKey: ['purchase-order', id], queryFn: () => ok(api.GET('/purchase-orders/{id}', { params: { path: { id } } })) })
-  const signers = usePurchaseOrderSigners(id)
-  const signatures = signers.length ? signers : ['Prepared by', 'Authorised by']
+  const { signatures } = useDocumentSigners('purchase-order', id, PO_LINES)
   const approval = useQuery({ queryKey: ['purchase-order', id, 'approval'], queryFn: () => ok(api.GET('/purchase-orders/{id}/approval', { params: { path: { id } } })) })
   const act = useMutation({
     mutationFn: async (action: 'approve' | 'cancel') => {

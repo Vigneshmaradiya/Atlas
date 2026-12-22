@@ -1251,6 +1251,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{kind}/{id}/signers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who prepared, approved, posted or reversed a document, with when and their roles, for its print sheet. `kind` is one of
+         *     `requisition`, `supplier-invoice`, `customer-invoice`, `quotation`, `sales-order`, `journal`, `goods-receipt`,
+         *     `stock-transfer`, `stock-count`. The names come from the record and the audit log. Needs the document's own read
+         *     permission (for example `requisition.read`).
+         */
+        get: operations["document_signers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{kind}/{id}/signers/{user_id}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signature image of one person who signed this document. 404 unless that person is one of its signers or has no
+         *     signature. Needs the document's own read permission.
+         */
+        get: operations["document_signer_signature"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/allowed": {
         parameters: {
             query?: never;
@@ -6009,6 +6051,24 @@ export interface components {
          * @enum {string}
          */
         DocKind: "purchase_order" | "quotation" | "sales_order" | "customer_invoice" | "supplier_invoice";
+        /** @description Someone who signed a document, in the role the record says they had. */
+        DocSigner: {
+            /** @description `prepared`, `approved`, `posted` or `reversed`. */
+            action: string;
+            /** Format: date-time */
+            at: string;
+            /** @description True when this person has a signature image on file; fetch it from the document's signer endpoint. */
+            has_signature: boolean;
+            name: string;
+            /** @description Their role names, sorted; empty when they have none. */
+            roles: string[];
+            /** Format: uuid */
+            user_id: string;
+        };
+        DocSigners: {
+            /** @description Oldest first. Empty never happens for an existing document: the creator is always there. */
+            signers: components["schemas"]["DocSigner"][];
+        };
         DocumentJournal: {
             /** @description posting or reversal. */
             direction: string;
@@ -13611,6 +13671,105 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    document_signers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document kind, for example requisition */
+                kind: string;
+                /** @description Document id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocSigners"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    document_signer_signature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document kind */
+                kind: string;
+                /** @description Document id */
+                id: string;
+                /** @description A signer of the document */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PNG or JPEG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": number[];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -11,9 +11,11 @@ import { RecordHeader } from '@/components/record'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDateTime } from '@/lib/format'
+import { formatDate, formatDateTime, formatQty } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { ProductCell } from '@/components/cells'
+import { PrintButton, PrintSheet } from '@/components/print'
+import { useDocumentSigners } from '@/lib/signers'
 
 type Line = components['schemas']['CountLine']
 
@@ -31,6 +33,7 @@ export default function StockCountDetail() {
   const qc = useQueryClient()
   const { can } = useMe()
   const [entered, setEntered] = useState<Record<string, string>>({})
+  const { signatures } = useDocumentSigners('stock-count', id, [{ label: 'Counted by', action: 'prepared' }, { label: 'Posted by', action: 'posted' }])
   const count = useQuery({ queryKey: ['stock-count', id], queryFn: () => ok(api.GET('/stock-counts/{id}', { params: { path: { id } } })) })
   const refresh = async () => {
     setEntered({})
@@ -79,10 +82,13 @@ export default function StockCountDetail() {
   return (
     <div className="space-y-6">
       <RecordHeader title={<>{c.number} <StatusBadge status={c.status} /></>}
-        actions={isOpen && <>
+        actions={<>
+          <PrintButton label={`Stock count ${c.number}`} />
+          {isOpen && <>
           {can('stock.count') && <Button variant="outline" onClick={() => save.mutate()} disabled={busy || !dirty}>Save counts</Button>}
           {can('stock.post_count') && <Button onClick={() => act.mutate('post')} disabled={busy || dirty}>Post differences</Button>}
           {can('stock.count') && <Button variant="outline" onClick={() => act.mutate('cancel')} disabled={busy}>Cancel count</Button>}
+        </>}
         </>}
         facts={[
           { label: 'Company', value: c.company_name },
@@ -96,6 +102,11 @@ export default function StockCountDetail() {
       <Section title="Items" description={`${c.lines.length} ${c.lines.length === 1 ? 'line' : 'lines'}. Differences are added to the stock that is there when the count is posted.`}>
         <DataGrid caption="Count items" columns={columns} rows={c.lines} getRowId={(l) => l.id} columnPicker={false} />
       </Section>
+      <PrintSheet docType="stock_count" title="Stock count" number={c.number} date={formatDate(c.created_at)}
+        facts={[['Company', c.company_name], ['Warehouse', c.warehouse_code], ['Status', c.status], ['Posted', c.posted_at ? formatDateTime(c.posted_at) : null]]}
+        columns={[{ header: '#' }, { header: 'Product' }, { header: 'Books say', align: 'right' }, { header: 'Counted', align: 'right' }, { header: 'Difference', align: 'right' }]}
+        rows={c.lines.map((l) => [l.line_no, `${l.product_name} (${l.sku})`, `${formatQty(l.expected_quantity)} ${l.unit_code}`, l.counted_quantity == null ? '' : `${formatQty(l.counted_quantity)} ${l.unit_code}`, variance(l, undefined)])}
+        notes={c.reason} signatures={signatures} />
     </div>
   )
 }

@@ -3,6 +3,7 @@
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::ApiPath;
 use crate::system::ErrorBody;
+use atlas_administration::signature::{document_signers, DocKind, DocSigners};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use atlas_procurement::approvals::{signers, Signers};
@@ -122,6 +123,57 @@ pub async fn po_signature(
     let mut tx = s.tenant_tx(&user).await?;
     let sg = signers(&mut tx, id).await?;
     if sg.prepared.user_id != signer && !sg.authorised.iter().any(|a| a.user_id == signer) {
+        return Err(ApiError::NotFound("signature"));
+    }
+    let sig = atlas_administration::signature::get(&mut tx, signer)
+        .await?
+        .ok_or(ApiError::NotFound("signature"))?;
+    image(sig)
+}
+
+fn kind(s: &str) -> Result<DocKind, ApiError> {
+    DocKind::parse(s).ok_or(ApiError::NotFound("document"))
+}
+
+/// Who prepared, approved, posted or reversed a document, with when and their roles, for its print sheet. `kind` is one of
+/// `requisition`, `supplier-invoice`, `customer-invoice`, `quotation`, `sales-order`, `journal`, `goods-receipt`,
+/// `stock-transfer`, `stock-count`. The names come from the record and the audit log. Needs the document's own read
+/// permission (for example `requisition.read`).
+#[utoipa::path(get, path = "/documents/{kind}/{id}/signers", operation_id = "document_signers", security(("bearer" = [])),
+    params(("kind" = String, Path, description = "Document kind, for example requisition"), ("id" = Uuid, Path, description = "Document id")),
+    responses((status = 200, body = DocSigners), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody)))]
+pub async fn doc_signers(
+    State(s): State<AppState>,
+    user: AuthUser,
+    ApiPath((k, id)): ApiPath<(String, Uuid)>,
+) -> Result<Json<DocSigners>, ApiError> {
+    let k = kind(&k)?;
+    user.require(k.read_permission(), Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(document_signers(&mut tx, k, id).await?))
+}
+
+/// The signature image of one person who signed this document. 404 unless that person is one of its signers or has no
+/// signature. Needs the document's own read permission.
+#[utoipa::path(get, path = "/documents/{kind}/{id}/signers/{user_id}/signature", operation_id = "document_signer_signature",
+    security(("bearer" = [])),
+    params(("kind" = String, Path, description = "Document kind"), ("id" = Uuid, Path, description = "Document id"), ("user_id" = Uuid, Path, description = "A signer of the document")),
+    responses((status = 200, content_type = "application/octet-stream", body = Vec<u8>, description = "PNG or JPEG"),
+    (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody)))]
+pub async fn doc_signature(
+    State(s): State<AppState>,
+    user: AuthUser,
+    ApiPath((k, id, signer)): ApiPath<(String, Uuid, Uuid)>,
+) -> Result<Response, ApiError> {
+    let k = kind(&k)?;
+    user.require(k.read_permission(), Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    if !document_signers(&mut tx, k, id)
+        .await?
+        .signers
+        .iter()
+        .any(|x| x.user_id == signer)
+    {
         return Err(ApiError::NotFound("signature"));
     }
     let sig = atlas_administration::signature::get(&mut tx, signer)

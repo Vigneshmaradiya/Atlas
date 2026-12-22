@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '@/api/client'
 import { ok, done } from '@/api/call'
 import type { components } from '@/api/schema'
@@ -12,12 +12,36 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { RelatedDocuments } from '@/components/related-documents'
 import { useStockJournalDocs } from '@/components/stock-journals'
-import { formatDateTime } from '@/lib/format'
+import { formatDate, formatDateTime, formatQty } from '@/lib/format'
 import type { ShipSuggestion } from '@/lib/po-partner'
 import { ProductCell } from '@/components/cells'
+import { PrintSheet } from '@/components/print'
+import { useDocumentSigners } from '@/lib/signers'
 
 type Order = components['schemas']['PurchaseOrder']
 type Receipt = components['schemas']['GoodsReceipt']
+
+/** The printed goods receipt note. It prints itself once its signers have loaded, so it is mounted only when someone asks. */
+function ReceiptSheet({ receipt, order, onDone }: { receipt: Receipt; order: Order; onDone: () => void }) {
+  const { signatures, ready } = useDocumentSigners('goods-receipt', receipt.id, [{ label: 'Received by', action: 'prepared' }])
+  useEffect(() => {
+    if (!ready) return
+    const before = document.title
+    document.title = `Goods receipt ${receipt.number}`
+    const after = () => { document.title = before; onDone() }
+    window.addEventListener('afterprint', after, { once: true })
+    window.print()
+    return () => window.removeEventListener('afterprint', after)
+  }, [ready]) // eslint-disable-line react-hooks/exhaustive-deps -- print once per mount
+  return (
+    <PrintSheet exclusive docType="goods_receipt" title="Goods receipt" number={receipt.number} date={formatDate(receipt.received_at)}
+      parties={[{ label: 'Supplier', lines: [order.supplier_name] }, { label: 'Purchase order', lines: [receipt.po_number] }]}
+      facts={[['Warehouse', receipt.warehouse_code], ['Status', receipt.reversed_at ? `Reversed: ${receipt.reversal_reason ?? ''}` : null]]}
+      columns={[{ header: '#' }, { header: 'Product' }, { header: 'Quantity', align: 'right' }]}
+      rows={receipt.lines.map((l) => [l.line_no, `${l.product_name} (${l.sku})`, `${formatQty(l.quantity)} ${l.unit_code}`])}
+      notes={receipt.notes} signatures={signatures} />
+  )
+}
 
 /** Receipts of an order, plus (while goods are still due) a form to receive more. */
 export default function ReceiveGoods({ order, suggested }: { order: Order; /** What the supplier's ship notice says; fills the form, nothing is received until the person submits. */ suggested?: ShipSuggestion }) {
@@ -38,6 +62,8 @@ export default function ReceiveGoods({ order, suggested }: { order: Order; /** W
   const [reversing, setReversing] = useState<string | null>(null)
   const [reason, setReason] = useState('')
   const [reverseKey, setReverseKey] = useState(() => crypto.randomUUID())
+  // The receipt being printed; a new count remounts the sheet so a second click prints again.
+  const [printing, setPrinting] = useState<{ receipt: Receipt; n: number } | null>(null)
 
   const receipts = useQuery({
     queryKey: ['receipts', id],
@@ -93,6 +119,7 @@ export default function ReceiveGoods({ order, suggested }: { order: Order; /** W
     { id: 'received', header: 'Received', kind: 'datetime', value: (r) => r.received_at, render: (r) => formatDateTime(r.received_at) },
     { id: 'lines', header: 'Goods', value: (r) => r.lines.map((l) => `${l.sku} ${l.quantity} ${l.unit_code}`).join(', ') },
     { id: 'notes', header: 'Notes', value: (r) => r.notes },
+    { id: 'print', header: '', value: () => '', render: (r) => <Button variant="ghost" size="sm" aria-label={`Print receipt ${r.number}`} onClick={() => setPrinting((p) => ({ receipt: r, n: (p?.n ?? 0) + 1 }))}>Print</Button> },
     { id: 'state', header: 'Status', value: (r) => (r.reversed_at ? 'Reversed' : 'Posted'),
       render: (r) => r.reversed_at
         ? <span className="flex flex-wrap items-center gap-2"><Badge variant="destructive">Reversed</Badge><span className="text-xs text-muted-foreground">{r.reversal_reason}</span></span>
@@ -132,6 +159,7 @@ export default function ReceiveGoods({ order, suggested }: { order: Order; /** W
       </Section>
 
       <RelatedDocuments after={journals} />
+      {printing && <ReceiptSheet key={printing.n} receipt={printing.receipt} order={order} onDone={() => setPrinting(null)} />}
 
       <Dialog open={!!reversing} onOpenChange={(o) => !o && setReversing(null)}>
         <DialogContent>

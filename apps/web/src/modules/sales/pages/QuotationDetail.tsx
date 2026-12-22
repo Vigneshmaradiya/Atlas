@@ -10,6 +10,7 @@ import { RecordHeader } from '@/components/record'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { useDocumentSigners } from '@/lib/signers'
 import { formatDate, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { fxFacts } from '@/components/doc-rate'
@@ -32,6 +33,7 @@ export default function QuotationDetail() {
   const { can } = useMe()
   const qc = useQueryClient()
   const navigate = useNavigate()
+  const { signatures } = useDocumentSigners('quotation', id, [{ label: 'Prepared by', action: 'prepared' }, { label: 'Authorised by', action: 'approved' }])
   const q = useQuery({ queryKey: ['quotation', id], queryFn: () => ok(api.GET('/quotations/{id}', { params: { path: { id } } })) })
   const invalidate = async () => {
     await qc.invalidateQueries({ queryKey: ['quotation', id] })
@@ -84,7 +86,7 @@ export default function QuotationDetail() {
         columns={[{ header: '#' }, { header: 'Product' }, { header: 'Quantity', align: 'right' }, { header: 'Unit price', align: 'right' }, { header: 'Line total', align: 'right' }]}
         rows={r.lines.map((l) => [l.line_no, `${l.product_name} (${l.sku})`, `${l.quantity} ${l.unit_code}`, formatMoney(l.unit_price, r.currency), formatMoney(l.line_total, r.currency)])}
         totals={[['Total', formatMoney(r.total, r.currency)]]}
-        notes={r.notes} signatures={['Authorised by', 'Customer acceptance']} />
+        notes={r.notes} signatures={[...signatures, 'Customer acceptance']} />
     </div>
   )
 }

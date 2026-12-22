@@ -7,7 +7,8 @@ import { useMe } from '@/shell/me'
 
 type Cell = string | number | null | undefined
 
-export type SignPerson = { name: string; date: string; image?: string }
+export type Signature = string | { label: string; people: SignPerson[] }
+export type SignPerson = { name: string; role?: string; date: string; image?: string }
 
 export type PrintSheetProps = {
   /** Picks the legal text set in Administration > Branding (terms, payment details). */
@@ -26,7 +27,9 @@ export type PrintSheetProps = {
   notes?: string | null
   /** Signature lines, for example `['Prepared by', 'Authorised by']`. An entry with people prints their signature image (when
    * they have one), name and date above the line; only pass people who really prepared or approved this document. */
-  signatures?: (string | { label: string; people: SignPerson[] })[]
+  signatures?: Signature[]
+  /** Set on a sheet that is printed on request next to the page's own sheet: while it exists, only it prints. */
+  exclusive?: boolean
   children?: ReactNode
 }
 
@@ -52,7 +55,7 @@ function usePrinting() {
  * text and signature lines. It exists only while printing (so it never doubles the text on the screen) and is placed beside
  * the app, where the print stylesheet in index.css hides everything else. "Save as PDF" is the browser's print dialog.
  */
-export function PrintSheet({ docType, title, number, date, parties = [], facts = [], columns = [], rows = [], totals = [], notes, signatures = [], children }: PrintSheetProps) {
+export function PrintSheet({ docType, title, number, date, parties = [], facts = [], columns = [], rows = [], totals = [], notes, signatures = [], exclusive, children }: PrintSheetProps) {
   const printing = usePrinting()
   const { me } = useMe()
   const branding = useBranding().data
@@ -61,7 +64,7 @@ export function PrintSheet({ docType, title, number, date, parties = [], facts =
   const legal = branding?.doc_texts[docType]
   const style = { '--print-accent': branding?.accent_colour ?? '#1f4e79' } as CSSProperties
   return createPortal(
-    <div id="print-root" style={style} data-testid="print-sheet">
+    <div id="print-root" style={style} data-testid="print-sheet" data-exclusive={exclusive ? '' : undefined}>
       <header className="ps-head">
         <div className="ps-org">
           {logo && <img src={logo} alt="" className="ps-logo" />}
@@ -117,7 +120,7 @@ export function PrintSheet({ docType, title, number, date, parties = [], facts =
                 {people.map((p) => (
                   <div key={p.name} className="ps-sign-person">
                     {p.image && <img src={p.image} alt={`Signature of ${p.name}`} />}
-                    {p.name}, {p.date}
+                    {p.name}{p.role ? ` (${p.role})` : ''}, {p.date}
                   </div>
                 ))}
                 <span>{label}</span>

@@ -18,7 +18,9 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApprovalTimeline } from '@/components/approval-timeline'
 import { Textarea } from '@/components/ui/textarea'
-import { formatAmount, formatDate, formatDateTime } from '@/lib/format'
+import { PrintButton, PrintSheet } from '@/components/print'
+import { useDocumentSigners } from '@/lib/signers'
+import { formatAmount, formatDate, formatDateTime, formatQty } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { ProductCell } from '@/components/cells'
 
@@ -47,6 +49,7 @@ export default function RequisitionDetail() {
   const defs = useCustomFields('purchase_order')
   const [ext, setExt] = useState<CustomValues>({})
 
+  const { signatures } = useDocumentSigners('requisition', id, [{ label: 'Requested by', action: 'prepared' }, { label: 'Approved by', action: 'approved' }])
   const req = useQuery({ queryKey: ['requisition', id], queryFn: () => ok(api.GET('/purchase-requisitions/{id}', { params: { path: { id } } })) })
   const suppliers = useQuery({
     queryKey: ['suppliers', 'options'],
@@ -99,6 +102,7 @@ export default function RequisitionDetail() {
       <RecordHeader
         title={<>{r.number} <StatusBadge status={r.status} /></>}
         actions={<>
+          <PrintButton label={`Requisition ${r.number}`} />
           {r.status === 'draft' && canWrite && <>
             <Button variant="outline" render={<Link to={`/requisitions/${id}/edit`} />}>Edit</Button>
             <Button onClick={() => act.mutate('submit')} disabled={busy}>Submit for approval</Button>
@@ -151,6 +155,13 @@ export default function RequisitionDetail() {
           <DataGrid caption="Requisition items" columns={COLUMNS} rows={r.lines} getRowId={(l) => l.id} columnPicker={false} />
         </Section>
       </div>
+
+      <PrintSheet docType="requisition" title="Purchase requisition" number={r.number} date={formatDate(r.created_at)}
+        facts={[['Company', r.company_name], ['Deliver to', r.warehouse_code], ['Needed by', r.needed_by ? formatDate(r.needed_by) : null], ['Status', r.status],
+          ['Estimated amount', r.estimated_amount ? formatAmount(r.estimated_amount) : null], ['Purchase order', r.purchase_order_number]]}
+        columns={[{ header: '#' }, { header: 'Product' }, { header: 'Quantity', align: 'right' }, { header: 'Note' }]}
+        rows={r.lines.map((l) => [l.line_no, `${l.product_name} (${l.sku})`, `${formatQty(l.quantity)} ${l.unit_code}`, l.notes])}
+        notes={r.reason} signatures={signatures} />
 
       <FormDialog title={`Reject ${r.number}`} description="The requester sees your reason."
         open={rejecting} onOpenChange={setRejecting} onSubmit={() => reject.mutate()} pending={reject.isPending} error={reject.error} submitLabel="Reject">

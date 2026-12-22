@@ -13,6 +13,7 @@ import { formatAmount, formatDate, formatDateTime } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { EntityCell } from '@/components/cells'
+import { useDocumentSigners } from '@/lib/signers'
 
 type Line = components['schemas']['EntryLine']
 
@@ -29,6 +30,7 @@ export default function JournalDetail() {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const { can } = useMe()
+  const { signatures } = useDocumentSigners('journal', id, [{ label: 'Prepared by', action: 'prepared' }, { label: 'Posted by', action: 'posted' }, { label: 'Reversed by', action: 'reversed', optional: true }])
   const q = useQuery({ queryKey: ['journal-entry', id], queryFn: () => ok(api.GET('/journal-entries/{id}', { params: { path: { id } } })) })
   const refresh = async () => { await qc.invalidateQueries({ queryKey: ['journal-entry', id] }); await qc.invalidateQueries({ queryKey: ['journal-entries'] }) }
   const post = useMutation({ mutationFn: () => ok(api.POST('/journal-entries/{id}/post', { params: { path: { id } } })), onSuccess: refresh })
@@ -70,7 +72,7 @@ export default function JournalDetail() {
         columns={[{ header: '#' }, { header: 'Account' }, { header: 'Description' }, { header: 'Debit', align: 'right' }, { header: 'Credit', align: 'right' }]}
         rows={lines.map((l) => [l.line_no, `${l.account_code} ${l.account_name}`, l.description, Number(l.debit) > 0 ? l.debit : '', Number(l.credit) > 0 ? l.credit : ''])}
         totals={[[`Total ${h.currency}`, debit.toFixed(2)]]}
-        notes={h.memo} signatures={['Prepared by', 'Approved by']} />
+        notes={h.memo} signatures={signatures} />
     </div>
   )
 }
