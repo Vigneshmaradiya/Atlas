@@ -12,3 +12,18 @@ Setup and checks: `docs/development/local-setup.md`. Decisions: `docs/decisions/
 - No new dependency without a stated reason. Record material decisions as ADRs.
 - Never claim a check passed unless it was run.
 - Changes reach `main` only through a pull request from a short-lived branch (`feat/…`, `fix/…`). PR title = Conventional Commit; sign off commits (`git commit -s`). See `CONTRIBUTING.md`.
+
+## Commands (all run from the repo root unless noted)
+
+- Dev stack: `docker compose up -d`, `cargo run -p atlas-api` (:3000), `cd apps/web && npm run dev` (:5173). Demo data: `./scripts/seed-demo.sh`.
+- Rust: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test -p <crate>`. After API changes: `UPDATE_OPENAPI=1 cargo test -p atlas-api openapi`, then `cd apps/web && npm run gen:api`.
+- Web (in `apps/web`): `npx tsc --noEmit`, `npm run lint`. Before a UI PR read `docs/development/ui-review-checklist.md`.
+- Browser tests: `scripts/e2e-isolated.sh [spec files]` (own ports 3300/5199 and DB `atlas_e2e`: never two runs at once). Put `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin` on PATH.
+
+## Hard-won rules
+
+- A machine under load (check `uptime`, keep it under 12) makes browser tests fail at random; wait and rerun, do not debug a run made under load.
+- A worktree needs its own `npm ci` in `apps/web` (no symlinked node_modules), its own Rust `target`, `COMPOSE_PROJECT_NAME=atlas`, and a copy of `.env`.
+- Never `git add -A` at the repo root: untracked local files (`.env.bak-*`) must not be committed. Add paths explicitly.
+- Restart the dev API after merging Rust changes (the running binary is not rebuilt automatically).
+- Done means: the checks above were run and passed, screenshots were viewed for UI changes, and what was not checked is said.
