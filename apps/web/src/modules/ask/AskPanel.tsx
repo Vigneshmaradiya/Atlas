@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUp, Check, ChevronDown, Pin } from 'lucide-react'
+import { ArrowUp, Check, ChevronDown, LayoutDashboard, Pin } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { done, ok } from '@/api/call'
 import { api } from '@/api/client'
+import { OptionSelect } from '@/components/controls'
 import { Field, FormDialog } from '@/components/form'
 import { MessageStrip } from '@/components/page'
 import { Button } from '@/components/ui/button'
@@ -57,14 +58,35 @@ export function AskPanel({ variant }: { variant: 'page' | 'drawer' }) {
   const requested = useRequested()
   useEffect(() => { if (requested && modelOn) { const q = askStore.take(); if (q) void ask(q) } })
 
+  /** Saves the answer's report once; later actions on the same answer reuse it. */
+  const saveReport = async (t: Turn, name: string) => {
+    if (t.savedId) return t.savedId
+    const r = t.report
+    if (!r) throw new Error('Nothing to save')
+    const saved = await ok(api.POST('/saved-reports', { body: { name, definition: { ...r.definition, limit: Math.min(r.definition.limit ?? 12, 12) }, chart_type: r.chart, shared: false } }))
+    askStore.patch(t.id, { savedId: saved.id })
+    return saved.id
+  }
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['pinned-reports'] }); void qc.invalidateQueries({ queryKey: ['saved-reports'] }); void qc.invalidateQueries({ queryKey: ['dashboards'] }); void qc.invalidateQueries({ queryKey: ['dashboard'] }); void qc.invalidateQueries({ queryKey: ['home-dashboard'] }) }
   const pin = useMutation({
     mutationFn: async (name: string) => {
-      const r = pinning?.report
-      if (!r) throw new Error('Nothing to pin')
-      const saved = await ok(api.POST('/saved-reports', { body: { name, definition: { ...r.definition, limit: Math.min(r.definition.limit ?? 12, 12) }, chart_type: r.chart, shared: false } }))
-      await done(api.PUT('/saved-reports/{id}/pin', { params: { path: { id: saved.id } } }))
+      if (!pinning) throw new Error('Nothing to pin')
+      await done(api.PUT('/saved-reports/{id}/pin', { params: { path: { id: await saveReport(pinning, name) } } }))
     },
-    onSuccess: () => { if (pinning) askStore.patch(pinning.id, { pinned: true }); setPinning(undefined); toast.success('Pinned to Home'); void qc.invalidateQueries({ queryKey: ['pinned-reports'] }); void qc.invalidateQueries({ queryKey: ['saved-reports'] }) },
+    onSuccess: () => { if (pinning) askStore.patch(pinning.id, { pinned: true }); setPinning(undefined); toast.success('Pinned to Home'); refresh() },
+  })
+  const [adding, setAdding] = useState<Turn | undefined>()
+  const [target, setTarget] = useState('')
+  const [dashName, setDashName] = useState('')
+  const dashboards = useQuery({ queryKey: ['dashboards'], enabled: !!adding, queryFn: () => ok(api.GET('/dashboards')) })
+  const mine = (dashboards.data ?? []).filter((d) => d.mine)
+  const addTile = useMutation({
+    mutationFn: async () => {
+      if (!adding) throw new Error('Nothing to add')
+      const reportId = await saveReport(adding, pinName.trim())
+      return target ? ok(api.POST('/dashboards/{id}/tiles', { params: { path: { id: target } }, body: { report_id: reportId } })) : ok(api.POST('/dashboards', { body: { name: dashName.trim(), shared_role_id: null, report_ids: [reportId] } }))
+    },
+    onSuccess: (d) => { if (adding) askStore.patch(adding.id, { dashboard: d.dashboard.name }); setAdding(undefined); toast.success(`Added to ${d.dashboard.name}`); refresh() },
   })
   const [pinName, setPinName] = useState('')
 
@@ -82,7 +104,8 @@ export function AskPanel({ variant }: { variant: 'page' | 'drawer' }) {
       )}
       <div className="space-y-4" aria-live="polite">
         {turns.length === 0 && modelOn && <p className="text-sm text-muted-foreground">Ask about purchasing, sales, stock or finance. Atlas runs your own reports to answer, shows each step, and never changes anything.</p>}
-        {turns.map((t) => <AnswerCard key={t.id} turn={t} cat={catalogue.data} full={!drawer} onPin={can('report.write') && t.report && !t.pinned ? () => { setPinName(t.question.slice(0, 80)); setPinning(t) } : undefined} />)}
+        {turns.map((t) => <AnswerCard key={t.id} turn={t} cat={catalogue.data} full={!drawer} onPin={can('report.write') && t.report && !t.pinned ? () => { setPinName(t.question.slice(0, 80)); setPinning(t) } : undefined}
+          onAdd={can('report.write') && t.report && !t.dashboard ? () => { setPinName(t.question.slice(0, 80)); setDashName(t.question.slice(0, 80)); setTarget(''); setAdding(t) } : undefined} />)}
         <div ref={end} />
       </div>
       <div className="space-y-3">
@@ -101,6 +124,12 @@ export function AskPanel({ variant }: { variant: 'page' | 'drawer' }) {
       <FormDialog title="Pin to Home" description="Saves this answer's report and shows it on your Home. You can unpin it from Reports." open={!!pinning} onOpenChange={(o) => { if (!o) setPinning(undefined) }}
         onSubmit={() => pin.mutate(pinName.trim())} pending={pin.isPending} error={pin.error} submitLabel="Pin to Home">
         <Field label="Name" htmlFor="pin-name"><Input id="pin-name" required maxLength={80} value={pinName} onChange={(e) => setPinName(e.target.value)} /></Field>
+      </FormDialog>
+      <FormDialog title="Add to dashboard" description="Saves this answer's report and adds it as a tile. Tiles run as whoever opens the dashboard." open={!!adding} onOpenChange={(o) => { if (!o) setAdding(undefined) }}
+        onSubmit={() => addTile.mutate()} pending={addTile.isPending} error={addTile.error} submitLabel="Add to dashboard">
+        {!adding?.savedId && <Field label="Report name" htmlFor="dash-report"><Input id="dash-report" required maxLength={80} value={pinName} onChange={(e) => setPinName(e.target.value)} /></Field>}
+        <Field label="Dashboard"><OptionSelect label="Dashboard" value={target} onChange={setTarget} className="w-full" options={[{ value: '', label: 'A new dashboard' }, ...mine.map((d) => ({ value: d.id, label: d.name }))]} /></Field>
+        {!target && <Field label="New dashboard name" htmlFor="dash-name"><Input id="dash-name" required maxLength={80} value={dashName} onChange={(e) => setDashName(e.target.value)} /></Field>}
       </FormDialog>
     </div>
   )
@@ -132,7 +161,7 @@ function Composer({ value, onChange, onSend, sources, onSources, disabled, busy 
   )
 }
 
-function AnswerCard({ turn: t, cat, full, onPin }: { turn: Turn; cat?: Catalogue; full: boolean; onPin?: () => void }) {
+function AnswerCard({ turn: t, cat, full, onPin, onAdd }: { turn: Turn; cat?: Catalogue; full: boolean; onPin?: () => void; onAdd?: () => void }) {
   const [open, setOpen] = useState(false)
   const n = t.steps.length
   return (
@@ -160,9 +189,14 @@ function AnswerCard({ turn: t, cat, full, onPin }: { turn: Turn; cat?: Catalogue
               </div>
             )}
             {t.report && <AnswerReport report={t.report} full={full} />}
-            {t.report && (t.pinned
-              ? <p className="flex items-center gap-1 text-sm text-success"><Check className="size-4" aria-hidden />Pinned to Home</p>
-              : onPin && <Button variant="outline" size="sm" onClick={onPin}><Pin className="size-4" aria-hidden />Pin to Home</Button>)}
+            {t.report && (
+              <div className="flex flex-wrap items-center gap-2">
+                {t.pinned ? <p className="flex items-center gap-1 text-sm text-success"><Check className="size-4" aria-hidden />Pinned to Home</p>
+                  : onPin && <Button variant="outline" size="sm" onClick={onPin}><Pin className="size-4" aria-hidden />Pin to Home</Button>}
+                {t.dashboard ? <p className="flex items-center gap-1 text-sm text-success"><Check className="size-4" aria-hidden />On dashboard {t.dashboard}</p>
+                  : onAdd && <Button variant="outline" size="sm" onClick={onAdd}><LayoutDashboard className="size-4" aria-hidden />Add to dashboard</Button>}
+              </div>
+            )}
             {t.mode === 'model' && <p className="text-xs text-muted-foreground">AI answers can be wrong. Check the steps and figures before relying on them.</p>}
           </>
         )}

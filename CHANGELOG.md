@@ -9,6 +9,7 @@ Atlas has not had a tagged release yet; this is what exists today.
 
 ### Added
 
+- Dashboards (ADR 0065, migration 0063): a named grid of saved-report tiles at `/dashboards`, created from an Ask Atlas answer ("Add to dashboard") or from saved reports, shared with a role, set as your Home dashboard, with per-tile refresh and loading, empty and error states. Tiles run as whoever opens them.
 - Ask Atlas (ADR 0064): a chat screen (`/ask`) and a side drawer on every page where the read-only assistant answers from your own reports (`list_datasets`, `run_report` tools), shows its steps ("Reasoning, N steps") and a chart or table, with data-source chips and Pin to Home. Without an AI model it offers rule-based example questions. Questions and tool arguments are audited. `ATLAS_AI_FAKE=1` selects a deterministic test provider (tests and development only).
 - Month-end revaluation (ADR 0062, migration 0062): Finance > Revaluation previews open foreign-currency receivables and payables at the rate of a day (`GET /fx/revaluation-preview`) and `POST /fx/revaluation` posts one entry and its reversal the next day, once per day.
 - Realised exchange gain or loss (ADR 0062, migration 0061): foreign-currency invoices can be paid and collected; posting books the difference between the invoice's rate and the rate on the payment date to two new accounts in Finance settings, a live preview on the payment and receipt forms (`GET /fx/settlement-preview`).

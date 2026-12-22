@@ -16,6 +16,9 @@ export type Turn = {
   /** The report behind the answer, for the chart and for Pin to Home. */
   report?: { definition: Def; chart: ChartType }
   pinned?: boolean
+  /** The saved report made from this answer (by Pin to Home or Add to dashboard), so doing both never saves it twice. */
+  savedId?: string
+  dashboard?: string
 }
 
 /** The data-source chips; the server maps each to its datasets (apps/api/src/ai.rs SOURCES). */

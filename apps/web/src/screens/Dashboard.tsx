@@ -20,6 +20,7 @@ import SpaceHome from '@/screens/SpaceHome'
 import { NotificationRow } from '@/screens/Notifications'
 import { AskComposer } from '@/shell/AskComposer'
 import { trend } from '@/lib/trend'
+import { HomeDashboard } from '@/modules/reports/HomeDashboard'
 import { PinnedReports } from '@/modules/reports/PinnedReports'
 import type { SpaceId } from '@/modules/types'
 import { PendingInvitation } from '@/components/partner'
@@ -373,6 +374,7 @@ function Overview() {
         </section>
       )}
 
+      <HomeDashboard />
       <PinnedReports />
 
       <SpaceTiles />

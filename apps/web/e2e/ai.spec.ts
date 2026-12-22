@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { loginAs } from './auth.js'
+import AxeBuilder from '@axe-core/playwright'
+import { loginAs, pick } from './auth.js'
 
 // Written for the admin (carol) and a plain user (bob) of the dev organisation.
 test('AI is off by default, and the settings page explains what leaves the system', async ({ browser }) => {
@@ -60,6 +61,51 @@ test('without a model, the drawer offers rule-based examples that run reports an
   await page.context().close()
 })
 
+test('an answer becomes a dashboard that is shared with a role and set as Home', async ({ browser }) => {
+  const page = await loginAs(browser, 'carol', 'carol-dev')
+  await page.getByRole('button', { name: 'Ask Atlas' }).click()
+  const drawer = page.getByRole('dialog', { name: 'Ask Atlas' })
+  await drawer.getByRole('button', { name: 'Where has stock moved the most?' }).click()
+  await drawer.getByRole('button', { name: 'Add to dashboard' }).click()
+  await page.getByLabel('Report name').fill('Ask e2e: stock by warehouse')
+  await page.getByLabel('New dashboard name').fill('Ask e2e board')
+  await page.getByRole('button', { name: 'Add to dashboard' }).last().click()
+  await expect(drawer.getByText('On dashboard Ask e2e board')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.goto('/dashboards')
+  await expect(page.getByRole('heading', { name: 'Dashboards', level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: /Ask e2e board/ }).click()
+  await expect(page.getByRole('region', { name: 'Ask e2e: stock by warehouse' })).toBeVisible()
+  // Tile refresh button exists and is named for its tile.
+  await page.getByRole('button', { name: 'Refresh Ask e2e: stock by warehouse' }).click()
+  await page.getByRole('button', { name: 'Set as my Home' }).click()
+  await expect(page.getByRole('button', { name: 'Remove from Home' })).toBeVisible()
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Dashboard Ask e2e board' })).toBeVisible()
+  // Private: someone else of the same organisation does not see it until it is shared with a role they hold.
+  const alice = await loginAs(browser, 'alice', 'alice-dev')
+  await alice.goto('/dashboards')
+  await expect(alice.getByRole('heading', { name: 'Dashboards', level: 1 })).toBeVisible()
+  await expect(alice.getByRole('button', { name: /Ask e2e board/ })).toHaveCount(0)
+  await page.goto('/dashboards')
+  await page.getByRole('button', { name: /Ask e2e board/ }).click()
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await pick(page, 'Share with', 'admin')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Shared with admin')).toBeVisible()
+  await alice.reload()
+  await alice.getByRole('button', { name: /Ask e2e board/ }).click()
+  await expect(alice.getByText('Shared with you')).toBeVisible()
+  await expect(alice.getByRole('region', { name: 'Ask e2e: stock by warehouse' })).toBeVisible()
+  await expect(alice.getByRole('button', { name: 'Edit' })).toHaveCount(0)
+  // Delete (owner), after which the Home dashboard is gone too.
+  await page.getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('button', { name: 'Delete dashboard' }).click()
+  await expect(page.getByText('Dashboard deleted')).toBeVisible()
+  await alice.context().close()
+  await page.context().close()
+})
+
 test('with the test provider, a question runs a read-only report, shows its steps and respects data sources', async ({ browser }) => {
   const page = await loginAs(browser, 'carol', 'carol-dev')
   await setAi(page, true)
@@ -84,6 +130,13 @@ test('with the test provider, a question runs a read-only report, shows its step
     await expect(second.getByText(/could not be run for you/)).toBeVisible()
     await second.getByRole('button', { name: 'Reasoning, 1 step' }).click()
     await expect(second.getByText(/refused/)).toBeVisible()
+    // The enabled composer (dark card, placeholder) and an answer have no serious contrast or naming violations, in both themes.
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => { localStorage.setItem('atlas-theme', t); document.documentElement.dataset.theme = t }, theme)
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
+      const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${theme}: ${v.id} ${v.nodes[0]?.target.join(' ')} ${v.nodes[0]?.any[0]?.message ?? ''}`)
+      expect(bad, bad.join('\n')).toEqual([])
+    }
   } finally {
     await setAi(page, false)
   }
