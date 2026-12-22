@@ -19,7 +19,7 @@ export function BigNumber({ value, unit, className }: { value: string; unit?: st
   const m = /^(.*?)([.,]\d{1,4})$/.exec(value)
   const [whole, dec] = m && /\d/.test(m[1]) ? [m[1], m[2]] : [value, '']
   return (
-    <span className={cn('font-display text-4xl leading-none font-semibold tracking-tight tabular-nums sm:text-[2.75rem]', className)}>
+    <span className={cn('font-display text-4xl leading-none font-medium tracking-[-0.02em] tabular-nums sm:text-[2.75rem]', className)}>
       {unit && <span className="mr-1 align-top text-xl font-medium opacity-70">{unit}</span>}
       {whole}
       {dec && <span className="text-[0.62em] font-medium opacity-70">{dec}</span>}
@@ -33,13 +33,13 @@ export function TrendBadge({ trend }: { trend: Trend }) {
   const word = trend.direction === 'up' ? 'Up' : trend.direction === 'down' ? 'Down' : 'Unchanged'
   const tone = trend.direction === 'flat' ? 'flat' : (trend.direction === 'up') !== !!trend.inverse ? 'good' : 'bad'
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
-      <span className={cn('inline-grid size-7 place-items-center rounded-full text-white dark:text-[#0b1a11]', tone === 'good' && 'bg-success', tone === 'bad' && 'bg-destructive', tone === 'flat' && 'bg-muted-foreground')}>
-        <Icon className="size-4" aria-hidden />
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className={cn('inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-semibold tabular-nums', tone === 'good' && 'bg-success-soft text-success', tone === 'bad' && 'bg-destructive-soft text-destructive', tone === 'flat' && 'bg-muted text-muted-foreground')}>
+        <Icon className="size-3" aria-hidden />
+        <span className="sr-only">{word}</span>
+        {trend.value}
       </span>
-      <span className="sr-only">{word}</span>
-      <span className={cn('rounded-pill px-2 py-0.5 text-xs font-semibold tabular-nums', tone === 'good' && 'bg-success-soft text-success', tone === 'bad' && 'bg-destructive-soft text-destructive', tone === 'flat' && 'bg-muted text-muted-foreground')}>{trend.value}</span>
-      {trend.note && <span className="text-xs opacity-70">{trend.note}</span>}
+      <span className="text-xs opacity-70">{trend.note ?? 'vs last period'}</span>
     </span>
   )
 }

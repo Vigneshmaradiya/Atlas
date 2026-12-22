@@ -1,4 +1,4 @@
-/* Atlas design system (ADR 0058). One visual language for the whole app: a soft blue-grey ground with faint lilac and blue glows,
+/* Atlas design system (ADR 0058, values replaced by ADR 0063 "Design direction 2": warm ground, ink, one orange accent). One visual language for the whole app: a soft blue-grey ground with faint lilac and blue glows,
  * large glass panels (28px), rounded cards (20px), fully rounded pill controls, circular icon buttons, a near-black primary pill
  * with a white secondary pill, big numerals with lighter decimals, thin line charts. Inspired by the "Dynamic 365 Business
  * Management Desktop App" shot by RonDesignLab on Dribbble (design language only: no text, names, photos or logos are reused).
@@ -63,7 +63,7 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    /* Radius scale: panel 28, card 20, control pill, dense 12. The shadcn steps derive from --radius (16) so menus and popovers sit between. */
+    /* Radius scale: panel 24, card 16, control pill, dense 12. The shadcn steps derive from --radius (16) so menus and popovers sit between. */
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -71,8 +71,8 @@
     --radius-2xl: calc(var(--radius) * 1.75);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
-    --radius-panel: 28px;
-    --radius-card: 20px;
+    --radius-panel: 24px;
+    --radius-card: 16px;
     --radius-dense: 12px;
     --radius-pill: 999px;
     --shadow-soft: var(--shadow-soft-value);
@@ -94,114 +94,114 @@
     --radius: 1rem;
     /* Spacing uses Tailwind's 4px grid (p-1 = 4px). Page gutter 24-32, card padding 20-24, field gap 16. */
 
-    --background: #e8ebf2;
-    --ground-glow-1: #d8d5f3;   /* faint lilac, top left */
-    --ground-glow-2: #cddcf4;   /* faint blue, bottom right */
-    --foreground: #12161f;
+    --background: #f4efe8;
+    --ground-glow-1: #f8e3d2;   /* faint lilac, top left */
+    --ground-glow-2: #e2e8dc;   /* faint blue, bottom right */
+    --foreground: #191816;
     --card: #ffffff;
-    --card-foreground: #12161f;
-    --panel: rgba(255, 255, 255, 0.64);
+    --card-foreground: #191816;
+    --panel: rgba(255, 255, 255, 0.72);
     --popover: #ffffff;
-    --popover-foreground: #12161f;
-    --primary: #0f1218;                /* the near-black pill */
+    --popover-foreground: #191816;
+    --primary: #191816;                /* the near-black pill */
     --primary-foreground: #ffffff;
     --secondary: #ffffff;              /* the white pill */
-    --secondary-foreground: #12161f;
-    --muted: #eef0f6;
-    --muted-foreground: #556074;       /* 6.3:1 on white, 5.1:1 on the ground */
-    --accent: #e7eaf4;
-    --accent-foreground: #12161f;
-    --border: #dde1ec;
-    --input: #aab3c5;
-    --field: #f6f7fb;
-    --grid-head: #eceef6;
-    --ring: #4660d6;
-    --brass: #4660d6;                  /* the one calm accent */
+    --secondary-foreground: #191816;
+    --muted: #f0efed;
+    --muted-foreground: #59564c;       /* 6.3:1 on white, 5.1:1 on the ground */
+    --accent: #ebe8e5;
+    --accent-foreground: #191816;
+    --border: #e6dfd5;
+    --input: #968f83;
+    --field: #faf8f4;
+    --grid-head: #f0ebe3;
+    --ring: #191816;
+    --brass: #c2410c;                  /* the one calm accent */
     --brass-foreground: #ffffff;
-    --success: #14753a;                /* trend text: 5.6:1 on white */
-    --success-soft: #dcf4e4;
+    --success: #227746;                /* trend text: 5.6:1 on white */
+    --success-soft: #e0f1e6;
     --warning: #8f4f00;
-    --warning-soft: #ffefc9;
-    --info: #3049b4;
-    --info-soft: #e1e7fd;
-    --destructive: #bd2229;
-    --destructive-soft: #fde3e3;
-    --chart-1: #4660d6;
-    --chart-2: #1f9d55;
-    --chart-3: #d98b00;
-    --chart-4: #d9344a;
-    --chart-5: #7b869c;
+    --warning-soft: #fdefd0;
+    --info: #34507f;
+    --info-soft: #e5ebf4;
+    --destructive: #c5221f;
+    --destructive-soft: #fbe6e2;
+    --chart-1: #e8590c;
+    --chart-2: #227746;
+    --chart-3: #b7791f;
+    --chart-4: #c5221f;
+    --chart-5: #8b857b;
     /* Gradient tiles (used sparingly for one hero number). Text on them is always the dark ink below (9:1 or better). */
-    --tile-yellow: linear-gradient(135deg, #ffe27a, #ffb84d);
-    --tile-pink: linear-gradient(135deg, #ffc2d3, #ff98b4);
-    --tile-blue: linear-gradient(135deg, #cfdcff, #aebffa);
-    --tile-ink: #1b1405;
-    --shadow-soft-value: 0 1px 2px rgba(34, 44, 80, 0.05), 0 12px 32px -12px rgba(48, 60, 110, 0.18);
-    --shadow-float-value: 0 2px 6px rgba(34, 44, 80, 0.06), 0 28px 60px -16px rgba(40, 52, 110, 0.32);
-    --shadow-field-value: inset 0 2px 4px rgba(40, 52, 96, 0.09), 0 1px 0 rgba(255, 255, 255, 0.9);
+    --tile-yellow: linear-gradient(135deg, #ffe3b8, #ffc78a);
+    --tile-pink: linear-gradient(135deg, #fbd9c8, #f5b99d);
+    --tile-blue: linear-gradient(135deg, #dbe6d3, #bccfb2);
+    --tile-ink: #191816;
+    --shadow-soft-value: 0 0 0 0.5px rgba(11, 10, 9, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 8px 30px rgba(60, 40, 20, 0.06);
+    --shadow-float-value: 0 0 0 0.5px rgba(11, 10, 9, 0.1), 0 4px 48px rgba(60, 40, 20, 0.16);
+    --shadow-field-value: inset 0 1px 2px rgba(60, 40, 20, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9);
     --sidebar: transparent;
-    --sidebar-foreground: #12161f;
-    --sidebar-primary: #0f1218;
+    --sidebar-foreground: #191816;
+    --sidebar-primary: #191816;
     --sidebar-primary-foreground: #ffffff;
     --sidebar-accent: #ffffff;
-    --sidebar-accent-foreground: #12161f;
-    --sidebar-border: #dde1ec;
-    --sidebar-ring: #4660d6;
+    --sidebar-accent-foreground: #191816;
+    --sidebar-border: #e6dfd5;
+    --sidebar-ring: #191816;
 }
 
 [data-theme="dark"] {
     color-scheme: dark;
-    --background: #0e121c;
-    --ground-glow-1: #1d1b3d;
-    --ground-glow-2: #12254a;
-    --foreground: #eef1f8;
-    --card: #181e2c;
-    --card-foreground: #eef1f8;
-    --panel: rgba(26, 32, 48, 0.72);
-    --popover: #1d2434;
-    --popover-foreground: #eef1f8;
-    --primary: #f2f4fa;                /* inverted: a light pill on deep slate */
-    --primary-foreground: #0e121c;
-    --secondary: #242c40;
-    --secondary-foreground: #eef1f8;
-    --muted: #1f2638;
-    --muted-foreground: #a4aec4;       /* 7:1 on the card */
-    --accent: #283048;
-    --accent-foreground: #eef1f8;
-    --border: #2c3550;
-    --input: #5c6a88;
-    --field: #121827;
-    --grid-head: #222a3f;
-    --ring: #8ea2ff;
-    --brass: #8ea2ff;
-    --brass-foreground: #0e121c;
+    --background: #0c0a09;
+    --ground-glow-1: #2a1a10;
+    --ground-glow-2: #14201a;
+    --foreground: #f6f7f5;
+    --card: #1f1e1b;
+    --card-foreground: #f6f7f5;
+    --panel: rgba(31, 30, 27, 0.72);
+    --popover: #252320;
+    --popover-foreground: #f6f7f5;
+    --primary: #f6f7f5;                /* inverted: a light pill on deep slate */
+    --primary-foreground: #0c0a09;
+    --secondary: #2b2925;
+    --secondary-foreground: #f6f7f5;
+    --muted: #252320;
+    --muted-foreground: #b3ada3;       /* 7:1 on the card */
+    --accent: #2f2d29;
+    --accent-foreground: #f6f7f5;
+    --border: #34312c;
+    --input: #7a746c;
+    --field: #161513;
+    --grid-head: #292723;
+    --ring: #f6f7f5;
+    --brass: #ff7e16;
+    --brass-foreground: #0c0a09;
     --success: #6fdc98;
-    --success-soft: #11341f;
+    --success-soft: #12301f;
     --warning: #ffcf75;
-    --warning-soft: #3b2a08;
-    --info: #9fb2ff;
-    --info-soft: #1b2650;
-    --destructive: #ff8f95;
-    --destructive-soft: #411a1f;
-    --chart-1: #8ea2ff;
+    --warning-soft: #3a2a0a;
+    --info: #aebfe0;
+    --info-soft: #1d2638;
+    --destructive: #ff9a8f;
+    --destructive-soft: #40201c;
+    --chart-1: #ff7e16;
     --chart-2: #6fdc98;
     --chart-3: #ffcf75;
-    --chart-4: #ff8f95;
-    --chart-5: #8793ad;
-    --tile-yellow: linear-gradient(135deg, #ffe27a, #ffb84d);
-    --tile-pink: linear-gradient(135deg, #ffc2d3, #ff98b4);
-    --tile-blue: linear-gradient(135deg, #cfdcff, #aebffa);
-    --shadow-soft-value: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 34px -14px rgba(0, 0, 0, 0.6);
-    --shadow-float-value: 0 2px 6px rgba(0, 0, 0, 0.35), 0 30px 64px -16px rgba(0, 0, 0, 0.7);
+    --chart-4: #ff9a8f;
+    --chart-5: #8d877d;
+    --tile-yellow: linear-gradient(135deg, #ffe3b8, #ffc78a);
+    --tile-pink: linear-gradient(135deg, #fbd9c8, #f5b99d);
+    --tile-blue: linear-gradient(135deg, #dbe6d3, #bccfb2);
+    --shadow-soft-value: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 14px 34px -14px rgba(0, 0, 0, 0.6);
+    --shadow-float-value: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 4px 48px rgba(0, 0, 0, 0.6);
     --shadow-field-value: inset 0 2px 5px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.04);
     --sidebar: transparent;
-    --sidebar-foreground: #eef1f8;
-    --sidebar-primary: #f2f4fa;
-    --sidebar-primary-foreground: #0e121c;
-    --sidebar-accent: #242c40;
-    --sidebar-accent-foreground: #eef1f8;
-    --sidebar-border: #2c3550;
-    --sidebar-ring: #8ea2ff;
+    --sidebar-foreground: #f6f7f5;
+    --sidebar-primary: #f6f7f5;
+    --sidebar-primary-foreground: #0c0a09;
+    --sidebar-accent: #2b2925;
+    --sidebar-accent-foreground: #f6f7f5;
+    --sidebar-border: #34312c;
+    --sidebar-ring: #f6f7f5;
 }
 
 @layer base {

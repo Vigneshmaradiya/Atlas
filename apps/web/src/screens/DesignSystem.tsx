@@ -35,7 +35,7 @@ const COLUMNS: GridColumn<Row>[] = [
   { id: 'total', header: 'Total', value: (r) => r.total, kind: 'money', currency: () => 'INR', sortable: true },
 ]
 
-const TOKENS = ['background', 'card', 'primary', 'secondary', 'muted', 'accent', 'border', 'ring', 'success', 'success-soft', 'warning', 'warning-soft', 'info', 'info-soft', 'destructive', 'destructive-soft']
+const TOKENS = ['background', 'card', 'primary', 'secondary', 'muted', 'accent', 'border', 'ring', 'chart-1', 'chart-5', 'success', 'success-soft', 'warning', 'warning-soft', 'info', 'info-soft', 'destructive', 'destructive-soft']
 
 function Block({ title, rule, children }: { title: string; rule: string; children: ReactNode }) {
   return (
@@ -62,16 +62,16 @@ function Specimen() {
         </div>
       </Block>
 
-      <Block title="Type and radius" rule="Manrope. 12 caption, 14 body, 16 lead, 20 section, 32 page title, 44 numeral. Radius: panel 28, card 20, control pill, dense 12.">
+      <Block title="Type and radius" rule="Manrope. 12 caption, 14 body, 16 lead, 20 section, 32 page title, 44 numeral. Radius: panel 24, card 16, control pill, dense 12. Headings are light (400) and tightly tracked; one orange accent (chart-1) per chart.">
         <div className="flex flex-wrap items-end gap-6">
-          <p className="text-[2rem] leading-none font-semibold tracking-tight">Page title 32</p>
+          <p className="font-display text-4xl leading-none font-normal tracking-[-0.02em]">Page title 36</p>
           <p className="text-xl font-semibold">Section 20</p>
           <p className="text-sm">Body 14 <span className="tabular-nums">1,234,567.89</span></p>
           <p className="text-xs text-muted-foreground">Caption 12</p>
         </div>
         <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-          <span className="grid h-16 w-24 place-items-center rounded-panel bg-card ring-1 ring-border">28 panel</span>
-          <span className="grid h-16 w-24 place-items-center rounded-card bg-card ring-1 ring-border">20 card</span>
+          <span className="grid h-16 w-24 place-items-center rounded-panel bg-card ring-1 ring-border">24 panel</span>
+          <span className="grid h-16 w-24 place-items-center rounded-card bg-card ring-1 ring-border">16 card</span>
           <span className="grid h-16 w-24 place-items-center rounded-pill bg-card ring-1 ring-border">pill</span>
           <span className="grid h-16 w-24 place-items-center rounded-dense bg-card ring-1 ring-border">12 dense</span>
         </div>
@@ -125,7 +125,7 @@ function Specimen() {
           <Chip count={24}>Open</Chip><Chip onRemove={() => {}} removeLabel="Remove filter">Warehouse: Main</Chip>
           <Avatar name="Alice Admin" /><AvatarGroup names={['Alice Admin', 'Bob Buyer', 'Carol Clerk', 'Dana Dev', 'Eve Ops']} />
         </div>
-        <Card><CardHeader><CardTitle>A card</CardTitle></CardHeader><CardContent className="text-muted-foreground">White, 20px radius, a soft shadow. Sits in a Panel or on the ground.</CardContent></Card>
+        <Card><CardHeader><CardTitle>A card</CardTitle></CardHeader><CardContent className="text-muted-foreground">White, 16px radius, a soft shadow. Sits in a Panel or on the ground.</CardContent></Card>
       </Block>
 
       <Block title="Name and code" rule="A name with its code as a small chip, never a run-on grey mono string. The name truncates with the full text on hover; the chip never wraps.">

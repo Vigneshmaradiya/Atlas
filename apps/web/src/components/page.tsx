@@ -21,7 +21,7 @@ export function PageHeader({ title, description, actions }: {
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pb-1">
       <div className="min-w-0 flex-1 basis-80 space-y-1.5">
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance sm:text-[2rem]">{title}</h1>
+        <h1 className="font-display text-[1.75rem] leading-tight font-normal tracking-[-0.02em] text-balance sm:text-4xl">{title}</h1>
         {description && <p className="max-w-3xl text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>}
@@ -61,7 +61,7 @@ export function Section({ title, description, actions, children, className }: {
       {(title || actions) && (
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            {title && <h2 className="text-lg font-semibold tracking-tight">{title}</h2>}
+            {title && <h2 className="text-lg font-medium tracking-[-0.01em]">{title}</h2>}
             {description && <p className="text-sm text-muted-foreground">{description}</p>}
           </div>
           {actions}
