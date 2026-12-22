@@ -15,11 +15,11 @@ money, ledgers, audit) that every change must respect.
 2. Branch from `main`: `feat/short-name`, `fix/short-name`, `docs/…`, `refactor/…`, `test/…`, `chore/…`.
 3. Keep the PR **small and focused** (one concern). Add or update tests. Update docs and ADRs if behaviour or a decision changes.
 4. Run the checks below locally, then open a PR. **The PR title must be a Conventional Commit** (it becomes the commit message).
-5. Atlas uses no paid CI service. The checks run on your machine: `scripts/install-hooks.sh` once, then every push runs `scripts/check.sh` (and the DCO / Conventional Commit check). Paste the result in the PR. Code owners are asked to review. Maintainers **squash-merge**.
+5. Atlas pays for no CI service. The checks run on your machine (and, once the repository is public, also on GitHub's free runners: [ADR 0016](docs/decisions/0016-free-local-checks.md)): `scripts/install-hooks.sh` once, then every push runs `scripts/check.sh` (and the DCO / Conventional Commit check). Paste the result in the PR. Code owners are asked to review. Maintainers **squash-merge**.
 
 ## Branches and merging
 
-- `main` is always releasable and protected: no direct pushes, PRs only, reviewed, linear history; the checks are the local ones in `scripts/check.sh` (a required approval is added once there is a second maintainer).
+- `main` is always releasable and protected: no direct pushes, PRs only, reviewed, linear history; the checks are `scripts/check.sh` (run on GitHub too once the repository is public) (a required approval is added once there is a second maintainer).
 - Work happens on short-lived branches (days, not weeks). Contributors without write access use a fork.
 - There are no long-lived `develop` or feature branches. Unfinished work merges behind a flag or stays in a draft PR.
 - Release branches `release/0.x` are created only when an older line needs a security backport.

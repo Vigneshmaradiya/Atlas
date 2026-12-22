@@ -1,0 +1,14 @@
+# Used by `gitleaks` (CI job and local runs). Extends the default rules; only exact, reviewed fixtures are allowed.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Throwaway test keys and test passwords; none is used by any deploy, script or compose file (docs/operations/going-public.md)"
+paths = [
+  # 2048-bit keys generated only for tests; included under #[cfg(test)] / tests/ and never read at runtime.
+  '''^crates/platform/identity/src/native/test_key\.pem$''',
+  '''^crates/platform/identity/tests/fixtures/test_key\.pem$''',
+  '''^crates/platform/identity/tests/fixtures/other_key\.pem$''',
+  # Sample passwords for the sign-in unit tests (fake accounts such as ann@acme.test).
+  '''^crates/platform/identity/src/native/tests\.rs$''',
+]

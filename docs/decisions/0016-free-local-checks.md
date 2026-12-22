@@ -21,3 +21,19 @@ Status: accepted (product owner's instruction, 2026-12-09: use only free things)
 - Free alternatives if enforcement is wanted later: GitHub Actions on a self-hosted runner (free), or a public repository's free
   hosted minutes, or a self-hosted forge such as Forgejo with its own runner. Each is a separate decision.
 - Releases are built locally with `docker build` (see the install guide); there is no release workflow.
+
+## Amendment 2026-12-22: hosted checks for a public repository
+
+The repository is being prepared to go public. A public repository's hosted GitHub Actions minutes are free, which was the
+alternative this decision listed as a separate decision. This amendment makes it:
+
+- `.github/workflows/ci.yml` runs the fast checks (`scripts/check.sh`, the DCO and Conventional Commit check, a gitleaks scan) on pull
+  requests and on pushes to `main`. Every job has `if: ${{ !github.event.repository.private }}`, so while the repository is private
+  nothing runs and no billed minute is used. If it is made private again, the jobs stop by themselves.
+- The local scripts stay the source of truth: the workflow calls `scripts/check.sh` and `scripts/check-commits.sh`, it does not
+  re-implement them. The pre-push hook stays.
+- The end-to-end suite is not run on GitHub. It needs the whole stack (API, web, database) and a long run, so it stays local
+  (`scripts/check.sh --full`).
+- The consequence above about required status checks applies once the repository is public: the checks `checks`, `commits` and
+  `secrets` can be made required in branch protection (see `docs/operations/going-public.md`). While private, nothing reports.
+- The workflow was validated with actionlint but has not yet run on GitHub; the first public run may need small fixes.
