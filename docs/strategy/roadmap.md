@@ -1,8 +1,7 @@
 # Roadmap to SAP-replacement breadth
 
 Date: 2026-12-09. Status: proposed; the order is a recommendation for the product owner. Builds on
-[ADR 0020](../decisions/0020-sap-style-module-map.md) (module map), [0014](../decisions/0014-extensibility.md) and
-[0016](../decisions/0016-modular-platform.md). Gaps: [erpnext-gap-analysis.md](erpnext-gap-analysis.md). AI: [ADR 0030](../decisions/0030-ai-integration.md).
+[ADR 0012](../decisions/0012-sap-style-module-map.md) (module map), [0009](../decisions/0009-extensibility.md). Gaps: [erpnext-gap-analysis.md](erpnext-gap-analysis.md). AI: [ADR 0014](../decisions/0014-ai-integration.md).
 
 ## What "SAP replacement" honestly requires beyond code
 
@@ -26,12 +25,12 @@ Code is the smaller part. A company replaces SAP only when all of these are true
 - No "SAP replacement", "drop-in" or "complete ERP" language in the README or marketing until the breadth and the items above exist.
   Until then: "an open-source ERP foundation, procurement and inventory first".
 - No performance or scale figures that were not measured and published with the method.
-- No statement that AI features are accurate or safe beyond what the acceptance tests in ADR 0030 demonstrate.
+- No statement that AI features are accurate or safe beyond what the acceptance tests in ADR 0014 demonstrate.
 
 ## Work packages
 
 Size: S (days), M (weeks), L (months, usually several people). **ADR?** = a domain-review ADR with a qualified reviewer must be accepted
-before code (per ADR 0020). Packages with no dependency can start now and run in parallel.
+before code (per ADR 0012). Packages with no dependency can start now and run in parallel.
 
 | ID | Package | Depends on | Size | ADR? | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -41,7 +40,7 @@ before code (per ADR 0020). Packages with no dependency can start now and run in
 | P4 | Platform: notification centre (in-app, email) | P3 | M | no | Subscribes to events |
 | P5 | Platform: i18n (message catalogues, locale formats) | none | M | no | Frontend first, server messages after |
 | P6 | Platform: import/export framework (CSV, templates, dry run, error report, idempotent re-run) | none | M | no | Foundation for X1 to X3 |
-| P7 | Platform: workflow designer (generalise approvals to per-document state machines) | none | L | yes | Declarative data evaluated in Rust (ADR 0014 step 2, extended) |
+| P7 | Platform: workflow designer (generalise approvals to per-document state machines) | none | L | yes | Declarative data evaluated in Rust (ADR 0009 step 2, extended) |
 | F1 | Finance foundation: chart of accounts, fiscal years and periods, journals, posting, reversal | ADR only | L | yes, first | Largest risk. Accounting reviewer required |
 | F2 | AP: supplier invoices, payments, three-way match, automatic postings from goods receipts | F1, P1 | L | yes | Goods received / invoice received clearing |
 | F3 | Valuation: moving average, FIFO, stock-to-GL postings | F1, P2 | M | yes | |
@@ -59,14 +58,14 @@ before code (per ADR 0020). Packages with no dependency can start now and run in
 | W1 | WM: bins, putaway, picking tasks | P2 | L | yes | |
 | PS1 | Projects: tasks, timesheets, project costing | C1 | M | yes | |
 | A1 | Fixed assets: register, depreciation | F1 | M | yes | |
-| R1 | Reporting layer (the "HANA role" of ADR 0020): read models, views over ledgers, dashboards, report builder, print formats | grows with F1, S1 | L | no | Starts once F1 posts; one report set per module |
+| R1 | Reporting layer (the "HANA role" of ADR 0012): read models, views over ledgers, dashboards, report builder, print formats | grows with F1, S1 | L | no | Starts once F1 posts; one report set per module |
 | L1 | Localisation packs as installable data: chart-of-accounts templates, tax codes, statutory report definitions, formats, per country | F1, F5, P6 | M per country | yes, per country | Data, not code; versioned; owned by a named country maintainer |
 | X1 | Data migration from CSV | P6 | M | no | |
 | X2 | Data migration from ERPNext | P6 and the target modules | M | no | ERPNext's data model must be studied first; nothing assumed |
 | X3 | Data migration from SAP (extract formats, open-item cut-over) | P6, F1, F2 | L | no | Needs SAP-experienced consultants |
 | MB1 | Mobile / PWA: installable, scan flows for receipts and counts | P2 | M | no | Offline writes need their own ADR |
-| AI1 | AI integration, stages in ADR 0030 | accepted ADR 0030 | S to L per stage | no | Independent of the domains; each tool arrives with its domain |
-| E1 | Extensions: user-defined objects, Wasm logic | repeated demand | L | yes | Deferred by ADR 0014 |
+| AI1 | AI integration, stages in ADR 0014 | accepted ADR 0014 | S to L per stage | no | Independent of the domains; each tool arrives with its domain |
+| E1 | Extensions: user-defined objects, Wasm logic | repeated demand | L | yes | Deferred by ADR 0009 |
 
 ## Suggested sequencing
 
@@ -76,7 +75,7 @@ before code (per ADR 0020). Packages with no dependency can start now and run in
 4. **Then**: M1, PM1, A1, F5 with the first localisation pack L1 (one country, one reviewer, fully tested before the next).
 5. **Last**: H1, H2, Q1, W1, PS1, X2, X3, MB1, E1, as demand and expertise allow.
 
-The product owner can reorder; ADR 0020 notes that reordering is cheap while later modules are unbuilt. Every package keeps the
+The product owner can reorder; ADR 0012 notes that reordering is cheap while later modules are unbuilt. Every package keeps the
 repository rules: Rust owns the rules, tenant RLS, append-only ledgers, audit in the same transaction, a manifest, and no new
 dependency without a stated reason.
 

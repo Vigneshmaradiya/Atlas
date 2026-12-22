@@ -1,6 +1,6 @@
-//! Posting a foreign-currency document in the company base currency (ADR 0057): the frozen document rate turns each journal line
+//! Posting a foreign-currency document in the company base currency (ADR 0030): the frozen document rate turns each journal line
 //! into base units, each rounded once to the base currency's minor units; one designated line takes the rounding remainder so the
-//! entry balances exactly. Settling such an invoice books the realised exchange difference (ADR 0062); revaluation is in `reval`.
+//! entry balances exactly. Settling such an invoice books the realised exchange difference (ADR 0033); revaluation is in `reval`.
 use crate::bad;
 use crate::journal::LineInput;
 use atlas_errors::ApiError;
@@ -117,7 +117,7 @@ pub async fn settlement(
         if currency.get_or_insert_with(|| r.2.clone()) != &r.2 {
             return Err(bad("a settlement covers one currency"));
         }
-        // A foreign invoice still at rate 1 was never given a rate (ADR 0057): settling it would book a bogus difference.
+        // A foreign invoice still at rate 1 was never given a rate (ADR 0030): settling it would book a bogus difference.
         atlas_currency::check_postable_rate(&r.2, &base, r.3)?;
         rows.push((*id, r.1, *amount, r.3, r.4));
     }

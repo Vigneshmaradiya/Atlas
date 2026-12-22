@@ -1,4 +1,4 @@
-//! Accounts payable (ADR 0031): three-way match, posting, payments, aging, statement, segregation and tenant isolation.
+//! Accounts payable (ADR 0015): three-way match, posting, payments, aging, statement, segregation and tenant isolation.
 use atlas_audit::Actor;
 use atlas_database::begin_tenant;
 use atlas_errors::ApiError;
@@ -920,7 +920,7 @@ async fn tenants_cannot_see_each_others_payables(pool: PgPool) {
         .unwrap();
 }
 
-/// With an active workflow (ADR 0042) posting waits for its approval; with none, the other tests show it is unchanged.
+/// With an active workflow (ADR 0019) posting waits for its approval; with none, the other tests show it is unchanged.
 #[sqlx::test(migrations = "../../../database/migrations")]
 async fn posting_waits_for_the_workflow_approval(pool: PgPool) {
     let w = world(&pool, "WF", true).await;
@@ -1104,7 +1104,7 @@ async fn supplier_invoice_tax_code_debits_input_tax_and_cancel_mirrors(pool: PgP
     assert_eq!((rl.debit, rl.credit), (d("0"), d("12")));
 }
 
-/// ADR 0057: a USD order and invoice for a GBP company post in GBP; goods received clear GRNI at the ORDER's rate, the rest at the invoice's.
+/// ADR 0030: a USD order and invoice for a GBP company post in GBP; goods received clear GRNI at the ORDER's rate, the rest at the invoice's.
 #[sqlx::test(migrations = "../../../database/migrations")]
 async fn a_foreign_currency_supplier_invoice_posts_in_the_base_currency(pool: PgPool) {
     let w = world(&pool, "A", true).await;
@@ -1228,7 +1228,7 @@ async fn a_foreign_currency_supplier_invoice_posts_in_the_base_currency(pool: Pg
             .map(|l| (l.debit, l.credit))
     };
     // GRNI clears at the order's rate (120 x 0.85); the payable is the invoice's (132 x 0.90); expense takes the rest,
-    // including the 6.00 GBP difference between the two rates (no exchange difference is recognised, ADR 0057).
+    // including the 6.00 GBP difference between the two rates (no exchange difference is recognised, ADR 0030).
     assert_eq!(of(w.grni), Some((d("102.00"), d("0"))));
     assert_eq!(of(w.payable), Some((d("0"), d("118.80"))));
     assert_eq!(of(w.expense), Some((d("16.80"), d("0"))));
@@ -1237,7 +1237,7 @@ async fn a_foreign_currency_supplier_invoice_posts_in_the_base_currency(pool: Pg
         e.lines.iter().map(|l| l.credit).sum(),
     );
     assert_eq!(dr, cr);
-    // Paying it (ADR 0062): 10.00 USD booked at 0.90 = 9.00 GBP, paid at 0.95 = 9.50 GBP, an exchange loss of 0.50.
+    // Paying it (ADR 0033): 10.00 USD booked at 0.90 = 9.00 GBP, paid at 0.95 = 9.50 GBP, an exchange loss of 0.50.
     let pay = create_payment(
         &mut tx,
         &act(w.alice),

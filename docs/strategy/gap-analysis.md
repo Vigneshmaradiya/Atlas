@@ -18,7 +18,7 @@ Do not pick one country. Build a **region-neutral core plus country packs**, so 
 
 ## The biggest honest gap: proof and documents
 
-Checked in the repository: print is the browser's print dialog only (ADR 0044); there is **no file attachment storage**, **no
+Checked in the repository: print is the browser's print dialog only; there is **no file attachment storage**, **no
 server-generated PDF**, **no archived copy of a document as issued**, **no proof of delivery** (the delivery document is
 internal), and e-mail goes to an outbox table with no sending. An auditor, a customer or a court asks for exactly these.
 
@@ -36,7 +36,7 @@ internal), and e-mail goes to an outbox table with no sending. An auditor, a cus
 
 | id | Package |
 |---|---|
-| Q1 | Multi-currency: currencies, daily rates, document and company currency, realised and unrealised revaluation. **Foundation done (ADR 0057):** ISO 4217 list, base currency per company, daily ECB reference rates (opt-in) and manual rates, `exchange_rate` on orders and invoices, invoices post in the base currency. Realised exchange differences on payments and receipts: done (ADR 0062). Month-end revaluation of open invoices done (ADR 0062). **Not built:** foreign-currency bank balances, foreign-currency reports |
+| Q1 | Multi-currency: currencies, daily rates, document and company currency, realised and unrealised revaluation. **Foundation done (ADR 0030):** ISO 4217 list, base currency per company, daily ECB reference rates (opt-in) and manual rates, `exchange_rate` on orders and invoices, invoices post in the base currency. Realised exchange differences on payments and receipts: done (ADR 0033). Month-end revaluation of open invoices done (ADR 0033). **Not built:** foreign-currency bank balances, foreign-currency reports |
 | Q2 | Fiscal calendar and fiscal years per company, period close checklist (feeds O2) |
 | Q3 | Internationalisation: translations, right-to-left layout, locale number and date formats, per-user language |
 | Q4 | Chart of accounts and tax packs per country (VAT, GST with split components, sales tax, withholding) on the existing tax engine |
@@ -68,9 +68,9 @@ internal), and e-mail goes to an outbox table with no sending. An auditor, a cus
 | HR and payroll | missing |
 | Authorisation concept with segregation-of-duties analysis | roles and per-document segregation only (O3) |
 | Document archiving and legal retention | missing (P2, P7) |
-| Business network (Ariba-like) | foundation exists (ADR 0052) |
+| Business network (Ariba-like) | foundation exists (ADR 0026) |
 | Audit and statutory reporting per country | missing (O1 to O6) |
-| Fiori-style role launchpad | role spaces exist (ADR 0049) |
+| Fiori-style role launchpad | role spaces exist |
 | 90+ country localisations | none yet (Q4, O6) |
 
 ## Suggested build order (one package at a time, each merged and tested)

@@ -28,7 +28,7 @@ pub async fn open(url: &str) -> Result<PgPool, sqlx::Error> {
         .await
 }
 
-/// `ATLAS_AUTO_MIGRATE` (default true): whether starting the API applies pending migrations itself (ADR 0053).
+/// `ATLAS_AUTO_MIGRATE` (default true): whether starting the API applies pending migrations itself (ADR 0027).
 pub fn auto_migrate() -> bool {
     !matches!(
         std::env::var("ATLAS_AUTO_MIGRATE")
@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn every_migration_runs_in_a_transaction() {
-        // A failed migration leaves nothing applied only because sqlx wraps each one in a transaction (ADR 0053).
+        // A failed migration leaves nothing applied only because sqlx wraps each one in a transaction (ADR 0027).
         assert!(migrator().iter().all(|m| !m.no_tx));
         assert!(min_schema_supported() <= latest_migration());
     }

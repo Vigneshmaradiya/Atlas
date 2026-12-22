@@ -16,7 +16,7 @@ import { compareRange, longDate, Num, plain, StatementTable, type StatementAccou
 const year = new Date().getFullYear()
 const COMPARE = [{ value: 'none', label: 'No comparison' }, { value: 'previous', label: 'Previous period' }, { value: 'year', label: 'Same dates last year' }]
 
-/** Where the cash of a period came from, by the indirect method, from posted entries in the company's base currency (ADR 0061). */
+/** Where the cash of a period came from, by the indirect method, from posted entries in the company's base currency. */
 export default function CashFlow() {
   const { companyId, picker, companies } = useCompany()
   const [from, setFrom] = useState(`${year}-01-01`)

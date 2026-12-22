@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes the dev signing key (if missing), migrates the local Compose Postgres (the same migrations the API applies at start, so
 # the order of this script and the API does not matter) and loads the dev seed data. Needs sqlx-cli (see docs/development/local-setup.md).
-# Seeds Atlas's own sign-in (ADR 0046): alice@acme.test, bob@globex.test and carol@acme.test, with the passwords alice-dev,
+# Seeds Atlas's own sign-in (ADR 0021): alice@acme.test, bob@globex.test and carol@acme.test, with the passwords alice-dev,
 # bob-dev and carol-dev. Their account address is ATLAS_PUBLIC_URL from .env (default http://localhost:5173); it must be the
 # address the API runs with. Safe to run again. Dev only.
 set -e

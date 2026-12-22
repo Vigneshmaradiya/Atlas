@@ -1,4 +1,4 @@
-//! AI stage 0 (ADR 0030): per-organisation settings, a provider interface, and a read-only question loop.
+//! AI stage 0 (ADR 0014): per-organisation settings, a provider interface, and a read-only question loop.
 //! AI is optional and off by default. It never writes: the loop only offers the tools it is given (read tools),
 //! those run with the signed-in user's own permissions, and every call is audited with actor kind `ai`.
 //! Tool output is untrusted data and reaches the model only inside a delimited block.

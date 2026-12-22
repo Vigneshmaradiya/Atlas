@@ -1,6 +1,6 @@
 # Design concepts for the paused features
 
-Status: **proposal, no code**. Written against the current Atlas design system (ADR 0058: soft ground, glass panels, pill controls,
+Status: **proposal, no code**. Written against the current Atlas design system (ADR 0031: soft ground, glass panels, pill controls,
 black active pill, Manrope, one `--panel-pad` gutter, `PageHeader` + `FilterBar` + `Panel` + `DataGrid`). Each concept uses only
 components that already exist, plus the few new ones named at the end. The rules applied to every screen come from the taste
 checklist, read for an app: one button pair, one card style, one radius scale, 44px targets, a visible focus ring, every state

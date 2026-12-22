@@ -1,4 +1,4 @@
-//! HTTP layer for AI stage 0 (ADR 0030). AI is off per organisation until an administrator (`ai.settings`) switches it on.
+//! HTTP layer for AI stage 0 (ADR 0014). AI is off per organisation until an administrator (`ai.settings`) switches it on.
 //! The tools are read-only calls to the same domain functions the list and get endpoints use, run with the caller's own
 //! permissions inside the caller's tenant transaction. Nothing here writes business data.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
@@ -22,7 +22,7 @@ const READ_TOOLS: &[(&str, &str, &str)] = &[
     ("list_customers", "list_customers", "customer.read"),
     ("list_suppliers", "list_suppliers", "supplier.read"),
     ("stock_balances", "balances", "stock.read"),
-    // The report engine (ADR 0045): fixed datasets, validated requests, the caller's own permissions. Never SQL.
+    // The report engine: fixed datasets, validated requests, the caller's own permissions. Never SQL.
     ("list_datasets", "report_datasets", "report.read"),
     ("run_report", "run_report", "report.read"),
 ];
@@ -65,7 +65,7 @@ fn allowed_datasets(sources: &[String]) -> Result<Option<Vec<&'static str>>, Api
     Ok(Some(out))
 }
 
-/// Write operations that must never become AI tools, even as proposals (ADR 0030 section 3).
+/// Write operations that must never become AI tools, even as proposals (ADR 0014 section 3).
 const NEVER: &[&str] = &[
     "approve",
     "post",

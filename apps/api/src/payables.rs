@@ -1,5 +1,5 @@
-//! HTTP layer for accounts payable (ADR 0031). The rules live in `atlas_finance::{ap, payments}`; this layer builds the
-//! three-way-match inputs from the procurement crate so finance never reads procurement tables (ADR 0020). Atlas
+//! HTTP layer for accounts payable (ADR 0015). The rules live in `atlas_finance::{ap, payments}`; this layer builds the
+//! three-way-match inputs from the procurement crate so finance never reads procurement tables (ADR 0012). Atlas
 //! makes no compliance claim for any country's accounting or tax rules.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};

@@ -35,7 +35,7 @@ pub async fn dispatch(pool: &PgPool, event: Event) -> Result<(), String> {
     }
 }
 
-/// The daily-style sweep for supplier invoices that are due soon or overdue (ADR 0039). As the worker role it can only
+/// The daily-style sweep for supplier invoices that are due soon or overdue. As the worker role it can only
 /// list the organisations; each one is then handled in its own tenant transaction. Safe to run as often as you like:
 /// notifications carry a dedupe key. Returns how many were written.
 pub async fn sweep_due(pool: &PgPool, today: chrono::NaiveDate) -> Result<u64, String> {
@@ -60,7 +60,7 @@ pub async fn sweep_due(pool: &PgPool, today: chrono::NaiveDate) -> Result<u64, S
     Ok(sent)
 }
 
-/// The opt-in daily fetch of ECB reference rates (ADR 0057). One network call for everybody, and only when some organisation has the
+/// The opt-in daily fetch of ECB reference rates (ADR 0030). One network call for everybody, and only when some organisation has the
 /// switch on and has not fetched successfully today (UTC); then each such organisation stores the rows in its own transaction.
 /// A failure is recorded on each organisation's settings (visible on the Currencies page) and retried by the next sweep.
 /// Returns how many organisations were updated. Safe to run as often as you like.

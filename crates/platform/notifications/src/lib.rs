@@ -1,4 +1,4 @@
-//! Notifications centre (ADR 0039). Domain code calls [`notify`] or [`notify_holders`] explicitly, on the transaction of
+//! Notifications centre. Domain code calls [`notify`] or [`notify_holders`] explicitly, on the transaction of
 //! the event it describes, so the notification commits or rolls back with it. There are no hidden triggers. Every read
 //! and update takes the recipient's `user_id`: a user can only ever see and mark their own.
 use atlas_errors::ApiError;

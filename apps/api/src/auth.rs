@@ -17,7 +17,7 @@ pub struct AppState {
     pub verifier: Arc<Verifier>,
     /// Atlas's own address as token issuer, recorded on the users this API creates.
     pub issuer: Arc<str>,
-    /// Atlas's own sign-in (ADR 0046, 0051): the only way people are identified.
+    /// Atlas's own sign-in (ADR 0021, 0051): the only way people are identified.
     pub native: Arc<NativeState>,
 }
 
@@ -31,7 +31,7 @@ pub struct NativeState {
     pub cookie_path: String,
     /// How many proxies in front of the API append to X-Forwarded-For (0: none, so the header is not believed).
     pub trusted_proxies: usize,
-    /// Organisations, sign-up and addresses (ADR 0047).
+    /// Organisations, sign-up and addresses (ADR 0022).
     pub org: crate::signup::OrgConfig,
 }
 
@@ -46,7 +46,7 @@ pub struct AuthUser {
 /// covers any scope. Call sites already say which scope they mean, so company- or warehouse-scoped
 /// grants can be added later by changing `allows` alone (and loading the grants with their scope).
 /// Use `Company` once the company is known (e.g. after loading the order being acted on).
-#[allow(dead_code)] // `Company` is not constructed by a handler yet; see the test and ADR 0008
+#[allow(dead_code)] // `Company` is not constructed by a handler yet; see the test and ADR 0005
 #[derive(Debug, Clone, Copy)]
 pub enum Scope {
     Tenant,
@@ -127,7 +127,7 @@ impl FromRequestParts<AppState> for AuthUser {
             tracing::warn!(user = %user.id, "deactivated user refused");
             return Err(ApiError::Forbidden);
         }
-        // Per-tenant API allowance (ADR 0050); the limiter is an extension added by `hardening::layers`.
+        // Per-tenant API allowance (ADR 0024); the limiter is an extension added by `hardening::layers`.
         if let Some(limiter) = parts.extensions.get::<Arc<crate::hardening::RateLimiter>>() {
             limiter.check(user.tenant_id)?;
         }

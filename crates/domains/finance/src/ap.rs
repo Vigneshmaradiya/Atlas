@@ -1,7 +1,7 @@
-//! Accounts payable, part 1 (ADR 0031): account mapping, match tolerance, supplier invoices and the three-way match.
+//! Accounts payable, part 1 (ADR 0015): account mapping, match tolerance, supplier invoices and the three-way match.
 //! Payments and reports are in [`crate::payments`]. No compliance claim for any country; tax is carried as data only.
 //!
-//! Finance never reads procurement tables (ADR 0020). The caller passes what the order and its receipts say as
+//! Finance never reads procurement tables (ADR 0012). The caller passes what the order and its receipts say as
 //! [`PoFacts`]; the API layer builds it from the procurement crate.
 use crate::bad;
 use crate::journal::{self, EntryInput, LineInput, ReverseInput};
@@ -32,7 +32,7 @@ pub struct PoFact {
     pub unit_price: Decimal,
     /// The order line's ad-hoc rate in percent (used when it names no code or group).
     pub tax_rate: Decimal,
-    /// The order line's tax selection (ADR 0043); an invoice line starts from it.
+    /// The order line's tax selection (ADR 0020); an invoice line starts from it.
     pub tax_code_id: Option<Uuid>,
     pub tax_group_id: Option<Uuid>,
 }
@@ -62,11 +62,11 @@ pub struct AccountSettings {
     pub expense_account_id: Option<Uuid>,
     /// Credited when a payment is posted. An asset account.
     pub bank_account_id: Option<Uuid>,
-    /// Receivables (ADR 0038): debited when a customer invoice is posted, credited by a receipt. An asset account.
+    /// Receivables (ADR 0017): debited when a customer invoice is posted, credited by a receipt. An asset account.
     pub receivable_account_id: Option<Uuid>,
     /// Receivables: credited when a customer invoice is posted. An income account.
     pub revenue_account_id: Option<Uuid>,
-    /// Realised exchange gain (ADR 0062), credited when a foreign-currency settlement is better than booked. An income account.
+    /// Realised exchange gain (ADR 0033), credited when a foreign-currency settlement is better than booked. An income account.
     pub fx_gain_account_id: Option<Uuid>,
     /// Realised exchange loss, debited when it is worse. An expense account without a mandatory cost centre.
     pub fx_loss_account_id: Option<Uuid>,
@@ -316,7 +316,7 @@ pub struct InvoiceLineInput {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String, example = "2.50")]
     pub unit_price: Decimal,
-    /// An input tax code instead of the order line's tax (ADR 0043).
+    /// An input tax code instead of the order line's tax (ADR 0020).
     pub tax_code_id: Option<Uuid>,
     /// An input tax group instead of the order line's tax.
     pub tax_group_id: Option<Uuid>,
@@ -330,7 +330,7 @@ pub struct InvoiceInput {
     pub invoice_date: NaiveDate,
     /// On or after the invoice date.
     pub due_date: NaiveDate,
-    /// 1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it.
+    /// 1 invoice-currency unit in base-currency units (ADR 0030). Default: the rate of the order. Only a draft can change it.
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     pub exchange_rate: Option<Decimal>,
@@ -351,7 +351,7 @@ pub struct InvoiceHeader {
     pub invoice_date: NaiveDate,
     pub due_date: NaiveDate,
     pub currency: String,
-    /// The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057).
+    /// The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0030).
     pub base_currency: String,
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
@@ -523,7 +523,7 @@ pub async fn create_invoice(
             .find(|f| f.line_no == l.po_line_no)
             .ok_or_else(|| bad(format!("line {n}: the order has no line {}", l.po_line_no)))?;
         let total = r2(l.quantity * l.unit_price);
-        // The invoice line's own code or group, else the order line's code or group, else its ad-hoc rate (ADR 0043).
+        // The invoice line's own code or group, else the order line's code or group, else its ad-hoc rate (ADR 0020).
         let own = l.tax_code_id.is_some() || l.tax_group_id.is_some();
         let (code, group) = if own {
             (l.tax_code_id, l.tax_group_id)
@@ -876,7 +876,7 @@ fn workflow_doc_of(h: &InvoiceHeader) -> atlas_workflow::Doc<'static> {
     }
 }
 
-/// The invoice as the workflow engine sees it (ADR 0042).
+/// The invoice as the workflow engine sees it (ADR 0019).
 pub async fn workflow_doc(
     c: &mut PgConnection,
     id: Uuid,
@@ -958,7 +958,7 @@ pub async fn post_invoice(
             }
         }
     }
-    // The booking number is taken here, at issue, inside this transaction (ADR 0056); it needs an open fiscal year.
+    // The booking number is taken here, at issue, inside this transaction (ADR 0029); it needs an open fiscal year.
     let number = crate::fiscal::issue(
         c,
         "supplier_invoices",
@@ -978,13 +978,13 @@ pub async fn post_invoice(
         .map(|(ml, l)| r2(ml.covered_quantity * l.unit_price))
         .sum();
     let grni = grni.min(h.subtotal);
-    // Coded tax is debited to its input tax account, one line per code (ADR 0043); ad-hoc tax stays in expense.
+    // Coded tax is debited to its input tax account, one line per code (ADR 0020); ad-hoc tax stays in expense.
     let tax_lines =
         atlas_tax::postings(c, atlas_tax::Doc::SupplierInvoice, id, h.company_id).await?;
     let coded: Decimal = tax_lines.iter().map(|t| t.amount).sum();
     let expense = h.total - grni - coded;
     // Lines carry their own rate: goods received were valued at the order's rate, so GRNI clears at it; everything else uses
-    // the invoice's. Purchase expense (index 1) takes the rounding remainder, and any rate difference, in the base currency (ADR 0057).
+    // the invoice's. Purchase expense (index 1) takes the rounding remainder, and any rate difference, in the base currency (ADR 0030).
     let order_rate: Decimal =
         sqlx::query_scalar("SELECT exchange_rate FROM purchase_orders WHERE id = $1")
             .bind(h.purchase_order_id)
@@ -1153,7 +1153,7 @@ pub async fn cancel_invoice(
 /// Days before the due date from which an unpaid invoice is "due soon".
 pub const DUE_SOON_DAYS: i32 = 3;
 
-/// The time-based sweep (ADR 0039): tells holders of `payment.write` about posted invoices with an open balance that are
+/// The time-based sweep: tells holders of `payment.write` about posted invoices with an open balance that are
 /// due within [`DUE_SOON_DAYS`] days of `today` or already overdue. There is no event for "a day passed", so the worker
 /// runs this on a tenant transaction; the dedupe key makes running it again (or every hour) harmless. Returns how many
 /// notifications were written. `today` is passed in so tests do not depend on the clock.

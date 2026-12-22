@@ -1,4 +1,4 @@
-//! HTTP layer for stock counts (ADR 0023). The rules live in `atlas_inventory::counts`.
+//! HTTP layer for stock counts. The rules live in `atlas_inventory::counts`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;

@@ -37,7 +37,7 @@ export default function ApprovalPolicy() {
   )
 }
 
-/** Requisitions: from this estimated amount a second, different approver is needed (ADR 0027). */
+/** Requisitions: from this estimated amount a second, different approver is needed. */
 function RequisitionPolicy() {
   const policy = useQuery({ queryKey: ['requisition-approval-policy'], queryFn: () => ok(api.GET('/requisition-approval-policy')) })
   if (policy.isPending) return <Skeleton className="h-24 w-full" />

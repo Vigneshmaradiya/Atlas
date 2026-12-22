@@ -9,7 +9,7 @@ license.workspace = true
 atlas-audit = { version = "0.1.0", path = "../audit" }
 atlas-database = { version = "0.1.0", path = "../../infrastructure/database" }
 atlas-errors = { version = "0.1.0", path = "../errors" }
-# Only for `is_public`, so a model endpoint gets the same SSRF rule as a webhook (ADR 0019).
+# Only for `is_public`, so a model endpoint gets the same SSRF rule as a webhook (ADR 0011).
 atlas-webhooks = { version = "0.1.0", path = "../webhooks" }
 # Already used by identity and webhooks; the OpenAI-compatible provider client.
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }

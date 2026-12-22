@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page } from '@playwright/test'
 
-/** `scripts/e2e-isolated.sh` runs the API with Atlas's own sign-in (ADR 0046), the only identity mode. */
+/** `scripts/e2e-isolated.sh` runs the API with Atlas's own sign-in (ADR 0021), the only identity mode. */
 
 const EMAILS: Record<string, string> = { alice: 'alice@acme.test', bob: 'bob@globex.test', carol: 'carol@acme.test' }
 

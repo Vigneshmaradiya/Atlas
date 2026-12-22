@@ -1,4 +1,4 @@
-//! `atlas-api audit ...`: verify and export the ledger hash chains (ADR 0055, docs/operations/audit-chain.md).
+//! `atlas-api audit ...`: verify and export the ledger hash chains (ADR 0028, docs/operations/audit-chain.md).
 //! Needs only `DATABASE_URL`, and a role that sees every tenant (the owner role, like `migrate`). Reads only; the one
 //! exception is `audit backfill`, which starts chains and chains existing rows.
 use atlas_audit::chain;
@@ -92,7 +92,7 @@ async fn run_on(pool: &sqlx::PgPool, args: &[String]) -> Result<(), Box<dyn std:
             Ok(())
         }
         Some("numbering") => {
-            // Legal document series (ADR 0056): 1..N per company, document type and fiscal year, no gap, no duplicate.
+            // Legal document series (ADR 0029): 1..N per company, document type and fiscal year, no gap, no duplicate.
             let only: Option<Uuid> = flag(args, "--company")?
                 .map(|c| c.parse())
                 .transpose()

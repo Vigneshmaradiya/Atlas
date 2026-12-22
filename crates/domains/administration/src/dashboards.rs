@@ -1,4 +1,4 @@
-//! Dashboards (ADR 0065): a named, ordered grid of saved-report tiles. The owner edits; a dashboard may be shared with one
+//! Dashboards (ADR 0036): a named, ordered grid of saved-report tiles. The owner edits; a dashboard may be shared with one
 //! role, whose members can open it. A tile runs as whoever opens it, so sharing never widens what anyone can read.
 //! Each person can mark one visible dashboard as their Home dashboard.
 use crate::reports::has_read;

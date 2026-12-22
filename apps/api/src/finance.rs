@@ -1,4 +1,4 @@
-//! HTTP layer for the finance foundation (ADR 0024). The rules live in `atlas_finance`. Atlas makes no compliance
+//! HTTP layer for the finance foundation (ADR 0013). The rules live in `atlas_finance`. Atlas makes no compliance
 //! claim for any country's accounting rules.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
@@ -340,7 +340,7 @@ pub async fn list_years(
     ))
 }
 
-/// Adds an open fiscal year (ADR 0056). Start defaults to the day after the company's latest year; end to a year later.
+/// Adds an open fiscal year (ADR 0029). Start defaults to the day after the company's latest year; end to a year later.
 /// 409 when it overlaps another year of the company or the label is taken. Needs `period.close`.
 #[utoipa::path(post, path = "/fiscal-years", operation_id = "create_fiscal_year", security(("bearer" = [])), request_body = FiscalYearInput, responses(
     (status = 201, body = FiscalYear), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),

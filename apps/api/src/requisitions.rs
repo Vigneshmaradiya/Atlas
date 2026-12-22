@@ -1,4 +1,4 @@
-//! HTTP layer for purchase requisitions (ADR 0021). The rules live in `atlas_procurement::requisitions`.
+//! HTTP layer for purchase requisitions. The rules live in `atlas_procurement::requisitions`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::idempotency::{Begin, IdemJson};

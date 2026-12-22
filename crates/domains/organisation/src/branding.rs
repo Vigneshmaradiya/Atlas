@@ -1,4 +1,4 @@
-//! Branding of an organisation (ADR 0044): the identity printed on documents, the logo, and the legal text per document
+//! Branding of an organisation: the identity printed on documents, the logo, and the legal text per document
 //! type. Callers pass a connection already inside a tenant transaction, so RLS scopes every query.
 use atlas_audit::Actor;
 use atlas_errors::ApiError;

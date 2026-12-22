@@ -307,7 +307,7 @@ impl utoipa::Modify for BearerAuth {
     }
 }
 
-/// Every route and layer; `routes` is the business surface, `hardening::layers` the operational wrapper (ADR 0050).
+/// Every route and layer; `routes` is the business surface, `hardening::layers` the operational wrapper (ADR 0024).
 fn app(state: AppState) -> Router {
     hardening::layers(routes(state), hardening::Settings::from_env())
 }
@@ -881,7 +881,7 @@ async fn main() {
     }
 }
 
-/// `atlas-api migrate [--dry-run]`: apply pending migrations and exit (ADR 0053). Needs only `DATABASE_URL`.
+/// `atlas-api migrate [--dry-run]`: apply pending migrations and exit (ADR 0027). Needs only `DATABASE_URL`.
 /// `--dry-run` only lists what is pending (and still refuses a downgrade or an edited migration).
 async fn migrate_command(url: &str, dry_run: bool) -> Result<(), Box<dyn std::error::Error>> {
     let pool = atlas_database::open(url).await?;
@@ -986,7 +986,7 @@ pub(crate) fn signing_pem() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     })
 }
 
-/// Atlas's own sign-in (ADR 0046, 0051), the only identity mode: the address people use, the signing key and the cookie
+/// Atlas's own sign-in (ADR 0021, 0051), the only identity mode: the address people use, the signing key and the cookie
 /// settings.
 fn identity_state(pool: sqlx::PgPool) -> Result<AppState, Box<dyn std::error::Error>> {
     let public_url = std::env::var("ATLAS_PUBLIC_URL")

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { loginAs } from './auth.js'
 
-// Written against the dev admin user (alice has every permission). ADR 0041.
+// Written against the dev admin user (alice has every permission). ADR 0018.
 test('posting rules are set on the finance settings and the stock valuation report reconciles them', async ({ browser }) => {
   const alice = await loginAs(browser, 'alice', 'alice-dev')
 

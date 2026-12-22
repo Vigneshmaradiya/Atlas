@@ -54,7 +54,7 @@ function Decide({ token, p }: { token: string; p: Preview }) {
   )
 }
 
-/** Public page behind a partner invitation link (ADR 0052). */
+/** Public page behind a partner invitation link (ADR 0026). */
 export default function PartnerAccept() {
   const token = useSearchParams()[0].get('token') ?? ''
   const { user, loading } = useAuth()

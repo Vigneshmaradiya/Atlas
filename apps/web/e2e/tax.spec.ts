@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { loginAs } from './auth.js'
 
-// Written against the dev admin user (alice has every permission). ADR 0043. The rounding mode is tenant-wide, so this spec
+// Written against the dev admin user (alice has every permission). ADR 0020. The rounding mode is tenant-wide, so this spec
 // runs in the late `posting` project (see playwright.config.ts) and puts the mode back before it ends.
 test('tax codes: load presets, create a code, switch the rounding mode, open the tax summary', async ({ browser }) => {
   const alice = await loginAs(browser, 'alice', 'alice-dev')

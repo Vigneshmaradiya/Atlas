@@ -1,4 +1,4 @@
-//! HTTP layer for organisations (ADR 0047): public sign-up, the slug check, host -> organisation for the sign-in page, joining by
+//! HTTP layer for organisations (ADR 0022): public sign-up, the slug check, host -> organisation for the sign-in page, joining by
 //! email domain, the Caddy "may I get a certificate for this host" check, and the administrator's Organisation settings.
 //! The rules live in `atlas_identity::{native, org}` and `atlas_onboarding::organisation`. The host is only ever used to choose which organisation's sign-in page to show.
 use crate::auth::{AppState, AuthUser, NativeState, RequestId, Scope};
@@ -30,7 +30,7 @@ pub enum SignupMode {
     Closed,
 }
 
-/// Organisation-related settings read from the environment once (ADR 0047).
+/// Organisation-related settings read from the environment once (ADR 0022).
 pub struct OrgConfig {
     /// `ATLAS_BASE_DOMAIN`: `acme` is served at `acme.<base>`. None disables subdomain addresses.
     pub base_domain: Option<String>,
@@ -84,7 +84,7 @@ impl OrgConfig {
         }
     }
 
-    /// Email ownership cannot be proven yet (no mailer, ADR 0047), so joining without approval is unavailable.
+    /// Email ownership cannot be proven yet (no mailer, ADR 0022), so joining without approval is unavailable.
     pub const AUTO_JOIN_AVAILABLE: bool = false;
 }
 

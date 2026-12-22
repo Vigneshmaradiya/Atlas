@@ -1,4 +1,4 @@
-//! Self-service organisations (ADR 0047): creating a tenant with its first administrator, and asking to join an existing
+//! Self-service organisations (ADR 0022): creating a tenant with its first administrator, and asking to join an existing
 //! one by email domain. Creating a tenant needs the owner connection (the app role cannot insert tenants), so sign-up runs in one
 //! owner transaction that sets the tenant for the audit and session helpers: everything commits or nothing does.
 use super::*;
@@ -69,7 +69,7 @@ pub async fn no_organisations(pool: &PgPool) -> Result<bool> {
 
 /// Creates an organisation, its standard roles, its first administrator (with a native password) and a session, atomically.
 /// The caller has already decided that sign-up is allowed (mode, invite code); this enforces the limits and the data rules.
-/// No company is made: the setup wizard creates it (ADR 0047).
+/// No company is made: the setup wizard creates it (ADR 0022).
 pub async fn signup(
     pool: &PgPool,
     signer: &Signer,

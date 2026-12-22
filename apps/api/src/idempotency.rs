@@ -1,4 +1,4 @@
-//! Generic `Idempotency-Key` for create endpoints (ADR 0050). Optional: without the header nothing changes.
+//! Generic `Idempotency-Key` for create endpoints (ADR 0024). Optional: without the header nothing changes.
 //!
 //! The handler reads its body with `IdemJson`, authorizes, opens its tenant transaction, then calls `Idem::begin`
 //! (claims the key or replays the stored answer), does its work, and ends with `Idem::finish` (stores the answer)

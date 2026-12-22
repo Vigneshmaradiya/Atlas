@@ -1,4 +1,4 @@
-/* Printed documents (ADR 0044). <PrintSheet> puts #print-root beside the app only while printing; here the app is hidden and
+/* Printed documents. <PrintSheet> puts #print-root beside the app only while printing; here the app is hidden and
  * the sheet is laid out as A4. Page numbers use CSS counters in the page margin box (Chrome, Edge, Safari 18+; Firefox shows none). */
 @media print {
   @page {

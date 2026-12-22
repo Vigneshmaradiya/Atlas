@@ -182,7 +182,7 @@ export default function DesignSystem() {
     <div className="space-y-6">
       <header className="space-y-1.5">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-[2rem]">Design system</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">One visual language for every Atlas screen (ADR 0058). Everything below is the real component, not a picture of it. Light on the left, dark on the right.</p>
+        <p className="max-w-3xl text-sm text-muted-foreground">One visual language for every Atlas screen (ADR 0031). Everything below is the real component, not a picture of it. Light on the left, dark on the right.</p>
       </header>
       <div className="grid grid-cols-1 gap-6 2xl:grid-cols-2">
         {(['light', 'dark'] as const).map((theme) => (

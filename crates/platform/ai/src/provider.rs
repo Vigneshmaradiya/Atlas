@@ -160,7 +160,7 @@ fn key_missing(r: &Row) -> ApiError {
     })
 }
 
-/// POSTs `body` to `{base_url}{path}` under the webhook SSRF rule (ADR 0019): https unless a private endpoint is
+/// POSTs `body` to `{base_url}{path}` under the webhook SSRF rule (ADR 0011): https unless a private endpoint is
 /// allowed, and the connection goes to exactly the addresses checked here. Returns the JSON reply.
 async fn post_json(
     base_url: &str,

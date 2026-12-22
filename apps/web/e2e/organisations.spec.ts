@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { pickCurrency } from './auth.js'
 
-// Self-service organisations and per-organisation addresses (ADR 0047). Needs the API from scripts/e2e-isolated.sh
+// Self-service organisations and per-organisation addresses (ADR 0022). Needs the API from scripts/e2e-isolated.sh
 // (native sign-in, ATLAS_BASE_DOMAIN=localhost, ATLAS_SIGNUP=open). Chrome resolves *.localhost to loopback.
 
 const PASSWORD = 'a-long-passphrase-for-tests'

@@ -1,4 +1,4 @@
-//! Reading and verifying the hash chains (ADR 0055). The chains are written by database triggers; this module only reads.
+//! Reading and verifying the hash chains (ADR 0028). The chains are written by database triggers; this module only reads.
 //! Verification rebuilds the canonical bytes from raw column values and hashes them here, never by calling a database function.
 use serde::Serialize;
 use sha2::{Digest, Sha256};

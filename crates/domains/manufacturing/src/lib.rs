@@ -1,4 +1,4 @@
-//! Manufacturing foundation (ADR 0036): versioned bills of materials, production orders that reserve components on
+//! Manufacturing foundation: versioned bills of materials, production orders that reserve components on
 //! release, partial completions that consume components and receive the finished product in one transaction, and
 //! reversal by opposite movements. Accepted without a production review and with no compliance claim.
 //! Stock only ever changes through `atlas_inventory::post`.
@@ -555,7 +555,7 @@ pub async fn create_order(
         )
         .await?;
     // Releasing an order refuses when stock does not cover it (and rolls back), so a shortage can only be reported here,
-    // while the order is a draft: tell its creator which components are missing (ADR 0039).
+    // while the order is a draft: tell its creator which components are missing.
     let short = shortages(c, &ShortageParams { order_id: Some(id) }).await?;
     if !short.is_empty() {
         let skus: Vec<&str> = short.iter().take(3).map(|s| s.sku.as_str()).collect();
@@ -826,7 +826,7 @@ pub async fn complete_order(
         .execute(&mut *c)
         .await?;
     }
-    // The finished product costs what its components cost at the moment they were issued (no WIP, labour or overhead, ADR 0041).
+    // The finished product costs what its components cost at the moment they were issued (no WIP, labour or overhead, ADR 0018).
     let consumed: Decimal = sqlx::query_scalar(
         "SELECT COALESCE(-sum(value), 0) FROM stock_movements
          WHERE source_type = 'production_completion' AND source_id = $1 AND movement_type = 'issue'",

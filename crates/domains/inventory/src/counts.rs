@@ -1,4 +1,4 @@
-//! Stock counts (ADR 0023): count a warehouse, then post each variance as an adjustment movement.
+//! Stock counts: count a warehouse, then post each variance as an adjustment movement.
 use crate::{next_number, post, Posting};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;

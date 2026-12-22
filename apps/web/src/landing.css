@@ -1,4 +1,4 @@
-/* Public front page, design direction 2 (ADR 0063): dark warm stage with a CSS green-to-orange mesh, light display headings, one orange accent. Light and dark below the stage follow the app theme. */
+/* Public front page, design direction 2 (ADR 0034): dark warm stage with a CSS green-to-orange mesh, light display headings, one orange accent. Light and dark below the stage follow the app theme. */
 
 :root {
   --lp-color-paper: #f4efe8; --lp-color-paper-2: #ffffff; --lp-color-paper-3: #f0efed;

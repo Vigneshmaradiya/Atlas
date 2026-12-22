@@ -1,5 +1,5 @@
 #!/bin/sh
-# Lint for migrations newer than the baseline (ADR 0053, docs/operations/upgrades.md). It reads text, it is not an SQL parser:
+# Lint for migrations newer than the baseline (ADR 0027, docs/operations/upgrades.md). It reads text, it is not an SQL parser:
 # it can miss things and can be over-cautious. A line `-- atlas:contract-ok <reason>` in the file acknowledges a flagged change.
 #   scripts/check-migrations.sh [migrations-dir]      default: database/migrations (needs its .baseline file)
 set -eu

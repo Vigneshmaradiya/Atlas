@@ -1,4 +1,4 @@
-//! HTTP layer for realised exchange differences (ADR 0062). The rules live in `atlas_finance::fx`. Nothing here writes.
+//! HTTP layer for realised exchange differences (ADR 0033). The rules live in `atlas_finance::fx`. Nothing here writes.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiQuery};
 use crate::system::ErrorBody;

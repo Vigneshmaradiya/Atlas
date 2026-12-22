@@ -266,7 +266,7 @@ pub async fn receive(
     )
     .await?;
     if let Received::Created(r) = &out {
-        // Stock first, then its journal entry, in the same transaction (ADR 0041; nothing posts without a rule).
+        // Stock first, then its journal entry, in the same transaction (ADR 0018; nothing posts without a rule).
         atlas_finance::stock_posting::post_event(
             &mut tx,
             &Actor {

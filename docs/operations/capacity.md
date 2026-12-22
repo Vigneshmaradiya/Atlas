@@ -1,7 +1,6 @@
 # Capacity and sizing
 
-What one Atlas install can carry, from load tests we actually ran ([ADR 0054](../decisions/0054-load-testing.md),
-tool and method in [tools/loadtest/README.md](../../tools/loadtest/README.md)). Every figure says whether it was **measured**,
+What one Atlas install can carry, from load tests we actually ran (tool and method in [tools/loadtest/README.md](../../tools/loadtest/README.md)). Every figure says whether it was **measured**,
 **extrapolated** or **not measured**; if a number is not in the first table below, do not treat it as a promise.
 
 ## How to read the numbers
@@ -63,7 +62,7 @@ linear (the 1 CPU container also had half the memory and no room for parallel qu
 
 ## Measured: before and after the fixes found by the test
 
-The first run (main at commit 91b419a) failed already at 10 users on medium data. Findings and fixes (ADR 0054):
+The first run (main at commit 91b419a) failed already at 10 users on medium data. Findings and fixes:
 
 | Finding (measured) | Fix | Result |
 |---|---|---|

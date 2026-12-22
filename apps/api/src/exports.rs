@@ -1,4 +1,4 @@
-//! HTTP layer for CSV exports (ADR 0040). Each export needs the same read permission as the list it mirrors.
+//! HTTP layer for CSV exports. Each export needs the same read permission as the list it mirrors.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiPath, ApiQuery};
 use crate::system::ErrorBody;
@@ -46,7 +46,7 @@ pub async fn run(
         request_id: &rid.0,
     };
     let mut tx = s.tenant_tx(&user).await?;
-    // A large export is one legitimate long read: exempt from the statement timeout (ADR 0050).
+    // A large export is one legitimate long read: exempt from the statement timeout (ADR 0024).
     atlas_database::no_statement_timeout(&mut tx).await?;
     let out = exports::run(&mut tx, &actor, e, p.from, p.to).await?;
     tx.commit().await?;

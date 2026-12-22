@@ -4,7 +4,7 @@
 # server on :5173 are never stopped or re-pointed (they used to be, which signed the developer out mid-work).
 # Needs the database up (`docker compose up -d`). Extra arguments go to Playwright.
 #
-# Sign-in is Atlas's own (ADR 0046): the API runs with a throwaway signing key and the dev users alice, bob and carol seeded
+# Sign-in is Atlas's own (ADR 0021): the API runs with a throwaway signing key and the dev users alice, bob and carol seeded
 # with their dev passwords (database/seeds/dev-native.sql). E2E_BASE_URL (default http://localhost:5173) is the address the
 # browser uses; it is also the token issuer (default http://localhost:5199, this script's own web server).
 set -e
@@ -39,7 +39,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# ATLAS_BASE_DOMAIN=localhost and open sign-up: the organisations spec signs up and uses http://<slug>.localhost:<web port> (ADR 0047).
+# ATLAS_BASE_DOMAIN=localhost and open sign-up: the organisations spec signs up and uses http://<slug>.localhost:<web port> (ADR 0022).
 ATLAS_API_ADDR="127.0.0.1:$API_PORT" DATABASE_URL="$E2E_URL" ATLAS_PUBLIC_URL="$PUBLIC_URL" ATLAS_SIGNING_KEY_FILE="$KEY" \
   ATLAS_RATE_LIMIT_PER_MIN=0 ATLAS_BASE_DOMAIN=localhost ATLAS_SIGNUP=open ATLAS_SIGNUP_LIMIT_PER_DAY=1000 ATLAS_AI_FAKE=1 \
   nohup ./target/debug/atlas-api >"$LOG" 2>&1 &

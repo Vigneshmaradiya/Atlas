@@ -1,4 +1,4 @@
-//! Guided CSV import (ADR 0033). The browser parses the file and maps columns; this module replays each row through the
+//! Guided CSV import. The browser parses the file and maps columns; this module replays each row through the
 //! normal domain create function inside one transaction, so every rule, custom-field check and audit entry applies.
 //! Each row runs in a savepoint so one bad row is reported without aborting the rest. Validate rolls everything back;
 //! commit keeps it only if no row failed.
@@ -26,7 +26,7 @@ pub trait Importer: Copy + Send + Sync {
     fn name(&self) -> &'static str;
     /// The write permission required on top of `import.run`.
     fn permission(&self) -> &'static str;
-    /// Custom-field entity name, where the entity has custom fields (ADR 0014).
+    /// Custom-field entity name, where the entity has custom fields (ADR 0009).
     fn custom_entity(&self) -> Option<&'static str> {
         None
     }
@@ -118,7 +118,7 @@ impl Entity {
             Self::Products | Self::UnitConversions => "product.write",
         }
     }
-    /// Custom-field entity name, where the entity has custom fields (ADR 0014).
+    /// Custom-field entity name, where the entity has custom fields (ADR 0009).
     fn custom_entity(self) -> Option<&'static str> {
         match self {
             Self::Suppliers => Some("supplier"),

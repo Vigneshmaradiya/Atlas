@@ -1,4 +1,4 @@
-//! HTTP layer for Manufacturing (ADR 0036). The rules live in `atlas_manufacturing`. No compliance claim.
+//! HTTP layer for Manufacturing. The rules live in `atlas_manufacturing`. No compliance claim.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;
@@ -194,7 +194,7 @@ pub async fn complete_order(
     .await?;
     let mut tx = s.tenant_tx(&user).await?;
     let o = atlas_manufacturing::complete_order(&mut tx, &actor(&user, &rid), id, body).await?;
-    // The completion just made is the one with the highest sequence number (ADR 0041).
+    // The completion just made is the one with the highest sequence number (ADR 0018).
     if let Some(done) = o.completions.iter().max_by_key(|c| c.seq) {
         atlas_finance::stock_posting::post_event(
             &mut tx,

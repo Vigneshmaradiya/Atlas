@@ -1,4 +1,4 @@
-//! HTTP layer for the sales foundation (ADR 0032): quotations, sales orders, deliveries. The rules live in `atlas_sales`.
+//! HTTP layer for the sales foundation: quotations, sales orders, deliveries. The rules live in `atlas_sales`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::idempotency::{Begin, IdemJson};

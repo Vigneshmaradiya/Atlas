@@ -4,7 +4,7 @@ import { ok } from '@/api/call'
 import type { RelatedDoc } from '@/components/related-documents'
 import { useMe } from '@/shell/me'
 
-/** The journal entries stock documents produced (ADR 0041), as links for `RelatedDocuments`. Empty when posting is off or the user cannot read finance. */
+/** The journal entries stock documents produced (ADR 0018), as links for `RelatedDocuments`. Empty when posting is off or the user cannot read finance. */
 export function useStockJournalDocs(sourceType: 'goods_receipt' | 'delivery' | 'production_completion' | 'stock_count', ids: string[]): RelatedDoc[] {
   const enabled = useMe().can('finance.read')
   const results = useQueries({

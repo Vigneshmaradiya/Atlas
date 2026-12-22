@@ -1,4 +1,4 @@
-//! Partner network (ADR 0052): invitation lifecycle, the cross-tenant exchange and what the database refuses.
+//! Partner network (ADR 0026): invitation lifecycle, the cross-tenant exchange and what the database refuses.
 use atlas_audit::Actor;
 use atlas_database::begin_tenant;
 use atlas_errors::ApiError;

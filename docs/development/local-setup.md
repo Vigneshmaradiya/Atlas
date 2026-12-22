@@ -20,7 +20,7 @@ container (`docker compose up -d --remove-orphans`), and run `./scripts/seed-dev
 accounts. A dev database that predates this has the old accounts; the seed converts those three, and `./scripts/reset-dev-db.sh`
 starts clean.
 
-## Signing in (ADR 0046, 0051)
+## Signing in (ADR 0021, 0051)
 
 Atlas has its own sign-in page and its own accounts; there is nothing else to run. Open http://localhost:5173 and use Sign in with
 the emails below. There is no email service: "Forgot password" prepares a link in the `mail_outbox` table, and an administrator
@@ -29,7 +29,7 @@ comes from `./scripts/create-first-admin.sh "Name" admin@example.com`, which pri
 Rotating the signing key: replace the file and restart the API; people stay signed in (refresh tokens do not depend on the key) and the
 new `kid` is published at `/.well-known/jwks.json`. `ATLAS_PUBLIC_URL` is the token issuer: do not change it once users exist.
 
-## Organisations and addresses (ADR 0047)
+## Organisations and addresses (ADR 0022)
 
 Anyone can create an organisation in the browser when `ATLAS_SIGNUP=open` (the default is `closed`; the very first
 organisation of an empty install is always allowed). Each organisation has an address: with `ATLAS_BASE_DOMAIN=localhost`,
@@ -84,7 +84,7 @@ shell) that calls the real endpoints as different people, so numbers, audit rows
   and their journals are dated the day you run it (invoices, payments, journals and opening-stock movements are back-dated; the seed
   uses dated openings to give the stock ledger history over the last year and the last 90 days). The ledgers are append-only and
   hash-chained, so the seeder never rewrites history with SQL; transfers post in one step
-  (no draft or in-transit state); paying or collecting foreign-currency invoices is refused (ADR 0057), so USD and EUR invoices stay
+  (no draft or in-transit state); paying or collecting foreign-currency invoices is refused (ADR 0030), so USD and EUR invoices stay
   open; the partner invitation to Globex stays pending because the Globex dev user (bob) is a viewer and cannot accept it, so
   Incoming orders stay empty.
 - `ATLAS_API` overrides the address; `SEED_PACE_MS` the pause between calls (default 25 ms, far below the 6000 requests per minute limit).
@@ -109,7 +109,7 @@ They drive the installed Google Chrome through the real login page (the script u
 receives it in two deliveries, stock history is checked). Each run creates new orders, so no reset is needed between
 runs. Failures leave a screenshot and trace in `apps/web/test-results/`.
 
-## Webhooks (ADR 0019)
+## Webhooks (ADR 0011)
 
 The worker sends signed webhooks to https endpoints and refuses addresses that resolve to private, loopback or link-local networks. To try one against a receiver on your own machine, start the worker with `ATLAS_WEBHOOKS_ALLOW_HTTP=1`, which allows plain http and loopback addresses. Never set it in production.
 

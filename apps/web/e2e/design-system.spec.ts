@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { loginAs } from './auth.js'
 import { crumbsFor } from '../src/shell/crumbs'
 
-// ADR 0058: one design system. These guard the owner's alignment complaints (unlabelled selects, mixed heights, raw slugs).
+// ADR 0031: one design system. These guard the owner's alignment complaints (unlabelled selects, mixed heights, raw slugs).
 
 test('breadcrumbs never show a raw address segment', () => {
   const routes = ['/stock-ledger', '/customer-statement', '/approval-policy', '/currencies', '/purchase-orders/new', '/trial-balance', '/payables-aging', '/account']

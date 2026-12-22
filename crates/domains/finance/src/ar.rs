@@ -1,9 +1,9 @@
-//! Accounts receivable (ADR 0038): customer invoices created from a sales order's deliveries, posting to the ledger, void by
+//! Accounts receivable (ADR 0017): customer invoices created from a sales order's deliveries, posting to the ledger, void by
 //! reversal, customer receipts, the aging report and the customer statement. Atlas makes no compliance claim for any
-//! country's accounting or tax rules. Tax is computed by `atlas_tax` (ADR 0043): coded tax is booked per code, an old ad-hoc
+//! country's accounting or tax rules. Tax is computed by `atlas_tax` (ADR 0020): coded tax is booked per code, an old ad-hoc
 //! per-line rate stays inside revenue.
 //!
-//! Finance never reads sales logic (ADR 0020). The caller passes what the order and its non-reversed deliveries say as
+//! Finance never reads sales logic (ADR 0012). The caller passes what the order and its non-reversed deliveries say as
 //! [`SoFacts`]; the API layer builds it from the sales crate. Finance only stores foreign keys to those documents.
 use crate::ap::{get_account_settings, r2};
 use crate::bad;
@@ -33,7 +33,7 @@ pub struct SoFact {
     pub product_name: String,
     pub delivered: Decimal,
     pub unit_price: Decimal,
-    /// The order line's tax selection (ADR 0043); an invoice line starts from it.
+    /// The order line's tax selection (ADR 0020); an invoice line starts from it.
     pub tax_code_id: Option<Uuid>,
     pub tax_group_id: Option<Uuid>,
 }
@@ -206,7 +206,7 @@ pub struct CustomerInvoiceInput {
     pub invoice_date: NaiveDate,
     /// On or after the invoice date; default the invoice date plus the customer's payment terms.
     pub due_date: Option<NaiveDate>,
-    /// 1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it.
+    /// 1 invoice-currency unit in base-currency units (ADR 0030). Default: the rate of the order. Only a draft can change it.
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     pub exchange_rate: Option<Decimal>,
@@ -226,7 +226,7 @@ pub struct CustomerInvoiceHeader {
     pub invoice_date: NaiveDate,
     pub due_date: NaiveDate,
     pub currency: String,
-    /// The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057).
+    /// The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0030).
     pub base_currency: String,
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
@@ -265,7 +265,7 @@ pub struct CustomerInvoiceHeader {
     pub voided_at: Option<DateTime<Utc>>,
     /// The reversing journal entry written when the invoice was voided.
     pub void_entry_id: Option<Uuid>,
-    /// Number of the credit note issued by the void (ADR 0056); empty until then.
+    /// Number of the credit note issued by the void (ADR 0029); empty until then.
     pub credit_note_number: Option<String>,
 }
 
@@ -433,7 +433,7 @@ pub async fn create_invoice(
         }
         rows.push((f, rate, r2(l.quantity * f.unit_price)));
     }
-    // Tax per line in Rust (ADR 0043). A line's own rate is ad-hoc; else its code or group; else the order line's.
+    // Tax per line in Rust (ADR 0020). A line's own rate is ad-hoc; else its code or group; else the order line's.
     let ins: Vec<atlas_tax::LineIn> = rows
         .iter()
         .zip(&input.lines)
@@ -726,7 +726,7 @@ pub async fn post_invoice(
             )));
         }
     }
-    // The legal number is taken here, at issue, inside this transaction (ADR 0056); it needs an open fiscal year.
+    // The legal number is taken here, at issue, inside this transaction (ADR 0029); it needs an open fiscal year.
     let number = crate::fiscal::issue(
         c,
         "customer_invoices",
@@ -738,7 +738,7 @@ pub async fn post_invoice(
         &h.number,
     )
     .await?;
-    // Revenue is the net; coded tax goes to its tax payable account, one line per code (ADR 0043). An ad-hoc rate has no
+    // Revenue is the net; coded tax goes to its tax payable account, one line per code (ADR 0020). An ad-hoc rate has no
     // account and stays in revenue, as before.
     let tax_lines =
         atlas_tax::postings(c, atlas_tax::Doc::CustomerInvoice, id, h.company_id).await?;
@@ -768,7 +768,7 @@ pub async fn post_invoice(
             cost_centre_id: None,
         });
     }
-    // Posted in the company base currency from the invoice's frozen rate (ADR 0057).
+    // Posted in the company base currency from the invoice's frozen rate (ADR 0030).
     let base = atlas_currency::base_currency(c, h.company_id).await?;
     atlas_currency::check_postable_rate(&h.currency, &base, h.exchange_rate)?;
     let (currency, lines) = crate::fx::to_base_entry(
@@ -871,7 +871,7 @@ pub async fn void_invoice(
     )
     .await?;
     journal::post(c, actor, rev.header.id).await?;
-    // The void is the credit note: it takes the next credit note number of the year of the reversing entry (ADR 0056).
+    // The void is the credit note: it takes the next credit note number of the year of the reversing entry (ADR 0029).
     let (year, _) =
         crate::fiscal::open_year(c, rev.header.company_id, rev.header.entry_date).await?;
     let credit_note =
@@ -1219,7 +1219,7 @@ pub async fn post_receipt(
     .await?;
     allocs.sort_by_key(|a| a.0);
     check_allocations(c, company, customer, &allocs).await?;
-    // Booked at the invoices' frozen rates, received at the rate of the receipt date (ADR 0062).
+    // Booked at the invoices' frozen rates, received at the rate of the receipt date (ADR 0033).
     let st = crate::fx::settlement(c, crate::fx::Side::Receipt, company, date, &allocs).await?;
     let diff = crate::fx::difference_line(c, company, &st).await?;
     let mut lines = vec![

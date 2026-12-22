@@ -1,4 +1,4 @@
-//! HTTP layer for user administration. Atlas holds credentials (ADR 0046), membership, roles and active status; an account
+//! HTTP layer for user administration. Atlas holds credentials (ADR 0021), membership, roles and active status; an account
 //! is only ever touched through a `users` row of the caller's own tenant.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
@@ -187,7 +187,7 @@ pub struct ResetLink {
 }
 
 /// Makes a password reset link for a user of your organisation (not yourself) to hand over, since Atlas has no email
-/// service. Replaces any earlier unused link. For an account that has no Atlas password yet (see ADR 0051) this is how it
+/// service. Replaces any earlier unused link. For an account that has no Atlas password yet (see ADR 0025) this is how it
 /// gets one. Needs `user.write`.
 #[utoipa::path(post, path = "/users/{id}/reset-link", operation_id = "user_reset_link", security(("bearer" = [])),
     params(("id" = Uuid, Path, description = "User id")), responses(

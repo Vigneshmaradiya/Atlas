@@ -1,4 +1,4 @@
-//! Read-only stock reports (ADR 0028): the ledger for one product with a running balance, and a per-warehouse overview.
+//! Read-only stock reports: the ledger for one product with a running balance, and a per-warehouse overview.
 //! Nothing here writes; both read the append-only ledger and the balance projection.
 use atlas_errors::ApiError;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -79,7 +79,7 @@ pub async fn ledger(c: &mut PgConnection, p: &LedgerParams) -> Result<LedgerPage
     const FILTER: &str = "WHERE ($3::date IS NULL OR l.created_at >= $3::date)
               AND ($4::date IS NULL OR l.created_at < ($4::date + 1))
               AND ($5::text IS NULL OR l.movement_type = $5)";
-    // The count needs no running balance, so it skips the window over the whole history (ADR 0054: 25,000 rows for a hot product).
+    // The count needs no running balance, so it skips the window over the whole history (25,000 rows for a hot product).
     let total: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM stock_movements l
          WHERE l.product_id = $1 AND ($2::uuid IS NULL OR l.warehouse_id = $2)

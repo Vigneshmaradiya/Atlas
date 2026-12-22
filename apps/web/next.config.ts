@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next'
 
-// Headers for the client-only app (ADR 0050). Framing, sniffing and referrers are enforced. The CSP is Report-Only: the Next dev
+// Headers for the client-only app (ADR 0024). Framing, sniffing and referrers are enforced. The CSP is Report-Only: the Next dev
 // server needs eval and Base UI positions popups with inline styles, so enforcing it blind could break the app. Read the reports
 // in the browser console, tighten, then switch the header name to Content-Security-Policy.
 const dev = process.env.NODE_ENV !== 'production'
@@ -20,8 +20,8 @@ const csp = [
 const config: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || undefined, // the e2e script runs its own dev server beside the developer's (scripts/e2e-isolated.sh)
   output: process.env.ATLAS_STANDALONE ? 'standalone' : undefined, // the Docker image runs the self-contained server (docs/operations/install.md)
-  images: { unoptimized: true }, // no next/image: sharp (and its LGPL libvips binaries) is never loaded, see ADR 0018
-  allowedDevOrigins: ['*.localhost'], // `acme.localhost:5173` reaches the dev server (ADR 0047); *.localhost resolves to loopback in browsers
+  images: { unoptimized: true }, // no next/image: sharp (and its LGPL libvips binaries) is never loaded, see ADR 0010
+  allowedDevOrigins: ['*.localhost'], // `acme.localhost:5173` reaches the dev server (ADR 0022); *.localhost resolves to loopback in browsers
   devIndicators: false, // the floating dev badge is a button over the app and not part of it
   // Same-origin calls to the Rust API, so the API needs no CORS configuration (what the Vite dev proxy did).
   async headers() {

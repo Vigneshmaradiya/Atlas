@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 export type ColumnKind = 'text' | 'number' | 'amount' | 'money' | 'date' | 'datetime' | 'mono'
 
 /**
- * A column described as data. Screens declare these; the grid renders them. Custom fields (ADR 0014) become more of
+ * A column described as data. Screens declare these; the grid renders them. Custom fields (ADR 0009) become more of
  * these, built at runtime from a tenant's field definitions, so they appear on every list without per-screen code.
  */
 export type GridColumn<T> = {

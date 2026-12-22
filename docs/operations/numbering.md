@@ -1,6 +1,6 @@
 # Document numbering and fiscal years
 
-What exists (ADR 0056, product plan O2 and Q2). **No compliance claim for any country; no accountant or auditor has reviewed it.**
+What exists (ADR 0029, product plan O2 and Q2). **No compliance claim for any country; no accountant or auditor has reviewed it.**
 Which series a country requires, and in what format, is a country pack's business.
 
 ## The rule
@@ -59,4 +59,4 @@ report is `GET /audit/numbering/status` (permission `audit.read`) and the panel 
 numbers are counted, not reported as exceptions.
 
 Limits: it reads the database as it is; whoever can rewrite both the documents and the counter can hide a gap (the hash chain of
-ADR 0055 covers posted journal entries, and its head can be exported). Old and new series are not compared with each other.
+ADR 0028 covers posted journal entries, and its head can be exported). Old and new series are not compared with each other.

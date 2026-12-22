@@ -1,4 +1,4 @@
-//! Report engine (ADR 0045). A fixed catalogue of named datasets; a request picks dimensions, measures, filters and a sort
+//! Report engine. A fixed catalogue of named datasets; a request picks dimensions, measures, filters and a sort
 //! from a dataset's own lists. SQL text only ever comes from those static lists. Filter values are parsed and bound.
 use atlas_errors::ApiError;
 use chrono::NaiveDate;

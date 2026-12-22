@@ -1,6 +1,6 @@
 # atlas-loadtest
 
-Load generator for Atlas (ADR 0054). A developer tool: it is not built into the images. Results and what they mean: `docs/operations/capacity.md`.
+Load generator for Atlas. A developer tool: it is not built into the images. Results and what they mean: `docs/operations/capacity.md`.
 
 ## Run it
 

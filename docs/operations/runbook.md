@@ -1,7 +1,7 @@
 # Operations runbook
 
 For whoever runs Atlas. Install and upgrade steps are in [install.md](install.md); sizing is in [capacity.md](capacity.md); the design behind this page is
-[ADR 0050](../decisions/0050-engineering-foundations.md).
+[ADR 0024](../decisions/0024-engineering-foundations.md).
 
 ## Settings
 

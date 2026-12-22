@@ -1077,7 +1077,7 @@
         "tags": [
           "audit_chain"
         ],
-        "summary": "The numbering audit of the caller's tenant (ADR 0056): for every legal series and fiscal year, whether the issued numbers\nform 1..N with no gap and no duplicate. Read only. Needs `audit.read`.",
+        "summary": "The numbering audit of the caller's tenant (ADR 0029): for every legal series and fiscal year, whether the issued numbers\nform 1..N with no gap and no duplicate. Read only. Needs `audit.read`.",
         "operationId": "numbering_status",
         "responses": {
           "200": {
@@ -3359,7 +3359,7 @@
         "tags": [
           "currencies"
         ],
-        "summary": "The rate to turn `from` into `to` on `date`: direct, inverse, or triangulated (see ADR 0057). 422 when none exists on or\nbefore the date. Daily reference rates, not real-time. Needs `currency.read`.",
+        "summary": "The rate to turn `from` into `to` on `date`: direct, inverse, or triangulated (see ADR 0030). 422 when none exists on or\nbefore the date. Daily reference rates, not real-time. Needs `currency.read`.",
         "operationId": "get_exchange_rate",
         "parameters": [
           {
@@ -6647,7 +6647,7 @@
         "tags": [
           "finance"
         ],
-        "summary": "Adds an open fiscal year (ADR 0056). Start defaults to the day after the company's latest year; end to a year later.\n409 when it overlaps another year of the company or the label is taken. Needs `period.close`.",
+        "summary": "Adds an open fiscal year (ADR 0029). Start defaults to the day after the company's latest year; end to a year later.\n409 when it overlaps another year of the company or the label is taken. Needs `period.close`.",
         "operationId": "create_fiscal_year",
         "requestBody": {
           "content": {
@@ -8298,7 +8298,7 @@
         "tags": [
           "onboarding"
         ],
-        "summary": "Public. Accepts an invitation: the account, the invited role and the credential are saved in one tenant transaction\n(ADR 0046). 404 for an unknown, expired, revoked or used token; 422 for a password the policy refuses.",
+        "summary": "Public. Accepts an invitation: the account, the invited role and the credential are saved in one tenant transaction\n(ADR 0021). 404 for an unknown, expired, revoked or used token; 422 for a password the policy refuses.",
         "operationId": "accept_invitation",
         "requestBody": {
           "content": {
@@ -21089,7 +21089,7 @@
         "tags": [
           "users"
         ],
-        "summary": "Makes a password reset link for a user of your organisation (not yourself) to hand over, since Atlas has no email\nservice. Replaces any earlier unused link. For an account that has no Atlas password yet (see ADR 0051) this is how it\ngets one. Needs `user.write`.",
+        "summary": "Makes a password reset link for a user of your organisation (not yourself) to hand over, since Atlas has no email\nservice. Replaces any earlier unused link. For an account that has no Atlas password yet (see ADR 0025) this is how it\ngets one. Needs `user.write`.",
         "operationId": "user_reset_link",
         "parameters": [
           {
@@ -22411,7 +22411,7 @@
           },
           "requires_cost_centre": {
             "type": "boolean",
-            "description": "Expense accounts only: every journal line on it needs a cost centre (ADR 0035)."
+            "description": "Expense accounts only: every journal line on it needs a cost centre."
           }
         }
       },
@@ -22604,7 +22604,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "Realised exchange gain (ADR 0062), credited when a foreign-currency settlement is better than booked. An income account."
+            "description": "Realised exchange gain (ADR 0033), credited when a foreign-currency settlement is better than booked. An income account."
           },
           "fx_loss_account_id": {
             "type": [
@@ -22636,7 +22636,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "Receivables (ADR 0038): debited when a customer invoice is posted, credited by a receipt. An asset account."
+            "description": "Receivables (ADR 0017): debited when a customer invoice is posted, credited by a receipt. An asset account."
           },
           "revenue_account_id": {
             "type": [
@@ -23832,7 +23832,7 @@
       },
       "CashFlow": {
         "type": "object",
-        "description": "Indirect cash flow statement (ADR 0061). Every account figure is its effect on cash: a rise in an asset (not cash) or a fall\nin a liability or equity account is negative.",
+        "description": "Indirect cash flow statement. Every account figure is its effect on cash: a rise in an asset (not cash) or a fall\nin a liability or equity account is negative.",
         "required": [
           "currency",
           "generated_at",
@@ -24017,7 +24017,7 @@
         "properties": {
           "base_currency": {
             "type": "string",
-            "description": "The ledger currency (ADR 0057)."
+            "description": "The ledger currency (ADR 0030)."
           },
           "id": {
             "type": "string",
@@ -24218,7 +24218,7 @@
               "object",
               "null"
             ],
-            "description": "Values of the order's custom fields (ADR 0014); a required field must be given here.",
+            "description": "Values of the order's custom fields (ADR 0009); a required field must be given here.",
             "additionalProperties": {},
             "propertyNames": {
               "type": "string"
@@ -24863,7 +24863,7 @@
         "properties": {
           "base_currency": {
             "type": "string",
-            "description": "The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057)."
+            "description": "The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0030)."
           },
           "base_total": {
             "type": "string",
@@ -24886,7 +24886,7 @@
               "string",
               "null"
             ],
-            "description": "Number of the credit note issued by the void (ADR 0056); empty until then."
+            "description": "Number of the credit note issued by the void (ADR 0029); empty until then."
           },
           "currency": {
             "type": "string"
@@ -25018,7 +25018,7 @@
               "string",
               "null"
             ],
-            "description": "1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it."
+            "description": "1 invoice-currency unit in base-currency units (ADR 0030). Default: the rate of the order. Only a draft can change it."
           },
           "invoice_date": {
             "type": "string",
@@ -27193,7 +27193,7 @@
           },
           "extensions": {
             "type": "object",
-            "description": "Custom field values by key (ADR 0014); definitions come from `GET /custom-fields?entity=purchase_order`.",
+            "description": "Custom field values by key (ADR 0009); definitions come from `GET /custom-fields?entity=purchase_order`.",
             "additionalProperties": {},
             "propertyNames": {
               "type": "string"
@@ -27973,7 +27973,7 @@
         "properties": {
           "base_currency": {
             "type": "string",
-            "description": "The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057)."
+            "description": "The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0030)."
           },
           "base_total": {
             "type": "string",
@@ -28132,7 +28132,7 @@
               "string",
               "null"
             ],
-            "description": "1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it."
+            "description": "1 invoice-currency unit in base-currency units (ADR 0030). Default: the rate of the order. Only a draft can change it."
           },
           "invoice_date": {
             "type": "string",
@@ -28230,7 +28230,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "An input tax code instead of the order line's tax (ADR 0043)."
+            "description": "An input tax code instead of the order line's tax (ADR 0020)."
           },
           "tax_group_id": {
             "type": [
@@ -28558,7 +28558,7 @@
           },
           "extensions": {
             "type": "object",
-            "description": "Custom field values (ADR 0014), keyed by field key.",
+            "description": "Custom field values (ADR 0009), keyed by field key.",
             "additionalProperties": {},
             "propertyNames": {
               "type": "string"
@@ -28647,7 +28647,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "An active cost centre of the same company; required when the account requires one (ADR 0035)."
+            "description": "An active cost centre of the same company; required when the account requires one."
           },
           "credit": {
             "type": "string",
@@ -28728,7 +28728,7 @@
               "string",
               "null"
             ],
-            "description": "The organisation's address (slug) when signing in on its own host (ADR 0047). Narrows the lookup to that organisation."
+            "description": "The organisation's address (slug) when signing in on its own host (ADR 0022). Narrows the lookup to that organisation."
           },
           "password": {
             "type": "string"
@@ -28894,7 +28894,7 @@
           },
           "has_signature": {
             "type": "boolean",
-            "description": "True when the caller has stored a signature image (ADR 0060)."
+            "description": "True when the caller has stored a signature image."
           },
           "language": {
             "type": "string",
@@ -29343,7 +29343,7 @@
               "object",
               "null"
             ],
-            "description": "Values of the line's custom fields (ADR 0014); a required field must be given.",
+            "description": "Values of the line's custom fields (ADR 0009); a required field must be given.",
             "additionalProperties": {},
             "propertyNames": {
               "type": "string"
@@ -29364,7 +29364,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "An input tax code (ADR 0043) instead of `tax_rate`. With neither, the product's default input code applies."
+            "description": "An input tax code (ADR 0020) instead of `tax_rate`. With neither, the product's default input code applies."
           },
           "tax_group_id": {
             "type": [
@@ -29620,7 +29620,7 @@
         "properties": {
           "legacy": {
             "type": "object",
-            "description": "Posted or voided documents whose number is in the old format (before ADR 0056), per document type. Informational."
+            "description": "Posted or voided documents whose number is in the old format (before ADR 0029), per document type. Informational."
           },
           "ok": {
             "type": "boolean"
@@ -29968,7 +29968,7 @@
               "string",
               "null"
             ],
-            "description": "1 unit of the order currency in base-currency units (ADR 0057); default: the stored rate on or before today."
+            "description": "1 unit of the order currency in base-currency units (ADR 0030); default: the stored rate on or before today."
           },
           "lines": {
             "type": "array",
@@ -30885,7 +30885,7 @@
           },
           "extensions": {
             "type": "object",
-            "description": "Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`.",
+            "description": "Custom field values by key (ADR 0009); definitions come from `GET /custom-fields`.",
             "additionalProperties": {},
             "propertyNames": {
               "type": "string"
@@ -31303,7 +31303,7 @@
           "excluded_entries": {
             "type": "integer",
             "format": "int64",
-            "description": "Posted entries in another currency than the base, left out of every figure (ADR 0057 has no translation yet)."
+            "description": "Posted entries in another currency than the base, left out of every figure (ADR 0030 has no translation yet)."
           },
           "expenses": {
             "$ref": "#/components/schemas/Figure"
@@ -31441,7 +31441,7 @@
               "string",
               "null"
             ],
-            "description": "1 unit of the order currency in base-currency units (ADR 0057). Default: the stored rate on or before today. Draft only."
+            "description": "1 unit of the order currency in base-currency units (ADR 0030). Default: the stored rate on or before today. Draft only."
           },
           "expected_date": {
             "type": [
@@ -31455,7 +31455,7 @@
               "object",
               "null"
             ],
-            "description": "Custom field values by key (ADR 0014), validated against the tenant's `purchase_order` definitions. On an edit they\nmerge key by key and `null` removes a value; only a draft can change them.",
+            "description": "Custom field values by key (ADR 0009), validated against the tenant's `purchase_order` definitions. On an edit they\nmerge key by key and `null` removes a value; only a draft can change them.",
             "additionalProperties": {},
             "propertyNames": {
               "type": "string"
@@ -31626,7 +31626,7 @@
               "string",
               "null"
             ],
-            "description": "1 unit of the quotation currency in base-currency units (ADR 0057); default: the stored rate on or before today."
+            "description": "1 unit of the quotation currency in base-currency units (ADR 0030); default: the stored rate on or before today."
           },
           "lines": {
             "type": "array",
@@ -33333,7 +33333,7 @@
               "null"
             ],
             "format": "uuid",
-            "description": "An output tax code (ADR 0043). With neither code nor group, the product's default output code applies."
+            "description": "An output tax code (ADR 0020). With neither code nor group, the product's default output code applies."
           },
           "tax_group_id": {
             "type": [
@@ -34632,7 +34632,7 @@
         "properties": {
           "base_currency": {
             "type": "string",
-            "description": "The company's base currency and the order's rate to it (1 order-currency unit in base units), ADR 0057."
+            "description": "The company's base currency and the order's rate to it (1 order-currency unit in base units), ADR 0030."
           },
           "base_total": {
             "type": "string",
@@ -34727,7 +34727,7 @@
           },
           "extensions": {
             "type": "object",
-            "description": "Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`.",
+            "description": "Custom field values by key (ADR 0009); definitions come from `GET /custom-fields`.",
             "additionalProperties": {},
             "propertyNames": {
               "type": "string"

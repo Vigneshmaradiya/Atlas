@@ -32,7 +32,7 @@ export default function Companies() {
     mutationFn: () => done(api.POST('/companies', { body: { name } })),
     onSuccess: () => { toast.success(`${name} added`); setOpen(false); setName(''); return qc.invalidateQueries({ queryKey: ['companies'] }) },
   })
-  // Fiscal years (ADR 0056): posting needs an open year, and legal document numbers restart in each one.
+  // Fiscal years (ADR 0029): posting needs an open year, and legal document numbers restart in each one.
   const canYear = can('period.close')
   const canReopen = can('period.reopen')
   const [yearOpen, setYearOpen] = useState(false)

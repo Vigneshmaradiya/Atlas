@@ -38,7 +38,7 @@ What is still weak, in the owner's words and by review:
 3. Rust owns rules, permissions and writes; the UI never invents business logic. AI proposes, humans commit.
 4. Money and quantities are exact; ledgers append-only; correct by reversal.
 5. Every tenant table: RLS, composite `(tenant_id, id)` FKs, audit in the same transaction.
-6. Free to run: no paid CI or SaaS dependency; local checks are the gate (ADR 0034).
+6. Free to run: no paid CI or SaaS dependency; local checks are the gate (ADR 0016).
 7. Honest claims: no compliance, accounting-correctness or performance claim without evidence (ADRs say "foundation slice, no expert review" until true).
 
 ## 4. The ecosystem model (the part that makes it SAP-like)
@@ -104,8 +104,8 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 
 | ID | Package | Size | Status |
 |---|---|---|---|
-| D1 | Import: CSV for suppliers, products, customers, conversions, accounts, cost centres, opening stock, BOMs, opening balances (done, ADR 0040); price lists still to do | M | done |
-| D2 | Export per entity and report (CSV done, ADR 0040; XLSX and scheduled export open) | M | doing |
+| D1 | Import: CSV for suppliers, products, customers, conversions, accounts, cost centres, opening stock, BOMs, opening balances (done); price lists still to do | M | done |
+| D2 | Export per entity and report (CSV done; XLSX and scheduled export open) | M | doing |
 | D3 | Migration kits: ERPNext, SAP (MM/SD/FI flat files), Odoo, QuickBooks mappings with dry-run | L | todo |
 | D4 | Attachments on documents (storage abstraction: disk, S3-compatible) with virus-scan hook | M | todo |
 | D5 | Data dictionary, custom fields everywhere, custom document types (lightweight) | L | todo |
@@ -141,7 +141,7 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 | F9 | Point of sale (retail) | L | todo |
 | F10 | Warehouse management: bins, putaway, picking waves | L | todo |
 
-### G. AI (optional layer, ADR 0030)
+### G. AI (optional layer, ADR 0014)
 
 | ID | Package | Size | Status |
 |---|---|---|---|
@@ -159,7 +159,7 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 | H1 | README rewrite: what it is, screenshots, 10-minute install, module map, roadmap link, contributing | S | done |
 | H2 | Public website: product tour per module, industries, pricing-free "run it yourself" page, docs links, comparison (only verified claims) | M | done |
 | H3 | Documentation site: user guide per role, admin guide, API reference, tutorials ("run a purchase to pay cycle") | L | todo |
-| H4 | Release process: versions, changelog, upgrade and migration notes, signed images | M | partial: versions, changelog, release checklist, upgrade notes (ADR 0053); signed images todo |
+| H4 | Release process: versions, changelog, upgrade and migration notes, signed images | M | partial: versions, changelog, release checklist, upgrade notes (ADR 0027); signed images todo |
 | H5 | Security: threat model, dependency audit job (local), pen-test checklist, vulnerability policy | M | todo |
 | H6 | Accessibility and UI quality gates (axe in e2e exists), visual regression | M | todo |
 | H7 | Accountant and domain expert reviews recorded in ADRs; remove "foundation slice" caveats as they complete | ongoing | todo |
@@ -169,44 +169,44 @@ Status: `todo`, `doing`, `done`. Size: S (days), M (1-2 weeks), L (more). Each p
 
 | ID | Package | Status |
 |---|---|---|
-| I1 | Own identity: native sign-in, password reset, sessions, invitation accept; the only identity mode (ADR 0046, 0051) | foundation done (no MFA, SMTP or SSO yet) |
+| I1 | Own identity: native sign-in, password reset, sessions, invitation accept; the only identity mode (ADR 0021, 0051) | foundation done (no MFA, SMTP or SSO yet) |
 | I2 | Optional OIDC SSO per organisation | todo |
-| J1 | Self-service organisation sign-up, one tenant per organisation, first admin (ADR 0047) | todo |
+| J1 | Self-service organisation sign-up, one tenant per organisation, first admin (ADR 0022) | todo |
 | J2 | Per-organisation address (subdomain), custom domain mapping, host-based tenant resolution | todo |
-| K1 | Trading partners: buyer invites supplier, supplier invites buyer, accept links organisations (ADR 0052) | foundation done (no product mapping, no rate limit on the public preview) |
-| K2 | Supplier portal: confirm PO, ship notice, invoice back, status both ways (ADR 0052) | foundation done (one ship notice and one invoice per order; invoices arrive as drafts, never auto-posted) |
+| K1 | Trading partners: buyer invites supplier, supplier invites buyer, accept links organisations (ADR 0026) | foundation done (no product mapping, no rate limit on the public preview) |
+| K2 | Supplier portal: confirm PO, ship notice, invoice back, status both ways (ADR 0026) | foundation done (one ship notice and one invoice per order; invoices arrive as drafts, never auto-posted) |
 | K3 | Customer portal: quotes, orders, invoices, payments to a customer's own org | todo |
 | L1 | One-command self-host (compose + installer + backup) | todo |
 | L2 | Free public deployment guide and demo instance | todo |
-| M1 | Role spaces: landing home per role, "why hidden" hints (ADR 0049) | done |
+| M1 | Role spaces: landing home per role, "why hidden" hints | done |
 
 
 ### Workstream N: engineering foundations (from `docs/architecture/system-design-checklist.md`)
 
 | ID | Package | Status |
 |---|---|---|
-| N1 | API hardening: request timeout, body limit, compression, security headers, graceful shutdown, liveness/readiness, configurable pool with acquire and statement timeouts | done (ADR 0050) |
-| N2 | Generic idempotency keys for all create endpoints; per-tenant API rate limit | done (ADR 0050) |
-| N3 | Load test script and recorded capacity numbers; index and `EXPLAIN` review; partition/archival plan for ledgers and audit | partial: load tool, capacity numbers, `EXPLAIN` review and fixes done (ADR 0054); partition/archival plan, multi-instance and separate-host runs, trigram search still todo |
-| N4 | Metrics endpoint (rate, errors, latency, pool, outbox depth), JSON logs, operations runbook | done (ADR 0050) |
-| N5 | Scheduled backups and restore drill, `cargo audit`/`deny` in checks, upgrade and rollback doc | partial: upgrade, rollback and version done (ADR 0053); scheduled backups, restore drill and audit in checks still todo |
+| N1 | API hardening: request timeout, body limit, compression, security headers, graceful shutdown, liveness/readiness, configurable pool with acquire and statement timeouts | done (ADR 0024) |
+| N2 | Generic idempotency keys for all create endpoints; per-tenant API rate limit | done (ADR 0024) |
+| N3 | Load test script and recorded capacity numbers; index and `EXPLAIN` review; partition/archival plan for ledgers and audit | partial: load tool, capacity numbers, `EXPLAIN` review and fixes done; partition/archival plan, multi-instance and separate-host runs, trigram search still todo |
+| N4 | Metrics endpoint (rate, errors, latency, pool, outbox depth), JSON logs, operations runbook | done (ADR 0024) |
+| N5 | Scheduled backups and restore drill, `cargo audit`/`deny` in checks, upgrade and rollback doc | partial: upgrade, rollback and version done (ADR 0027); scheduled backups, restore drill and audit in checks still todo |
 
 ### Workstream O: audit-readiness and compliance (added 2026-12-12; full plan in `docs/strategy/compliance-roadmap.md`)
 
 Principle: Atlas is open source and self-hosted, so each deploying company carries its own legal compliance. Atlas's job is a
 country-agnostic core that is **audit-ready by construction**, plus country packs that others can add. No certification is claimed
-(ADR 0007-style honest claims rule). Today: append-only ledgers, audit log and segregation on purchase approval exist; the rest below does not.
+(honest claims rule). Today: append-only ledgers, audit log and segregation on purchase approval exist; the rest below does not.
 
 | id | Package | Status |
 |---|---|---|
-| O1 | Tamper-evident ledger: SHA-256 hash chain on posted journal entries and the audit log, plus `atlas-api audit verify-chain` for auditors | foundation slice done (ADR 0055, migration 0056): per-company journal chains and a per-tenant audit chain written by triggers, `audit verify-chain`/`head --sign`/`backfill`, status page; no expert review; a database owner can rewrite a whole chain unless heads are exported (see `docs/operations/audit-chain.md`) |
-| O2 | Gapless numbering per legal entity **and fiscal year** for invoices, credit notes and journals, with a test that proves no gaps after rollbacks | foundation slice done (ADR 0056, migration 0057): fiscal years per company, numbers `<prefix>-<year>-<seq>` taken at posting for customer invoices, credit notes (the void), journal entries, receipts, payments and supplier invoices; concurrency, rollback and legacy-data tests; `atlas-api audit numbering`; no expert review, no per-country rules |
+| O1 | Tamper-evident ledger: SHA-256 hash chain on posted journal entries and the audit log, plus `atlas-api audit verify-chain` for auditors | foundation slice done (ADR 0028, migration 0056): per-company journal chains and a per-tenant audit chain written by triggers, `audit verify-chain`/`head --sign`/`backfill`, status page; no expert review; a database owner can rewrite a whole chain unless heads are exported (see `docs/operations/audit-chain.md`) |
+| O2 | Gapless numbering per legal entity **and fiscal year** for invoices, credit notes and journals, with a test that proves no gaps after rollbacks | foundation slice done (ADR 0029, migration 0057): fiscal years per company, numbers `<prefix>-<year>-<seq>` taken at posting for customer invoices, credit notes (the void), journal entries, receipts, payments and supplier invoices; concurrency, rollback and legacy-data tests; `atlas-api audit numbering`; no expert review, no per-country rules |
 | O3 | Segregation of duties as policy: configurable conflicting-permission pairs (create supplier vs approve payment, post vs approve), enforced and reported | partial: purchase order, requisition, stock count only |
 | O4 | Standard audit exports: SAF-T (XML) first, then general ledger CSV for auditors | not started |
 | O5 | E-invoicing: UBL 2.1 / Peppol BIS 3.0 generator, validated against the official schemas in tests | not started |
 | O6 | Localisation layer: country packs as separate crates behind one trait (tax rules, invoice format, government API connector, bring-your-own credentials); first pack chosen by the owner | not started |
 | O7 | Credit notes and reversal rules reviewed against the pack's rules; period lock evidence; retention and export on exit | partial: reversal and period lock exist |
-| O8 | Change management evidence: ADRs, signed commits, release checklist, changelog, upgrade tests | partial: done in ADR 0053 and the release checklist; compliance-change log not started |
+| O8 | Change management evidence: ADRs, signed commits, release checklist, changelog, upgrade tests | partial: done in ADR 0027 and the release checklist; compliance-change log not started |
 | O9 | Security evidence: `cargo audit`/`deny` in checks, dependency licence check, third-party penetration test report when funded | partial: licence check exists; audit not in checks |
 | O10 | Compliance test suite published in the repository (rounding, credit notes, schema validity) so auditors and country partners can re-run it | not started |
 
@@ -224,8 +224,8 @@ and formal attestations (for example German or French audits). Atlas will docume
 | P5 | Evidence pack per transaction | not started |
 | P6 | Comments, mentions, assignments, timeline | not started |
 | P7 | Retention and legal hold | not started |
-| Q1 | Multi-currency and revaluation | foundation slice done (ADR 0057): ISO 4217 catalogue, base currency per company, append-only daily rates (ECB reference rates, opt-in fetch, or manual) with a documented triangulation rule, `exchange_rate` frozen on purchase orders, quotations, sales orders and invoices, foreign-currency invoices post to the ledger in the base currency, base equivalents in the UI. Realised exchange gain or loss at payment and receipt: done (ADR 0062). Month-end revaluation of open invoices: done (ADR 0062). Not built: foreign-currency bank balances, foreign-currency reports |
-| Q2 | Fiscal calendar, period close | foundation slice done with O2 (ADR 0056): fiscal years (open/closed, no overlap, contiguity warning), periods linked to a year, a year closes only when its periods are closed, reopen is its own permission and audited; no year-end rollover or balance carry-forward |
+| Q1 | Multi-currency and revaluation | foundation slice done (ADR 0030): ISO 4217 catalogue, base currency per company, append-only daily rates (ECB reference rates, opt-in fetch, or manual) with a documented triangulation rule, `exchange_rate` frozen on purchase orders, quotations, sales orders and invoices, foreign-currency invoices post to the ledger in the base currency, base equivalents in the UI. Realised exchange gain or loss at payment and receipt: done (ADR 0033). Month-end revaluation of open invoices: done (ADR 0033). Not built: foreign-currency bank balances, foreign-currency reports |
+| Q2 | Fiscal calendar, period close | foundation slice done with O2 (ADR 0029): fiscal years (open/closed, no overlap, contiguity warning), periods linked to a year, a year closes only when its periods are closed, reopen is its own permission and audited; no year-end rollover or balance carry-forward |
 | Q3 | Translations and right-to-left | not started |
 | Q4 | Country chart-of-accounts and tax packs | not started |
 | Q5 | Canonical e-document model with UBL/Peppol, then Saudi and India adapters | not started |
@@ -244,7 +244,7 @@ and formal attestations (for example German or French audits). Atlas will docume
 
 ## 7. How to run a work package (agent or human)
 
-Prompt skeleton: *Read CLAUDE.md, this plan section for package <ID>, the ADRs it names. Write the ADR first if it adds a domain or changes a rule (status wording as in ADR 0035). Branch `feat/<name>` from fresh `origin/main`. Migration number: next free above `ls database/migrations` and open PRs (`gh pr list`). Pages first, manifest last. Tests: sqlx for rules and RLS, one e2e spec. Run `scripts/check.sh`, regenerate OpenAPI and `gen:api`. Commit with `-s` and the trailer, open a PR, list checks run and not run.* Then the coordinator runs `scripts/e2e-isolated.sh` once, serially, rebases, merges, and updates the status column here.
+Prompt skeleton: *Read CLAUDE.md, this plan section for package <ID>, the ADRs it names. Write the ADR first if it adds a domain or changes a rule (status wording as in ADR 0018). Branch `feat/<name>` from fresh `origin/main`. Migration number: next free above `ls database/migrations` and open PRs (`gh pr list`). Pages first, manifest last. Tests: sqlx for rules and RLS, one e2e spec. Run `scripts/check.sh`, regenerate OpenAPI and `gen:api`. Commit with `-s` and the trailer, open a PR, list checks run and not run.* Then the coordinator runs `scripts/e2e-isolated.sh` once, serially, rebases, merges, and updates the status column here.
 
 Definition of done for any package: rules enforced server-side and tested; RLS and audit present; permission names added and seeded to sensible roles; empty, loading and error states in the UI; related-documents links where documents are involved; docs page or README line; plan status updated.
 

@@ -1,4 +1,4 @@
-//! Custom fields (ADR 0014, step 1): per-organisation field definitions and the validation of the values stored in a row's
+//! Custom fields (ADR 0009, step 1): per-organisation field definitions and the validation of the values stored in a row's
 //! `extensions` object. Callers pass a connection already inside a tenant transaction.
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
@@ -398,7 +398,7 @@ pub async fn merge_extensions(
 }
 
 /// For documents that stay editable while a draft: every active required field must hold a value. Unlike `merge_extensions`
-/// on create this also applies when a draft is edited (ADR 0014), so an old draft cannot be saved without a newly required value.
+/// on create this also applies when a draft is edited (ADR 0009), so an old draft cannot be saved without a newly required value.
 pub async fn check_required(
     c: &mut PgConnection,
     entity: &str,

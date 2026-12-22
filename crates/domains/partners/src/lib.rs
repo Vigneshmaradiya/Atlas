@@ -1,4 +1,4 @@
-//! Partner network (ADR 0052): company-to-company links, and a small document exchange between organisations.
+//! Partner network (ADR 0026): company-to-company links, and a small document exchange between organisations.
 //! Callers pass a connection that is already inside a tenant transaction (`atlas_database::begin_tenant`); the only code
 //! that crosses organisations is the SECURITY DEFINER functions in migration 0053 and the sender-side insert into
 //! `partner_messages`, both guarded by the database, not by this crate.

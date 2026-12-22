@@ -9,5 +9,5 @@ import { reports } from './reports/manifest'
 import { sales } from './sales/manifest'
 import type { ModuleManifest } from './types'
 
-/** Every module the app ships, in navigation order. A tenant's enabled subset comes from the server (ADR 0016, step 3). */
+/** Every module the app ships, in navigation order. A tenant's enabled subset comes from the server. */
 export const MODULES: ModuleManifest[] = [procurement, sales, inventory, finance, controlling, manufacturing, reports, masterData, administration]

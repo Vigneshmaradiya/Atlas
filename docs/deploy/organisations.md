@@ -1,7 +1,7 @@
 # Organisations and their own addresses
 
-Atlas can host many organisations on one installation, each with its own address (ADR 0047). The self-host kit in
-`deploy/` already passes the settings below to the API (Atlas's own sign-in is the only identity mode, ADR 0046, 0051).
+Atlas can host many organisations on one installation, each with its own address (ADR 0022). The self-host kit in
+`deploy/` already passes the settings below to the API (Atlas's own sign-in is the only identity mode, ADR 0021, 0051).
 
 ## Settings
 
@@ -12,7 +12,7 @@ Atlas can host many organisations on one installation, each with its own address
 | `ATLAS_SIGNUP_CODE` | The code people must send in `invite` mode. |
 | `ATLAS_SIGNUP_LIMIT_PER_DAY` | New organisations per rolling 24 hours across the installation (default 200). Also 5 per client address per hour. |
 | `ATLAS_DOH_URL` | DNS-over-HTTPS JSON endpoint used to check a custom domain's TXT record (default Cloudflare's). Only `_atlas-verify.<domain>` is sent. |
-| `ATLAS_TRUST_PROXY` | Number of proxies in front (Caddy: `1`) so the per-address limits see the real client (ADR 0046). |
+| `ATLAS_TRUST_PROXY` | Number of proxies in front (Caddy: `1`) so the per-address limits see the real client (ADR 0021). |
 
 ## DNS and certificates
 

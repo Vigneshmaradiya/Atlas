@@ -158,7 +158,7 @@ function procurementKit(ctx) {
     await post('nikhil', `/supplier-payments/${pay.header?.id ?? pay.id}/post`)
     tick(partial ? 'supplier payments (partial)' : 'supplier payments (full)'); paid++
   }
-  // (paying a foreign-currency invoice is refused by the API today, ADR 0057, so the USD and EUR invoices stay open)
+  // (paying a foreign-currency invoice is refused by the API today, ADR 0030, so the USD and EUR invoices stay open)
   void fx
 
   }

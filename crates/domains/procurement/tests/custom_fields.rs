@@ -98,7 +98,7 @@ async fn purchase_order_custom_fields_are_validated_merged_and_frozen_after_the_
         .unwrap();
     assert_eq!(po.header.extensions, json!({ "ref": "X1" }));
 
-    // A field that becomes required later applies to the next edit of an existing draft (ADR 0014), not retroactively.
+    // A field that becomes required later applies to the next edit of an existing draft (ADR 0009), not retroactively.
     create_field_def(&mut tx, &a, def("cost_centre", "text", true))
         .await
         .unwrap();

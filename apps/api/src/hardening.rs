@@ -1,4 +1,4 @@
-//! Operational hardening around the router (ADR 0050): request timeout, body limit, compression, security headers,
+//! Operational hardening around the router (ADR 0024): request timeout, body limit, compression, security headers,
 //! per-tenant rate limit, request metrics, graceful shutdown and log format. `layers` wraps a router in one call,
 //! so tests can wrap a dummy router without an `AppState`.
 use atlas_errors::ApiError;

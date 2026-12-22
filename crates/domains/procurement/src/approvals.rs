@@ -1,4 +1,4 @@
-//! Approval workflow for purchase orders (ADR 0017). The policy is tenant data; this module decides which steps an order
+//! Approval workflow for purchase orders. The policy is tenant data; this module decides which steps an order
 //! needs, who may decide the next one, and records each decision. No policy rows means one implicit step: anyone who
 //! may approve, except the creator. The inbox and `approve` share `evaluate` + `Eval::check`, so they cannot disagree.
 use super::{bad, get, lock_status, PurchaseOrder};
@@ -234,7 +234,7 @@ impl Eval {
     }
 }
 
-/// Tells the people who may decide the order's next step that it waits for them (ADR 0039). It uses the same rule as the
+/// Tells the people who may decide the order's next step that it waits for them. It uses the same rule as the
 /// inbox (`evaluate` + `Eval::check`), so a notification never goes to someone the inbox would not show it to.
 pub(crate) async fn notify_deciders(c: &mut PgConnection, id: Uuid) -> Result<(), ApiError> {
     let policy = load_policy(c).await?;
@@ -309,7 +309,7 @@ pub(crate) async fn is_sent_back(c: &mut PgConnection, id: Uuid) -> Result<bool,
     Ok(current_return(c, id).await?.is_some())
 }
 
-/// The order as the workflow engine sees it (ADR 0042): creator, total with tax, currency, company and warehouse.
+/// The order as the workflow engine sees it (ADR 0019): creator, total with tax, currency, company and warehouse.
 pub async fn workflow_doc(
     c: &mut PgConnection,
     id: Uuid,
@@ -346,7 +346,7 @@ pub async fn decide(
     decide_with(c, actor, id, None).await
 }
 
-/// [`decide`] with a comment, which only an active workflow (ADR 0042) records.
+/// [`decide`] with a comment, which only an active workflow (ADR 0019) records.
 pub async fn decide_with(
     c: &mut PgConnection,
     actor: &Actor<'_>,
@@ -423,7 +423,7 @@ pub async fn decide_with(
                 serde_json::json!({}),
             )
             .await?;
-        // Tells other systems too (webhooks, ADR 0019), in the same transaction as the status change.
+        // Tells other systems too (webhooks, ADR 0011), in the same transaction as the status change.
         let number: String = sqlx::query_scalar("SELECT number FROM purchase_orders WHERE id = $1")
             .bind(id)
             .fetch_one(&mut *c)
@@ -443,7 +443,7 @@ pub async fn decide_with(
     get(c, id).await
 }
 
-/// An approver sends a draft back to its creator with a reason (ADR 0017 amendment). Same eligibility as approving; every
+/// An approver sends a draft back to its creator with a reason. Same eligibility as approving; every
 /// recorded decision is cleared and the return is appended to the history. The order stays a draft until it is edited.
 pub async fn send_back(
     c: &mut PgConnection,
@@ -535,7 +535,7 @@ pub async fn progress(
         .fetch_optional(&mut *c)
         .await?
         .ok_or(ApiError::NotFound("purchase order"))?;
-    // An active workflow (ADR 0042) answers instead of the policy tables, in the same shape.
+    // An active workflow (ADR 0019) answers instead of the policy tables, in the same shape.
     let doc = workflow_doc(c, id).await?;
     if let Some(ev) = atlas_workflow::evaluate(c, &doc).await? {
         let sent_back = if status == "draft" {
@@ -659,7 +659,7 @@ async fn has_signature(c: &mut PgConnection, user: Uuid) -> Result<bool, ApiErro
     )
 }
 
-/// The creator and the approvers recorded in the approval trail, nobody else (ADR 0060).
+/// The creator and the approvers recorded in the approval trail, nobody else.
 pub async fn signers(c: &mut PgConnection, id: Uuid) -> Result<Signers, ApiError> {
     let (user_id, name, at): (Uuid, Option<String>, DateTime<Utc>) = sqlx::query_as(
         "SELECT po.created_by, COALESCE(u.display_name, u.email), po.created_at
@@ -731,7 +731,7 @@ pub async fn inbox(
 }
 
 /// How many of the OLDEST `scan` draft orders `user` can decide now (the cap applies to drafts before the eligibility
-/// check). Home shows a count, and evaluating every draft (4 queries each) took 0.3 s at 700 drafts (ADR 0054): this bounds the
+/// check). Home shows a count, and evaluating every draft (4 queries each) took 0.3 s at 700 drafts: this bounds the
 /// work. With more than `scan` open drafts the result can be lower than the true count.
 pub async fn waiting_count(c: &mut PgConnection, user: Uuid, scan: i64) -> Result<i64, ApiError> {
     Ok(eligible_drafts(c, user, scan).await?.len() as i64)

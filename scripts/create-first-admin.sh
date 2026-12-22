@@ -3,9 +3,9 @@
 # Usage: ./scripts/create-first-admin.sh "Organisation name" admin@example.com
 # Makes the tenant, the standard roles and the admin in Postgres, then prints a one-time link (valid 30 minutes) where the
 # administrator chooses a password. No password is ever printed or stored by this script; the token is stored hashed. The
-# company, chart, units and warehouse come from the setup wizard in the app (ADR 0037). Run once per organisation; the admin
+# company, chart, units and warehouse come from the setup wizard in the app. Run once per organisation; the admin
 # then adds everyone else in the UI.
-# If the email already belongs to an account that predates Atlas's own sign-in (another issuer, ADR 0051), no organisation is
+# If the email already belongs to an account that predates Atlas's own sign-in (another issuer, ADR 0025), no organisation is
 # made: that account gets the link instead and becomes a normal Atlas account when the password is chosen.
 set -eu
 cd "$(dirname "$0")/.."

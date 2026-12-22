@@ -1,5 +1,5 @@
-//! HTTP layer for accounts receivable (ADR 0038). The rules live in `atlas_finance::ar`; this layer builds the delivered
-//! facts from the sales crate so finance never reads sales logic (ADR 0020). Atlas makes no compliance claim for any
+//! HTTP layer for accounts receivable (ADR 0017). The rules live in `atlas_finance::ar`; this layer builds the delivered
+//! facts from the sales crate so finance never reads sales logic (ADR 0012). Atlas makes no compliance claim for any
 //! country's accounting or tax rules.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};

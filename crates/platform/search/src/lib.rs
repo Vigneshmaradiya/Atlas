@@ -1,4 +1,4 @@
-//! Global search (ADR 0039): one query box over the documents and master data a user may read. Each kind of record has
+//! Global search: one query box over the documents and master data a user may read. Each kind of record has
 //! the permission that lets the user list it elsewhere; a kind the caller may not read is not even queried. Runs on a
 //! tenant transaction, so RLS scopes every query to the organisation.
 use atlas_errors::{validate::like_pattern, ApiError};

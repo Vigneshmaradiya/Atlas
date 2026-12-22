@@ -77,7 +77,7 @@ Needs a domain whose DNS you can move to Cloudflare, and a free Cloudflare accou
    `atlas.example.com` to `http://localhost:8081`.
 3. Tell Atlas its public addresses: edit `deploy/.env` (`ATLAS_WEB_URL=https://atlas.example.com`),
    then `docker compose -f deploy/docker-compose.yml up -d`. Caution: this address is the token issuer and the owner of every
-   account (ADR 0046), so set it before the first `up` and before creating the first administrator; changing it later locks
+   account (ADR 0021), so set it before the first `up` and before creating the first administrator; changing it later locks
    everyone out.
 4. Backups as above. The machine must stay on, and your home or office connection is the availability ceiling.
 

@@ -1,4 +1,4 @@
-//! Access tokens: short-lived RS256 JWTs signed with the installation's key, verified by the `Verifier` (ADR 0046). The public half is published as a JWKS.
+//! Access tokens: short-lived RS256 JWTs signed with the installation's key, verified by the `Verifier` (ADR 0021). The public half is published as a JWKS.
 use crate::Verifier;
 use jsonwebtoken::{
     encode,
@@ -62,7 +62,7 @@ impl Signer {
         Verifier::with_keys(self.issuer.clone(), AUDIENCE.into(), self.jwks.clone())
     }
 
-    /// Signs any claims with the installation key, same `kid` as access tokens (used for exported ledger heads, ADR 0055).
+    /// Signs any claims with the installation key, same `kid` as access tokens (used for exported ledger heads, ADR 0028).
     /// Callers must set their own `aud` so the result can never pass as an access token.
     pub fn sign_claims<T: Serialize>(&self, claims: &T) -> Result<String, String> {
         let mut header = Header::new(Algorithm::RS256);

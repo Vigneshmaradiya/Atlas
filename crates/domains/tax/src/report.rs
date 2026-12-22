@@ -1,4 +1,4 @@
-//! The tax summary (ADR 0043): output tax, input tax and net payable per code for a date range, from the snapshot rows of
+//! The tax summary (ADR 0020): output tax, input tax and net payable per code for a date range, from the snapshot rows of
 //! posted invoices. A document counts at the date of its posting entry; a voided or cancelled one also counts negatively at
 //! the date of its reversing entry, so each code's total equals the movement on its tax account.
 use atlas_errors::ApiError;

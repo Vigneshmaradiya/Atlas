@@ -1,4 +1,4 @@
-# Organisation addresses (ADR 0047): acme.example.com and customers' own domains get a certificate on first visit, but only when the
+# Organisation addresses (ADR 0022): acme.example.com and customers' own domains get a certificate on first visit, but only when the
 # API says the name is known (a real slug under ATLAS_BASE_DOMAIN, or a verified custom domain). Wildcard certificates would need a
 # DNS-provider plugin; this needs none.
 {

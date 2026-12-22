@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-/** Change your password, see where you are signed in, and sign out everywhere (native sign-in, ADR 0046). */
+/** Change your password, see where you are signed in, and sign out everywhere (native sign-in, ADR 0021). */
 export default function Security({ embedded = false }: { embedded?: boolean }) {
   const qc = useQueryClient()
   const [current, setCurrent] = useState('')

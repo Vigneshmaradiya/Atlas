@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { loginAs, pickCurrency } from './auth.js'
 
-// Multi-currency (ADR 0057). Rates are daily reference rates; nothing here calls the ECB (the fetch is opt-in and never runs in tests).
+// Multi-currency (ADR 0030). Rates are daily reference rates; nothing here calls the ECB (the fetch is opt-in and never runs in tests).
 
 const PASSWORD = 'a-long-passphrase-for-tests'
 

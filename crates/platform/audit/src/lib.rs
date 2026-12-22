@@ -44,7 +44,7 @@ impl ActorKind {
     }
 }
 
-/// Like [`record`], with an explicit actor kind (ADR 0030).
+/// Like [`record`], with an explicit actor kind (ADR 0014).
 pub async fn record_as(
     conn: &mut PgConnection,
     kind: ActorKind,

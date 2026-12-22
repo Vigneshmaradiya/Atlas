@@ -1,4 +1,4 @@
-//! The exchange (ADR 0052): the sender writes one append-only row in `partner_messages`; the recipient later reads it under its
+//! The exchange (ADR 0026): the sender writes one append-only row in `partner_messages`; the recipient later reads it under its
 //! own tenant, re-checks everything, and creates a local record (never an automatic posting).
 use crate::{active_by_key, bad, TENANT};
 use atlas_audit::{Actor, ActorKind, Entry};

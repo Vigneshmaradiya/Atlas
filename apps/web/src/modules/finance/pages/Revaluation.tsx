@@ -19,7 +19,7 @@ import { useCompany } from '../CompanyPicker'
 
 type Line = components['schemas']['RevalLine']
 
-/** Month-end revaluation (ADR 0062): the preview lists what would change and writes nothing; Post writes one entry and its reversal the next day. */
+/** Month-end revaluation (ADR 0033): the preview lists what would change and writes nothing; Post writes one entry and its reversal the next day. */
 export default function Revaluation() {
   const qc = useQueryClient()
   const canPost = useMe().can('journal.post')

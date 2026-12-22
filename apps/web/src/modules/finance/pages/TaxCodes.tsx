@@ -21,7 +21,7 @@ type Code = components['schemas']['TaxCode']
 const RATE = '[0-9]{1,3}(\\.[0-9]{1,4})?'
 const NONE = 'none'
 
-/** Tax codes, groups, tax accounts per company, rounding, exemptions and product defaults (ADR 0043). Rates are data the organisation owns. */
+/** Tax codes, groups, tax accounts per company, rounding, exemptions and product defaults (ADR 0020). Rates are data the organisation owns. */
 export default function TaxCodes() {
   const qc = useQueryClient()
   const canWrite = useMe().can('tax_code.write')

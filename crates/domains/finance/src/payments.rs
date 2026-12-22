@@ -1,4 +1,4 @@
-//! Accounts payable, part 2 (ADR 0031): payments of posted invoices, the open-items and aging report and the supplier
+//! Accounts payable, part 2 (ADR 0015): payments of posted invoices, the open-items and aging report and the supplier
 //! statement. A payment is entered as a draft and posted by a different person; posting writes the journal entry.
 use crate::ap::{r2, require_mapping};
 use crate::bad;
@@ -335,7 +335,7 @@ pub async fn post_payment(
     allocs.sort_by_key(|a| a.0);
     check_allocations(c, company, supplier, &allocs).await?;
     // Booked at the invoices' frozen rates, paid at the rate of the payment date; the difference is the realised gain or loss
-    // (ADR 0062). For a base-currency payment both sides are the amount and there is no extra line.
+    // (ADR 0033). For a base-currency payment both sides are the amount and there is no extra line.
     let st = crate::fx::settlement(c, crate::fx::Side::Payment, company, date, &allocs).await?;
     let diff = crate::fx::difference_line(c, company, &st).await?;
     let mut lines = vec![

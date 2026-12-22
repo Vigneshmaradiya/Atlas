@@ -1,4 +1,4 @@
-//! The opt-in fetch of the ECB euro reference rates through Frankfurter (ADR 0057): DAILY reference data, published on ECB working
+//! The opt-in fetch of the ECB euro reference rates through Frankfurter (ADR 0030): DAILY reference data, published on ECB working
 //! days, not real-time quotes. The network part never touches the database (so no transaction waits on a slow server) and
 //! every failure is a value: a bad payload or a dead server records a visible "error" status and nothing else.
 use crate::{valid_rate, PIVOT};

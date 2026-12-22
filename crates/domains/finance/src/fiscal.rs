@@ -1,4 +1,4 @@
-//! Fiscal years and the numbering of legal documents (ADR 0056, product plan O2/Q2). Accepted without an accountant's
+//! Fiscal years and the numbering of legal documents (ADR 0029, product plan O2/Q2). Accepted without an accountant's
 //! review and with no compliance claim for any country; per-country rules belong to packs.
 //!
 //! A posting date must fall inside an open fiscal year ([`open_year`]); a legal document takes its number from a per
@@ -92,7 +92,7 @@ pub(crate) async fn allocate(
 }
 
 /// Issues the number of a legal document being posted. Checks the date's fiscal year; a draft that still holds its
-/// placeholder takes its number (and the row is updated), a draft that already had a number before ADR 0056 keeps it.
+/// placeholder takes its number (and the row is updated), a draft that already had a number before ADR 0029 keeps it.
 /// `table` is one of [`LEGAL`]'s tables. Returns the number the document has from now on.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn issue(
@@ -495,7 +495,7 @@ pub struct SeriesReport {
 pub struct NumberingReport {
     pub ok: bool,
     pub series: Vec<SeriesReport>,
-    /// Posted or voided documents whose number is in the old format (before ADR 0056), per document type. Informational.
+    /// Posted or voided documents whose number is in the old format (before ADR 0029), per document type. Informational.
     #[schema(value_type = Object)]
     pub legacy: serde_json::Value,
     /// Documents in a legal table that are neither a placeholder, nor a legacy number, nor in a known series.

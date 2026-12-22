@@ -38,5 +38,5 @@ inspected, so every value below is read from the pictures and is approximate unt
 
 ## Rules
 
-Same as ADR 0058 and the checklist in `docs/development/ui-review-checklist.md`; plus: no decoration without a job, every chart has a
+Same as ADR 0031 and the checklist in `docs/development/ui-review-checklist.md`; plus: no decoration without a job, every chart has a
 text reading, one accent per view, motion only to explain a change, reduced-motion respected.

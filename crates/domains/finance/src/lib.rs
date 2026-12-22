@@ -1,4 +1,4 @@
-//! Finance foundation (ADR 0024): chart of accounts, fiscal periods and a trial balance. Journal entries are in
+//! Finance foundation (ADR 0013): chart of accounts, fiscal periods and a trial balance. Journal entries are in
 //! [`journal`]. Accepted without an accounting review and with no compliance claim for any country's rules.
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
@@ -40,7 +40,7 @@ pub struct Account {
     pub postable: bool,
     pub parent_id: Option<Uuid>,
     pub active: bool,
-    /// Expense accounts only: every journal line on it needs a cost centre (ADR 0035).
+    /// Expense accounts only: every journal line on it needs a cost centre.
     pub requires_cost_centre: bool,
 }
 

@@ -1,4 +1,4 @@
-//! Password policy and argon2id hashing (ADR 0046). The `argon2` crate does the hashing and the constant-time compare;
+//! Password policy and argon2id hashing (ADR 0021). The `argon2` crate does the hashing and the constant-time compare;
 //! each hash is a PHC string carrying its own random salt and parameters.
 use argon2::{password_hash::PasswordHasher, password_hash::PasswordVerifier, Argon2};
 use std::sync::OnceLock;

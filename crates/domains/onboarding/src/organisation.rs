@@ -1,4 +1,4 @@
-//! The organisation's own settings (ADR 0047): name, address (slug), custom domains with their DNS proof, and how people
+//! The organisation's own settings (ADR 0022): name, address (slug), custom domains with their DNS proof, and how people
 //! may join by email domain. Everything runs in the caller's tenant transaction and audits what it changes. The DNS lookup
 //! itself is not here (it is network I/O): the API does it between `domain_to_verify` and `mark_domain_verified`.
 use atlas_audit::Actor;

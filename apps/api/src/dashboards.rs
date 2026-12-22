@@ -1,4 +1,4 @@
-//! HTTP layer for dashboards (ADR 0065). Rules live in `atlas_administration::dashboards`.
+//! HTTP layer for dashboards (ADR 0036). Rules live in `atlas_administration::dashboards`.
 use crate::auth::{AppState, AuthUser, RequestId};
 use crate::extract::{ApiJson, ApiPath};
 use crate::system::ErrorBody;

@@ -1,4 +1,4 @@
-//! HTTP layer for branding and print texts (ADR 0044). Reading needs only a signed-in user (every printed document needs
+//! HTTP layer for branding and print texts. Reading needs only a signed-in user (every printed document needs
 //! it); changing needs `branding.write`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::ApiJson;

@@ -1,4 +1,4 @@
-//! Stock valuation and the posting engine (ADR 0041): moving-average math, GRNI and COGS journals, reversal, opt-out, the
+//! Stock valuation and the posting engine (ADR 0018): moving-average math, GRNI and COGS journals, reversal, opt-out, the
 //! AP match clearing GRNI, transfers carrying cost, isolation. The API layer calls `post_event` after the domain call in
 //! one transaction; the tests do the same.
 use atlas_audit::Actor;

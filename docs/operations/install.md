@@ -1,7 +1,7 @@
 # Install Atlas
 
 Atlas runs as four containers from one Compose file: Postgres, the API, the background worker and the web app (the kit in
-`deploy/` adds Caddy for HTTPS). Atlas signs people in itself (ADR 0046, 0051); there is no separate identity service. Read the
+`deploy/` adds Caddy for HTTPS). Atlas signs people in itself (ADR 0021, 0051); there is no separate identity service. Read the
 status note in the README first: Atlas is not yet declared ready for production business operations.
 
 ## Prerequisites
@@ -10,7 +10,7 @@ status note in the README first: Atlas is not yet declared ready for production 
 - `openssl` (for `scripts/install.sh`).
 - For anything beyond a trial: one DNS name (for example `atlas.example.com`) pointing at the server.
 
-## Quickstart (the deploy kit, ADR 0048)
+## Quickstart (the deploy kit, ADR 0023)
 
 ```sh
 ./scripts/install.sh                                              # local trial on http://localhost:8081
@@ -34,13 +34,13 @@ an industry pack, and creates the company, chart of accounts, periods, units and
 invites colleagues in the app (Administration > Invitations) or adds them (Administration > Users). Run the script again for
 each further, separate organisation.
 
-Accounts that already existed from before Atlas signed people in itself (ADR 0051) have no password. The administrator opens
+Accounts that already existed from before Atlas signed people in itself (ADR 0025) have no password. The administrator opens
 Administration > Users > Copy reset link and hands the link over; for the first administrator, run `create-first-admin.sh` with
 their email and it prints the link instead of creating an organisation. Choosing a password turns the account into a normal one.
 
 ## Upgrading an install that used the old sign-in service
 
-Atlas used to run a separate identity service (ADR 0051 removed it). To move such an install: back up, update the checkout (or take
+Atlas used to run a separate identity service (ADR 0025 removed it). To move such an install: back up, update the checkout (or take
 the new release), run `./scripts/install.sh` again (it keeps your secrets and adds the missing `ATLAS_SIGNING_KEY` to
 `deploy/.env`), then run `./scripts/create-first-admin.sh "Your organisation" admin@example.com` with the administrator's email:
 because that account already exists, it prints a reset link instead of creating an organisation. Open it, choose a password, and from
@@ -94,7 +94,7 @@ run when the API starts. A migrated database cannot be rolled back in place, onl
 - [ ] The `.env` is mode 600, not in version control, and backed up somewhere safe. Every secret in it was generated, none is a default.
 - [ ] TLS in front of the web app (the deploy kit's Caddy, or your own reverse proxy). The stack itself speaks plain HTTP, and
       binds only to 127.0.0.1 unless you set `ATLAS_BIND=0.0.0.0`. Use an `https://` value for `ATLAS_WEB_URL`.
-- [ ] `ATLAS_WEB_URL` (the token issuer, ADR 0046) is never changed once people have accounts.
+- [ ] `ATLAS_WEB_URL` (the token issuer, ADR 0021) is never changed once people have accounts.
 - [ ] Postgres and the API are not published to the host; keep it that way. Firewall everything except 443.
 - [ ] Pin `ATLAS_VERSION` to a release tag and upgrade deliberately.
 - [ ] Schedule the backups above, store them off the machine, and rehearse a restore.
@@ -104,4 +104,4 @@ run when the API starts. A migrated database cannot be rolled back in place, onl
 ## Known limits
 
 - No MFA, SSO or email sending yet: password resets are links an administrator copies (Administration > Users).
-- The web image proxies `/api` to the host name `api` (the Compose service); see [ADR 0029](../decisions/0029-packaging.md).
+- The web image proxies `/api` to the host name `api` (the Compose service); see [ADR 0023](../decisions/0023-deployment.md).

@@ -7,7 +7,7 @@ import { formatDate } from '@/lib/format'
 
 /**
  * The people to print under "Prepared by" and "Authorised by" on a purchase order: its creator and its approvers, with
- * their signature image when they have one. The API releases an image only for these people of this order (ADR 0060).
+ * their signature image when they have one. The API releases an image only for these people of this order.
  */
 export function usePurchaseOrderSigners(id: string) {
   const q = useQuery({ queryKey: ['purchase-order', id, 'signers'], queryFn: () => ok(api.GET('/purchase-orders/{id}/signers', { params: { path: { id } } })) })

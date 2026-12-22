@@ -1,4 +1,4 @@
-//! HTTP layer for the partner network (ADR 0052): authenticate, check permission, open the tenant transaction, call
+//! HTTP layer for the partner network (ADR 0026): authenticate, check permission, open the tenant transaction, call
 //! `atlas_partners`, commit, then let the other organisation process what it was sent (in its own transaction, never ours).
 use crate::auth::{AppState, AuthUser, RequestId};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};

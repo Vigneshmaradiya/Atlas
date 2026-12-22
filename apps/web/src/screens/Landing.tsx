@@ -7,9 +7,9 @@ import { LogoMark } from '@/shell/Logo'
 import { INSTALL_DOC, REPO } from '@/screens/auth/install'
 
 // The public front page, shown to signed-out visitors. Facts here are what is merged on main today; the roadmap
-// separates what is built from what is planned (ADR 0014, docs/strategy/roadmap.md). No metrics, quotes, logos,
+// separates what is built from what is planned (ADR 0009, docs/strategy/roadmap.md). No metrics, quotes, logos,
 // compliance or comparison claims: none exist. Keep README.md and this list in step.
-// Design direction 2 (ADR 0063): a dark warm hero with a green-to-orange mesh made in CSS, the optional assistant as the hero visual,
+// Design direction 2 (ADR 0034): a dark warm hero with a green-to-orange mesh made in CSS, the optional assistant as the hero visual,
 // and real screenshots of the demo data. The trust row lists only facts that are true of Atlas.
 type Status = 'Working' | 'Foundation'
 const MODULES: { name: string; text: string; status: Status }[] = [

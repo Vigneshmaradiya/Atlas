@@ -1,4 +1,4 @@
-//! HTTP layer for the tax engine (ADR 0043). The rules live in `atlas_tax`; tax on documents is computed inside the
+//! HTTP layer for the tax engine (ADR 0020). The rules live in `atlas_tax`; tax on documents is computed inside the
 //! document endpoints (purchase orders, quotations, orders, invoices). Atlas makes no compliance claim for any country.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};

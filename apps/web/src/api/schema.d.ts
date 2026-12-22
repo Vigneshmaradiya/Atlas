@@ -266,7 +266,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The numbering audit of the caller's tenant (ADR 0056): for every legal series and fiscal year, whether the issued numbers
+         * The numbering audit of the caller's tenant (ADR 0029): for every legal series and fiscal year, whether the issued numbers
          *     form 1..N with no gap and no duplicate. Read only. Needs `audit.read`.
          */
         get: operations["numbering_status"];
@@ -813,7 +813,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The rate to turn `from` into `to` on `date`: direct, inverse, or triangulated (see ADR 0057). 422 when none exists on or
+         * The rate to turn `from` into `to` on `date`: direct, inverse, or triangulated (see ADR 0030). 422 when none exists on or
          *     before the date. Daily reference rates, not real-time. Needs `currency.read`.
          */
         get: operations["get_exchange_rate"];
@@ -1411,7 +1411,7 @@ export interface paths {
         get: operations["list_fiscal_years"];
         put?: never;
         /**
-         * Adds an open fiscal year (ADR 0056). Start defaults to the day after the company's latest year; end to a year later.
+         * Adds an open fiscal year (ADR 0029). Start defaults to the day after the company's latest year; end to a year later.
          *     409 when it overlaps another year of the company or the label is taken. Needs `period.close`.
          */
         post: operations["create_fiscal_year"];
@@ -1825,7 +1825,7 @@ export interface paths {
         put?: never;
         /**
          * Public. Accepts an invitation: the account, the invited role and the credential are saved in one tenant transaction
-         *     (ADR 0046). 404 for an unknown, expired, revoked or used token; 422 for a password the policy refuses.
+         *     (ADR 0021). 404 for an unknown, expired, revoked or used token; 422 for a password the policy refuses.
          */
         post: operations["accept_invitation"];
         delete?: never;
@@ -4450,7 +4450,7 @@ export interface paths {
         put?: never;
         /**
          * Makes a password reset link for a user of your organisation (not yourself) to hand over, since Atlas has no email
-         *     service. Replaces any earlier unused link. For an account that has no Atlas password yet (see ADR 0051) this is how it
+         *     service. Replaces any earlier unused link. For an account that has no Atlas password yet (see ADR 0025) this is how it
          *     gets one. Needs `user.write`.
          */
         post: operations["user_reset_link"];
@@ -4789,7 +4789,7 @@ export interface components {
             parent_id?: string | null;
             /** @description False for a header account, which groups others and takes no postings. */
             postable: boolean;
-            /** @description Expense accounts only: every journal line on it needs a cost centre (ADR 0035). */
+            /** @description Expense accounts only: every journal line on it needs a cost centre. */
             requires_cost_centre: boolean;
         };
         AccountInput: {
@@ -4856,7 +4856,7 @@ export interface components {
             expense_account_id?: string | null;
             /**
              * Format: uuid
-             * @description Realised exchange gain (ADR 0062), credited when a foreign-currency settlement is better than booked. An income account.
+             * @description Realised exchange gain (ADR 0033), credited when a foreign-currency settlement is better than booked. An income account.
              */
             fx_gain_account_id?: string | null;
             /**
@@ -4876,7 +4876,7 @@ export interface components {
             payable_account_id?: string | null;
             /**
              * Format: uuid
-             * @description Receivables (ADR 0038): debited when a customer invoice is posted, credited by a receipt. An asset account.
+             * @description Receivables (ADR 0017): debited when a customer invoice is posted, credited by a receipt. An asset account.
              */
             receivable_account_id?: string | null;
             /**
@@ -5292,7 +5292,7 @@ export interface components {
             entry_date?: string | null;
         };
         /**
-         * @description Indirect cash flow statement (ADR 0061). Every account figure is its effect on cash: a rise in an asset (not cash) or a fall
+         * @description Indirect cash flow statement. Every account figure is its effect on cash: a rise in an asset (not cash) or a fall
          *     in a liability or equity account is negative.
          */
         CashFlow: {
@@ -5353,7 +5353,7 @@ export interface components {
             label: string;
         };
         Company: {
-            /** @description The ledger currency (ADR 0057). */
+            /** @description The ledger currency (ADR 0030). */
             base_currency: string;
             /** Format: uuid */
             id: string;
@@ -5425,7 +5425,7 @@ export interface components {
             currency?: string | null;
             /** Format: date */
             expected_date?: string | null;
-            /** @description Values of the order's custom fields (ADR 0014); a required field must be given here. */
+            /** @description Values of the order's custom fields (ADR 0009); a required field must be given here. */
             extensions?: {
                 [key: string]: unknown;
             } | null;
@@ -5624,7 +5624,7 @@ export interface components {
             taxes: components["schemas"]["LineTaxRow"][];
         };
         CustomerInvoiceHeader: {
-            /** @description The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057). */
+            /** @description The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0030). */
             base_currency: string;
             /** @description `total * exchange_rate`, rounded to the base currency's minor units. */
             base_total: string;
@@ -5634,7 +5634,7 @@ export interface components {
             created_at: string;
             /** Format: uuid */
             created_by: string;
-            /** @description Number of the credit note issued by the void (ADR 0056); empty until then. */
+            /** @description Number of the credit note issued by the void (ADR 0029); empty until then. */
             credit_note_number?: string | null;
             currency: string;
             /** Format: uuid */
@@ -5685,7 +5685,7 @@ export interface components {
              * @description On or after the invoice date; default the invoice date plus the customer's payment terms.
              */
             due_date?: string | null;
-            /** @description 1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it. */
+            /** @description 1 invoice-currency unit in base-currency units (ADR 0030). Default: the rate of the order. Only a draft can change it. */
             exchange_rate?: string | null;
             /** Format: date */
             invoice_date: string;
@@ -6390,7 +6390,7 @@ export interface components {
             exchange_rate: string;
             /** Format: date */
             expected_date?: string | null;
-            /** @description Custom field values by key (ADR 0014); definitions come from `GET /custom-fields?entity=purchase_order`. */
+            /** @description Custom field values by key (ADR 0009); definitions come from `GET /custom-fields?entity=purchase_order`. */
             extensions: {
                 [key: string]: unknown;
             };
@@ -6647,7 +6647,7 @@ export interface components {
             taxes: components["schemas"]["LineTaxRow"][];
         };
         InvoiceHeader: {
-            /** @description The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0057). */
+            /** @description The company's base currency, the invoice's frozen rate to it and the total in it (ADR 0030). */
             base_currency: string;
             /** @description `total * exchange_rate`, rounded to the base currency's minor units. */
             base_total: string;
@@ -6713,7 +6713,7 @@ export interface components {
              * @description On or after the invoice date.
              */
             due_date: string;
-            /** @description 1 invoice-currency unit in base-currency units (ADR 0057). Default: the rate of the order. Only a draft can change it. */
+            /** @description 1 invoice-currency unit in base-currency units (ADR 0030). Default: the rate of the order. Only a draft can change it. */
             exchange_rate?: string | null;
             /** Format: date */
             invoice_date: string;
@@ -6752,7 +6752,7 @@ export interface components {
             quantity: string;
             /**
              * Format: uuid
-             * @description An input tax code instead of the order line's tax (ADR 0043).
+             * @description An input tax code instead of the order line's tax (ADR 0020).
              */
             tax_code_id?: string | null;
             /**
@@ -6858,7 +6858,7 @@ export interface components {
             base_quantity: string;
             /** @description The product's own (stock) unit. */
             base_unit_code: string;
-            /** @description Custom field values (ADR 0014), keyed by field key. */
+            /** @description Custom field values (ADR 0009), keyed by field key. */
             extensions: {
                 [key: string]: unknown;
             };
@@ -6895,7 +6895,7 @@ export interface components {
             account_id: string;
             /**
              * Format: uuid
-             * @description An active cost centre of the same company; required when the account requires one (ADR 0035).
+             * @description An active cost centre of the same company; required when the account requires one.
              */
             cost_centre_id?: string | null;
             /** @example 0 */
@@ -6924,7 +6924,7 @@ export interface components {
             email: string;
             /** @description Only for a temporary password: the password to set instead. */
             new_password?: string | null;
-            /** @description The organisation's address (slug) when signing in on its own host (ADR 0047). Narrows the lookup to that organisation. */
+            /** @description The organisation's address (slug) when signing in on its own host (ADR 0022). Narrows the lookup to that organisation. */
             organisation?: string | null;
             password: string;
             /** @description Keep the sign-in for 30 days (otherwise it ends when the browser closes, at most 12 hours). */
@@ -6974,7 +6974,7 @@ export interface components {
         Me: {
             display_name?: string | null;
             email?: string | null;
-            /** @description True when the caller has stored a signature image (ADR 0060). */
+            /** @description True when the caller has stored a signature image. */
             has_signature: boolean;
             /** @description The caller's display language code ("en"; the only one today). */
             language: string;
@@ -7109,7 +7109,7 @@ export interface components {
             scale?: number | null;
         };
         NewLine: {
-            /** @description Values of the line's custom fields (ADR 0014); a required field must be given. */
+            /** @description Values of the line's custom fields (ADR 0009); a required field must be given. */
             extensions?: {
                 [key: string]: unknown;
             } | null;
@@ -7122,7 +7122,7 @@ export interface components {
             quantity: string;
             /**
              * Format: uuid
-             * @description An input tax code (ADR 0043) instead of `tax_rate`. With neither, the product's default input code applies.
+             * @description An input tax code (ADR 0020) instead of `tax_rate`. With neither, the product's default input code applies.
              */
             tax_code_id?: string | null;
             /**
@@ -7220,7 +7220,7 @@ export interface components {
             title: string;
         };
         NumberingReport: {
-            /** @description Posted or voided documents whose number is in the old format (before ADR 0056), per document type. Informational. */
+            /** @description Posted or voided documents whose number is in the old format (before ADR 0029), per document type. Informational. */
             legacy: Record<string, never>;
             ok: boolean;
             series: components["schemas"]["SeriesReport"][];
@@ -7325,7 +7325,7 @@ export interface components {
             customer_id: string;
             /** Format: date */
             delivery_date?: string | null;
-            /** @description 1 unit of the order currency in base-currency units (ADR 0057); default: the stored rate on or before today. */
+            /** @description 1 unit of the order currency in base-currency units (ADR 0030); default: the stored rate on or before today. */
             exchange_rate?: string | null;
             lines: components["schemas"]["SalesLineInput"][];
             notes?: string | null;
@@ -7638,7 +7638,7 @@ export interface components {
         };
         Product: {
             active: boolean;
-            /** @description Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`. */
+            /** @description Custom field values by key (ADR 0009); definitions come from `GET /custom-fields`. */
             extensions: {
                 [key: string]: unknown;
             };
@@ -7789,7 +7789,7 @@ export interface components {
             currency: string;
             /**
              * Format: int64
-             * @description Posted entries in another currency than the base, left out of every figure (ADR 0057 has no translation yet).
+             * @description Posted entries in another currency than the base, left out of every figure (ADR 0030 has no translation yet).
              */
             excluded_entries: number;
             expenses: components["schemas"]["Figure"];
@@ -7829,12 +7829,12 @@ export interface components {
         PurchaseOrderInput: {
             /** @description ISO currency code from the catalogue; default is the company's base currency. */
             currency?: string | null;
-            /** @description 1 unit of the order currency in base-currency units (ADR 0057). Default: the stored rate on or before today. Draft only. */
+            /** @description 1 unit of the order currency in base-currency units (ADR 0030). Default: the stored rate on or before today. Draft only. */
             exchange_rate?: string | null;
             /** Format: date */
             expected_date?: string | null;
             /**
-             * @description Custom field values by key (ADR 0014), validated against the tenant's `purchase_order` definitions. On an edit they
+             * @description Custom field values by key (ADR 0009), validated against the tenant's `purchase_order` definitions. On an edit they
              *     merge key by key and `null` removes a value; only a draft can change them.
              */
             extensions?: {
@@ -7892,7 +7892,7 @@ export interface components {
             currency?: string | null;
             /** Format: uuid */
             customer_id: string;
-            /** @description 1 unit of the quotation currency in base-currency units (ADR 0057); default: the stored rate on or before today. */
+            /** @description 1 unit of the quotation currency in base-currency units (ADR 0030); default: the stored rate on or before today. */
             exchange_rate?: string | null;
             lines: components["schemas"]["SalesLineInput"][];
             notes?: string | null;
@@ -8468,7 +8468,7 @@ export interface components {
             quantity: string;
             /**
              * Format: uuid
-             * @description An output tax code (ADR 0043). With neither code nor group, the product's default output code applies.
+             * @description An output tax code (ADR 0020). With neither code nor group, the product's default output code applies.
              */
             tax_code_id?: string | null;
             /**
@@ -8890,7 +8890,7 @@ export interface components {
             warehouse_id?: string | null;
         };
         Summary: {
-            /** @description The company's base currency and the order's rate to it (1 order-currency unit in base units), ADR 0057. */
+            /** @description The company's base currency and the order's rate to it (1 order-currency unit in base units), ADR 0030. */
             base_currency: string;
             /** @description `total * exchange_rate` in the base currency, rounded to its minor units. */
             base_total: string;
@@ -8924,7 +8924,7 @@ export interface components {
             active: boolean;
             code: string;
             email?: string | null;
-            /** @description Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`. */
+            /** @description Custom field values by key (ADR 0009); definitions come from `GET /custom-fields`. */
             extensions: {
                 [key: string]: unknown;
             };

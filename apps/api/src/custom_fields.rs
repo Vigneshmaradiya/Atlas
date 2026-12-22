@@ -1,4 +1,4 @@
-//! HTTP layer for custom field definitions (ADR 0014). The rules live in `atlas_master_data::custom_fields`.
+//! HTTP layer for custom field definitions (ADR 0009). The rules live in `atlas_master_data::custom_fields`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;

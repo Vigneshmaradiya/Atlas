@@ -77,7 +77,7 @@ function sentences(rows: Row[], type: { label: string }, l: Lookups): string[] {
   })
 }
 
-/** Approval workflows per document type: versioned steps with conditions and approvers, enforced by the server (ADR 0042). */
+/** Approval workflows per document type: versioned steps with conditions and approvers, enforced by the server (ADR 0019). */
 export default function Workflows() {
   const [type, setType] = useState(TYPES[0].id)
   const all = useQuery({ queryKey: ['workflows'], queryFn: () => ok(api.GET('/workflows')) })

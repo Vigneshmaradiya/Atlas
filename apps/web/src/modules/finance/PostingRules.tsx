@@ -10,7 +10,7 @@ import { useMe } from '@/shell/me'
 import { useBaseCurrency } from '@/lib/currencies'
 
 const NONE = 'none'
-// goods_issue_production is accepted by the server but no flow uses it yet (ADR 0041), so it is not offered.
+// goods_issue_production is accepted by the server but no flow uses it yet (ADR 0018), so it is not offered.
 const KINDS = [
   { kind: 'goods_receipt', label: 'Goods receipt', debit: 'Inventory', credit: 'Goods received not invoiced (GRNI)', hint: 'Posted when goods are received; the supplier invoice later clears GRNI.' },
   { kind: 'goods_issue_sale', label: 'Delivery to a customer', debit: 'Cost of goods sold', credit: 'Inventory', hint: 'At the average cost of the stock that left.' },
@@ -20,7 +20,7 @@ const KINDS = [
 
 type Pair = { debit: string; credit: string }
 
-/** Which accounts stock movements post to (ADR 0041). A kind left unset posts nothing, so existing flows keep working. */
+/** Which accounts stock movements post to (ADR 0018). A kind left unset posts nothing, so existing flows keep working. */
 export function PostingRules({ companyId }: { companyId: string }) {
   const qc = useQueryClient()
   const me = useMe()

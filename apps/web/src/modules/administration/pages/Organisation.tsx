@@ -16,7 +16,7 @@ import { OptionSelect } from '@/components/controls'
 type View = components['schemas']['OrganisationView']
 type Domain = components['schemas']['DomainView']
 
-/** Administration > Organisation (ADR 0047): name, address, custom domains with their DNS proof, and how people may join. */
+/** Administration > Organisation (ADR 0022): name, address, custom domains with their DNS proof, and how people may join. */
 export default function Organisation() {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['organisation'], queryFn: () => ok(api.GET('/organisation')) })

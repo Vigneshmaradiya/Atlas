@@ -1,5 +1,5 @@
 //! Journal entries: a draft is written balanced, a different person posts it, and after that it never changes.
-//! A mistake is corrected by a reversing entry that links the original (ADR 0024).
+//! A mistake is corrected by a reversing entry that links the original (ADR 0013).
 use crate::bad;
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
@@ -23,7 +23,7 @@ pub struct LineInput {
     pub credit: Decimal,
     /// Up to 200 characters.
     pub description: Option<String>,
-    /// An active cost centre of the same company; required when the account requires one (ADR 0035).
+    /// An active cost centre of the same company; required when the account requires one.
     #[serde(default)]
     pub cost_centre_id: Option<Uuid>,
 }
@@ -135,7 +135,7 @@ pub(crate) async fn insert_entry(
     insert_entry_with(c, actor, input, reverses, created_by, false).await
 }
 
-/// [`insert_entry`] with the `system_generated` flag, which only the stock posting engine sets (ADR 0041): such an
+/// [`insert_entry`] with the `system_generated` flag, which only the stock posting engine sets (ADR 0018): such an
 /// entry is posted by the person who created it, in the same transaction, and is never a draft anyone else could see.
 pub(crate) async fn insert_entry_with(
     c: &mut PgConnection,
@@ -249,7 +249,7 @@ pub(crate) async fn insert_entry_with(
             }
         }
     }
-    // The legal number is taken when the entry is posted (ADR 0056); a draft carries a placeholder.
+    // The legal number is taken when the entry is posted (ADR 0029); a draft carries a placeholder.
     let number = crate::fiscal::draft_number(c).await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO journal_entries (tenant_id, company_id, number, entry_date, currency, memo, reverses_id, created_by, system_generated)

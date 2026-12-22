@@ -1,4 +1,4 @@
-//! Import kinds beyond master data (ADR 0040). Each is an [`Importer`] for the engine in `atlas_master_data::imports`,
+//! Import kinds beyond master data. Each is an [`Importer`] for the engine in `atlas_master_data::imports`,
 //! so validate, all-or-nothing commit, history and the audit entry are shared. Rows go through the same domain
 //! functions as hand entry: `create_account`, `create_cost_centre`, `inventory::post_with`, `create_bom`,
 //! `journal::create`.

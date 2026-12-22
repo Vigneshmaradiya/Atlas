@@ -1,4 +1,4 @@
-//! Financial statements (ADR 0059): profit and loss, balance sheet and account lines, all from posted journal lines in the
+//! Financial statements (ADR 0032): profit and loss, balance sheet and account lines, all from posted journal lines in the
 //! company's base currency. No accounting review and no compliance claim for any country's rules.
 use crate::bad;
 use atlas_errors::ApiError;
@@ -50,7 +50,7 @@ pub struct ProfitLoss {
     /// The company's base currency; every amount is in it.
     pub currency: String,
     pub generated_at: DateTime<Utc>,
-    /// Posted entries in another currency than the base, left out of every figure (ADR 0057 has no translation yet).
+    /// Posted entries in another currency than the base, left out of every figure (ADR 0030 has no translation yet).
     pub excluded_entries: i64,
     pub accounts: Vec<StatementAccount>,
     pub revenue: Figure,
@@ -312,7 +312,7 @@ pub struct CashFlowParams {
     pub compare_to: Option<NaiveDate>,
 }
 
-/// Indirect cash flow statement (ADR 0061). Every account figure is its effect on cash: a rise in an asset (not cash) or a fall
+/// Indirect cash flow statement. Every account figure is its effect on cash: a rise in an asset (not cash) or a fall
 /// in a liability or equity account is negative.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct CashFlow {

@@ -17,7 +17,7 @@ function words(e: unknown): string {
   return 'Atlas could not reach the server. Check your connection and try again.'
 }
 
-/** Atlas's own sign-in page (ADR 0046): email and password, with "keep me signed in", and a first-sign-in step for people who
+/** Atlas's own sign-in page (ADR 0021): email and password, with "keep me signed in", and a first-sign-in step for people who
  * were given a temporary password. */
 export default function SignInPage() {
   const { user, loading, error: startup } = useAuth()

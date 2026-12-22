@@ -14,7 +14,7 @@ import { longDate, plain, shift, StatementTable, type StatementAccount } from '.
 
 const COMPARE = [{ value: 'none', label: 'No comparison' }, { value: 'month', label: 'One month earlier' }, { value: 'year', label: 'One year earlier' }]
 
-/** Assets against liabilities and equity as of a date, from every posted entry up to it, with a check line (ADR 0059). */
+/** Assets against liabilities and equity as of a date, from every posted entry up to it, with a check line (ADR 0032). */
 export default function BalanceSheet() {
   const { companyId, picker, companies } = useCompany()
   const [asOf, setAsOf] = useState(new Date().toISOString().slice(0, 10))

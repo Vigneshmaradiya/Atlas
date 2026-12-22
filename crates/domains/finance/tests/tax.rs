@@ -1,4 +1,4 @@
-//! Tax engine (ADR 0043): codes and groups on sales and purchase documents, inclusive and exclusive pricing, rounding
+//! Tax engine (ADR 0020): codes and groups on sales and purchase documents, inclusive and exclusive pricing, rounding
 //! modes, posting per tax code, reversal, exemption, the tax summary against the ledger, and tenant isolation.
 use atlas_audit::Actor;
 use atlas_database::begin_tenant;

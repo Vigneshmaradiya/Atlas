@@ -1,4 +1,4 @@
-//! Orders and requisitions under an active workflow (ADR 0042). Without one, the other test files cover the old behaviour.
+//! Orders and requisitions under an active workflow (ADR 0019). Without one, the other test files cover the old behaviour.
 mod common;
 use atlas_audit::Actor;
 use atlas_database::begin_tenant;

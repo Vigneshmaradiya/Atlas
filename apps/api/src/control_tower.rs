@@ -1,4 +1,4 @@
-//! The administrator's control tower (ADR 0059): three read-only summaries (money, operations, control) behind `audit.read`,
+//! The administrator's control tower (ADR 0032): three read-only summaries (money, operations, control) behind `audit.read`,
 //! each also needing the permission of the data it shows. Every figure comes from posted data in the company's base currency.
 //! Responses carry `Cache-Control: private, max-age=60`; no AI, no writes.
 use crate::auth::{AppState, AuthUser, Scope};

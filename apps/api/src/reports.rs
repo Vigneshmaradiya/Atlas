@@ -1,4 +1,4 @@
-//! HTTP layer for the reporting layer (ADR 0045). The engine and the dataset catalogue live in
+//! HTTP layer for the reporting layer. The engine and the dataset catalogue live in
 //! `atlas_administration::reports`; permissions are checked there against the caller's permission set.
 use crate::auth::{AppState, AuthUser, RequestId};
 use crate::extract::{ApiJson, ApiPath};

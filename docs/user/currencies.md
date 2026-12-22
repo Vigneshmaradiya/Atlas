@@ -2,7 +2,7 @@
 
 Atlas keeps each company's books in one **base currency**. Orders and invoices can be written in any other currency from the
 ISO 4217 list; each carries an **exchange rate** to the base currency, and invoices post to the ledger in the base currency.
-Design and limits: [ADR 0057](../decisions/0057-multi-currency.md).
+Design and limits: [ADR 0030](../decisions/0030-multi-currency.md).
 
 **The rates are daily reference rates, not real-time.** The European Central Bank publishes them once on each working day
 (around 16:00 Central European Time). They are not a price you can trade at, and weekends repeat Friday's rate.

@@ -1,4 +1,4 @@
-//! HTTP layer for first-run setup and invitations (ADR 0037). Setup and invitation management need a signed-in
+//! HTTP layer for first-run setup and invitations. Setup and invitation management need a signed-in
 //! administrator; looking up and accepting an invitation are public and are guarded by the secret token alone.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
@@ -229,7 +229,7 @@ pub struct Accepted {
 }
 
 /// Public. Accepts an invitation: the account, the invited role and the credential are saved in one tenant transaction
-/// (ADR 0046). 404 for an unknown, expired, revoked or used token; 422 for a password the policy refuses.
+/// (ADR 0021). 404 for an unknown, expired, revoked or used token; 422 for a password the policy refuses.
 #[utoipa::path(post, path = "/invitations/accept", operation_id = "accept_invitation", request_body = AcceptInput, responses(
     (status = 200, body = Accepted), (status = 404, body = ErrorBody), (status = 409, body = ErrorBody),
     (status = 422, body = ErrorBody)))]

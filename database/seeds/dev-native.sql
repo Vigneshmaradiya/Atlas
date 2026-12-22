@@ -1,4 +1,4 @@
--- Dev data, step 2 (ADR 0046): run after dev.sql, with `psql -v issuer=http://localhost:5173` (the ATLAS_PUBLIC_URL the API
+-- Dev data, step 2 (ADR 0021): run after dev.sql, with `psql -v issuer=http://localhost:5173` (the ATLAS_PUBLIC_URL the API
 -- runs with). It makes alice, bob and carol accounts of Atlas's own sign-in and gives each the dev password named after them
 -- (alice-dev and so on; shorter than the 10-character rule: seeds bypass it).
 -- Idempotent. Dev only: never run against a real database. The hashes are argon2id; a unit test checks they still verify.

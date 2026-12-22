@@ -114,7 +114,7 @@ export function DataGrid<T>({ caption, columns, rows, getRowId, loading, error, 
     onColumnVisibilityChange: setVisibility,
   })
 
-  // Saved views (ADR 0026): named column choices kept on the server per person, so they follow them between browsers.
+  // Saved views: named column choices kept on the server per person, so they follow them between browsers.
   const gridKey = caption.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'grid'
   const saved = useSavedViews(gridKey)
   const [naming, setNaming] = useState(false)

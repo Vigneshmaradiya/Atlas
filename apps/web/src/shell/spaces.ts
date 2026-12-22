@@ -7,10 +7,10 @@ import type { NavItem, SpaceId } from '../modules/types'
 /**
  * A space is a named work area. Which apps it holds comes from the module manifests (each item's `space`); `works` lists the
  * permissions that mean "this person does work here". Read permissions are not listed: every built-in role may read nearly
- * everything, so reading alone must not put a buyer in Accounting (ADR 0049).
+ * everything, so reading alone must not put a buyer in Accounting.
  *
  * The partner permissions (`partner.write`, `partner_message.send`) are deliberately in no list: buyers and sales clerks both hold them, so listing
- * them anywhere would put each role in the other's space. The Partners app is placed in Buying, Selling and Administration instead (ADR 0052).
+ * them anywhere would put each role in the other's space. The Partners app is placed in Buying, Selling and Administration instead (ADR 0026).
  */
 export type Space = { id: SpaceId; label: string; blurb: string; icon: LucideIcon; works: string[] }
 

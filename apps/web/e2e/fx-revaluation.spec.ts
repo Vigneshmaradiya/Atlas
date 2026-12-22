@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { loginAs } from './auth.js'
 
-// Month-end revaluation (ADR 0062). Shares the chart, the period and the finance settings with the other finance specs.
+// Month-end revaluation (ADR 0033). Shares the chart, the period and the finance settings with the other finance specs.
 test.describe.configure({ mode: 'serial' })
 
 async function as(request: APIRequestContext, email: string, password: string) {

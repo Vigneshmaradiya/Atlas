@@ -116,7 +116,7 @@ function Form({ branding, canWrite, example }: { branding: Branding; canWrite: b
   )
 }
 
-/** The organisation's identity on printed documents: letterhead, logo, accent colour and legal text (ADR 0044). */
+/** The organisation's identity on printed documents: letterhead, logo, accent colour and legal text. */
 export default function BrandingPage() {
   const { can } = useMe()
   const q = useBranding()

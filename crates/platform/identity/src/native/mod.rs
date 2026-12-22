@@ -1,4 +1,4 @@
-//! Native identity (ADR 0046): sign-in, refresh-token sessions, password change and reset for Atlas's own identity, the only mode.
+//! Native identity (ADR 0021): sign-in, refresh-token sessions, password change and reset for Atlas's own identity, the only mode.
 //! Everything before the tenant is known (finding the credential, the refresh token or the reset token) uses the
 //! owner pool, like `find_user`; everything after runs inside `begin_tenant`, so row-level security applies.
 //! Nothing here logs or returns a password, a hash, a refresh token or a reset token, except to the one caller who must
@@ -64,7 +64,7 @@ pub struct LoginRequest<'a> {
     /// Required when the stored password is a temporary one.
     pub new_password: Option<&'a str>,
     pub remember: bool,
-    /// The organisation's slug when signing in on its own address (ADR 0047): the account must belong to it, else the same
+    /// The organisation's slug when signing in on its own address (ADR 0022): the account must belong to it, else the same
     /// generic failure as a wrong password. A narrowing only, never a grant.
     pub organisation: Option<&'a str>,
 }

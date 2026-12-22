@@ -11,7 +11,7 @@ licensed under the SIL Open Font License 1.1. The licence text is in `apps/web/s
 
 Files in `apps/web/src/components/magicui/` are copied from the Magic UI registry
 (https://github.com/magicuidesign/magicui, `apps/www/public/r/<name>.json`). The code is unchanged except that hard-coded colours
-were replaced by Atlas design tokens (see ADR 0058). They need the npm package `motion` (MIT).
+were replaced by Atlas design tokens (see ADR 0031). They need the npm package `motion` (MIT).
 
 ```
 MIT License

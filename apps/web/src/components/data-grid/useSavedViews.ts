@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import { done, ok } from '@/api/call'
 
-/** What a view remembers. Today: which columns are hidden. The server stores it as opaque JSON (ADR 0026). */
+/** What a view remembers. Today: which columns are hidden. The server stores it as opaque JSON. */
 export type ViewState = { hidden: string[] }
 export type View = { id: string; name: string; state: ViewState; local?: boolean }
 

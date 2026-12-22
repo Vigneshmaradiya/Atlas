@@ -19,7 +19,7 @@ pub struct Me {
     pub display_name: Option<String>,
     /// The caller's display language code ("en"; the only one today).
     pub language: String,
-    /// True when the caller has stored a signature image (ADR 0060).
+    /// True when the caller has stored a signature image.
     pub has_signature: bool,
     /// The caller's role names, sorted.
     pub roles: Vec<String>,

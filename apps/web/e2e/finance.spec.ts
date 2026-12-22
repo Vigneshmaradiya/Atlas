@@ -4,7 +4,7 @@ import { loginAs } from './auth.js'
 // Finance specs share the chart, the fiscal period and the account mapping, so they run one after another in one worker.
 test.describe.configure({ mode: 'serial' })
 
-// Written but not yet run against the dev stack (ADR 0024: the foundation slice has had no accounting review).
+// Written but not yet run against the dev stack (ADR 0013: the foundation slice has had no accounting review).
 test('a journal entry is drafted by one person, posted by another, then reversed', async ({ browser }) => {
   const alice = await loginAs(browser, 'alice', 'alice-dev')
   const carol = await loginAs(browser, 'carol', 'carol-dev')
@@ -41,7 +41,7 @@ test('a journal entry is drafted by one person, posted by another, then reversed
   await alice.getByLabel('Credit 2').fill('25')
   await expect(alice.getByText('Balanced.')).toBeVisible()
   await alice.getByRole('button', { name: 'Save draft' }).click()
-  // A draft holds a placeholder; the legal number is taken when it is posted (ADR 0056).
+  // A draft holds a placeholder; the legal number is taken when it is posted (ADR 0029).
   await expect(alice.getByRole('heading', { name: /DRAFT-\w+/ })).toBeVisible()
   await expect(alice.getByText('Draft', { exact: true })).toBeVisible()
 

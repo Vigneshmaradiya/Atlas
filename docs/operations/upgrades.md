@@ -1,6 +1,6 @@
 # Upgrading Atlas
 
-For people who run Atlas from the `deploy/` Compose kit. Design and reasons: [ADR 0053](../decisions/0053-upgrades.md).
+For people who run Atlas from the `deploy/` Compose kit. Design and reasons: [ADR 0027](../decisions/0027-upgrades.md).
 
 ## The short version
 

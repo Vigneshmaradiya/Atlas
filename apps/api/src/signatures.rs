@@ -1,4 +1,4 @@
-//! Signature images on printed documents (ADR 0060). A person manages only their own; everyone else sees it only through
+//! Signature images on printed documents. A person manages only their own; everyone else sees it only through
 //! a document's signers: the creator and the approvers recorded for that document, never a list of users.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::ApiPath;

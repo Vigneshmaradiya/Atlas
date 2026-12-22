@@ -3,7 +3,7 @@ import { loginAs } from './auth.js'
 
 test.describe.configure({ mode: 'serial' })
 
-// Written but not run against the dev stack (ADR 0035: the foundation slice has had no controlling review).
+// Written but not run against the dev stack (the controlling foundation slice has had no review).
 test('a cost centre tree, a cost-centre journal line and a budget version show up in the reports', async ({ browser }) => {
   const alice = await loginAs(browser, 'alice', 'alice-dev')
   const stamp = `${Date.now()}`.slice(-6)

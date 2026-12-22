@@ -16,7 +16,7 @@ import { useCompany } from '../../finance/CompanyPicker'
 
 type Row = components['schemas']['VarianceRow']
 
-/** Inverse trend (ADR 0061): these are costs, so spending over the plan is the bad direction. The word is shown too, never colour alone. */
+/** Inverse trend: these are costs, so spending over the plan is the bad direction. The word is shown too, never colour alone. */
 const tone = (v: string) => (Number(v) < 0 ? 'text-destructive' : Number(v) > 0 ? 'text-success' : '')
 const word = (v: string) => (Number(v) < 0 ? 'Over' : Number(v) > 0 ? 'Under' : 'On budget')
 

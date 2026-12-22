@@ -15,7 +15,7 @@ import { compareRange, longDate, plain, StatementTable, type StatementAccount } 
 const year = new Date().getFullYear()
 const COMPARE = [{ value: 'none', label: 'No comparison' }, { value: 'previous', label: 'Previous period' }, { value: 'year', label: 'Same dates last year' }]
 
-/** Revenue less expenses for a period, from posted entries in the company's base currency (ADR 0059). */
+/** Revenue less expenses for a period, from posted entries in the company's base currency (ADR 0032). */
 export default function ProfitLoss() {
   const { companyId, picker, companies } = useCompany()
   const [from, setFrom] = useState(`${year}-01-01`)

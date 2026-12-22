@@ -1,4 +1,4 @@
-//! HTTP layer for Controlling (ADR 0035). The rules live in `atlas_controlling`. No compliance claim.
+//! HTTP layer for Controlling. The rules live in `atlas_controlling`. No compliance claim.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::finance::CompanyFilter;

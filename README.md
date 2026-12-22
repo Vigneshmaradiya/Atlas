@@ -12,7 +12,7 @@ Any organisation that wants to own its operations software, from a small worksho
 separate organisations (tenants), each with its own companies, warehouses and users. The first segment being studied is small and
 medium manufacturing and distribution businesses; that is a hypothesis to test, not a limit. With native sign-in an organisation can
 create itself in the browser (`ATLAS_SIGNUP`), gets its own address (`acme.<your domain>`, or a custom domain it proves with DNS) and
-can let colleagues ask to join by email domain: see [ADR 0047](docs/decisions/0047-organisations-and-domains.md) and
+can let colleagues ask to join by email domain: see [ADR 0022](docs/decisions/0022-organisations-and-domains.md) and
 [docs/deploy/organisations.md](docs/deploy/organisations.md).
 
 ## What works today
@@ -61,7 +61,7 @@ Needs Docker Engine 24+ with the Compose plugin, `openssl`, and 1 GB RAM free. F
 
 Open http://localhost:8081 and the link the script prints, and choose a password. Safe to re-run. Backups:
 `scripts/backup.sh` and `scripts/restore.sh`. See the [install guide](docs/operations/install.md), the
-[free public hosting guide](docs/deploy/free-hosting.md) and [ADR 0048](docs/decisions/0048-deployment.md).
+[free public hosting guide](docs/deploy/free-hosting.md) and [ADR 0023](docs/decisions/0023-deployment.md).
 
 ## Local development
 
@@ -86,7 +86,7 @@ Checks: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo
 4. Every tenant table has row-level security and composite `(tenant_id, id)` keys; requests run in a tenant-scoped transaction.
 5. Ledgers (stock, journals) are append-only and corrected by reversal.
 6. Each state change writes an audit entry in the same transaction.
-7. Atlas signs people in itself (ADR 0046, 0051) and verifies its own tokens. The web app is Next.js, typed from the committed OpenAPI contract.
+7. Atlas signs people in itself (ADR 0021, 0051) and verifies its own tokens. The web app is Next.js, typed from the committed OpenAPI contract.
 8. A worker delivers outbox events (low-stock alerts, signed webhooks) so side effects never block a transaction.
 
 ## AI is optional and read-only
@@ -94,7 +94,7 @@ Checks: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo
 Every workflow works with AI switched off, and it is off by default. When an administrator enables it, "Ask Atlas" can call only
 read tools, with the asking user's own permissions, within per-user and monthly limits. AI never writes: create, approve, post
 and pay operations are not offered to it, and its output is treated as untrusted. Design and what is built:
-[ADR 0030](docs/decisions/0030-ai-integration.md). Atlas makes no claim that its answers are accurate beyond what the tests show.
+[ADR 0014](docs/decisions/0014-ai-integration.md). Atlas makes no claim that its answers are accurate beyond what the tests show.
 
 ## Security model in short
 
@@ -121,7 +121,7 @@ focused, add tests for behaviour, and record material decisions as ADRs. See [CO
 
 ## Licence
 
-[Apache License 2.0](LICENSE). Why this licence: [ADR 0010](docs/decisions/0010-license-apache-2.md).
+[Apache License 2.0](LICENSE). Why this licence: [ADR 0007](docs/decisions/0007-license-apache-2.md).
 
 ---
 

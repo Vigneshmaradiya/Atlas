@@ -17,7 +17,7 @@ COPY --from=build /usr/local/bin/atlas-api /usr/local/bin/atlas-worker /usr/loca
 USER 10001
 EXPOSE 3000
 # The API applies pending migrations on start (unless ATLAS_AUTO_MIGRATE=false), then listens on :3000.
-# `atlas-api migrate` applies them and exits: the upgrade script runs that from the new image (ADR 0053).
+# `atlas-api migrate` applies them and exits: the upgrade script runs that from the new image (ADR 0027).
 # The worker runs from this same image: command ["atlas-worker"].
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 CMD curl -fsS http://localhost:3000/health || exit 1
 CMD ["atlas-api"]

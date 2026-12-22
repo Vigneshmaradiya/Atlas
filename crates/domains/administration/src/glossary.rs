@@ -1,4 +1,4 @@
-//! Company glossary (ADR 0066): one markdown document per organisation, kept as append-only versions. Reading needs
+//! Company glossary (ADR 0037): one markdown document per organisation, kept as append-only versions. Reading needs
 //! `glossary.read`, saving `glossary.write` (checked here). Ask Atlas receives the current text as context.
 use atlas_audit::Actor;
 use atlas_errors::ApiError;

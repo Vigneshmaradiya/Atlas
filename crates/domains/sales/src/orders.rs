@@ -1,5 +1,5 @@
 //! Sales orders: draft -> confirmed -> partially_delivered -> delivered, or cancelled before any delivery.
-//! Confirming checks the customer's credit limit and can set the stock aside (ADR 0025).
+//! Confirming checks the customer's credit limit and can set the stock aside.
 use crate::{
     check_refs, clean_header, insert_lines, validate_lines, ListParams, SalesLine, SalesLineInput,
 };
@@ -29,7 +29,7 @@ pub struct OrderInput {
     pub warehouse_id: Uuid,
     /// 3-letter code from the catalogue; default is the company's base currency.
     pub currency: Option<String>,
-    /// 1 unit of the order currency in base-currency units (ADR 0057); default: the stored rate on or before today.
+    /// 1 unit of the order currency in base-currency units (ADR 0030); default: the stored rate on or before today.
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     pub exchange_rate: Option<Decimal>,

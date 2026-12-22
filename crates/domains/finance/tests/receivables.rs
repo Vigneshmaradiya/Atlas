@@ -1,4 +1,4 @@
-//! Accounts receivable (ADR 0038): partial invoicing, posting, receipts, void by reversal, reports, segregation, isolation.
+//! Accounts receivable (ADR 0017): partial invoicing, posting, receipts, void by reversal, reports, segregation, isolation.
 use atlas_audit::Actor;
 use atlas_database::begin_tenant;
 use atlas_errors::ApiError;
@@ -388,7 +388,7 @@ async fn partial_invoicing_never_exceeds_delivered(pool: PgPool) {
     let err = invoice(&pool, &w, d1, "7", None).await.unwrap_err();
     assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
     let i1 = invoice(&pool, &w, d1, "4", None).await.unwrap();
-    // A draft carries a placeholder; the legal number is taken when it is posted (ADR 0056).
+    // A draft carries a placeholder; the legal number is taken when it is posted (ADR 0029).
     assert!(
         i1.header.number.starts_with("DRAFT-"),
         "{}",
@@ -774,7 +774,7 @@ async fn another_tenant_sees_and_changes_nothing(pool: PgPool) {
     assert!(err.is_err());
 }
 
-/// ADR 0057: an invoice in USD for a company whose base is EUR posts in EUR from the invoice's frozen rate, balanced.
+/// ADR 0030: an invoice in USD for a company whose base is EUR posts in EUR from the invoice's frozen rate, balanced.
 #[sqlx::test(migrations = "../../../database/migrations")]
 async fn a_foreign_currency_invoice_posts_in_the_base_currency_and_balances(pool: PgPool) {
     let w = world(&pool, "A", true).await;
@@ -828,7 +828,7 @@ async fn a_foreign_currency_invoice_posts_in_the_base_currency_and_balances(pool
             .is_err()
     );
     drop(tx);
-    // A foreign invoice can be collected (ADR 0062), but posting needs a rate for the receipt date: none exists here, so refused.
+    // A foreign invoice can be collected (ADR 0033), but posting needs a rate for the receipt date: none exists here, so refused.
     let rc = receipt(&pool, &w, h.id, "5").await.unwrap();
     let err = post_rc(&pool, &w, rc.header.id, w.bob).await.unwrap_err();
     assert!(matches!(err, ApiError::Validation(_)), "{err:?}");
@@ -892,7 +892,7 @@ async fn a_foreign_invoice_at_rate_one_is_refused_at_posting(pool: PgPool) {
     assert!(matches!(err, ApiError::Conflict(_)), "{err:?}");
 }
 
-/// ADR 0062: a USD invoice booked at 83.50 INR is collected in two parts at 84.20 (gain) and 82.00 (loss); each entry balances
+/// ADR 0033: a USD invoice booked at 83.50 INR is collected in two parts at 84.20 (gain) and 82.00 (loss); each entry balances
 /// in INR and the difference lands on the gain or loss account. Without those accounts posting is refused.
 #[sqlx::test(migrations = "../../../database/migrations")]
 async fn collecting_a_foreign_invoice_books_realised_gain_and_loss(pool: PgPool) {
@@ -1034,7 +1034,7 @@ async fn collecting_a_foreign_invoice_books_realised_gain_and_loss(pool: PgPool)
     assert_eq!(d("1670.00") + d("2505.00"), inv.header.base_total);
 }
 
-/// ADR 0062: three partial collections of an invoice at an awkward rate book exactly the invoice's posted base value to the
+/// ADR 0033: three partial collections of an invoice at an awkward rate book exactly the invoice's posted base value to the
 /// receivable (no residue), whatever the rounding of each part.
 #[sqlx::test(migrations = "../../../database/migrations")]
 async fn partial_collections_clear_the_receivable_exactly(pool: PgPool) {
@@ -1112,7 +1112,7 @@ async fn partial_collections_clear_the_receivable_exactly(pool: PgPool) {
     assert_eq!(cleared, inv.header.base_total);
 }
 
-/// ADR 0062: revaluing an open USD receivable books the unrealised difference, the reversal the next day undoes it exactly, and
+/// ADR 0033: revaluing an open USD receivable books the unrealised difference, the reversal the next day undoes it exactly, and
 /// the same day cannot be revalued twice.
 #[sqlx::test(migrations = "../../../database/migrations")]
 async fn revaluation_then_reversal_nets_to_zero(pool: PgPool) {

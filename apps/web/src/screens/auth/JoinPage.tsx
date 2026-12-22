@@ -5,7 +5,7 @@ import { useHostOrg } from '@/lib/host-org'
 import { Splash } from '@/shell/Gate'
 import { AuthShell, Field, PasswordField, POLICY_HINT } from './parts'
 
-/** Asks to join the organisation whose address this is, with an email address from one of its allowed domains (ADR 0047).
+/** Asks to join the organisation whose address this is, with an email address from one of its allowed domains (ADR 0022).
  * An administrator approves the request; until then the person cannot sign in. */
 export default function JoinPage() {
   const { org, loading } = useHostOrg()

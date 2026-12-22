@@ -1,4 +1,4 @@
-//! Saved grid views (ADR 0026): per-person column and sort choices for a list. A view belongs to its user; every query
+//! Saved grid views: per-person column and sort choices for a list. A view belongs to its user; every query
 //! filters on the caller's id, so nobody reads or changes another person's views.
 use atlas_audit::Actor;
 use atlas_errors::ApiError;

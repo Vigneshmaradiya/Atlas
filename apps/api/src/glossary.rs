@@ -1,4 +1,4 @@
-//! HTTP layer for the company glossary (ADR 0066). Rules live in `atlas_administration::glossary`.
+//! HTTP layer for the company glossary (ADR 0037). Rules live in `atlas_administration::glossary`.
 use crate::auth::{AppState, AuthUser, RequestId};
 use crate::extract::{ApiJson, ApiPath};
 use crate::system::ErrorBody;

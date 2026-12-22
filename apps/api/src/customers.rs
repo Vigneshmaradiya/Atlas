@@ -1,4 +1,4 @@
-//! HTTP layer for customers (ADR 0032). The rules live in `atlas_master_data::customers`.
+//! HTTP layer for customers. The rules live in `atlas_master_data::customers`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;

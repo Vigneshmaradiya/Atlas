@@ -1,4 +1,4 @@
-//! Currencies and exchange rates (ADR 0057): the global ISO 4217 catalogue, the base currency of a company, append-only tenant
+//! Currencies and exchange rates (ADR 0030): the global ISO 4217 catalogue, the base currency of a company, append-only tenant
 //! rates with a documented lookup (direct, inverse, triangulated), conversion with `rust_decimal`, the rate frozen on documents,
 //! and (in [`ecb`]) the opt-in daily reference-rate fetch. No accounting-correctness claim: realised and unrealised exchange
 //! differences are not built.
@@ -31,7 +31,7 @@ const MIN_RATE: &str = "0.000001";
 const MAX_RATE: &str = "100000000";
 
 /// Rounds half away from zero (half up for positive money) to the currency's minor units: the one rounding mode of Atlas
-/// money (ADR 0043 and 0057).
+/// money (ADR 0020 and 0057).
 pub fn round_to(amount: Decimal, minor_units: u32) -> Decimal {
     amount.round_dp_with_strategy(minor_units, RoundingStrategy::MidpointAwayFromZero)
 }
@@ -419,7 +419,7 @@ pub fn to_base(amount: Decimal, rate: Decimal, base_minor_units: u32) -> Decimal
     round_to(amount * rate, base_minor_units)
 }
 
-/// A posting needs a real rate: a foreign document at exactly 1 was never set (see ADR 0057), so it is refused (409).
+/// A posting needs a real rate: a foreign document at exactly 1 was never set (see ADR 0030), so it is refused (409).
 pub fn check_postable_rate(currency: &str, base: &str, rate: Decimal) -> Result<(), ApiError> {
     if currency != base && rate == Decimal::ONE {
         return Err(ApiError::Conflict(format!(

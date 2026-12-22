@@ -130,7 +130,7 @@ Decision Record (ADR), including the reason and trade-offs.
                                       phase
 
   Authentication                      OIDC-compatible identity provider;
-                                      (Atlas issues its own tokens, ADR 0051)
+                                      (Atlas issues its own tokens, ADR 0025)
 
   Local development                   Docker Compose
 

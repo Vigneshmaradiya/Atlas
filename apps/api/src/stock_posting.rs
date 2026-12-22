@@ -1,4 +1,4 @@
-//! HTTP layer for stock valuation and the posting engine (ADR 0041). The rules live in `atlas_finance::stock_posting`.
+//! HTTP layer for stock valuation and the posting engine (ADR 0018). The rules live in `atlas_finance::stock_posting`.
 //! Atlas makes no compliance claim for any country's accounting rules.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};

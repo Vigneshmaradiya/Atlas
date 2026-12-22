@@ -1,4 +1,4 @@
-//! The business modules an organisation can switch on and off (ADR 0016). The list lives in code so the API and the
+//! The business modules an organisation can switch on and off. The list lives in code so the API and the
 //! web app agree on the ids; which modules a tenant has switched off lives in `tenant_modules`.
 
 pub struct Module {

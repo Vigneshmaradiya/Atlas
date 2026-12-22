@@ -58,7 +58,7 @@ const ago = (iso: string) => {
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : formatDateTime(iso)
 }
 
-/** The administrator's overview (ADR 0059): money, operations and control, each from its own summary. Read-only; every tile links to the screen that explains it. */
+/** The administrator's overview (ADR 0032): money, operations and control, each from its own summary. Read-only; every tile links to the screen that explains it. */
 export default function ControlTower() {
   const { companyId, picker, companies } = useCompany()
   const enabled = !!companyId

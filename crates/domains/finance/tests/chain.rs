@@ -141,7 +141,7 @@ async fn post_as(pool: &PgPool, w: &W, user: Uuid, id: Uuid) -> Result<Entry, Ap
     Ok(e)
 }
 
-// ---- Ledger hash chain (ADR 0055) ----
+// ---- Ledger hash chain (ADR 0028) ----
 use atlas_audit::chain::{self, Report};
 use std::time::Instant;
 
@@ -433,7 +433,7 @@ async fn backfill_is_idempotent_and_the_first_post_does_it_automatically(pool: P
         posted(&pool, w, "2026-01-05", "100").await;
         posted(&pool, w, "2026-01-06", "200").await;
     }
-    // The legal-number function (ADR 0056) takes the audit head on the first posting, which would start the chain early:
+    // The legal-number function (ADR 0029) takes the audit head on the first posting, which would start the chain early:
     // put the audit log back to "written before the chain existed".
     off(&pool, "ALTER TABLE audit_logs DISABLE TRIGGER USER").await;
     off(

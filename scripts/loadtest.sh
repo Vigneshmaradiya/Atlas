@@ -1,5 +1,5 @@
 #!/bin/sh
-# Load test on a SCRATCH stack (ADR 0054, tools/loadtest/README.md): starts its own Postgres container (2 CPU / 4 GB, port 55432),
+# Load test on a SCRATCH stack (tools/loadtest/README.md, docs/operations/capacity.md): starts its own Postgres container (2 CPU / 4 GB, port 55432),
 # its own database, a RELEASE API on 127.0.0.1:3300, seeds a named data size, runs the load generator, samples CPU and memory,
 # and tears everything down. It never touches the dev containers, the `atlas` databases or ports 3000/5173/5432.
 #   scripts/loadtest.sh smoke        about 1 minute: 10 users on the small data size

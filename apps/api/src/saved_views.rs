@@ -1,4 +1,4 @@
-//! HTTP layer for saved grid views (ADR 0026). Any signed-in user manages their own; no permission code is needed.
+//! HTTP layer for saved grid views. Any signed-in user manages their own; no permission code is needed.
 use crate::auth::{AppState, AuthUser, RequestId};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;

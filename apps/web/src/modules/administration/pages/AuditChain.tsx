@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 
 /**
- * The tamper-evident ledger (ADR 0055): the head of each hash chain and the last check. Read-only apart from "Verify now",
+ * The tamper-evident ledger (ADR 0028): the head of each hash chain and the last check. Read-only apart from "Verify now",
  * which recomputes every hash (read only) and records the result. The head is what to keep outside the database.
  */
 export default function AuditChain() {
@@ -24,7 +24,7 @@ export default function AuditChain() {
     onError: (e) => toast.error(e.message),
   })
 
-  // The document numbering audit (ADR 0056): every legal series must be 1..N with no gap and no duplicate.
+  // The document numbering audit (ADR 0029): every legal series must be 1..N with no gap and no duplicate.
   const numbering = useQuery({ queryKey: ['audit-numbering'], queryFn: () => ok(api.GET('/audit/numbering/status')) })
 
   return (

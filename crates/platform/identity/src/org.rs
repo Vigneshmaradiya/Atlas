@@ -1,4 +1,4 @@
-//! Organisations as seen before anyone is signed in (ADR 0047): slug rules, the public face of an organisation (name, slug,
+//! Organisations as seen before anyone is signed in (ADR 0022): slug rules, the public face of an organisation (name, slug,
 //! whether it has a logo), host -> organisation, and the DNS proof for custom domains. Lookups here use the owner pool on
 //! purpose, like sign-in: each is keyed on a unique value and returns only public columns. Nothing here authorises anything.
 use sqlx::PgPool;
@@ -210,7 +210,7 @@ pub async fn host_allowed(
     Ok(resolve_host(pool, &host, base).await?.is_some())
 }
 
-/// Reads `_atlas-verify.<domain>` over DNS-over-HTTPS (ADR 0047) and says whether any TXT value equals `token`.
+/// Reads `_atlas-verify.<domain>` over DNS-over-HTTPS (ADR 0022) and says whether any TXT value equals `token`.
 /// `doh` is the JSON endpoint (default Cloudflare's); only the record name is sent. Errors are safe to show.
 pub async fn dns_txt_has(doh: &str, domain: &str, token: &str) -> Result<bool, String> {
     let client = reqwest::Client::builder()

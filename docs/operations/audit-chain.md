@@ -1,6 +1,6 @@
 # Audit chain: proving posted records were not altered
 
-Design and limits: [ADR 0055](../decisions/0055-ledger-hash-chain.md). **This is a foundation slice with no compliance claim
+Design and limits: [ADR 0028](../decisions/0028-ledger-hash-chain.md). **This is a foundation slice with no compliance claim
 for any country or standard, and no accountant or auditor has reviewed it.**
 
 ## What it is
@@ -66,7 +66,7 @@ One cron line on the host (monthly or daily as your auditor wants), written some
    the signed `last_hash` (`SELECT encode(entry_hash,'hex') FROM journal_entries WHERE tenant_id = .. AND company_id = .. AND
    seq = ..`, or `audit_logs`). A verified chain whose row at `seq` has a different hash than the signed head means the history
    was rewritten after the head was issued.
-5. To check the hashing independently of Atlas, rebuild the canonical bytes from the columns as defined in ADR 0055 (length
+5. To check the hashing independently of Atlas, rebuild the canonical bytes from the columns as defined in ADR 0028 (length
    prefixed fields, lower-case hex, UTC timestamps) and SHA-256 them; the Rust code is `crates/platform/audit/src/chain.rs`.
 
 ## History before the chain start
@@ -82,7 +82,7 @@ Measured on a developer laptop against local Postgres 17, unoptimised test build
 each, same schema with and without the chain triggers: **about 0.4 ms added per posting** (2.29 ms to 2.68 ms), which includes
 the audit row hash. This is a serial figure: contention under parallel posting is not measured. Every transaction that writes an audit row locks
 that organisation's audit head until commit, so audited writes of one organisation serialise from that point. Organisations do
-not block each other, except where a partner action writes an audit row into the other organisation (ADR 0052). Postgres
+not block each other, except where a partner action writes an audit row into the other organisation (ADR 0026). Postgres
 may abort one of two transactions that lock in opposite orders (for example stock posting, which writes audit and then locks a
 period, against closing that period, which locks it and then writes audit); nothing is lost and the aborted one can be retried. Re-run with
 `cargo test -p atlas-finance --test chain -- --ignored --nocapture`.

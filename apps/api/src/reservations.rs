@@ -1,4 +1,4 @@
-//! HTTP layer for stock reservations and issues (ADR 0025). The rules live in `atlas_inventory::reservations`.
+//! HTTP layer for stock reservations and issues. The rules live in `atlas_inventory::reservations`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;

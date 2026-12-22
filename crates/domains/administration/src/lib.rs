@@ -1,4 +1,4 @@
-//! User administration (ADR 0015). The identity provider owns credentials; this crate owns who belongs to the
+//! User administration. The identity provider owns credentials; this crate owns who belongs to the
 //! tenant, which roles they hold and whether they are active. Every change is audited in the same transaction.
 //!
 //! Safety rules enforced here, not in the UI:
@@ -618,7 +618,7 @@ pub async fn set_active(
         .await?;
     ensure_an_administrator_remains(&mut *c).await?;
     if !active {
-        // Native sign-in (ADR 0046): a deactivated person's refresh sessions end with the deactivation.
+        // Native sign-in (ADR 0021): a deactivated person's refresh sessions end with the deactivation.
         sqlx::query("UPDATE auth_sessions SET revoked_at = now(), revoked_reason = 'deactivated' WHERE user_id = $1 AND revoked_at IS NULL")
             .bind(user_id)
             .execute(&mut *c)

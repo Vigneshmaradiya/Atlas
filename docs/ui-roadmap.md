@@ -2,7 +2,7 @@
 
 Every screen is judged against `database/seeds/volume.sql` (3,000 purchase orders, 400 suppliers; run `./scripts/seed-volume.sh`
 after `seed-dev.sh`), not against two rows. A screen that only works when it is nearly empty is not done.
-Visual values come from the design system of ADR 0058 (soft glass, pill controls, Manrope); `/design` shows every component in light and dark.
+Visual values come from the design system of ADR 0031 (soft glass, pill controls, Manrope); `/design` shows every component in light and dark.
 
 ## The clutter toolkit (rules every list and record follows)
 
@@ -32,7 +32,7 @@ Each phase is one or two pull requests, checked in light and dark at 1440 and 12
 4. **Forms and dialogs** (unsaved-changes guard done): form dialogs ask before discarding typed changes and the order form warns before the tab closes. A dialog with two or more field errors also shows one strip listing them, each name jumping to its field. Still to do: guarding in-app navigation, which needs a data router.
 5. **Home as a workbench** (first step done): an approver's own decisions with the step each is on, recently opened records (kept in the browser per user), actionable figures. Still to do: a sent-back list for creators (needs a filter on the order list), pinned saved views.
 6. **Power features** (keyboard done for lists): `/` focuses search, `j` and `k` move a row highlight, Enter opens the row. Export of the current view is built (Suppliers, Products, Purchase orders: every row matching the search and filters, visible columns, up to 5,000, formulas defused). Bulk select is built in the grid, with activate and deactivate on Suppliers and Products (one call per row, each audited, a partial failure is reported). Still to do: group by, bulk actions on other lists, a single transactional bulk endpoint if a list needs all-or-nothing.
-7. **Resume the product backlog**: send back with a reason is done (ADR 0017 amendment, migration 0022). Next: custom fields on purchase orders, then signed webhooks. Sales and Finance only after a domain-review ADR.
+7. **Resume the product backlog**: send back with a reason is done (migration 0022). Next: custom fields on purchase orders, then signed webhooks. Sales and Finance only after a domain-review ADR.
 
 ## Guidance: every page ships with a guide
 
@@ -57,7 +57,7 @@ forced or "the first one is special", explains itself where it appears.
 - Saved views: per user in the database (needs a migration and an ADR) or local to the browser first? Recommended: database, since views are shared by link.
 - Status counts: a dedicated `GET /purchase-orders/counts` endpoint, so the tabs do not need a second full query.
 
-## Design rules: how to build a page (ADR 0058)
+## Design rules: how to build a page (ADR 0031)
 
 1. `PageHeader` (title, one-line description, real breadcrumb, actions: secondary first, the one primary last).
 2. `FilterBar` of `FilterField`s (label required) for anything that narrows data. All controls are 44px and top-aligned; Apply and Reset trail on the right.

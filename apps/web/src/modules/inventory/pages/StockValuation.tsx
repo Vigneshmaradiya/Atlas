@@ -32,7 +32,7 @@ const RECON: GridColumn<Recon>[] = [
   { id: 'diff', header: 'Difference', kind: 'amount', value: (r) => r.difference, render: (r) => <span className={Number(r.difference) !== 0 ? 'font-medium text-destructive' : ''}>{formatAmount(r.difference)}</span> },
 ]
 
-/** Stock value (moving average) per warehouse and product, with a reconciliation against the inventory account. ADR 0041. */
+/** Stock value (moving average) per warehouse and product, with a reconciliation against the inventory account. ADR 0018. */
 export default function StockValuation() {
   const [company, setCompany] = useState('all')
   const companies = useQuery({ queryKey: ['companies'], queryFn: () => ok(api.GET('/companies')) })

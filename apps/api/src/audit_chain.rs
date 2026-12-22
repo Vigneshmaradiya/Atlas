@@ -1,4 +1,4 @@
-//! HTTP layer for the ledger hash chains (ADR 0055): current heads, and verification on demand.
+//! HTTP layer for the ledger hash chains (ADR 0028): current heads, and verification on demand.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::system::ErrorBody;
 use atlas_audit::{chain, Actor};
@@ -134,7 +134,7 @@ pub async fn verify(
     Ok(Json(status_of(&s, &user).await?))
 }
 
-/// The numbering audit of the caller's tenant (ADR 0056): for every legal series and fiscal year, whether the issued numbers
+/// The numbering audit of the caller's tenant (ADR 0029): for every legal series and fiscal year, whether the issued numbers
 /// form 1..N with no gap and no duplicate. Read only. Needs `audit.read`.
 #[utoipa::path(get, path = "/audit/numbering/status", operation_id = "numbering_status", security(("bearer" = [])), responses(
     (status = 200, body = atlas_finance::fiscal::NumberingReport), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]

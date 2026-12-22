@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { addUser, chooseOwnPassword, loginAs, submitSignIn } from './auth.js'
 
-// Atlas's own sign-in (ADR 0046).
+// Atlas's own sign-in (ADR 0021).
 
 test('the sign-in page is Atlas’s own, gives one generic error and is built for password managers', async ({ page }) => {
   await page.goto('/')

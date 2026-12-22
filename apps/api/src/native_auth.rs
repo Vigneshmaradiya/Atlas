@@ -1,4 +1,4 @@
-//! HTTP layer for native sign-in (ADR 0046): login, refresh, logout, sessions, password change and reset. The rules
+//! HTTP layer for native sign-in (ADR 0021): login, refresh, logout, sessions, password change and reset. The rules
 //! live in `atlas_identity::native`; this file only reads the request (client address, cookie), writes the cookie and
 //! maps errors.
 use crate::auth::{AppState, AuthUser, NativeState, RequestId};
@@ -188,7 +188,7 @@ pub struct LoginBody {
     /// Keep the sign-in for 30 days (otherwise it ends when the browser closes, at most 12 hours).
     #[serde(default)]
     pub remember: bool,
-    /// The organisation's address (slug) when signing in on its own host (ADR 0047). Narrows the lookup to that organisation.
+    /// The organisation's address (slug) when signing in on its own host (ADR 0022). Narrows the lookup to that organisation.
     pub organisation: Option<String>,
 }
 

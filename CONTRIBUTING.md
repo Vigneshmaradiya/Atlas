@@ -1,7 +1,7 @@
 # Contributing to Atlas
 
 Thanks for helping. This page is the whole workflow; the reasons behind it are in
-[ADR 0009](docs/decisions/0009-repository-governance.md). Read `CLAUDE.md` for the engineering rules (tenancy,
+[ADR 0006](docs/decisions/0006-repository-governance.md). Read `CLAUDE.md` for the engineering rules (tenancy,
 money, ledgers, audit) that every change must respect.
 
 > **Licence and sign-off.** Atlas is licensed under [Apache-2.0](LICENSE). By contributing you agree your work

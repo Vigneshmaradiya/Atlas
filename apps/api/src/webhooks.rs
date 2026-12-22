@@ -1,4 +1,4 @@
-//! HTTP layer for webhook endpoints (ADR 0019). The rules, signing and sending live in `atlas_webhooks`.
+//! HTTP layer for webhook endpoints (ADR 0011). The rules, signing and sending live in `atlas_webhooks`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath};
 use crate::system::ErrorBody;

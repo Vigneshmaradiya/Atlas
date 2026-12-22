@@ -1,4 +1,4 @@
-//! Sales foundation (ADR 0032): quotations, sales orders and deliveries. Stock leaves only through
+//! Sales foundation: quotations, sales orders and deliveries. Stock leaves only through
 //! `atlas_inventory::post`; there is no pricing engine, tax, invoicing or ledger posting here.
 use atlas_errors::ApiError;
 use rust_decimal::Decimal;
@@ -29,7 +29,7 @@ pub struct SalesLineInput {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String, example = "9.99")]
     pub unit_price: Decimal,
-    /// An output tax code (ADR 0043). With neither code nor group, the product's default output code applies.
+    /// An output tax code (ADR 0020). With neither code nor group, the product's default output code applies.
     pub tax_code_id: Option<Uuid>,
     /// An output tax group instead of a code.
     pub tax_group_id: Option<Uuid>,
@@ -149,7 +149,7 @@ pub(crate) fn clean_header(
     Ok((currency, notes))
 }
 
-/// The document's currency (default: the company's base) and its frozen rate to the base currency (ADR 0057). On an edit, `keep`
+/// The document's currency (default: the company's base) and its frozen rate to the base currency (ADR 0030). On an edit, `keep`
 /// is the stored (currency, rate): they stay unless the currency changed or a rate was typed.
 pub(crate) async fn resolve_currency(
     c: &mut PgConnection,
@@ -224,7 +224,7 @@ pub(crate) async fn insert_lines(
     customer_id: Uuid,
     lines: &[SalesLineInput],
 ) -> Result<(), ApiError> {
-    // Tax is computed in Rust for the whole document (ADR 0043).
+    // Tax is computed in Rust for the whole document (ADR 0020).
     let ins: Vec<atlas_tax::LineIn> = lines
         .iter()
         .map(|l| atlas_tax::LineIn {

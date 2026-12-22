@@ -1,4 +1,4 @@
-//! Stock transfers (ADR 0022): a posted, immutable document that moves stock between two warehouses of one company.
+//! Stock transfers: a posted, immutable document that moves stock between two warehouses of one company.
 use crate::{next_number, post_valued, Cost, Posting};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
@@ -197,7 +197,7 @@ pub async fn create(
     // A fixed order, so two opposite transfers take their balance-row locks in the same order and never deadlock.
     postings.sort_by_key(|p| (p.0, p.1, p.3));
     // Lock the balances in that order, then value each line once at the source average. Both legs of a line carry exactly
-    // that value, so the company's stock value does not move (ADR 0041). Running totals keep repeated products exact.
+    // that value, so the company's stock value does not move (ADR 0018). Running totals keep repeated products exact.
     let mut source: std::collections::HashMap<Uuid, (Decimal, Decimal)> = Default::default();
     for (product_id, warehouse_id, ..) in &postings {
         let row: Option<(Decimal, Decimal)> = sqlx::query_as(

@@ -1,4 +1,4 @@
-//! Jurisdiction-neutral tax engine (ADR 0043): tax codes and groups as data, tax computed in Rust on document lines,
+//! Jurisdiction-neutral tax engine (ADR 0020): tax codes and groups as data, tax computed in Rust on document lines,
 //! per-company tax accounts, exemptions, presets and (in [`report`]) the tax summary. Accepted without a tax adviser's
 //! review and with no compliance claim for any country; rates and rules belong to the organisation.
 use atlas_audit::Actor;
@@ -818,7 +818,7 @@ fn usable(t: &TaxCode, side: Side, date: NaiveDate) -> Result<(), String> {
 
 /// Computes the tax of every line of a document in one go (so document rounding sees the whole document). Resolves
 /// codes and groups at `date`, applies the party's exemption and the tenant's rounding mode. `allow_inclusive` is false
-/// on purchase documents (ADR 0043). Errors name the line.
+/// on purchase documents (ADR 0020). Errors name the line.
 pub async fn compute_lines(
     c: &mut PgConnection,
     side: Side,

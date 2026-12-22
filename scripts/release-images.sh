@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the API and web images and pushes them to GHCR by hand (no hosted CI, ADR 0034). The owner runs this.
+# Builds the API and web images and pushes them to GHCR by hand (no hosted CI, ADR 0016). The owner runs this.
 #   One-time login: a GitHub personal access token (classic) with the write:packages scope, then
 #     echo "$GITHUB_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
 #   ./scripts/release-images.sh v0.1.0 [--push] [--latest]

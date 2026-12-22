@@ -1,4 +1,4 @@
-//! Purchase requisitions (ADR 0021): an internal request to buy, approved by someone else, then converted into a draft
+//! Purchase requisitions: an internal request to buy, approved by someone else, then converted into a draft
 //! purchase order through the order's own `create`, so the order's rules are never copied.
 use crate::{bad, create, next_number, NewLine, PurchaseOrder, PurchaseOrderInput, MAX_LINES};
 use atlas_audit::Actor;
@@ -190,7 +190,7 @@ pub struct ConvertInput {
     pub currency: Option<String>,
     pub expected_date: Option<NaiveDate>,
     pub notes: Option<String>,
-    /// Values of the order's custom fields (ADR 0014); a required field must be given here.
+    /// Values of the order's custom fields (ADR 0009); a required field must be given here.
     #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
     /// A price for every line.
@@ -414,7 +414,7 @@ async fn lock(c: &mut PgConnection, id: Uuid) -> Result<(String, Uuid), ApiError
 }
 
 /// Tells approvers (everyone with `requisition.approve` except the creator and anyone who already approved) that it
-/// waits for them, or the creator how it went (ADR 0039). Runs on the transaction of the status change.
+/// waits for them, or the creator how it went. Runs on the transaction of the status change.
 async fn notify(
     c: &mut PgConnection,
     id: Uuid,
@@ -619,7 +619,7 @@ pub async fn put_policy(
 /// Gives one approval. With one required it moves submitted -> approved; with two, the first leaves it submitted and the
 /// second (a different person) approves it. The creator cannot approve their own (segregation of duties). The caller has
 /// already checked `requisition.approve`.
-/// The requisition as the workflow engine sees it (ADR 0042). Its estimate has no currency of its own.
+/// The requisition as the workflow engine sees it (ADR 0019). Its estimate has no currency of its own.
 pub async fn workflow_doc(
     c: &mut PgConnection,
     id: Uuid,
@@ -652,7 +652,7 @@ pub async fn approve(
     approve_with(c, actor, id, None).await
 }
 
-/// [`approve`] with a comment, which only an active workflow (ADR 0042) records. With one, the engine's steps replace
+/// [`approve`] with a comment, which only an active workflow (ADR 0019) records. With one, the engine's steps replace
 /// `approvals_required` and the approvals table for this requisition.
 pub async fn approve_with(
     c: &mut PgConnection,

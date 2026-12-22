@@ -1,4 +1,4 @@
-//! HTTP layer for the user's workspace (ADR 0039): global search and the one-call summary behind Home. Both answer
+//! HTTP layer for the user's workspace: global search and the one-call summary behind Home. Both answer
 //! only with what the caller's permissions allow; everything else is left out (`null`), not an error.
 use crate::auth::{AppState, AuthUser};
 use crate::extract::ApiQuery;
@@ -100,7 +100,7 @@ pub async fn home_summary(
         ) = (Some(r.0), Some(r.1), Some(r.2), Some(r.3), Some(r.4));
     }
     if can("purchase_order.approve") {
-        // Eligible among the oldest 200 open drafts only (ADR 0054): the exact count costs 4 queries per draft.
+        // Eligible among the oldest 200 open drafts only: the exact count costs 4 queries per draft.
         h.approvals_waiting =
             Some(atlas_procurement::approvals::waiting_count(&mut tx, user.user_id, 200).await?);
     }

@@ -1,4 +1,4 @@
-//! HTTP layer for the read-only stock reports (ADR 0028). The queries live in `atlas_inventory::reports`.
+//! HTTP layer for the read-only stock reports. The queries live in `atlas_inventory::reports`.
 use crate::auth::{AppState, AuthUser, Scope};
 use crate::extract::ApiQuery;
 use crate::system::ErrorBody;

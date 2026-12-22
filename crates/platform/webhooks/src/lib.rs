@@ -1,4 +1,4 @@
-//! Signed webhooks (ADR 0019): tenants register endpoints, public outbox events fan out to one delivery per matching
+//! Signed webhooks (ADR 0011): tenants register endpoints, public outbox events fan out to one delivery per matching
 //! endpoint, and a send loop delivers them with an HMAC signature, its own retry clock and outbound-address checks.
 use atlas_audit::Actor;
 use atlas_database::begin_tenant;

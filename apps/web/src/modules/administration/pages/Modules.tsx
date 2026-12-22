@@ -23,7 +23,7 @@ const ABOUT: Record<string, string> = {
   manufacturing: 'Bills of materials, production orders and component shortages.',
 }
 
-/** Business modules on the roadmap (ADR 0020). Display only: nothing here can be switched, and none has code yet. Not offered as available. */
+/** Business modules on the roadmap (ADR 0012). Display only: nothing here can be switched, and none has code yet. Not offered as available. */
 const COMING = [
   { name: 'Maintenance', code: 'PM', about: 'Equipment, preventive plans and work orders.' },
   { name: 'People', code: 'HCM', about: 'Employees, time off and payroll inputs.' },

@@ -1,4 +1,4 @@
-//! HTTP layer for the workflow engine (ADR 0042): definitions per document type, a dry-run explainer, a document's
+//! HTTP layer for the workflow engine (ADR 0019): definitions per document type, a dry-run explainer, a document's
 //! approval timeline and the decide endpoint that the web's approval panel uses for every wired document type.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath};

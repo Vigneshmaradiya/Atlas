@@ -141,7 +141,7 @@ async fn post_as(pool: &PgPool, w: &W, user: Uuid, id: Uuid) -> Result<Entry, Ap
     Ok(e)
 }
 
-// ---- Fiscal years and gapless numbering (ADR 0056) ----
+// ---- Fiscal years and gapless numbering (ADR 0029) ----
 use atlas_finance::fiscal;
 
 /// A second company of the same tenant, with its own chart and a period for January 2026.
@@ -475,7 +475,7 @@ async fn a_posted_entry_number_cannot_be_changed(pool: PgPool) {
     );
 }
 
-/// Documents numbered before ADR 0056 keep their numbers; the year-aware series starts at 1 beside them.
+/// Documents numbered before ADR 0029 keep their numbers; the year-aware series starts at 1 beside them.
 #[sqlx::test(migrations = false)]
 async fn migration_leaves_old_numbers_alone_and_a_legacy_draft_keeps_its_number(pool: PgPool) {
     let all = sqlx::migrate!("../../../database/migrations");

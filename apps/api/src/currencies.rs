@@ -1,4 +1,4 @@
-//! HTTP layer for currencies and exchange rates (ADR 0057). The rules live in `atlas_currency`. Rates are daily reference data,
+//! HTTP layer for currencies and exchange rates (ADR 0030). The rules live in `atlas_currency`. Rates are daily reference data,
 //! never real-time quotes. Reads need `currency.read` (everyone); changes need `currency.write`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
@@ -90,7 +90,7 @@ pub struct RateQuery {
     pub company_id: Option<Uuid>,
 }
 
-/// The rate to turn `from` into `to` on `date`: direct, inverse, or triangulated (see ADR 0057). 422 when none exists on or
+/// The rate to turn `from` into `to` on `date`: direct, inverse, or triangulated (see ADR 0030). 422 when none exists on or
 /// before the date. Daily reference rates, not real-time. Needs `currency.read`.
 #[utoipa::path(get, path = "/currencies/rate", operation_id = "get_exchange_rate", security(("bearer" = [])), params(RateQuery), responses(
     (status = 200, body = Quote), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]

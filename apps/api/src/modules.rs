@@ -1,4 +1,4 @@
-//! HTTP layer for switching business modules on and off (ADR 0016). Needs `module.write`.
+//! HTTP layer for switching business modules on and off. Needs `module.write`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath};
 use crate::system::ErrorBody;

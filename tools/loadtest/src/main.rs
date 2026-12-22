@@ -1,4 +1,4 @@
-//! Atlas load generator (ADR 0054). Signs in N virtual users of one tenant, then each runs a weighted mix of ERP actions
+//! Atlas load generator. Signs in N virtual users of one tenant, then each runs a weighted mix of ERP actions
 //! with think time. Latency is measured per request (send to full body). Each user keeps a fixed schedule: the next action
 //! is due `think` after the previous one was DUE (not finished), so a slow server cannot quietly lower the offered load;
 //! how late actions start is reported as "schedule lag". See tools/loadtest/README.md.

@@ -1,4 +1,4 @@
-//! Month-end revaluation of open foreign-currency receivables and payables (ADR 0062). The preview writes nothing; posting writes
+//! Month-end revaluation of open foreign-currency receivables and payables (ADR 0033). The preview writes nothing; posting writes
 //! one entry dated the as-of day and its reversal dated the next day, both in the base currency and in one transaction.
 use crate::bad;
 use crate::journal::{self, EntryInput, LineInput};

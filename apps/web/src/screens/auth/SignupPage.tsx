@@ -12,7 +12,7 @@ const suggest = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]+/
 
 type Check = { state: 'idle' | 'checking' | 'ok' | 'bad'; text?: string }
 
-/** "Create your organisation" (ADR 0047): organisation name, its address, the first administrator. Then the setup wizard. */
+/** "Create your organisation" (ADR 0022): organisation name, its address, the first administrator. Then the setup wizard. */
 export default function SignupPage() {
   const navigate = useNavigate()
   const cfg = useQuery({ queryKey: ['signup-config'], retry: false, queryFn: async () => (await api.GET('/signup/config')).data ?? null })

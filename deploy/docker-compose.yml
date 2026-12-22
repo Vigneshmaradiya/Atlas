@@ -1,6 +1,6 @@
 # Atlas self-host stack: Caddy (HTTPS), web, API, worker, Postgres. Driven by deploy/.env (scripts/install.sh writes it).
 #   docker compose -f deploy/docker-compose.yml up -d        (images are pulled; add --build to build from this checkout)
-# Nothing has a default secret: Compose refuses to start while one is missing. See docs/operations/install.md and ADR 0048.
+# Nothing has a default secret: Compose refuses to start while one is missing. See docs/operations/install.md and ADR 0023.
 name: atlas-selfhost
 
 x-logging: &logging
@@ -13,9 +13,9 @@ x-api-env: &api-env
   ATLAS_PUBLIC_URL: ${ATLAS_WEB_URL:?run scripts/install.sh}
   ATLAS_SIGNING_KEY: ${ATLAS_SIGNING_KEY:?run scripts/install.sh}
   ATLAS_TRUST_PROXY: "1" # Caddy is the one proxy in front
-  # true: the API applies pending migrations as it starts. scripts/upgrade.sh sets false and migrates in its own step (ADR 0053).
+  # true: the API applies pending migrations as it starts. scripts/upgrade.sh sets false and migrates in its own step (ADR 0027).
   ATLAS_AUTO_MIGRATE: ${ATLAS_AUTO_MIGRATE:-true}
-  # Organisations and addresses (ADR 0047).
+  # Organisations and addresses (ADR 0022).
   ATLAS_BASE_DOMAIN: ${ATLAS_BASE_DOMAIN:-}
   ATLAS_SIGNUP: ${ATLAS_SIGNUP:-closed}
   ATLAS_SIGNUP_CODE: ${ATLAS_SIGNUP_CODE:-}

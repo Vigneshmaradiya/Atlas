@@ -1,4 +1,4 @@
-//! Server-side CSV exports of the main lists (ADR 0040). Each export is one SQL statement that returns text columns, run
+//! Server-side CSV exports of the main lists. Each export is one SQL statement that returns text columns, run
 //! on the caller's tenant transaction (so RLS scopes it). Capped at [`MAX_ROWS`]; beyond that the caller must narrow the
 //! date range. Cells are made safe against spreadsheet formula injection, and one `export.completed` audit entry records
 //! who exported what and how many rows.

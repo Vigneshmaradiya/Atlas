@@ -31,14 +31,14 @@ pub struct NewLine {
     #[serde(default, with = "rust_decimal::serde::str_option")]
     #[schema(value_type = Option<String>, example = "18")]
     pub tax_rate: Option<Decimal>,
-    /// An input tax code (ADR 0043) instead of `tax_rate`. With neither, the product's default input code applies.
+    /// An input tax code (ADR 0020) instead of `tax_rate`. With neither, the product's default input code applies.
     pub tax_code_id: Option<Uuid>,
     /// An input tax group instead of a code or a rate.
     pub tax_group_id: Option<Uuid>,
     /// The unit the line is ordered in. Default: the product's own unit. Another unit needs a
     /// conversion to the product's unit (master data); stock is always counted in the product's unit.
     pub unit_id: Option<Uuid>,
-    /// Values of the line's custom fields (ADR 0014); a required field must be given.
+    /// Values of the line's custom fields (ADR 0009); a required field must be given.
     #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
 }
@@ -51,13 +51,13 @@ pub struct PurchaseOrderInput {
     pub warehouse_id: Uuid,
     /// ISO currency code from the catalogue; default is the company's base currency.
     pub currency: Option<String>,
-    /// 1 unit of the order currency in base-currency units (ADR 0057). Default: the stored rate on or before today. Draft only.
+    /// 1 unit of the order currency in base-currency units (ADR 0030). Default: the stored rate on or before today. Draft only.
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     pub exchange_rate: Option<Decimal>,
     pub expected_date: Option<NaiveDate>,
     pub notes: Option<String>,
-    /// Custom field values by key (ADR 0014), validated against the tenant's `purchase_order` definitions. On an edit they
+    /// Custom field values by key (ADR 0009), validated against the tenant's `purchase_order` definitions. On an edit they
     /// merge key by key and `null` removes a value; only a draft can change them.
     #[schema(value_type = Option<std::collections::HashMap<String, serde_json::Value>>)]
     pub extensions: Option<serde_json::Map<String, serde_json::Value>>,
@@ -106,7 +106,7 @@ pub struct Line {
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
     pub received_quantity: Decimal,
-    /// Custom field values (ADR 0014), keyed by field key.
+    /// Custom field values (ADR 0009), keyed by field key.
     #[schema(value_type = std::collections::HashMap<String, serde_json::Value>)]
     pub extensions: serde_json::Value,
 }
@@ -118,7 +118,7 @@ pub struct Summary {
     /// draft, approved, partially_received, received or cancelled.
     pub status: String,
     pub currency: String,
-    /// The company's base currency and the order's rate to it (1 order-currency unit in base units), ADR 0057.
+    /// The company's base currency and the order's rate to it (1 order-currency unit in base units), ADR 0030.
     pub base_currency: String,
     #[serde(with = "rust_decimal::serde::str")]
     #[schema(value_type = String)]
@@ -157,7 +157,7 @@ pub struct Header {
     pub notes: Option<String>,
     pub created_by: Uuid,
     pub approved_by: Option<Uuid>,
-    /// Custom field values by key (ADR 0014); definitions come from `GET /custom-fields?entity=purchase_order`.
+    /// Custom field values by key (ADR 0009); definitions come from `GET /custom-fields?entity=purchase_order`.
     #[schema(value_type = std::collections::HashMap<String, serde_json::Value>)]
     pub extensions: serde_json::Value,
 }
@@ -338,7 +338,7 @@ async fn insert_lines(
     supplier: Uuid,
     lines: &[NewLine],
 ) -> Result<(), ApiError> {
-    // Tax is computed in Rust for the whole order (ADR 0043); purchase prices are never tax-inclusive.
+    // Tax is computed in Rust for the whole order (ADR 0020); purchase prices are never tax-inclusive.
     let ins: Vec<atlas_tax::LineIn> = lines
         .iter()
         .map(|l| atlas_tax::LineIn {
@@ -399,7 +399,7 @@ async fn insert_lines(
     Ok(())
 }
 
-/// The order's currency (default: the company's base) and its frozen rate to the base currency (ADR 0057). On an edit, `keep` is
+/// The order's currency (default: the company's base) and its frozen rate to the base currency (ADR 0030). On an edit, `keep` is
 /// the stored (currency, rate): they stay unless the currency changed or a rate was typed.
 async fn resolve_currency(
     c: &mut PgConnection,
@@ -736,7 +736,7 @@ pub async fn update_draft(
     get(c, id).await
 }
 
-/// draft -> approved through the tenant's approval policy (ADR 0017): records one decision, approves after the last step.
+/// draft -> approved through the tenant's approval policy: records one decision, approves after the last step.
 pub use approvals::decide as approve;
 
 /// draft or approved (nothing received yet) -> cancelled.
@@ -777,7 +777,7 @@ pub async fn cancel(
             serde_json::json!({ "from": status }),
         )
         .await?;
-    // A requisition converted into this order goes back to approved, so the need is not lost (ADR 0021).
+    // A requisition converted into this order goes back to approved, so the need is not lost.
     requisitions::reopen_for_order(c, actor, id).await?;
     get(c, id).await
 }
@@ -1022,7 +1022,7 @@ pub async fn receive(
         }
     }
 
-    // Stock is valued in the company's base currency: the order's frozen rate turns its price into it (ADR 0057).
+    // Stock is valued in the company's base currency: the order's frozen rate turns its price into it (ADR 0030).
     let po_rate: Decimal =
         sqlx::query_scalar("SELECT exchange_rate FROM purchase_orders WHERE id = $1")
             .bind(purchase_order_id)
@@ -1063,7 +1063,7 @@ pub async fn receive(
             .bind(qty)
             .execute(&mut *c)
             .await?;
-        // Stock is valued at the order price: price per order unit, converted to the base unit (ADR 0041).
+        // Stock is valued at the order price: price per order unit, converted to the base unit (ADR 0018).
         atlas_inventory::post_valued(
             c,
             &atlas_inventory::Posting {

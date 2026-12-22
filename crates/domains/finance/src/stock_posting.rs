@@ -1,4 +1,4 @@
-//! Posting engine for stock (ADR 0041): per-company rules map a stock event to a debit and a credit account, and the
+//! Posting engine for stock (ADR 0018): per-company rules map a stock event to a debit and a credit account, and the
 //! engine turns the value already stored on the stock movements into a posted journal entry in the same transaction.
 //! Opt-in: without a rule for the event nothing is posted and stock behaves as before. Accepted without an accounting
 //! review and with no compliance claim for any country's rules.
@@ -14,7 +14,7 @@ use sqlx::PgConnection;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-/// Event kinds a rule can be set for. `goods_issue_production` is reserved: no flow uses it yet (ADR 0041).
+/// Event kinds a rule can be set for. `goods_issue_production` is reserved: no flow uses it yet (ADR 0018).
 pub const KINDS: [&str; 5] = [
     "goods_receipt",
     "goods_issue_sale",
@@ -108,7 +108,7 @@ pub async fn defaults(c: &mut PgConnection, company_id: Uuid) -> Result<RuleDefa
     let grni = ap::get_account_settings(c, company_id)
         .await?
         .grni_account_id;
-    // Stock entries are in the company's base currency (ADR 0057); the currency stored on a rule is no longer used for new entries.
+    // Stock entries are in the company's base currency (ADR 0030); the currency stored on a rule is no longer used for new entries.
     let currency = atlas_currency::base_currency(c, company_id).await?;
     let rule = |kind: &str, d: Option<Uuid>, k: Option<Uuid>| DefaultRule {
         event_kind: kind.into(),
@@ -129,7 +129,7 @@ pub async fn defaults(c: &mut PgConnection, company_id: Uuid) -> Result<RuleDefa
 
 /// Replaces the company's rules. Accounts must belong to the company, be active and postable, and not require a cost centre
 /// (a generated entry carries none). The goods-receipt credit must be the GRNI account of the finance account settings once
-/// that is set, so the supplier-invoice posting clears what the receipt credited (ADR 0031).
+/// that is set, so the supplier-invoice posting clears what the receipt credited (ADR 0015).
 pub async fn put_rules(
     c: &mut PgConnection,
     actor: &Actor<'_>,
@@ -324,7 +324,7 @@ fn plan(e: Event) -> Plan {
 /// Posts the journal entry for a stock document, in the caller's transaction and after its stock movements. Returns the entry,
 /// or `None` when there is nothing to post: no rule for the event (posting is opt-in), a zero value, or a reversal whose
 /// original was never posted. Repeating the call for the same document returns the existing entry and writes nothing.
-/// The entry is written and posted by the acting user and flagged `system_generated` (ADR 0041).
+/// The entry is written and posted by the acting user and flagged `system_generated` (ADR 0018).
 pub async fn post_event(
     c: &mut PgConnection,
     actor: &Actor<'_>,

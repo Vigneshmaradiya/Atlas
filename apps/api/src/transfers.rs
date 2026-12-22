@@ -1,4 +1,4 @@
-//! HTTP layer for stock transfers (ADR 0022). The rules live in `atlas_inventory::transfers`.
+//! HTTP layer for stock transfers. The rules live in `atlas_inventory::transfers`.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiPath, ApiQuery};
 use crate::idempotency::{Begin, IdemJson};

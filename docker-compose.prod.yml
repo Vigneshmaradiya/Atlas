@@ -1,4 +1,4 @@
-# Atlas production-style stack: Postgres, API, worker and web app (Atlas signs people in itself, ADR 0046).
+# Atlas production-style stack: Postgres, API, worker and web app (Atlas signs people in itself, ADR 0021).
 # Use it through .env (scripts/install.sh writes one that sets COMPOSE_FILE), see docs/operations/install.md.
 # Nothing here has a default secret: every password comes from .env and Compose refuses to start without it.
 name: atlas-prod

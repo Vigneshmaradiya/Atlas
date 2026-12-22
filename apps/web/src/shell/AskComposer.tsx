@@ -6,7 +6,7 @@ import { api } from '@/api/client'
 import { useMe } from '@/shell/me'
 
 /**
- * Home's "Ask Atlas" composer (a dark pill-card, ADR 0063). It hands the question to the Ask Atlas drawer (AskAtlas), so the same
+ * Home's "Ask Atlas" composer (a dark pill-card, ADR 0034). It hands the question to the Ask Atlas drawer (AskAtlas), so the same
  * permission and AI-on rules apply. Without a model the drawer offers ready-made examples, and the hint says so. Without the
  * permission to read reports it stays visible but disabled and says why.
  */

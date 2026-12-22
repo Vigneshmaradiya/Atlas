@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { pickCurrency } from './auth.js'
 
-// Partner network (ADR 0052): two organisations that sign up on their own, connect, and exchange a purchase order, its
+// Partner network (ADR 0026): two organisations that sign up on their own, connect, and exchange a purchase order, its
 // confirmation, a ship notice and an invoice. Needs the API from scripts/e2e-isolated.sh (open sign-up).
 
 const PASSWORD = 'a-long-passphrase-for-tests'

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Upgrades a self-host install (deploy/docker-compose.yml) to a newer Atlas version: `atlas upgrade` (ADR 0053).
+# Upgrades a self-host install (deploy/docker-compose.yml) to a newer Atlas version: `atlas upgrade` (ADR 0027).
 #   ./scripts/upgrade.sh                    upgrade to the newest image (tag "latest"), asking before it starts
 #   ./scripts/upgrade.sh --check            show current and available version and pending migrations; changes nothing
 #   ./scripts/upgrade.sh --to v0.2.0        a specific image tag      --yes  do not ask      --dry-run  only print the plan
@@ -196,7 +196,7 @@ keeps serving, as long as it is not restarted: a restarted old version refuses a
 Your options: fix the cause (the message above) and run this script again; or, to discard everything since the backup,
   ./scripts/upgrade.sh --rollback        (restores ${BACKUP:-<no backup was taken>}; entries made since $STARTED are lost)"
 fi
-# Ledger hash chains (ADR 0055): chain existing history now, not inside the first user request after the upgrade. Idempotent;
+# Ledger hash chains (ADR 0028): chain existing history now, not inside the first user request after the upgrade. Idempotent;
 # when it fails the first audited write chains it instead, so this only warns.
 compose run --rm --no-deps -T -e ATLAS_AUTO_MIGRATE=false api atlas-api audit backfill \
   || say "Warning: 'atlas-api audit backfill' failed; the first audited write of each organisation will chain its history instead. Run it by hand."

@@ -1,5 +1,5 @@
-//! Customers (ADR 0032): who the company sells to, with payment terms and an optional credit limit.
-//! No custom fields yet (suppliers and products have them, ADR 0014).
+//! Customers: who the company sells to, with payment terms and an optional credit limit.
+//! No custom fields yet (suppliers and products have them, ADR 0009).
 use super::{bad, patch_text, valid_email, valid_phone};
 use atlas_audit::Actor;
 use atlas_errors::{validate, ApiError};

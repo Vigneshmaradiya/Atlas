@@ -1,6 +1,6 @@
 #!/bin/sh
 # Rehearses an upgrade in a scratch database: schema and seed data as they were at <base-ref>, then THIS checkout's
-# `atlas-api migrate`, then the API started against the result (ADR 0053). Part of docs/operations/release-checklist.md.
+# `atlas-api migrate`, then the API started against the result (ADR 0027). Part of docs/operations/release-checklist.md.
 #   scripts/test-upgrade.sh <base-git-ref>        e.g. the previous release tag
 # Needs: git, cargo, openssl, sqlx-cli (as scripts/seed-dev.sh), and the dev Postgres (docker compose up -d) reachable at
 # ATLAS_TEST_PG_URL (default postgres://atlas:atlas_dev@localhost:5432: server only, no database name). Uses psql if installed,

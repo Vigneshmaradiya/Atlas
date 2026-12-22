@@ -1,4 +1,4 @@
-//! Stock reservations and issues (ADR 0025): set stock aside for a purpose, then issue it out when it is used.
+//! Stock reservations and issues: set stock aside for a purpose, then issue it out when it is used.
 use crate::{next_number, post, Posting};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;

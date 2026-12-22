@@ -1,4 +1,4 @@
-//! A person's own signature image (ADR 0060). Set and removed only for the acting user; read back only through
+//! A person's own signature image. Set and removed only for the acting user; read back only through
 //! document-scoped endpoints in the API, which release it for people who prepared or approved that document.
 use crate::audit;
 use atlas_audit::Actor;

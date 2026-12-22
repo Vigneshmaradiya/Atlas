@@ -1,4 +1,4 @@
-//! Controlling foundation (ADR 0035): cost centres, an actuals report with hierarchy roll-up, and versioned budgets with a
+//! Controlling foundation: cost centres, an actuals report with hierarchy roll-up, and versioned budgets with a
 //! variance report. Accepted without a cost-accounting review and with no compliance claim. It reads the finance tables by
 //! SQL and does not depend on the finance crate.
 use atlas_audit::Actor;

@@ -1,5 +1,5 @@
 #!/bin/sh
-# One-command self-host install for a Linux or macOS machine with Docker (ADR 0048).
+# One-command self-host install for a Linux or macOS machine with Docker (ADR 0023).
 #   ./scripts/install.sh                      local trial on http://localhost:8081
 #   ./scripts/install.sh --domain atlas.example.com   public host: automatic HTTPS (needs DNS for atlas.example.com)
 #   ./scripts/install.sh --admin "Acme Ltd" you@example.com    also create the first organisation and administrator
@@ -40,7 +40,7 @@ say "Prerequisites ok."
 # 2. deploy/.env with generated secrets (never regenerated: Postgres keeps the first password in its volume)
 if [ -f "$ENVF" ]; then
   say "deploy/.env exists: keeping its secrets and addresses."
-  # An install from before Atlas signed people in itself has no token signing key yet (ADR 0051).
+  # An install from before Atlas signed people in itself has no token signing key yet (ADR 0025).
   if ! grep -q '^ATLAS_SIGNING_KEY=' "$ENVF"; then
     if [ $DRY = 1 ]; then say "[dry-run] would add ATLAS_SIGNING_KEY to deploy/.env"; else
       printf "ATLAS_SIGNING_KEY='%s'\n" "$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 2>/dev/null | awk 'BEGIN{ORS="\\n"}1')" >> "$ENVF"
@@ -66,7 +66,7 @@ else
     for kv in $SUBS; do
       sed "s|^${kv%%=*}=.*|$kv|" "$ENVF.tmp" > "$ENVF.tmp2" && mv "$ENVF.tmp2" "$ENVF.tmp"
     done
-    # Atlas signs its own access tokens (ADR 0046): one RSA key, on a single line (\n between the PEM lines) so it fits in .env.
+    # Atlas signs its own access tokens (ADR 0021): one RSA key, on a single line (\n between the PEM lines) so it fits in .env.
     printf "ATLAS_SIGNING_KEY='%s'\n" "$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 2>/dev/null | awk 'BEGIN{ORS="\\n"}1')" >> "$ENVF.tmp"
     mv "$ENVF.tmp" "$ENVF"
     say "Wrote deploy/.env (mode 600). Back it up: the database is not recoverable without it."

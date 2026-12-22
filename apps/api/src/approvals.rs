@@ -1,4 +1,4 @@
-//! HTTP layer for the approval workflow (ADR 0017): the caller's inbox, an order's approval progress and the policy.
+//! HTTP layer for the approval workflow: the caller's inbox, an order's approval progress and the policy.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::{ApiJson, ApiPath, ApiQuery};
 use crate::system::ErrorBody;

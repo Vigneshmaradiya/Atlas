@@ -16,7 +16,7 @@ pub enum ApiError {
     /// Sign-in failed. One message for every cause (unknown email, wrong password, disabled account), so it reveals nothing.
     #[error("invalid email or password")]
     InvalidCredentials,
-    /// The password is right but is a temporary one: the caller must send a new password too (ADR 0046).
+    /// The password is right but is a temporary one: the caller must send a new password too (ADR 0021).
     #[error("choose a new password to continue")]
     PasswordChangeRequired,
     /// Too many recent attempts (429).

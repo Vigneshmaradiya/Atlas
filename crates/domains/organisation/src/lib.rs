@@ -13,7 +13,7 @@ use uuid::Uuid;
 pub struct Company {
     pub id: Uuid,
     pub name: String,
-    /// The ledger currency (ADR 0057).
+    /// The ledger currency (ADR 0030).
     pub base_currency: String,
 }
 

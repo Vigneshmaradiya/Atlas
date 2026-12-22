@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 type DocType = 'purchase_order' | 'requisition' | 'supplier_invoice'
 
 /**
- * A document's approval timeline under an active workflow (ADR 0042): each step, who decided it, when and the comment.
+ * A document's approval timeline under an active workflow (ADR 0019): each step, who decided it, when and the comment.
  * Shows nothing when no workflow governs the document. With `actions`, the caller can approve or reject with a comment
  * from here (used where the page has no approve button of its own).
  */

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The project's checks, run on your own machine (free). This replaces the paid CI service: see docs/decisions/0034-free-local-checks.md.
+# The project's checks, run on your own machine (free). This replaces the paid CI service: see docs/decisions/0016-free-local-checks.md.
 #   scripts/check.sh          fast: fmt, clippy, tests, web lint + types + generated API types
 #   scripts/check.sh --full   also: web production build, dependency audit and licences, end-to-end tests
 # Needs: Rust, Node 22, and Postgres from `docker compose up -d --wait postgres` (the Rust tests create their own databases).
@@ -10,7 +10,8 @@ step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
 
-step "Migrations: upgrade-safety lint (ADR 0053)"; scripts/tests/check-migrations.test.sh; scripts/check-migrations.sh
+step "Decision records: references resolve"; scripts/check-adr-links.sh
+step "Migrations: upgrade-safety lint (ADR 0027)"; scripts/tests/check-migrations.test.sh; scripts/check-migrations.sh
 step "Rust: fmt";   cargo fmt --check
 step "Rust: clippy"; cargo clippy --workspace --all-targets -- -D warnings
 step "Rust: tests";  cargo test --workspace

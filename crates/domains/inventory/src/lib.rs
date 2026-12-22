@@ -29,7 +29,7 @@ pub struct Posting<'a> {
 
 /// Next number for `doc_type` in one company (each company numbers its own documents). The upsert locks
 /// the counter row until the caller's transaction ends, so concurrent requests queue and never share a number.
-/// Not for legal documents (invoices, journal entries, receipts, payments): those number per fiscal year at posting, ADR 0056.
+/// Not for legal documents (invoices, journal entries, receipts, payments): those number per fiscal year at posting, ADR 0029.
 pub async fn next_number(
     c: &mut PgConnection,
     company_id: Uuid,
@@ -49,7 +49,7 @@ pub async fn next_number(
     Ok(format!("{prefix}-{n:06}"))
 }
 
-/// How a movement is valued (ADR 0041, moving average).
+/// How a movement is valued (ADR 0018, moving average).
 pub enum Cost {
     /// Outgoing and incoming stock at the current average; a reversal at the cost of the movements it undoes.
     Auto,
@@ -96,7 +96,7 @@ pub async fn post(c: &mut PgConnection, p: &Posting<'_>) -> Result<Uuid, ApiErro
 }
 
 /// [`post`] with the movement dated `at` (default now) and an optional unit cost. Only opening balances (the data
-/// import, ADR 0040) need either; the ledger is still append-only.
+/// import) need either; the ledger is still append-only.
 pub async fn post_with(
     c: &mut PgConnection,
     p: &Posting<'_>,
@@ -611,7 +611,7 @@ pub async fn recheck(
     match opened {
         Some(id) => {
             system_audit(c, "stock_alert.opened", id).await?;
-            // The alert opens once per crossing, so this tells storekeepers once per crossing too (ADR 0039).
+            // The alert opens once per crossing, so this tells storekeepers once per crossing too.
             let (sku, wh): (String, String) = sqlx::query_as(
                 "SELECT p.sku, w.code FROM products p, warehouses w WHERE p.id = $1 AND w.id = $2",
             )

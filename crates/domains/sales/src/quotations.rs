@@ -21,7 +21,7 @@ pub struct QuotationInput {
     pub warehouse_id: Uuid,
     /// 3-letter code from the catalogue; default is the company's base currency.
     pub currency: Option<String>,
-    /// 1 unit of the quotation currency in base-currency units (ADR 0057); default: the stored rate on or before today.
+    /// 1 unit of the quotation currency in base-currency units (ADR 0030); default: the stored rate on or before today.
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     pub exchange_rate: Option<Decimal>,

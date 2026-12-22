@@ -1,4 +1,4 @@
-// Who is signed in, and the access token for API calls (ADR 0046, 0051). Atlas's own sign-in page is the only way in. The
+// Who is signed in, and the access token for API calls (ADR 0021, 0051). Atlas's own sign-in page is the only way in. The
 // access token lives only in this module's memory; the refresh token is an HttpOnly cookie the page never sees, used to
 // renew the access token silently.
 
@@ -76,7 +76,7 @@ export async function signIn(email: string, password: string, remember: boolean,
 }
 
 export type SignUpInput = { organisation: string; slug: string; admin_name: string; email: string; password: string; invite_code?: string; website?: string }
-/** Creates an organisation and signs its first administrator in (ADR 0047). Throws AuthFailure. */
+/** Creates an organisation and signs its first administrator in (ADR 0022). Throws AuthFailure. */
 export async function signUp(input: SignUpInput) {
   const res = await fetch('/api/signup', {
     method: 'POST', credentials: 'same-origin',

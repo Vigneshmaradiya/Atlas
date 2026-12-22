@@ -1,4 +1,4 @@
--- LOAD TEST ONLY (ADR 0054): fills a scratch database to a named size. Run after seed-dev.sql and seed-dev-native
+-- LOAD TEST ONLY: fills a scratch database to a named size. Run after seed-dev.sql and seed-dev-native
 -- (tenant Acme), as the database owner:  psql -v scale=1 -v issuer=http://localhost:5173 -f loadtest.sql
 -- scale 1 = "small": 10,000 purchase order lines, 50,000 stock movements, 20,000 journal lines. 10 = medium, 100 = large.
 -- It TOPS UP to the target (rows tagged LT / lt are counted), so small -> medium -> large can be run in turn.

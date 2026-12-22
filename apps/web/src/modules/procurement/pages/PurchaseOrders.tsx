@@ -18,7 +18,7 @@ type Order = components['schemas']['Summary']
 const STATUSES = ['draft', 'approved', 'partially_received', 'received', 'cancelled']
 const statusLabel = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace('_', ' ')
 
-// Columns are data: a tenant's custom fields (ADR 0014) will be appended here without touching the grid.
+// Columns are data: a tenant's custom fields (ADR 0009) will be appended here without touching the grid.
 const COLUMNS: GridColumn<Order>[] = [
   { id: 'number', header: 'Number', kind: 'mono', sortable: true, value: (o) => o.number, render: (o) => <Link className="font-medium underline-offset-4 hover:underline" to={`/purchase-orders/${o.id}`}>{o.number}</Link> },
   { id: 'company', header: 'Company', sortable: true, value: (o) => o.company_name },

@@ -1,4 +1,4 @@
-//! Workflow engine (ADR 0042): approval workflows stored as versioned data per tenant and document type. A document
+//! Workflow engine (ADR 0019): approval workflows stored as versioned data per tenant and document type. A document
 //! type with no active workflow is not touched by this module; callers fall back to their old behaviour.
 //! Rules that are always on: the creator never decides on their own document, and one person approves at most once.
 use atlas_audit::Actor;

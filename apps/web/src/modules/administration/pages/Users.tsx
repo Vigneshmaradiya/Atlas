@@ -100,7 +100,7 @@ export default function Users() {
   const [viewing, setViewing] = useState<User>()
   const [password, setPassword] = useState<{ who: string; value: string }>()
   const [linkFor, setLinkFor] = useState<{ who: string; value: string }>()
-  const [view, setView] = useState('people') // 'people' or 'pending' (people who asked to join by email domain, ADR 0047)
+  const [view, setView] = useState('people') // 'people' or 'pending' (people who asked to join by email domain, ADR 0022)
   const pending = useQuery({ queryKey: ['join-requests'], enabled: canWrite, queryFn: () => ok(api.GET('/join-requests')) })
 
   const [tab, setTab] = useState('') // '', 'active' or 'inactive'

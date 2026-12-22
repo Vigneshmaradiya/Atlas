@@ -1,5 +1,5 @@
 #!/bin/sh
-# Marks a claimed custom domain as verified, from the database (ADR 0047). For an operator who has checked the DNS TXT record
+# Marks a claimed custom domain as verified, from the database (ADR 0022). For an operator who has checked the DNS TXT record
 # `_atlas-verify.<domain>` by hand (for example `dig TXT _atlas-verify.erp.acme.com`) when the API cannot reach its DNS lookup service.
 # Usage: ./scripts/verify-domain.sh erp.acme.com
 # Refuses when another organisation already verified the same name (the database enforces it).

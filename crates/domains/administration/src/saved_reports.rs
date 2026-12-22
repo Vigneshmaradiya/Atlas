@@ -1,4 +1,4 @@
-//! Saved reports (ADR 0045): a named report definition with a chart type. The owner edits and deletes; others see it only
+//! Saved reports: a named report definition with a chart type. The owner edits and deletes; others see it only
 //! when shared. Pins are per person and put a report on that person's Home. Saves and deletes are audited.
 use crate::reports::{validate, ReportRequest};
 use atlas_audit::Actor;

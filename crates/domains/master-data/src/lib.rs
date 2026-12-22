@@ -33,7 +33,7 @@ pub struct Product {
     pub unit_id: Uuid,
     pub unit_code: String,
     pub active: bool,
-    /// Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`.
+    /// Custom field values by key (ADR 0009); definitions come from `GET /custom-fields`.
     #[schema(value_type = std::collections::HashMap<String, serde_json::Value>)]
     pub extensions: serde_json::Value,
 }
@@ -339,7 +339,7 @@ pub struct Supplier {
     pub email: Option<String>,
     pub phone: Option<String>,
     pub active: bool,
-    /// Custom field values by key (ADR 0014); definitions come from `GET /custom-fields`.
+    /// Custom field values by key (ADR 0009); definitions come from `GET /custom-fields`.
     #[schema(value_type = std::collections::HashMap<String, serde_json::Value>)]
     pub extensions: serde_json::Value,
 }

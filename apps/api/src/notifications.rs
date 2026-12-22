@@ -1,4 +1,4 @@
-//! HTTP layer for the notifications centre (ADR 0039). Notifications belong to their recipient: every handler passes
+//! HTTP layer for the notifications centre. Notifications belong to their recipient: every handler passes
 //! the caller's own id, so no permission is needed and nobody can read or mark another person's.
 use crate::auth::{AppState, AuthUser};
 use crate::extract::{ApiPath, ApiQuery};
