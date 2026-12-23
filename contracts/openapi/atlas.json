@@ -474,6 +474,115 @@
         ]
       }
     },
+    "/ai/model-prices": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "The price entered for each model (per million tokens). Needs `ai.settings`.",
+        "operationId": "list_ai_model_prices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModelPrice"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Sets one model's price, or removes it when both prices are empty. Audited. Needs `ai.settings`.",
+        "operationId": "put_ai_model_price",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelPriceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModelPrice"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/ai/models": {
       "post": {
         "tags": [
@@ -843,6 +952,25 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "person",
+            "in": "query",
+            "description": "Only this person's use.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "Only this model's use.",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -30215,6 +30343,49 @@
           }
         }
       },
+      "ModelPrice": {
+        "type": "object",
+        "required": [
+          "model",
+          "price_input_per_m",
+          "price_output_per_m"
+        ],
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "price_input_per_m": {
+            "type": "string"
+          },
+          "price_output_per_m": {
+            "type": "string"
+          }
+        }
+      },
+      "ModelPriceInput": {
+        "type": "object",
+        "required": [
+          "model"
+        ],
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "price_input_per_m": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A plain number such as `2.5`; send both empty to remove the model's price."
+          },
+          "price_output_per_m": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "ModuleInput": {
         "type": "object",
         "required": [
@@ -35167,6 +35338,13 @@
               "null"
             ]
           },
+          "connection_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A name for this connection (for example \"Production key\"), recorded with each call so the usage dashboard can tell keys apart."
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -35262,6 +35440,13 @@
           "clear_api_key": {
             "type": "boolean",
             "description": "Deletes the stored key (ignored when `api_key` is given)."
+          },
+          "connection_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Up to 60 characters. Optional."
           },
           "enabled": {
             "type": "boolean"
@@ -37299,9 +37484,16 @@
           "by_day",
           "by_person",
           "by_model",
-          "prices_set"
+          "by_connection"
         ],
         "properties": {
+          "by_connection": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageRow"
+            },
+            "description": "The provider connection (its name, else the provider) each call went through."
+          },
           "by_day": {
             "type": "array",
             "items": {
@@ -37324,14 +37516,10 @@
             "type": "integer",
             "format": "int32"
           },
-          "prices_set": {
-            "type": "boolean",
-            "description": "Whether prices are set, so the page can say how to get a cost."
-          },
           "requests": {
             "type": "integer",
             "format": "int64",
-            "description": "Questions asked in the period."
+            "description": "Questions asked in the period (all people and models; not narrowed by the filters)."
           },
           "totals": {
             "$ref": "#/components/schemas/UsageRow"
@@ -37342,9 +37530,11 @@
         "type": "object",
         "required": [
           "label",
+          "key",
           "calls",
           "input_tokens",
-          "output_tokens"
+          "output_tokens",
+          "unpriced_calls"
         ],
         "properties": {
           "calls": {
@@ -37357,19 +37547,28 @@
               "string",
               "null"
             ],
-            "description": "Estimated, in the currency the prices were entered in; `null` when no prices are set."
+            "description": "Estimated, in the currency the prices were entered in; counts only the calls that have a price."
           },
           "input_tokens": {
             "type": "integer",
             "format": "int64"
           },
+          "key": {
+            "type": "string",
+            "description": "What to filter by for this row: the day, the person's id, the model, or the connection name."
+          },
           "label": {
             "type": "string",
-            "description": "A day (YYYY-MM-DD), a person, or a model, depending on the list."
+            "description": "What the row is: a day (YYYY-MM-DD), a person, a model or a connection."
           },
           "output_tokens": {
             "type": "integer",
             "format": "int64"
+          },
+          "unpriced_calls": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Calls with no price (neither for the model nor a default), so the cost above leaves them out."
           }
         }
       },

@@ -30,11 +30,12 @@ pub struct Row {
     pub user_hourly_limit: i32,
     pub price_input_per_m: Option<String>,
     pub price_output_per_m: Option<String>,
+    pub connection_name: Option<String>,
 }
 
 macro_rules! cols {
     () => {
-        "tenant_id, api_key_cipher, extra_header_name, enabled, provider, base_url, model, api_key_env, monthly_request_cap, allow_private_endpoint, max_tokens, user_hourly_limit, price_input_per_m::text AS price_input_per_m, price_output_per_m::text AS price_output_per_m"
+        "tenant_id, api_key_cipher, extra_header_name, enabled, provider, base_url, model, api_key_env, monthly_request_cap, allow_private_endpoint, max_tokens, user_hourly_limit, price_input_per_m::text AS price_input_per_m, price_output_per_m::text AS price_output_per_m, connection_name"
     };
 }
 
@@ -64,6 +65,8 @@ pub struct Settings {
     /// What the provider charges per million input tokens, as entered (any currency). Optional; used for cost estimates.
     pub price_input_per_m: Option<String>,
     pub price_output_per_m: Option<String>,
+    /// A name for this connection (for example "Production key"), recorded with each call so the usage dashboard can tell keys apart.
+    pub connection_name: Option<String>,
     pub used_this_month: i64,
 }
 
@@ -95,6 +98,9 @@ pub struct SettingsInput {
     pub price_input_per_m: Option<String>,
     #[serde(default)]
     pub price_output_per_m: Option<String>,
+    /// Up to 60 characters. Optional.
+    #[serde(default)]
+    pub connection_name: Option<String>,
 }
 
 pub(crate) async fn lock(c: &mut PgConnection) -> Result<Option<Row>, sqlx::Error> {
@@ -146,6 +152,7 @@ pub async fn get_settings(c: &mut PgConnection) -> Result<Settings, ApiError> {
         user_hourly_limit: 30,
         price_input_per_m: None,
         price_output_per_m: None,
+        connection_name: None,
     });
     let source = if r.api_key_cipher.is_some() {
         if crate::connect::stored_key_opens(&r) {
@@ -174,8 +181,27 @@ pub async fn get_settings(c: &mut PgConnection) -> Result<Settings, ApiError> {
         user_hourly_limit: r.user_hourly_limit,
         price_input_per_m: r.price_input_per_m,
         price_output_per_m: r.price_output_per_m,
+        connection_name: r.connection_name,
         used_this_month: used,
     })
+}
+
+/// A plain non-negative decimal price: digits, at most one point, at most 4 decimals. Never parsed as a float.
+pub(crate) fn price_text(v: &Option<String>, what: &str) -> Result<Option<String>, ApiError> {
+    match clean(v) {
+        None => Ok(None),
+        Some(t)
+            if t.len() <= 12
+                && t.chars().filter(|c| *c == '.').count() <= 1
+                && t.chars().all(|c| c.is_ascii_digit() || c == '.')
+                && !t.starts_with('.')
+                && !t.ends_with('.')
+                && t.split('.').nth(1).is_none_or(|d| d.len() <= 4) =>
+        {
+            Ok(Some(t))
+        }
+        Some(_) => Err(bad(&format!("{what} must be a plain number such as 2.5"))),
+    }
 }
 
 fn clean(s: &Option<String>) -> Option<String> {
@@ -226,25 +252,15 @@ pub async fn put_settings(
     if !(1..=10_000).contains(&i.user_hourly_limit) {
         return Err(bad("per-user hourly limit must be 1 to 10000"));
     }
-    let price = |v: &Option<String>, what: &str| -> Result<Option<String>, ApiError> {
-        match clean(v) {
-            None => Ok(None),
-            // A plain non-negative decimal: digits, at most one point, at most 4 decimals. Never parsed as a float.
-            Some(t)
-                if t.len() <= 12
-                    && t.chars().filter(|c| *c == '.').count() <= 1
-                    && t.chars().all(|c| c.is_ascii_digit() || c == '.')
-                    && !t.starts_with('.')
-                    && !t.ends_with('.')
-                    && t.split('.').nth(1).is_none_or(|d| d.len() <= 4) =>
-            {
-                Ok(Some(t))
-            }
-            Some(_) => Err(bad(&format!("{what} must be a plain number such as 2.5"))),
-        }
-    };
-    let price_in = price(&i.price_input_per_m, "the input price")?;
-    let price_out = price(&i.price_output_per_m, "the output price")?;
+    let price_in = price_text(&i.price_input_per_m, "the input price")?;
+    let price_out = price_text(&i.price_output_per_m, "the output price")?;
+    let connection_name = clean(&i.connection_name);
+    if connection_name
+        .as_deref()
+        .is_some_and(|n| n.chars().count() > 60)
+    {
+        return Err(bad("the connection name must be 60 characters or fewer"));
+    }
     let custom = is_custom(&i.provider);
     let fixed = preset(&i.provider).filter(|p| p.id != "anthropic");
     // A preset (other than legacy Anthropic) has one address and never a private one, whatever the form says.
@@ -325,10 +341,10 @@ pub async fn put_settings(
         }
     }
     sqlx::query(
-        "INSERT INTO ai_settings (tenant_id, enabled, provider, base_url, model, api_key_env, api_key_cipher, extra_header_name, monthly_request_cap, allow_private_endpoint, max_tokens, user_hourly_limit, updated_by, price_input_per_m, price_output_per_m, updated_at)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::numeric, $14::numeric, now())
+        "INSERT INTO ai_settings (tenant_id, enabled, provider, base_url, model, api_key_env, api_key_cipher, extra_header_name, monthly_request_cap, allow_private_endpoint, max_tokens, user_hourly_limit, updated_by, price_input_per_m, price_output_per_m, connection_name, updated_at)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::numeric, $14::numeric, $15, now())
          ON CONFLICT (tenant_id) DO UPDATE SET enabled = $1, provider = $2, base_url = $3, model = $4, api_key_env = $5, api_key_cipher = $6, extra_header_name = $7,
-           monthly_request_cap = $8, allow_private_endpoint = $9, max_tokens = $10, user_hourly_limit = $11, updated_by = $12, price_input_per_m = $13::numeric, price_output_per_m = $14::numeric, updated_at = now()",
+           monthly_request_cap = $8, allow_private_endpoint = $9, max_tokens = $10, user_hourly_limit = $11, updated_by = $12, price_input_per_m = $13::numeric, price_output_per_m = $14::numeric, connection_name = $15, updated_at = now()",
     )
     .bind(i.enabled)
     .bind(&i.provider)
@@ -344,6 +360,7 @@ pub async fn put_settings(
     .bind(actor.user_id)
     .bind(&price_in)
     .bind(&price_out)
+    .bind(&connection_name)
     .execute(&mut *c)
     .await?;
     record(

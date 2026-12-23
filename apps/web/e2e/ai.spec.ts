@@ -250,13 +250,15 @@ test('an administrator connects a custom provider with a key, picks a model from
   }
 })
 
-test('the AI page shows usage and cost, and refuses prices that are not numbers', async ({ browser }) => {
+test('the AI usage dashboard opens from the settings, and prices that are not numbers are refused', async ({ browser }) => {
   const carol = await loginAs(browser, 'carol', 'carol-dev')
   await carol.goto('/ai')
-  await expect(carol.getByRole('heading', { name: 'Usage and cost' })).toBeVisible()
-  // A fresh organisation has no use yet: the page says so, it is not an empty or broken table.
-  await expect(carol.locator('#ai-usage')).toContainText(/No AI use in this period|Model calls/)
-  await carol.getByLabel('Price per million input tokens').fill('abc')
+  await carol.getByLabel('Default price per million input tokens').fill('abc')
   await carol.getByRole('button', { name: 'Save' }).click()
   await expect(carol.getByText(/plain number/)).toBeVisible()
+  await carol.getByRole('link', { name: 'Open the usage dashboard' }).click()
+  await expect(carol.getByRole('heading', { name: 'AI usage and cost' })).toBeVisible()
+  // A fresh organisation has no use yet: the page says so instead of showing empty charts.
+  await expect(carol.getByText(/No AI use in this period|Estimated cost/).first()).toBeVisible()
+  await expect(carol.getByRole('combobox', { name: 'Period' })).toBeVisible()
 })

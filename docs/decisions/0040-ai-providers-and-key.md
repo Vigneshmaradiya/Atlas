@@ -73,3 +73,7 @@ the vault could be reused); streaming; embeddings. Atlas makes no claim about wh
 ## Addendum: usage and cost
 
 Each provider call writes an `ai.usage` audit row (model, input and output tokens, as the provider reports them; zero when it does not). `GET /ai/usage` (permission `ai.settings`) sums them per day, person and model. Prices per million tokens are optional settings (`numeric`, migration 0069); cost is computed in Postgres `numeric` and shown as an estimate, never as a bill. No new table: the audit log is the append-only record.
+
+## Addendum: usage dashboard and per-model prices
+
+Administration → AI usage and cost (`/ai/usage`) is the dashboard: filters (period, person, model), totals, a daily chart, cost by person and model, a per-model price table and a per-connection table. Prices are per model (`ai_model_prices`, migration 0070, `numeric`); the default price from the AI settings prices any model without its own, and calls with no price at all are counted and left out of the cost, never guessed. Each `ai.usage` row also records the provider and a connection name the admin gives the connection, so a change of key or provider shows as its own line. The key itself, or any hint of it, is never recorded.

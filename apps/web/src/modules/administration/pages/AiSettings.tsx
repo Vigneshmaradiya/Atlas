@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ok } from '@/api/call'
 import { api } from '@/api/client'
@@ -12,7 +13,6 @@ import { Input } from '@/components/ui/input'
 import { GuidePanel } from '@/components/guide'
 import { ai as guide } from '@/help/integrations'
 import { OptionSelect } from '@/components/controls'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 
 type Settings = components['schemas']['Settings']
@@ -27,7 +27,7 @@ const toInput = (s: Settings): Input => ({
   api_key_env: s.api_key_env ?? '', api_key: '', clear_api_key: false, extra_header_name: s.extra_header_name ?? '',
   monthly_request_cap: s.monthly_request_cap, allow_private_endpoint: s.allow_private_endpoint,
   max_tokens: s.max_tokens, user_hourly_limit: s.user_hourly_limit,
-  price_input_per_m: s.price_input_per_m ?? '', price_output_per_m: s.price_output_per_m ?? '',
+  price_input_per_m: s.price_input_per_m ?? '', price_output_per_m: s.price_output_per_m ?? '', connection_name: s.connection_name ?? '',
 })
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
@@ -113,6 +113,9 @@ function Form({ settings, example }: { settings: Settings; example: boolean }) {
         <Field label="Provider" htmlFor="ai-provider" hint={custom ? 'Any server that speaks the OpenAI chat format: a hosted service, or a model on your own network such as Ollama, LM Studio or vLLM.' : preset ? `Atlas will call ${preset.base_url}.` : undefined}>
           <OptionSelect id="ai-provider" label="Provider" className="w-full" value={custom ? CUSTOM : form.provider} onChange={pickProvider}
             options={[...(providers.data ?? []).map((p) => ({ value: p.id, label: p.label })), { value: CUSTOM, label: 'Custom model (OpenAI-compatible or local)' }]} />
+        </Field>
+        <Field label="Connection name" htmlFor="ai-conn" hint="Optional, for example Production key. Recorded with every call so the usage dashboard can tell keys apart.">
+          <Input id="ai-conn" maxLength={60} value={form.connection_name ?? ''} onChange={(e) => set('connection_name', e.target.value)} />
         </Field>
       </Step>
 
@@ -201,10 +204,10 @@ function Form({ settings, example }: { settings: Settings; example: boolean }) {
           <Input id="ai-tokens" type="number" min={64} max={8192} value={form.max_tokens} onChange={(e) => set('max_tokens', Number(e.target.value))} />
         </Field>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Price per million input tokens" htmlFor="ai-price-in" hint="Optional. From your provider's price list, in your own currency. Used only to estimate cost.">
+          <Field label="Default price per million input tokens" htmlFor="ai-price-in" hint="Optional. Used for any model with no price of its own; set a price per model on the usage dashboard.">
             <Input id="ai-price-in" inputMode="decimal" placeholder="for example 2.5" value={form.price_input_per_m ?? ''} onChange={(e) => set('price_input_per_m', e.target.value)} />
           </Field>
-          <Field label="Price per million output tokens" htmlFor="ai-price-out">
+          <Field label="Default price per million output tokens" htmlFor="ai-price-out">
             <Input id="ai-price-out" inputMode="decimal" placeholder="for example 10" value={form.price_output_per_m ?? ''} onChange={(e) => set('price_output_per_m', e.target.value)} />
           </Field>
         </div>
@@ -213,65 +216,6 @@ function Form({ settings, example }: { settings: Settings; example: boolean }) {
       {save.error && <MessageStrip tone="error">{save.error.message}</MessageStrip>}
       <Button type="submit" disabled={save.isPending}>Save</Button>
     </form>
-  )
-}
-
-type UsageRow = components['schemas']['UsageRow']
-const n = (v: number) => v.toLocaleString('en-IN')
-
-function UsageTable({ title, rows, cost }: { title: string; rows: UsageRow[]; cost: boolean }) {
-  if (!rows.length) return null
-  return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-medium">{title}</h3>
-      <Table>
-        <TableHeader><TableRow>
-          <TableHead>{title.replace('By ', '')}</TableHead><TableHead className="text-right">Model calls</TableHead>
-          <TableHead className="text-right">Input tokens</TableHead><TableHead className="text-right">Output tokens</TableHead>
-          {cost && <TableHead className="text-right">Estimated cost</TableHead>}
-        </TableRow></TableHeader>
-        <TableBody>
-          {rows.map((r) => (
-            <TableRow key={r.label}>
-              <TableCell>{r.label}</TableCell><TableCell className="text-right tabular-nums">{n(r.calls)}</TableCell>
-              <TableCell className="text-right tabular-nums">{n(r.input_tokens)}</TableCell><TableCell className="text-right tabular-nums">{n(r.output_tokens)}</TableCell>
-              {cost && <TableCell className="text-right tabular-nums">{r.cost ?? '-'}</TableCell>}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  )
-}
-
-/** Tokens and an estimated cost, from what each provider call reported. */
-function UsageSection() {
-  const [days, setDays] = useState(30)
-  const q = useQuery({ queryKey: ['ai-usage', days], queryFn: () => ok(api.GET('/ai/usage', { params: { query: { days } } })) })
-  return (
-    <section id="ai-usage" className="space-y-4 rounded-card border bg-card p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">Usage and cost</h2>
-        <OptionSelect label="Period" value={String(days)} onChange={(v) => setDays(Number(v))} options={[{ value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }, { value: '365', label: 'Last year' }]} />
-      </div>
-      {q.error && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
-      {q.isPending && <TableSkeleton rows={3} cols={4} />}
-      {q.data && (q.data.totals.calls === 0
-        ? <p className="text-sm text-muted-foreground">No AI use in this period yet. Tokens are counted from the next question on.</p>
-        : <>
-          <dl className="grid gap-4 sm:grid-cols-4">
-            {([['Questions', n(q.data.requests)], ['Model calls', n(q.data.totals.calls)], ['Input tokens', n(q.data.totals.input_tokens)], ['Output tokens', n(q.data.totals.output_tokens)]] as const).map(([k, v]) => (
-              <div key={k}><dt className="text-sm text-muted-foreground">{k}</dt><dd className="text-xl font-medium tabular-nums">{v}</dd></div>
-            ))}
-          </dl>
-          {q.data.prices_set
-            ? <p className="text-sm">Estimated cost: <strong className="tabular-nums">{q.data.totals.cost}</strong> <span className="text-muted-foreground">in the currency of the prices you entered; the provider's own bill is the truth.</span></p>
-            : <p className="text-sm text-muted-foreground">Add the prices per million tokens under Limits to see an estimated cost.</p>}
-          <UsageTable title="By day" rows={q.data.by_day} cost={q.data.prices_set} />
-          <UsageTable title="By person" rows={q.data.by_person} cost={q.data.prices_set} />
-          <UsageTable title="By model" rows={q.data.by_model} cost={q.data.prices_set} />
-        </>)}
-    </section>
   )
 }
 
@@ -285,7 +229,12 @@ export default function AiSettings() {
       {q.error && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {q.isPending && <TableSkeleton rows={4} cols={2} />}
       {q.data && <Form key={example} settings={q.data} example={example > 0} />}
-      {q.data && <UsageSection />}
+      {q.data && (
+        <section id="ai-usage" className="flex flex-wrap items-center justify-between gap-3 rounded-card border bg-card p-5">
+          <div><h2 className="text-base font-semibold">Usage and cost</h2><p className="text-sm text-muted-foreground">Questions, tokens and estimated cost by day, person, model and connection.</p></div>
+          <Button variant="outline" nativeButton={false} render={<Link to="/ai/usage" />}>Open the usage dashboard</Button>
+        </section>
+      )}
     </div>
   )
 }

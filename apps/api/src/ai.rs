@@ -443,6 +443,10 @@ pub struct ProviderInfo {
 pub struct UsageParams {
     /// How many days back, 1 to 366. Default 30.
     pub days: Option<i32>,
+    /// Only this person's use.
+    pub person: Option<Uuid>,
+    /// Only this model's use.
+    pub model: Option<String>,
 }
 
 /// What the AI used in the last `days` days: questions, model calls and tokens in total, per day, per person and per model,
@@ -457,8 +461,41 @@ pub async fn usage(
     user.require("ai.settings", Scope::Tenant)?;
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(
-        atlas_ai::usage_report(&mut tx, p.days.unwrap_or(30)).await?,
+        atlas_ai::usage_report(&mut tx, p.days.unwrap_or(30), p.person, p.model.as_deref()).await?,
     ))
+}
+
+/// The price entered for each model (per million tokens). Needs `ai.settings`.
+#[utoipa::path(get, path = "/ai/model-prices", operation_id = "list_ai_model_prices", security(("bearer" = [])), responses(
+    (status = 200, body = Vec<atlas_ai::ModelPrice>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+pub async fn model_prices(
+    State(s): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<Vec<atlas_ai::ModelPrice>>, ApiError> {
+    user.require("ai.settings", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(atlas_ai::list_prices(&mut tx).await?))
+}
+
+/// Sets one model's price, or removes it when both prices are empty. Audited. Needs `ai.settings`.
+#[utoipa::path(put, path = "/ai/model-prices", operation_id = "put_ai_model_price", security(("bearer" = [])), request_body = atlas_ai::ModelPriceInput, responses(
+    (status = 200, body = Vec<atlas_ai::ModelPrice>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn put_model_price(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiJson(body): ApiJson<atlas_ai::ModelPriceInput>,
+) -> Result<Json<Vec<atlas_ai::ModelPrice>>, ApiError> {
+    user.authorize(&s, &rid.0, "ai.settings", Scope::Tenant, "ai.model_price")
+        .await?;
+    let mut tx = s.tenant_tx(&user).await?;
+    let actor = Actor {
+        user_id: user.user_id,
+        request_id: &rid.0,
+    };
+    let out = atlas_ai::set_price(&mut tx, &actor, body).await?;
+    tx.commit().await?;
+    Ok(Json(out))
 }
 
 /// The providers with a fixed address (the presets). A custom endpoint is any OpenAI-compatible server and has no entry.

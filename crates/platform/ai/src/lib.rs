@@ -20,7 +20,10 @@ pub use provider::{
     ToolCall, ToolSpec,
 };
 pub use settings::{get_settings, put_settings, Settings, SettingsInput};
-pub use usage::{report as usage_report, UsageReport, UsageRow};
+pub use usage::{
+    list_prices, report as usage_report, set_price, ModelPrice, ModelPriceInput, UsageReport,
+    UsageRow,
+};
 
 use atlas_audit::{record_as, ActorKind, Entry};
 use atlas_database::begin_tenant;
@@ -126,7 +129,7 @@ async fn record_usage(
     user: Uuid,
     rid: &str,
     session: Uuid,
-    model: &Option<String>,
+    row: &settings::Row,
     (input, output): (i64, i64),
 ) -> Result<(), ApiError> {
     let mut tx = begin_tenant(pool, tenant).await?;
@@ -139,7 +142,7 @@ async fn record_usage(
             entity_type: "ai_session",
             entity_id: Some(session),
             request_id: Some(rid),
-            metadata: json!({ "model": model, "input_tokens": input, "output_tokens": output }),
+            metadata: json!({ "model": row.model, "provider": row.provider, "connection": row.connection_name, "input_tokens": input, "output_tokens": output }),
         },
     )
     .await?;
@@ -190,7 +193,7 @@ pub async fn ask<P: Provider, T: ToolRunner>(
             tracing::warn!(error = %e.0, "AI provider failed");
             ApiError::Unavailable("the AI provider did not answer; try again later".into())
         })?;
-        record_usage(pool, tenant, user, rid, session, &row.model, reply.usage).await?;
+        record_usage(pool, tenant, user, rid, session, &row, reply.usage).await?;
         if reply.tool_calls.is_empty() {
             return Ok(Answer {
                 answer: reply.content.unwrap_or_default(),

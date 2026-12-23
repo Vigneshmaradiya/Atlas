@@ -745,6 +745,7 @@ mod tests {
             user_hourly_limit: 5,
             price_input_per_m: None,
             price_output_per_m: None,
+            connection_name: None,
         }
     }
 

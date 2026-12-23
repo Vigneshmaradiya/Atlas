@@ -93,6 +93,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/model-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The price entered for each model (per million tokens). Needs `ai.settings`. */
+        get: operations["list_ai_model_prices"];
+        /** Sets one model's price, or removes it when both prices are empty. Audited. Needs `ai.settings`. */
+        put: operations["put_ai_model_price"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/models": {
         parameters: {
             query?: never;
@@ -7343,6 +7361,17 @@ export interface components {
             id: string;
             name?: string | null;
         };
+        ModelPrice: {
+            model: string;
+            price_input_per_m: string;
+            price_output_per_m: string;
+        };
+        ModelPriceInput: {
+            model: string;
+            /** @description A plain number such as `2.5`; send both empty to remove the model's price. */
+            price_input_per_m?: string | null;
+            price_output_per_m?: string | null;
+        };
         ModuleInput: {
             enabled: boolean;
         };
@@ -9020,6 +9049,8 @@ export interface components {
             /** @description `stored` (encrypted in the database), `stored_unreadable` (the server secret changed: enter it again), `env` or `none`. */
             api_key_source: string;
             base_url?: string | null;
+            /** @description A name for this connection (for example "Production key"), recorded with each call so the usage dashboard can tell keys apart. */
+            connection_name?: string | null;
             enabled: boolean;
             /** @description Custom endpoints: a second header that also carries the key. */
             extra_header_name?: string | null;
@@ -9047,6 +9078,8 @@ export interface components {
             base_url?: string | null;
             /** @description Deletes the stored key (ignored when `api_key` is given). */
             clear_api_key?: boolean;
+            /** @description Up to 60 characters. Optional. */
+            connection_name?: string | null;
             enabled: boolean;
             /** @description Custom endpoints: a second header that also carries the key. */
             extra_header_name?: string | null;
@@ -9700,16 +9733,16 @@ export interface components {
             unread: number;
         };
         UsageReport: {
+            /** @description The provider connection (its name, else the provider) each call went through. */
+            by_connection: components["schemas"]["UsageRow"][];
             by_day: components["schemas"]["UsageRow"][];
             by_model: components["schemas"]["UsageRow"][];
             by_person: components["schemas"]["UsageRow"][];
             /** Format: int32 */
             days: number;
-            /** @description Whether prices are set, so the page can say how to get a cost. */
-            prices_set: boolean;
             /**
              * Format: int64
-             * @description Questions asked in the period.
+             * @description Questions asked in the period (all people and models; not narrowed by the filters).
              */
             requests: number;
             totals: components["schemas"]["UsageRow"];
@@ -9720,14 +9753,21 @@ export interface components {
              * @description Calls to the provider (one question can take several).
              */
             calls: number;
-            /** @description Estimated, in the currency the prices were entered in; `null` when no prices are set. */
+            /** @description Estimated, in the currency the prices were entered in; counts only the calls that have a price. */
             cost?: string | null;
             /** Format: int64 */
             input_tokens: number;
-            /** @description A day (YYYY-MM-DD), a person, or a model, depending on the list. */
+            /** @description What to filter by for this row: the day, the person's id, the model, or the connection name. */
+            key: string;
+            /** @description What the row is: a day (YYYY-MM-DD), a person, a model or a connection. */
             label: string;
             /** Format: int64 */
             output_tokens: number;
+            /**
+             * Format: int64
+             * @description Calls with no price (neither for the model nor a default), so the cost above leaves them out.
+             */
+            unpriced_calls: number;
         };
         UserPage: {
             /**
@@ -10234,6 +10274,88 @@ export interface operations {
             };
         };
     };
+    list_ai_model_prices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPrice"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_ai_model_price: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelPriceInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPrice"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_ai_models: {
         parameters: {
             query?: never;
@@ -10512,6 +10634,10 @@ export interface operations {
             query?: {
                 /** @description How many days back, 1 to 366. Default 30. */
                 days?: number;
+                /** @description Only this person's use. */
+                person?: string;
+                /** @description Only this model's use. */
+                model?: string;
             };
             header?: never;
             path?: never;

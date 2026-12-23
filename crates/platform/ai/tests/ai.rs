@@ -402,15 +402,25 @@ async fn per_user_hourly_limit_and_token_budget_are_enforced(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../../database/migrations")]
-async fn usage_adds_tokens_and_prices_them_exactly_with_no_prices_no_cost(pool: PgPool) {
+async fn usage_is_priced_per_model_with_a_default_filtered_and_exact(pool: PgPool) {
     let (t, u) = tenant_user(&pool, "A").await;
-    save(&pool, t, u, input(true, 10)).await.unwrap();
+    let mut i = input(true, 10);
+    i.connection_name = Some("Prod key".into());
+    save(&pool, t, u, i).await.unwrap();
     let f = Fake::new();
     ask(&pool, t, u, "r1", "hi", "", &Echo, |_| Ok(&f))
         .await
         .unwrap();
+    let actor = atlas_audit::Actor {
+        user_id: u,
+        request_id: "p",
+    };
+
+    // No price anywhere: tokens only, and every call is reported as unpriced.
     let mut tx = begin_tenant(&pool, t).await.unwrap();
-    let r = atlas_ai::usage_report(&mut tx, 30).await.unwrap();
+    let r = atlas_ai::usage_report(&mut tx, 30, None, None)
+        .await
+        .unwrap();
     assert_eq!(
         (
             r.requests,
@@ -420,25 +430,101 @@ async fn usage_adds_tokens_and_prices_them_exactly_with_no_prices_no_cost(pool: 
         ),
         (1, 2, 200, 80)
     );
-    assert!(!r.prices_set && r.totals.cost.is_none() && r.by_model[0].label == "m");
-    tx.rollback().await.unwrap();
+    assert!(r.totals.cost.is_none() && r.totals.unpriced_calls == 2);
+    assert_eq!(
+        (
+            r.by_model[0].label.as_str(),
+            r.by_connection[0].label.as_str()
+        ),
+        ("m", "Prod key")
+    );
+    assert_eq!(r.by_person[0].key, u.to_string());
 
-    // 2.5 per million in, 10 per million out: 200 * 2.5 / 1e6 + 80 * 10 / 1e6 = 0.0013
-    let mut i = input(true, 10);
-    i.price_input_per_m = Some("2.5".into());
-    i.price_output_per_m = Some("10".into());
-    save(&pool, t, u, i).await.unwrap();
-    let mut tx = begin_tenant(&pool, t).await.unwrap();
-    let r = atlas_ai::usage_report(&mut tx, 30).await.unwrap();
-    assert_eq!(r.totals.cost.as_deref(), Some("0.0013"));
+    // A price for the model: 2.5 per million in, 10 per million out: 200 * 2.5 / 1e6 + 80 * 10 / 1e6 = 0.0013.
+    atlas_ai::set_price(
+        &mut tx,
+        &actor,
+        atlas_ai::ModelPriceInput {
+            model: "m".into(),
+            price_input_per_m: Some("2.5".into()),
+            price_output_per_m: Some("10".into()),
+        },
+    )
+    .await
+    .unwrap();
+    let r = atlas_ai::usage_report(&mut tx, 30, None, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        (r.totals.cost.as_deref(), r.totals.unpriced_calls),
+        (Some("0.0013"), 0)
+    );
     assert_eq!(r.by_day[0].cost.as_deref(), Some("0.0013"));
-    assert!(atlas_ai::usage_report(&mut tx, 0).await.is_err());
-    tx.rollback().await.unwrap();
+    // Filters narrow the figures: another person, or another model, has nothing.
+    assert_eq!(
+        atlas_ai::usage_report(&mut tx, 30, Some(Uuid::new_v4()), None)
+            .await
+            .unwrap()
+            .totals
+            .calls,
+        0
+    );
+    assert_eq!(
+        atlas_ai::usage_report(&mut tx, 30, None, Some("other"))
+            .await
+            .unwrap()
+            .totals
+            .calls,
+        0
+    );
+    assert_eq!(
+        atlas_ai::usage_report(&mut tx, 30, Some(u), Some("m"))
+            .await
+            .unwrap()
+            .totals
+            .calls,
+        2
+    );
+    assert!(atlas_ai::usage_report(&mut tx, 0, None, None)
+        .await
+        .is_err());
 
-    // A price that is not a plain number is refused, not stored.
-    for bad in ["abc", "-1", "1e3", "1.23456", ".5"] {
-        let mut i = input(true, 10);
-        i.price_input_per_m = Some(bad.into());
-        assert!(save(&pool, t, u, i).await.is_err(), "{bad}");
+    // Removing it leaves the default price (from the settings) to price the model, if there is one.
+    atlas_ai::set_price(
+        &mut tx,
+        &actor,
+        atlas_ai::ModelPriceInput {
+            model: "m".into(),
+            price_input_per_m: None,
+            price_output_per_m: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(atlas_ai::list_prices(&mut tx).await.unwrap().is_empty());
+    // One price without the other, or a non-number, is refused.
+    for (a, b) in [
+        (Some("1"), None),
+        (Some("abc"), Some("1")),
+        (Some("-1"), Some("1")),
+        (Some("1.23456"), Some("1")),
+    ] {
+        let bad = atlas_ai::ModelPriceInput {
+            model: "m".into(),
+            price_input_per_m: a.map(Into::into),
+            price_output_per_m: b.map(Into::into),
+        };
+        assert!(
+            atlas_ai::set_price(&mut tx, &actor, bad).await.is_err(),
+            "{a:?} {b:?}"
+        );
     }
+    tx.commit().await.unwrap();
+
+    // Prices from another organisation never apply.
+    let (t2, u2) = tenant_user(&pool, "B").await;
+    let mut tx = begin_tenant(&pool, t2).await.unwrap();
+    assert!(atlas_ai::list_prices(&mut tx).await.unwrap().is_empty());
+    let _ = u2;
+    tx.rollback().await.unwrap();
 }

@@ -45,7 +45,7 @@ export function NavList({ collapsed = false, onNavigate }: { collapsed?: boolean
             <NavLink
               key={to}
               to={to}
-              end={to === '/'}
+              end={to === '/' || group.items.some((o) => o.to.startsWith(`${to}/`))}
               title={collapsed ? label : undefined}
               onClick={onNavigate}
               className={({ isActive }) =>
