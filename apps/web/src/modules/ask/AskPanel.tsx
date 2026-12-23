@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMe } from '@/shell/me'
+import { Markdown } from '@/lib/markdown'
 import { cn } from 'cn'
 import type { ChartType } from '../reports/chart-data'
 import { ReportView } from '../reports/ReportView'
@@ -174,8 +175,8 @@ function AnswerCard({ turn: t, cat, full, onPin, onAdd }: { turn: Turn; cat?: Ca
           <MessageStrip tone="error">{t.answer}</MessageStrip>
         ) : (
           <>
-            {/* Plain text only: model output is never rendered as HTML or links. */}
-            <p className="whitespace-pre-wrap text-sm">{t.answer}</p>
+            {/* Markdown subset rendered as React text: model output is never rendered as HTML or links. */}
+            <Markdown text={t.answer} />
             {n > 0 && (
               <div>
                 <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded-pill text-sm text-muted-foreground outline-offset-4 hover:text-foreground">
@@ -210,6 +211,6 @@ function AnswerReport({ report, full }: { report: NonNullable<Turn['report']>; f
   const q = useQuery({ queryKey: ['ask-report', report.definition], staleTime: 60_000, retry: false, queryFn: () => ok(api.POST('/reports/run', { body: report.definition })) })
   if (q.isPending) return <Skeleton className="h-24 w-full" />
   if (q.error) return <MessageStrip tone="error">The report behind this answer cannot be shown: {q.error.message}</MessageStrip>
-  if (q.data.rows.length === 0) return <p className="py-4 text-center text-sm text-muted-foreground">No rows match.</p>
+  if (q.data.rows.length === 0) return null
   return <ReportView result={q.data} chart={report.chart} compact={!full && report.chart !== 'table'} narrow={!full} />
 }

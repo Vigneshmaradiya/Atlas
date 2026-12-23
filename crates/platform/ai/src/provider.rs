@@ -290,6 +290,10 @@ async fn send_raw(
         }
     }
     if !status.is_success() {
+        if !quote_provider {
+            // Chat errors stay out of the screen, but the operator needs the provider's reason (keys already stripped).
+            tracing::warn!(detail = %refusal(status.as_u16(), &bytes, headers, true), "the AI provider refused a chat request");
+        }
         return Err(Failure {
             err: ProviderError(refusal(status.as_u16(), &bytes, headers, quote_provider)),
             status: status.as_u16(),
@@ -316,7 +320,8 @@ pub(crate) async fn send_chat(
     if host_is_openai {
         swap_token_limit(&mut body, "max_completion_tokens");
     }
-    for attempt in 0..2 {
+    // At most one adaptation per parameter that a 400 complains about (token limit, then the reasoning ladder).
+    for _ in 0..5 {
         match send_raw(
             reqwest::Method::POST,
             base_url,
@@ -332,34 +337,41 @@ pub(crate) async fn send_chat(
             Ok(v) => return Ok(v),
             Err(f) => {
                 let said = String::from_utf8_lossy(&f.body).to_lowercase();
-                let want = if f.status == 400 && attempt == 0 {
-                    wanted_token_limit(&said, &body)
-                } else {
-                    None
-                };
-                match want {
-                    Some(name) => swap_token_limit(&mut body, name),
-                    None => return Err(f.err),
+                if !(f.status == 400 && adapt(&said, &mut body)) {
+                    return Err(f.err);
                 }
             }
         }
     }
-    unreachable!("the loop returns on its second pass")
+    Err(ProviderError(
+        "the provider kept refusing the request parameters".into(),
+    ))
 }
 
-/// The other token-limit name, when a 400 message complains about the one in use.
-fn wanted_token_limit(said: &str, body: &Value) -> Option<&'static str> {
+/// Change the request the way a 400 message asks for: the other token-limit name, or a lower `reasoning_effort`
+/// (models that reason refuse function tools at their default effort; `none`, then `minimal`, then `low`).
+/// Returns false when there is nothing left to try, so a real refusal is not retried.
+fn adapt(said: &str, body: &mut Value) -> bool {
     let using_new = body.get("max_completion_tokens").is_some();
     if !using_new && said.contains("max_completion_tokens") {
-        Some("max_completion_tokens")
-    } else if using_new
-        && said.contains("max_tokens")
-        && !said.contains("use 'max_completion_tokens'")
-    {
-        Some("max_tokens")
-    } else {
-        None
+        swap_token_limit(body, "max_completion_tokens");
+        return true;
     }
+    if using_new && said.contains("max_tokens") && !said.contains("use 'max_completion_tokens'") {
+        swap_token_limit(body, "max_tokens");
+        return true;
+    }
+    if said.contains("reasoning_effort") {
+        let next = match body.get("reasoning_effort").and_then(Value::as_str) {
+            None => "none",
+            Some("none") => "minimal",
+            Some("minimal") => "low",
+            _ => return false,
+        };
+        body["reasoning_effort"] = next.into();
+        return true;
+    }
+    false
 }
 
 fn swap_token_limit(body: &mut Value, name: &str) {

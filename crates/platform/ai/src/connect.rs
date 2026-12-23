@@ -552,6 +552,31 @@ mod tests {
         assert_eq!(seen.lock().unwrap().len(), 1);
     }
 
+    #[tokio::test]
+    async fn a_reasoning_model_that_refuses_tools_at_its_default_effort_is_asked_for_less() {
+        // First "none" is unsupported by this model, then "minimal" works: the ladder is walked, once each.
+        let (port, seen) = serve(|req| {
+            if req.contains("\"reasoning_effort\":\"minimal\"") {
+                (200, r#"{"choices":[{"message":{"content":"OK"}}]}"#.into())
+            } else {
+                (400, r#"{"error":{"message":"On this model, function tools conflict with the default 'reasoning_effort' in Chat Completions."}}"#.into())
+            }
+        })
+        .await;
+        let t = local(Wire::OpenAi, port, None);
+        let body = json!({"model": "m", "max_tokens": 64, "messages": [], "tools": []});
+        let v = send_chat(&format!("{}/v1", t.base_url), true, &[], body, false)
+            .await
+            .unwrap();
+        assert_eq!(v["choices"][0]["message"]["content"], "OK");
+        let reqs = seen.lock().unwrap().clone();
+        assert_eq!(reqs.len(), 3);
+        assert!(
+            reqs[1].contains("\"reasoning_effort\":\"none\"")
+                && reqs[2].contains("\"reasoning_effort\":\"minimal\"")
+        );
+    }
+
     fn probe(provider: &str, url: Option<&str>, key: Option<&str>, private: bool) -> ProbeInput {
         ProbeInput {
             provider: provider.into(),
