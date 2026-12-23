@@ -4,6 +4,7 @@ import { EmptyState, PageHeader, Section } from '@/components/page'
 import { Input } from '@/components/ui/input'
 import { gettingStarted, HELP_GROUPS, type HelpTopic } from '@/help'
 import { PageScrollProgress } from '@/components/page-scroll-progress'
+import { USER_GUIDE } from '@/screens/auth/install'
 
 const text = (t: HelpTopic) => [t.title, t.purpose, t.keywords ?? '', ...t.how, ...t.steps, t.example.text].join(' ').toLowerCase()
 
@@ -18,6 +19,7 @@ export default function Help() {
     <div className="space-y-8">
       <PageScrollProgress />
       <PageHeader title="Help" description="What each page is for and how to set it up. Every page also has a guide at its top that you can close." />
+      <p className="text-sm text-muted-foreground">Looking for more? The <a href={USER_GUIDE} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-4">user guide</a> has a page for each task, a glossary and troubleshooting.</p>
       <Section title={gettingStarted.title} description={gettingStarted.intro}>
         <ol aria-label={gettingStarted.title} className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
           {gettingStarted.steps.map((s, i) => (

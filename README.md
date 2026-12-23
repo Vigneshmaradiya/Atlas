@@ -21,23 +21,24 @@ can let colleagues ask to join by email domain: see [ADR 0022](docs/decisions/00
 | --- | --- | --- |
 | Procure | Requisitions, purchase orders with approvals (author cannot approve own order), partial goods receipts, reversal, suppliers | Working |
 | Stock | Append-only movement ledger, warehouses, transfers, counts, reservations, reorder levels and low-stock alerts, stock reports | Working |
-| Sell | Customers, quotations, sales orders (credit-limit check on confirm), deliveries that move stock. No invoicing or receivables yet | Foundation |
-| Finance | Chart of accounts, fiscal periods, journals with posting and reversal, trial balance, supplier invoices with three-way match, supplier payments, payables aging. No tax engine, banking or multi-currency | Foundation |
-| Controlling | Cost centres, a journal dimension, budgets, variance and cost-centre reports | Foundation |
-| Manufacturing | Bills of materials, production orders, backflush completion and reversal, component shortages. No routings or valuation | Foundation |
-| Data import | Guided CSV import (suppliers, products, customers, unit conversions) with dry run and error report | Foundation |
-| AI assistant | Off by default, read-only "Ask Atlas" over the caller's own permissions, per-user limits; no write tools | Foundation |
-| Platform | Roles and permissions, audit log, custom fields, signed webhooks, saved views, user administration, module switches | Working |
-| Workflow designer, localisation packs, banking and tax, HR and payroll, maintenance, industry packs, mobile | See [roadmap](docs/strategy/roadmap.md) | Planned |
+| Sell | Customers, quotations, sales orders (credit-limit check on confirm), deliveries that move stock, documents by e-mail. Billing is under Finance | Working |
+| Finance | Chart of accounts, periods, journals with reversal, statements (trial balance, profit and loss, balance sheet, cash flow), supplier invoices with three-way match and payments, customer invoices, receipts and credit notes, aging, tax codes and summary, several currencies with revaluation, stock valuation and posting, a hash chain over posted entries. No bank reconciliation. No accountant has reviewed it | Foundation |
+| Controlling | Cost centres, a journal dimension, annual budgets, variance and cost-centre reports | Foundation |
+| Manufacturing | Bills of materials, production orders, backflush completion and reversal, component shortages. No routings or order costing | Foundation |
+| Reports and dashboards | Report builder, saved and shared reports, pinned tiles, dashboards, control tower, company glossary | Working |
+| Ask Atlas | Optional, off by default, read-only over the caller's own permissions, shows its lookups, per-user limits; no write tools. Tested with a built-in test model only | Foundation |
+| Data import | Guided CSV import (suppliers, products, customers, unit conversions, accounts, cost centres, opening stock, BOMs, opening balances) with dry run and error report; CSV export | Working |
+| Platform | Roles and permissions, audit log, custom fields, signed webhooks, saved views, approval workflows, branding and printed documents with signature lines, e-mail through your own SMTP, setup wizard with four starter packs, module switches | Working |
+| Banking, country packs and e-invoicing, document-state designer, manufacturing costing, HR and payroll, maintenance, more industry packs, mobile, translations | See [roadmap](docs/strategy/roadmap.md) | Planned |
 
 *Working* means built and covered by automated tests. *Foundation* means a first slice whose domain rules are neutral defaults,
-documented in an ADR and still awaiting a named reviewer. Detailed gaps: [ERPNext gap analysis](docs/strategy/erpnext-gap-analysis.md).
+documented in an ADR and still awaiting a named reviewer. The public site's Product and Roadmap pages say the same; user guide: [docs/user-guide](docs/user-guide/README.md). Detailed gaps: [ERPNext gap analysis](docs/strategy/erpnext-gap-analysis.md).
 
 ## The document chain
 
 ```
 Procure to pay   Requisition -> Purchase order -> Goods receipt -> Supplier invoice (three-way match) -> Payment -> Ledger
-Quote to deliver Quotation   -> Sales order    -> Delivery      -> (invoice and receipt: planned)
+Quote to cash    Quotation   -> Sales order    -> Delivery      -> Customer invoice -> Receipt -> Ledger
 Make             Bill of materials -> Production order -> Release (reserve) -> Complete (backflush)
 ```
 

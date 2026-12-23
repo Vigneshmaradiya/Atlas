@@ -12,6 +12,9 @@ import ResetPage from '@/screens/auth/ResetPage'
 import JoinPage from '@/screens/auth/JoinPage'
 import SignInPage from '@/screens/auth/SignInPage'
 import SignupPage from '@/screens/auth/SignupPage'
+import Docs from '@/screens/public/Docs'
+import Product from '@/screens/public/Product'
+import Roadmap from '@/screens/public/Roadmap'
 import Dashboard from '@/screens/Dashboard'
 import Notifications from '@/screens/Notifications'
 import Account from '@/screens/Account'
@@ -69,6 +72,9 @@ export default function App() {
           <Route path="/partner/accept" element={<AuthProvider><PartnerAccept /></AuthProvider>} />
           <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route path="/product" element={<Product />} />
+          <Route path="/roadmap" element={<Roadmap />} />
+          <Route path="/docs" element={<Docs />} />
           <Route path="/join" element={<JoinPage />} />
           <Route path="/forgot-password" element={<ForgotPage />} />
           <Route path="/reset-password" element={<ResetPage />} />

@@ -1,0 +1,47 @@
+# Ask Atlas and the glossary
+
+**Who:** an administrator switches Ask Atlas on; everyone with report permission can use it. The glossary is written by whoever
+holds the glossary permission.
+
+> Ask Atlas is a **foundation slice** and optional. It is off by default and Atlas works fully without it. It never changes data.
+> How well a real model answers has not been measured, so check what matters.
+
+## What it is
+
+A question box (the sparkle button in the top bar, or **Reports > Ask Atlas**). It answers with the same read-only lookups the
+screens use, sees only what the person asking may see, and **lists every lookup it made** so you can check the answer. Each
+question and answer is recorded in the audit log, and monthly and hourly limits cap use.
+
+## Without a model
+
+Until an AI model is configured, free-form questions are not available (the page says so). It offers **rule-based examples** that run
+ordinary reports, which you can pin to Home or add to a dashboard.
+
+## Switch it on (administrator)
+
+**Administration > AI assistant**: choose a provider and model, enter the *name* of the server variable that holds the key (it starts
+with `ATLAS_AI_KEY_`; Atlas never stores the key itself), set the limits, switch it on and save. Understand first that, once on,
+the question and the records it reads go to the provider you chose.
+
+## Use it
+
+1. Open Ask Atlas and type a question such as "Which products are below their reorder level?". Use the data-source chips to
+   limit it (Purchasing, Stock, Finance).
+2. Press Enter or the send button. Open the steps to see which lookups ran.
+3. **Pin to Home** keeps the answer as a tile; **Add to dashboard** puts it on a dashboard
+   ([Reports and dashboards](reports-and-dashboards.md)).
+
+## The company glossary
+
+**Reports > Glossary**: definitions of your terms and metrics ("active customer", "gross margin") in one document with a history.
+Ask Atlas reads the current version so its answers use your words.
+
+- **Write the glossary** (first time) or **Edit**, then **Save new version**, optionally noting what changed.
+- **History** lists versions; **Compare versions** shows the difference between two.
+- Another organisation never sees yours.
+
+## Common mistakes
+
+- **Treating an answer as audited.** Check the listed lookups, and the numbers on the real report.
+- **Expecting it to change things.** It has no write tools.
+- **A key typed into the settings page.** Enter the variable's name, not the key.

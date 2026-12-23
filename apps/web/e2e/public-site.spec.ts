@@ -31,6 +31,47 @@ test('open: the front page keeps its sign-up buttons', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Get started free' }).first()).toBeVisible()
 })
 
+test('the public pages: nav reaches Product, Roadmap and Docs, labels are honest, old anchors redirect', async ({ page }) => {
+  await config(page, { open: false, invite_code_required: false })
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Site' })
+  await nav.getByRole('link', { name: 'Product' }).click()
+  await expect(page).toHaveURL(/\/product$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'What works today.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Finance' }).locator('..').getByText('Foundation')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Procure' }).locator('..').getByText('Working')).toBeVisible()
+  await expect(page.getByText('Planned', { exact: true }).first()).toBeVisible()
+  // The stale claims are gone: invoicing and receipts are built.
+  await expect(page.getByText('No invoicing yet')).toHaveCount(0)
+  await expect(page.getByText('Customer invoice', { exact: true }).first()).toBeVisible()
+
+  await nav.getByRole('link', { name: 'Roadmap' }).click()
+  await expect(page).toHaveURL(/\/roadmap$/)
+  await expect(page.getByRole('heading', { name: 'Banking' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Maintenance' })).toBeVisible()
+
+  await nav.getByRole('link', { name: 'Docs' }).click()
+  await expect(page).toHaveURL(/\/docs$/)
+  await expect(page.getByRole('link', { name: 'Getting started' })).toHaveAttribute('href', /docs\/user-guide\/getting-started\.md$/)
+  await expect(page.getByRole('link', { name: 'the guide index' })).toHaveAttribute('href', /docs\/user-guide\/README\.md$/)
+
+  await page.goto('/#roadmap')
+  await expect(page).toHaveURL(/\/roadmap$/)
+})
+
+test('the home page is short and has no status chips, and no page scrolls sideways at 360px', async ({ page }) => {
+  await config(page, { open: false, invite_code_required: false })
+  await page.setViewportSize({ width: 360, height: 800 })
+  for (const path of ['/', '/product', '/roadmap', '/docs']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBe(true)
+  }
+  await page.goto('/')
+  await expect(page.getByText('Foundation', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Planned', { exact: true })).toHaveCount(0)
+})
+
 test('invite-only explains itself, and a failed config can be retried', async ({ page }) => {
   await config(page, { open: true, invite_code_required: true })
   await page.goto('/signup')
