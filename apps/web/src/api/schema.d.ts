@@ -6012,6 +6012,12 @@ export interface components {
             warehouse_id: string;
         };
         DeliveryInput: {
+            /**
+             * Format: date
+             * @description The day the goods left (ADR 0038). Default: today. Not in the future and not before the order date (422); the stock
+             *     movements and the journal entry are dated that day, so its fiscal period must be open (409).
+             */
+            delivered_on?: string | null;
             lines: components["schemas"]["DeliveryLineInput"][];
             notes?: string | null;
         };
@@ -7389,6 +7395,11 @@ export interface components {
             exchange_rate?: string | null;
             lines: components["schemas"]["SalesLineInput"][];
             notes?: string | null;
+            /**
+             * Format: date
+             * @description The date of the order (ADR 0038). Default: today. Not in the future (422). Used when the order is created; an edit of a draft keeps it.
+             */
+            order_date?: string | null;
             /** @description Set the stock aside for this order when it is confirmed. Default false. */
             reserve_stock?: boolean | null;
             /**
@@ -7891,7 +7902,11 @@ export interface components {
             currency?: string | null;
             /** @description 1 unit of the order currency in base-currency units (ADR 0030). Default: the stored rate on or before today. Draft only. */
             exchange_rate?: string | null;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description When delivery is expected. Not before the order date (422), so a date that has already passed cannot be entered
+             *     for an order dated today.
+             */
             expected_date?: string | null;
             /**
              * @description Custom field values by key (ADR 0009), validated against the tenant's `purchase_order` definitions. On an edit they
@@ -7903,6 +7918,11 @@ export interface components {
             /** @description 1-200 lines, one per product. */
             lines: components["schemas"]["NewLine"][];
             notes?: string | null;
+            /**
+             * Format: date
+             * @description The date of the order (ADR 0038). Default: today. Not in the future (422). On an edit, leave it out to keep the stored date.
+             */
+            order_date?: string | null;
             /** Format: uuid */
             supplier_id: string;
             /**
@@ -8064,6 +8084,12 @@ export interface components {
             /** @description 1-200 lines, one per purchase order line. A partial delivery lists only what arrived. */
             lines: components["schemas"]["ReceiptLineInput"][];
             notes?: string | null;
+            /**
+             * Format: date
+             * @description The day the goods arrived (ADR 0038). Default: today. Not in the future and not before the order date (422); the
+             *     stock movements and the journal entry of the receipt are dated that day, so its fiscal period must be open (409).
+             */
+            received_on?: string | null;
         };
         ReceiptLine: {
             /** Format: uuid */

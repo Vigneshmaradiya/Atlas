@@ -450,13 +450,18 @@ impl User {
     }
 }
 
-fn ids(v: &Value) -> Vec<String> {
+/// Ids of the items whose `code` starts with `prefix`: the load-test records only (LTV suppliers, LTC customers, LT warehouses),
+/// so the orders the tool creates never land on a real or demo supplier, customer or warehouse of the same database.
+fn ids_coded(v: &Value, prefix: &str) -> Vec<String> {
     let a = v["items"]
         .as_array()
         .or_else(|| v.as_array())
         .cloned()
         .unwrap_or_default();
-    a.iter().filter_map(id_of).collect()
+    a.iter()
+        .filter(|x| x["code"].as_str().is_some_and(|c| c.starts_with(prefix)))
+        .filter_map(id_of)
+        .collect()
 }
 
 async fn setup(s: &mut Shared) {
@@ -487,9 +492,9 @@ async fn setup(s: &mut Shared) {
                 .collect()
         })
         .unwrap_or_default();
-    s.suppliers = ids(&g("/suppliers?limit=200").await);
-    s.warehouses = ids(&g("/warehouses").await).into_iter().collect();
-    s.customers = ids(&g("/customers?limit=200").await);
+    s.suppliers = ids_coded(&g("/suppliers?limit=200&q=LTV").await, "LTV");
+    s.warehouses = ids_coded(&g("/warehouses").await, "LT");
+    s.customers = ids_coded(&g("/customers?limit=200&q=LTC").await, "LTC");
     for (n, v) in [
         ("products", &s.products),
         ("suppliers", &s.suppliers),

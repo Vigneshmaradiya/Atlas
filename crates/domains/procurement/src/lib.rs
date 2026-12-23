@@ -55,7 +55,12 @@ pub struct PurchaseOrderInput {
     #[serde(default)]
     #[schema(value_type = Option<String>)]
     pub exchange_rate: Option<Decimal>,
+    /// When delivery is expected. Not before the order date (422), so a date that has already passed cannot be entered
+    /// for an order dated today.
     pub expected_date: Option<NaiveDate>,
+    /// The date of the order (ADR 0038). Default: today. Not in the future (422). On an edit, leave it out to keep the stored date.
+    #[serde(default)]
+    pub order_date: Option<NaiveDate>,
     pub notes: Option<String>,
     /// Custom field values by key (ADR 0009), validated against the tenant's `purchase_order` definitions. On an edit they
     /// merge key by key and `null` removes a value; only a draft can change them.
@@ -240,6 +245,29 @@ pub use atlas_inventory::next_number;
 
 /// Verifies the referenced supplier, warehouse and products exist (RLS hides other tenants') and are
 /// active; returns the warehouse's company.
+/// The order date an order gets and the rule that an expected delivery is not before it. The database enforces the same
+/// (`CHECK (expected_date >= order_date)`, migration 0009); checking here turns a violation into a 422 instead of a 500.
+/// "Today" is the database's `current_date`, the same clock as the column default.
+async fn check_dates(
+    c: &mut PgConnection,
+    input: &PurchaseOrderInput,
+    stored: Option<NaiveDate>,
+) -> Result<NaiveDate, ApiError> {
+    let today: NaiveDate = sqlx::query_scalar("SELECT current_date")
+        .fetch_one(&mut *c)
+        .await?;
+    let order_date = input.order_date.or(stored).unwrap_or(today);
+    if order_date > today {
+        return Err(bad("the order date cannot be in the future"));
+    }
+    if input.expected_date.is_some_and(|e| e < order_date) {
+        return Err(bad(format!(
+            "the expected delivery date cannot be before the order date ({order_date})"
+        )));
+    }
+    Ok(order_date)
+}
+
 async fn check_references(
     c: &mut PgConnection,
     input: &PurchaseOrderInput,
@@ -435,6 +463,7 @@ pub async fn create(
 ) -> Result<PurchaseOrder, ApiError> {
     let (currency, notes) = validate(&input)?;
     let company = check_references(c, &input).await?;
+    let order_date = check_dates(c, &input, None).await?;
     let (currency, rate) =
         resolve_currency(c, company, currency, input.exchange_rate, None).await?;
     let number = next_number(c, company, "purchase_order", "PO").await?;
@@ -443,8 +472,8 @@ pub async fn create(
         atlas_master_data::custom_fields::merge_extensions(c, "purchase_order", &given, None)
             .await?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO purchase_orders (tenant_id, number, company_id, supplier_id, warehouse_id, currency, expected_date, notes, created_by, extensions, exchange_rate)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+        "INSERT INTO purchase_orders (tenant_id, number, company_id, supplier_id, warehouse_id, currency, expected_date, notes, created_by, extensions, exchange_rate, order_date)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
     )
     .bind(&number)
     .bind(company)
@@ -456,6 +485,7 @@ pub async fn create(
     .bind(actor.user_id)
     .bind(&extensions)
     .bind(rate)
+    .bind(order_date)
     .fetch_one(&mut *c)
     .await?;
     insert_lines(c, id, input.supplier_id, &input.lines).await?;
@@ -678,11 +708,14 @@ pub async fn update_draft(
     // Judged before the update below: the edit itself moves `updated_at`, which ends the "sent back" state.
     let was_sent_back = approvals::is_sent_back(c, id).await?;
     let company = check_references(c, &input).await?;
-    let stored: (String, Decimal) =
-        sqlx::query_as("SELECT currency, exchange_rate FROM purchase_orders WHERE id = $1")
-            .bind(id)
-            .fetch_one(&mut *c)
-            .await?;
+    let stored: (String, Decimal, NaiveDate) = sqlx::query_as(
+        "SELECT currency, exchange_rate, order_date FROM purchase_orders WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(&mut *c)
+    .await?;
+    let order_date = check_dates(c, &input, Some(stored.2)).await?;
+    let stored = (stored.0, stored.1);
     let (currency, rate) =
         resolve_currency(c, company, currency, input.exchange_rate, Some(stored)).await?;
     let given = input.extensions.clone().unwrap_or_default();
@@ -701,7 +734,7 @@ pub async fn update_draft(
     atlas_master_data::custom_fields::check_required(c, "purchase_order", &extensions).await?;
     sqlx::query(
         "UPDATE purchase_orders SET company_id = $2, supplier_id = $3, warehouse_id = $4, currency = $5,
-                expected_date = $6, notes = $7, extensions = $8, exchange_rate = $9, updated_at = now() WHERE id = $1",
+                expected_date = $6, notes = $7, extensions = $8, exchange_rate = $9, order_date = $10, updated_at = now() WHERE id = $1",
     )
     .bind(id)
     .bind(company)
@@ -712,6 +745,7 @@ pub async fn update_draft(
     .bind(&notes)
     .bind(&extensions)
     .bind(rate)
+    .bind(order_date)
     .execute(&mut *c)
     .await?;
     sqlx::query("DELETE FROM purchase_order_lines WHERE purchase_order_id = $1")
@@ -796,6 +830,10 @@ pub struct ReceiptLineInput {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct ReceiptInput {
+    /// The day the goods arrived (ADR 0038). Default: today. Not in the future and not before the order date (422); the
+    /// stock movements and the journal entry of the receipt are dated that day, so its fiscal period must be open (409).
+    #[serde(default)]
+    pub received_on: Option<NaiveDate>,
     pub notes: Option<String>,
     /// 1-200 lines, one per purchase order line. A partial delivery lists only what arrived.
     pub lines: Vec<ReceiptLineInput>,
@@ -969,6 +1007,7 @@ pub async fn receive(
     canon.sort();
     let request = serde_json::json!({
         "purchase_order_id": purchase_order_id,
+        "received_on": input.received_on,
         "notes": notes,
         "lines": canon.iter().map(|(id, q)| serde_json::json!({"line": id, "quantity": q})).collect::<Vec<_>>(),
     });
@@ -985,11 +1024,18 @@ pub async fn receive(
             "an order in status {status} cannot receive goods"
         )));
     }
-    let (warehouse_id, company_id): (Uuid, Uuid) =
-        sqlx::query_as("SELECT warehouse_id, company_id FROM purchase_orders WHERE id = $1")
-            .bind(purchase_order_id)
-            .fetch_one(&mut *c)
-            .await?;
+    let (warehouse_id, company_id, order_date): (Uuid, Uuid, NaiveDate) = sqlx::query_as(
+        "SELECT warehouse_id, company_id, order_date FROM purchase_orders WHERE id = $1",
+    )
+    .bind(purchase_order_id)
+    .fetch_one(&mut *c)
+    .await?;
+    let at = atlas_inventory::document_time(input.received_on, "the receipt date")?;
+    if input.received_on.is_some_and(|d| d < order_date) {
+        return Err(bad(format!(
+            "the receipt date cannot be before the order date ({order_date})"
+        )));
+    }
 
     let ids: Vec<Uuid> = input
         .lines
@@ -1030,8 +1076,8 @@ pub async fn receive(
             .await?;
     let number = next_number(c, company_id, "goods_receipt", "GR").await?;
     let receipt_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO goods_receipts (tenant_id, number, company_id, purchase_order_id, warehouse_id, notes, received_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $6, $2, $3, $4, $5) RETURNING id",
+        "INSERT INTO goods_receipts (tenant_id, number, company_id, purchase_order_id, warehouse_id, notes, received_by, received_at)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $6, $2, $3, $4, $5, COALESCE($7, now())) RETURNING id",
     )
     .bind(&number)
     .bind(purchase_order_id)
@@ -1039,6 +1085,7 @@ pub async fn receive(
     .bind(&notes)
     .bind(actor.user_id)
     .bind(company_id)
+    .bind(at)
     .fetch_one(&mut *c)
     .await?;
     for (line_id, product_id, _, base, _, price, ordered) in &rows {
@@ -1075,7 +1122,7 @@ pub async fn receive(
                 source_id: receipt_id,
                 created_by: actor.user_id,
             },
-            None,
+            at,
             atlas_inventory::Cost::Total(
                 (qty * price * ordered / base * po_rate).round_dp_with_strategy(
                     2,

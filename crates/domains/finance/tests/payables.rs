@@ -188,6 +188,7 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
         &mut tx,
         &a,
         atlas_procurement::PurchaseOrderInput {
+            order_date: None,
             exchange_rate: None,
             supplier_id: sup.id,
             warehouse_id: wh.id,
@@ -218,6 +219,7 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
         po.header.id,
         "key-1",
         atlas_procurement::ReceiptInput {
+            received_on: None,
             notes: None,
             lines: vec![atlas_procurement::ReceiptLineInput {
                 purchase_order_line_id: po.lines[0].id,
@@ -1125,6 +1127,7 @@ async fn a_foreign_currency_supplier_invoice_posts_in_the_base_currency(pool: Pg
         &mut tx,
         &act(w.alice),
         atlas_procurement::PurchaseOrderInput {
+            order_date: None,
             exchange_rate: Some(d("0.85")),
             supplier_id: w.supplier,
             warehouse_id: wh,
@@ -1160,6 +1163,7 @@ async fn a_foreign_currency_supplier_invoice_posts_in_the_base_currency(pool: Pg
         po.header.id,
         "key-fx",
         atlas_procurement::ReceiptInput {
+            received_on: None,
             notes: None,
             lines: vec![atlas_procurement::ReceiptLineInput {
                 purchase_order_line_id: po.lines[0].id,

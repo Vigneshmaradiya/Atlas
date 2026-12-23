@@ -143,6 +143,7 @@ async fn on_hand(pool: &PgPool, w: &W) -> Decimal {
 
 fn order_input(w: &W, qty: &str, price: &str, reserve: bool) -> OrderInput {
     OrderInput {
+        order_date: None,
         exchange_rate: None,
         customer_id: w.customer,
         warehouse_id: w.warehouse,
@@ -182,6 +183,7 @@ async fn confirmed(pool: &PgPool, w: &W, qty: &str, price: &str, reserve: bool) 
 
 fn deliver(line: Uuid, qty: &str) -> DeliveryInput {
     DeliveryInput {
+        delivered_on: None,
         notes: None,
         lines: vec![DeliveryLineInput {
             sales_order_line_id: line,

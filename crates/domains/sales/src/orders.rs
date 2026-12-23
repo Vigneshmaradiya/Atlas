@@ -34,6 +34,9 @@ pub struct OrderInput {
     #[schema(value_type = Option<String>)]
     pub exchange_rate: Option<Decimal>,
     pub delivery_date: Option<NaiveDate>,
+    /// The date of the order (ADR 0038). Default: today. Not in the future (422). Used when the order is created; an edit of a draft keeps it.
+    #[serde(default)]
+    pub order_date: Option<NaiveDate>,
     pub notes: Option<String>,
     /// Set the stock aside for this order when it is confirmed. Default false.
     pub reserve_stock: Option<bool>,
@@ -131,10 +134,11 @@ async fn insert(
     notes: &Option<String>,
     quotation_id: Option<Uuid>,
 ) -> Result<Order, ApiError> {
+    atlas_inventory::document_time(input.order_date, "the order date")?; // refuses a future date
     let number = atlas_inventory::next_number(c, company, "sales_order", "SO").await?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO sales_orders (tenant_id, number, company_id, customer_id, warehouse_id, quotation_id, currency, delivery_date, notes, reserve_stock, created_by, exchange_rate)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
+        "INSERT INTO sales_orders (tenant_id, number, company_id, customer_id, warehouse_id, quotation_id, currency, delivery_date, notes, reserve_stock, created_by, exchange_rate, order_date)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12, current_date)) RETURNING id",
     )
     .bind(&number)
     .bind(company)
@@ -147,6 +151,7 @@ async fn insert(
     .bind(input.reserve_stock.unwrap_or(false))
     .bind(actor.user_id)
     .bind(rate)
+    .bind(input.order_date)
     .fetch_one(&mut *c)
     .await?;
     insert_lines(
@@ -204,6 +209,7 @@ pub async fn from_quotation(
         currency: Some(q.header.currency.clone()),
         exchange_rate: Some(q.header.exchange_rate),
         delivery_date: None,
+        order_date: None,
         notes: q.header.notes.clone(),
         reserve_stock: None,
         lines: q

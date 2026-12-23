@@ -296,6 +296,7 @@ async fn order(pool: &PgPool, w: &W, price: &str, code: Option<&str>, group: Opt
         &mut tx,
         &a,
         OrderInput {
+            order_date: None,
             exchange_rate: None,
             customer_id: w.customer,
             warehouse_id: w.warehouse,
@@ -338,6 +339,7 @@ async fn deliver(pool: &PgPool, w: &W, o: &Doc) -> Uuid {
         &act(w.alice),
         o.order,
         DeliveryInput {
+            delivered_on: None,
             notes: None,
             lines: vec![DeliveryLineInput {
                 sales_order_line_id: o.line,
@@ -662,6 +664,7 @@ async fn posting_needs_a_tax_account_and_codes_must_fit_the_side(pool: PgPool) {
             &mut tx,
             &act(w.alice),
             OrderInput {
+                order_date: None,
                 exchange_rate: None,
                 customer_id: w.customer,
                 warehouse_id: w.warehouse,
@@ -695,6 +698,7 @@ async fn posting_needs_a_tax_account_and_codes_must_fit_the_side(pool: PgPool) {
         &mut tx,
         &act(w.alice),
         OrderInput {
+            order_date: None,
             exchange_rate: None,
             customer_id: w.customer,
             warehouse_id: w.warehouse,
@@ -769,6 +773,7 @@ async fn rounding_mode_changes_how_a_purchase_order_rounds_and_inclusive_is_refu
         );
     }
     let po = |code: &str| atlas_procurement::PurchaseOrderInput {
+        order_date: None,
         exchange_rate: None,
         supplier_id: sup.id,
         warehouse_id: w.warehouse,

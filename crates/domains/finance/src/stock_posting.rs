@@ -361,21 +361,23 @@ pub async fn post_event(
     };
     // Completion reversal: only the restored components count (the finished product leaves with an equal value).
     let sql = if event == Event::CompletionReversal {
-        "SELECT company_id, COALESCE(sum(value) FILTER (WHERE value > 0), 0) FROM stock_movements
+        "SELECT company_id, COALESCE(sum(value) FILTER (WHERE value > 0), 0), max((created_at AT TIME ZONE 'UTC')::date) FROM stock_movements
           WHERE source_type = $1 AND source_id = $2 AND movement_type = $3 GROUP BY company_id"
     } else {
-        "SELECT company_id, COALESCE(sum(value), 0) FROM stock_movements
+        "SELECT company_id, COALESCE(sum(value), 0), max((created_at AT TIME ZONE 'UTC')::date) FROM stock_movements
           WHERE source_type = $1 AND source_id = $2 AND movement_type = $3 GROUP BY company_id"
     };
-    let found: Option<(Uuid, Decimal)> = sqlx::query_as(sql)
+    let found: Option<(Uuid, Decimal, Option<NaiveDate>)> = sqlx::query_as(sql)
         .bind(pl.movement_source)
         .bind(movement_id)
         .bind(pl.movement_type)
         .fetch_optional(&mut *c)
         .await?;
-    let Some((company, mut amount)) = found else {
+    let Some((company, mut amount, moved_on)) = found else {
         return Ok(None);
     };
+    // The entry is dated the day the stock moved: today for a live document, an earlier day for a back-dated one (ADR 0038).
+    let entry_date = moved_on.unwrap_or_else(|| Utc::now().date_naive());
     if pl.negate {
         amount = -amount;
     }
@@ -456,7 +458,7 @@ pub async fn post_event(
     };
     let entry = EntryInput {
         company_id: company,
-        entry_date: Utc::now().date_naive(),
+        entry_date,
         currency,
         memo: Some(memo),
         lines: vec![

@@ -5,7 +5,7 @@ use crate::{bad, orders, ListParams, MAX_LINES};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use atlas_inventory::reservations::{self, ReservationInput};
-use atlas_inventory::{post, Posting};
+use atlas_inventory::{post, post_valued, Cost, Posting};
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -25,6 +25,10 @@ pub struct DeliveryLineInput {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct DeliveryInput {
+    /// The day the goods left (ADR 0038). Default: today. Not in the future and not before the order date (422); the stock
+    /// movements and the journal entry are dated that day, so its fiscal period must be open (409).
+    #[serde(default)]
+    pub delivered_on: Option<chrono::NaiveDate>,
     pub notes: Option<String>,
     pub lines: Vec<DeliveryLineInput>,
 }
@@ -209,11 +213,17 @@ pub async fn create(
             "an order in status {status} cannot be delivered"
         )));
     }
-    let (company_id, warehouse_id, number, reserve, needed_by): (Uuid, Uuid, String, bool, Option<chrono::NaiveDate>) =
-        sqlx::query_as("SELECT company_id, warehouse_id, number, reserve_stock, delivery_date FROM sales_orders WHERE id = $1")
+    let (company_id, warehouse_id, number, reserve, needed_by, order_date): (Uuid, Uuid, String, bool, Option<chrono::NaiveDate>, chrono::NaiveDate) =
+        sqlx::query_as("SELECT company_id, warehouse_id, number, reserve_stock, delivery_date, order_date FROM sales_orders WHERE id = $1")
             .bind(order_id)
             .fetch_one(&mut *c)
             .await?;
+    let at = atlas_inventory::document_time(input.delivered_on, "the delivery date")?;
+    if input.delivered_on.is_some_and(|d| d < order_date) {
+        return Err(bad(format!(
+            "the delivery date cannot be before the order date ({order_date})"
+        )));
+    }
     let ids: Vec<Uuid> = input.lines.iter().map(|l| l.sales_order_line_id).collect();
     let rows: Vec<(Uuid, Uuid, i32, Decimal, Decimal, Option<Uuid>)> = sqlx::query_as(
         "SELECT id, product_id, line_no, quantity, delivered_quantity, reservation_id
@@ -245,8 +255,8 @@ pub async fn create(
 
     let doc_number = atlas_inventory::next_number(c, company_id, "delivery", "DL").await?;
     let delivery_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO deliveries (tenant_id, number, company_id, sales_order_id, warehouse_id, notes, delivered_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6) RETURNING id",
+        "INSERT INTO deliveries (tenant_id, number, company_id, sales_order_id, warehouse_id, notes, delivered_by, delivered_at)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, COALESCE($7, now())) RETURNING id",
     )
     .bind(&doc_number)
     .bind(company_id)
@@ -254,6 +264,7 @@ pub async fn create(
     .bind(warehouse_id)
     .bind(&notes)
     .bind(actor.user_id)
+    .bind(at)
     .fetch_one(&mut *c)
     .await?;
     for (line_id, product_id, _, _, _, reservation) in &rows {
@@ -274,7 +285,7 @@ pub async fn create(
         .bind(qty)
         .execute(&mut *c)
         .await?;
-        post(
+        post_valued(
             c,
             &Posting {
                 product_id: *product_id,
@@ -285,6 +296,8 @@ pub async fn create(
                 source_id: delivery_id,
                 created_by: actor.user_id,
             },
+            at,
+            Cost::Auto,
         )
         .await
         .map_err(|e| match e {

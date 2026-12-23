@@ -24,6 +24,7 @@ async fn approved_order(pool: &PgPool, w: &W) -> (Uuid, Vec<Uuid>) {
 async fn receive_ok(pool: &PgPool, w: &W, po: Uuid, key: &str, lines: &[(Uuid, &str)]) -> Uuid {
     let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
     let r = ReceiptInput {
+        received_on: None,
         notes: None,
         lines: lines
             .iter()

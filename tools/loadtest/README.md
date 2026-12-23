@@ -41,3 +41,13 @@ Each virtual user signs in once and keeps the token (refreshed by signing in aga
 Timing model: each user keeps a schedule. The next action is due a think time (uniform 0.5x to 1.5x the mean) after the previous one was DUE, so a slow server cannot quietly lower the offered load; how late actions start is reported as schedule lag. A user still waits for its own response (a person does too), so this is a population of people, not an open-loop fixed request rate. Latency is from sending the request to the whole body read. Percentiles come from a log-bucket histogram (about 3% relative error).
 
 A run "passes" when the p95 of reads is at most 1000 ms and errors are at most 1%.
+
+## Purging
+
+Load-test data is kept apart: `database/seeds/loadtest.sql` puts everything in its own company ("Zz Load test company", named to sort
+last so finance pages still open on a real company), with codes `LT-`, `LTV`, `LTC` and orders `PO-9...`, and the tool itself only
+uses those suppliers, customers and warehouses. It still bulk-loads with triggers off and ledgers are append-only, so there is no
+"delete the load-test rows": **drop the throwaway database** (`scripts/loadtest.sh` already tears its own stack down; for a
+database you made yourself `DROP DATABASE name WITH (FORCE)`, or `./scripts/reset-dev-db.sh` for the dev one, which also removes
+everything else). Never load it into a database whose data you want to keep: databases that already hold the older load-test rows
+inside the main company (about 3,000 purchase orders `PO-9...`, warehouses `LT1`-`LT4`) keep them; filter by those codes.

@@ -121,6 +121,7 @@ async fn invalid_input_is_rejected(pool: PgPool) {
         (
             "bad currency",
             PurchaseOrderInput {
+                order_date: None,
                 exchange_rate: None,
                 currency: Some("rupee".into()),
                 ..input(&w, vec![line(w.p1, "1", "1")])
@@ -129,6 +130,7 @@ async fn invalid_input_is_rejected(pool: PgPool) {
         (
             "unknown supplier",
             PurchaseOrderInput {
+                order_date: None,
                 exchange_rate: None,
                 supplier_id: Uuid::new_v4(),
                 ..input(&w, vec![line(w.p1, "1", "1")])
@@ -137,6 +139,7 @@ async fn invalid_input_is_rejected(pool: PgPool) {
         (
             "unknown warehouse",
             PurchaseOrderInput {
+                order_date: None,
                 exchange_rate: None,
                 warehouse_id: Uuid::new_v4(),
                 ..input(&w, vec![line(w.p1, "1", "1")])
@@ -181,6 +184,7 @@ async fn lifecycle_and_frozen_lines(pool: PgPool) {
         &a,
         id,
         PurchaseOrderInput {
+            order_date: None,
             exchange_rate: None,
             notes: Some(" rush ".into()),
             ..input(&w, vec![line(w.p2, "2", "7.5")])
@@ -315,6 +319,7 @@ async fn tenants_cannot_see_or_use_each_others_orders(pool: PgPool) {
         &mut tx,
         &actor(&b),
         PurchaseOrderInput {
+            order_date: None,
             exchange_rate: None,
             supplier_id: a.supplier,
             ..input(&b, vec![line(b.p1, "1", "1")])
@@ -326,6 +331,7 @@ async fn tenants_cannot_see_or_use_each_others_orders(pool: PgPool) {
         &mut tx,
         &actor(&b),
         PurchaseOrderInput {
+            order_date: None,
             exchange_rate: None,
             warehouse_id: a.warehouse,
             ..input(&b, vec![line(b.p1, "1", "1")])
@@ -661,6 +667,7 @@ async fn each_company_in_a_tenant_has_its_own_numbers_ledger_and_stock(pool: PgP
         .await
         .unwrap();
     let in2 = PurchaseOrderInput {
+        order_date: None,
         exchange_rate: None,
         warehouse_id: wh2,
         ..input(&w, vec![line(w.p1, "10", "1")])
@@ -688,6 +695,7 @@ async fn each_company_in_a_tenant_has_its_own_numbers_ledger_and_stock(pool: PgP
     for (po, key) in [(&po1, "a"), (&po2, "b")] {
         let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
         let r = ReceiptInput {
+            received_on: None,
             notes: None,
             lines: vec![ReceiptLineInput {
                 purchase_order_line_id: po.lines[0].id,

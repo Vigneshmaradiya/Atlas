@@ -188,6 +188,7 @@ async fn world(pool: &PgPool, name: &str, mapped: bool) -> W {
         &mut tx,
         &a,
         OrderInput {
+            order_date: None,
             exchange_rate: None,
             customer_id: cu.id,
             warehouse_id: wh.id,
@@ -241,6 +242,7 @@ async fn deliver(pool: &PgPool, w: &W, qty: &str) -> Uuid {
         &act(w.alice),
         w.order,
         DeliveryInput {
+            delivered_on: None,
             notes: None,
             lines: vec![DeliveryLineInput {
                 sales_order_line_id: w.order_line,

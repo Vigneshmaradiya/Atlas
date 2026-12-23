@@ -31,6 +31,7 @@ fn values(v: Value) -> Option<Map<String, Value>> {
 
 fn with(w: &W, ext: Value) -> PurchaseOrderInput {
     PurchaseOrderInput {
+        order_date: None,
         exchange_rate: None,
         extensions: values(ext),
         ..input(w, vec![line(w.p1, "1", "10")])

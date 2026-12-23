@@ -2,12 +2,16 @@
 -- (tenant Acme), as the database owner:  psql -v scale=1 -v issuer=http://localhost:5173 -f loadtest.sql
 -- scale 1 = "small": 10,000 purchase order lines, 50,000 stock movements, 20,000 journal lines. 10 = medium, 100 = large.
 -- It TOPS UP to the target (rows tagged LT / lt are counted), so small -> medium -> large can be run in turn.
+-- Everything it makes lives in its OWN company ("Zz Load test ...", named to sort last), with codes LT-/LTV/LTC/PO-9, so a database that
+-- also holds real or demo data is never mixed up with it. Never run it against such a database anyway; to remove load-test data from a
+-- throwaway database, drop the database (ledgers are append-only, there is no delete): see tools/loadtest/README.md, "Purging".
 -- It switches triggers off for the session (replica role) to bulk-load fast; the data it writes is valid by construction.
 \set ON_ERROR_STOP on
 SET session_replication_role = replica;
 SET synchronous_commit = off;
-SELECT 'aaaaaaaa-0000-0000-0000-000000000001'::uuid AS t, 'aaaaaaaa-1111-0000-0000-000000000001'::uuid AS c \gset
+SELECT 'aaaaaaaa-0000-0000-0000-000000000001'::uuid AS t, 'aaaaaaaa-1111-0000-0000-0000000000f1'::uuid AS c \gset
 BEGIN;
+INSERT INTO companies (id, tenant_id, name) VALUES (:'c', :'t', 'Zz Load test company (throwaway, see tools/loadtest/README.md)') ON CONFLICT DO NOTHING;
 -- Master data (fixed size): 450 users, 200 products, 5 warehouses, 400 suppliers, 300 customers, 10 accounts, one period.
 INSERT INTO users (tenant_id, issuer, subject, email, display_name, email_verified_at)
 SELECT :'t', :'issuer', 'lt-user-' || i, 'lt' || lpad(i::text, 4, '0') || '@acme.test', 'Load user ' || i, now()

@@ -131,6 +131,7 @@ pub fn line(product: Uuid, qty: &str, price: &str) -> NewLine {
 
 pub fn input(w: &W, lines: Vec<NewLine>) -> PurchaseOrderInput {
     PurchaseOrderInput {
+        order_date: None,
         exchange_rate: None,
         supplier_id: w.supplier,
         warehouse_id: w.warehouse,

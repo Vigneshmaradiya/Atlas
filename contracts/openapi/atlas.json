@@ -26047,6 +26047,14 @@
           "lines"
         ],
         "properties": {
+          "delivered_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The day the goods left (ADR 0038). Default: today. Not in the future and not before the order date (422); the stock\nmovements and the journal entry are dated that day, so its fiscal period must be open (409)."
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -30199,6 +30207,14 @@
               "null"
             ]
           },
+          "order_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The date of the order (ADR 0038). Default: today. Not in the future (422). Used when the order is created; an edit of a draft keeps it."
+          },
           "reserve_stock": {
             "type": [
               "boolean",
@@ -31665,7 +31681,8 @@
               "string",
               "null"
             ],
-            "format": "date"
+            "format": "date",
+            "description": "When delivery is expected. Not before the order date (422), so a date that has already passed cannot be entered\nfor an order dated today."
           },
           "extensions": {
             "type": [
@@ -31690,6 +31707,14 @@
               "string",
               "null"
             ]
+          },
+          "order_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The date of the order (ADR 0038). Default: today. Not in the future (422). On an edit, leave it out to keep the stored date."
           },
           "supplier_id": {
             "type": "string",
@@ -32146,6 +32171,14 @@
               "string",
               "null"
             ]
+          },
+          "received_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The day the goods arrived (ADR 0038). Default: today. Not in the future and not before the order date (422); the\nstock movements and the journal entry of the receipt are dated that day, so its fiscal period must be open (409)."
           }
         }
       },

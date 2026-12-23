@@ -24,6 +24,7 @@ async fn approved_order(pool: &PgPool, w: &W) -> (Uuid, Vec<Uuid>) {
 
 fn rin(lines: &[(Uuid, &str)]) -> ReceiptInput {
     ReceiptInput {
+        received_on: None,
         notes: None,
         lines: lines
             .iter()

@@ -3,7 +3,7 @@
 //! can never disagree. Other domains (e.g. goods receipts) call it; nothing edits stock directly.
 use atlas_audit::{Actor, Entry};
 use atlas_errors::ApiError;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
@@ -47,6 +47,27 @@ pub async fn next_number(
     .fetch_one(c)
     .await?;
     Ok(format!("{prefix}-{n:06}"))
+}
+
+/// The moment a document dated `on` is booked at (ADR 0038): `None` for today or no date, so a normal document is stamped
+/// by the database clock as before; noon UTC for an earlier day, which falls on that calendar day in every time zone from
+/// UTC-12 to UTC+11. A future date is a 422. Back-dating moves no rule: stock stays append-only and valued at the average
+/// of the day it is booked, and the journal entry of the document lands in the period of that day (which must be open).
+pub fn document_time(on: Option<NaiveDate>, what: &str) -> Result<Option<DateTime<Utc>>, ApiError> {
+    let Some(day) = on else { return Ok(None) };
+    let today = Utc::now().date_naive();
+    if day > today {
+        return Err(ApiError::Validation(format!(
+            "{what} cannot be in the future"
+        )));
+    }
+    if day == today {
+        return Ok(None);
+    }
+    Ok(Some(
+        day.and_time(NaiveTime::from_hms_opt(12, 0, 0).expect("noon"))
+            .and_utc(),
+    ))
 }
 
 /// How a movement is valued (ADR 0018, moving average).

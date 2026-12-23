@@ -832,6 +832,13 @@ pub async fn convert(
             "a price was given for a line that is not on this requisition",
         ));
     }
+    // The requisition's "needed by" is only a default: once it has passed it is not a date to expect a delivery on.
+    let today: NaiveDate = sqlx::query_scalar("SELECT current_date")
+        .fetch_one(&mut *c)
+        .await?;
+    let expected_date = input
+        .expected_date
+        .or(req.header.needed_by.filter(|d| *d >= today));
     let order = create(
         c,
         actor,
@@ -840,7 +847,8 @@ pub async fn convert(
             warehouse_id: req.header.warehouse_id,
             currency: input.currency,
             exchange_rate: None,
-            expected_date: input.expected_date.or(req.header.needed_by),
+            expected_date,
+            order_date: None,
             notes: input
                 .notes
                 .or_else(|| Some(format!("From requisition {}", req.header.number))),

@@ -250,6 +250,7 @@ async fn receive(pool: &PgPool, w: &W, qty: &str, price: &str) -> (Uuid, Uuid) {
         &mut tx,
         &a,
         atlas_procurement::PurchaseOrderInput {
+            order_date: None,
             exchange_rate: None,
             supplier_id: w.supplier,
             warehouse_id: w.wh,
@@ -281,6 +282,7 @@ async fn receive(pool: &PgPool, w: &W, qty: &str, price: &str) -> (Uuid, Uuid) {
         po.header.id,
         &key,
         atlas_procurement::ReceiptInput {
+            received_on: None,
             notes: None,
             lines: vec![atlas_procurement::ReceiptLineInput {
                 purchase_order_line_id: po.lines[0].id,
@@ -324,6 +326,7 @@ async fn deliver(pool: &PgPool, w: &W, qty: &str) -> Uuid {
         &mut tx,
         &a,
         OrderInput {
+            order_date: None,
             exchange_rate: None,
             customer_id: w.customer,
             warehouse_id: w.wh,
@@ -357,6 +360,7 @@ async fn deliver(pool: &PgPool, w: &W, qty: &str) -> Uuid {
         &a,
         o.header.id,
         DeliveryInput {
+            delivered_on: None,
             notes: None,
             lines: vec![DeliveryLineInput {
                 sales_order_line_id: o.lines[0].id,

@@ -33,6 +33,7 @@ export const PEOPLE = {
 for (const p of Object.values(PEOPLE)) p.password ??= DEMO_PASSWORD
 
 const tokens = {}
+export const setToken = (who, token) => { tokens[who] = token }
 let requests = 0
 export const requestCount = () => requests
 
