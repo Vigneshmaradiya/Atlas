@@ -474,12 +474,120 @@
         ]
       }
     },
+    "/ai/models": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Asks the provider for its model list with the key typed (or the saved key). Presets call only their fixed address; a\ncustom endpoint is checked like a webhook address. A rejected key or an unreachable list is `ok: false` with the reason.\nNeeds `ai.settings`.",
+        "operationId": "list_ai_models",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/ai/providers": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "The providers with a fixed address (the presets). A custom endpoint is any OpenAI-compatible server and has no entry.\nNeeds `ai.settings`.",
+        "operationId": "list_ai_providers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProviderInfo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/ai/settings": {
       "get": {
         "tags": [
           "ai"
         ],
-        "summary": "The organisation's AI settings. The key itself is never stored or returned. Needs `ai.settings`.",
+        "summary": "The organisation's AI settings. The key is stored encrypted and never returned. Needs `ai.settings`.",
         "operationId": "get_ai_settings",
         "responses": {
           "200": {
@@ -595,6 +703,68 @@
             }
           },
           "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/ai/test": {
+      "post": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Sends one tiny real request to the chosen model and reports the answer or the provider's real error. Needs `ai.settings`.",
+        "operationId": "test_ai_connection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProbeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
@@ -29964,6 +30134,23 @@
           }
         }
       },
+      "ModelInfo": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "ModuleInput": {
         "type": "object",
         "required": [
@@ -31887,6 +32074,83 @@
           }
         }
       },
+      "ProbeInput": {
+        "type": "object",
+        "required": [
+          "provider"
+        ],
+        "properties": {
+          "allow_private_endpoint": {
+            "type": "boolean"
+          },
+          "api_key": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Secret",
+                "description": "The key to try. Empty or missing uses the key already saved, if the provider and address are unchanged."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Custom endpoints only; a preset always uses its own address."
+          },
+          "extra_header_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For the connection test: the model to send the request to."
+          },
+          "provider": {
+            "type": "string"
+          }
+        }
+      },
+      "ProbeResult": {
+        "type": "object",
+        "required": [
+          "ok",
+          "models"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What went wrong, in a sentence. Never contains the key."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelInfo"
+            }
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The start of the model's answer to the test request."
+          }
+        }
+      },
       "Product": {
         "type": "object",
         "required": [
@@ -32375,6 +32639,27 @@
               "$ref": "#/components/schemas/StepProgress"
             },
             "description": "The steps this order needs under the current policy and total."
+          }
+        }
+      },
+      "ProviderInfo": {
+        "type": "object",
+        "description": "One provider the settings page can offer.",
+        "required": [
+          "id",
+          "label",
+          "base_url"
+        ],
+        "properties": {
+          "base_url": {
+            "type": "string",
+            "description": "The fixed address Atlas calls for this provider."
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
           }
         }
       },
@@ -34504,6 +34789,9 @@
           "state": {}
         }
       },
+      "Secret": {
+        "type": "string"
+      },
       "SendBackInput": {
         "type": "object",
         "description": "Body of `POST /purchase-orders/{id}/send-back`.",
@@ -34781,6 +35069,8 @@
           "enabled",
           "provider",
           "api_key_set",
+          "api_key_source",
+          "secrets_key_configured",
           "monthly_request_cap",
           "allow_private_endpoint",
           "max_tokens",
@@ -34800,7 +35090,12 @@
             "description": "Name of the server environment variable holding the key; must start with `ATLAS_AI_KEY_`."
           },
           "api_key_set": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether a usable key exists (stored or from the environment). The key itself is never returned, not even a hint."
+          },
+          "api_key_source": {
+            "type": "string",
+            "description": "`stored` (encrypted in the database), `stored_unreadable` (the server secret changed: enter it again), `env` or `none`."
           },
           "base_url": {
             "type": [
@@ -34810,6 +35105,13 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "extra_header_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Custom endpoints: a second header that also carries the key."
           },
           "max_tokens": {
             "type": "integer",
@@ -34828,6 +35130,10 @@
           "provider": {
             "type": "string",
             "description": "`anthropic` (Messages API; endpoint defaults to api.anthropic.com), `openai_compatible` or `local` (an OpenAI-compatible server you run)."
+          },
+          "secrets_key_configured": {
+            "type": "boolean",
+            "description": "Whether the server has `ATLAS_SECRETS_KEY`, which storing a key needs."
           },
           "used_this_month": {
             "type": "integer",
@@ -34853,6 +35159,17 @@
           "allow_private_endpoint": {
             "type": "boolean"
           },
+          "api_key": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Secret",
+                "description": "A new key to store, encrypted. Write-only: empty or missing keeps the stored key."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "api_key_env": {
             "type": [
               "string",
@@ -34865,8 +35182,19 @@
               "null"
             ]
           },
+          "clear_api_key": {
+            "type": "boolean",
+            "description": "Deletes the stored key (ignored when `api_key` is given)."
+          },
           "enabled": {
             "type": "boolean"
+          },
+          "extra_header_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Custom endpoints: a second header that also carries the key."
           },
           "max_tokens": {
             "type": "integer",
@@ -34884,7 +35212,8 @@
             "format": "int32"
           },
           "provider": {
-            "type": "string"
+            "type": "string",
+            "description": "`anthropic`, `openai`, `gemini`, `mistral`, `groq`, `openrouter`, `together` (fixed addresses), or `openai_compatible` / `local` (custom endpoint)."
           },
           "user_hourly_limit": {
             "type": "integer",

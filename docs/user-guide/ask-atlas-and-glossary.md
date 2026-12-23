@@ -19,8 +19,9 @@ ordinary reports, which you can pin to Home or add to a dashboard.
 
 ## Switch it on (administrator)
 
-**Administration > AI assistant**: choose a provider and model, enter the *name* of the server variable that holds the key (it starts
-with `ATLAS_AI_KEY_`; Atlas never stores the key itself), set the limits, switch it on and save. Understand first that, once on,
+**Administration > AI assistant**: choose a provider (or Custom model), paste its API key and press Connect to see the models, pick one
+and test it. The key is encrypted before it is saved and is never shown again; operators can instead name a server variable that
+starts with `ATLAS_AI_KEY_`. Set the limits, switch it on and save (`docs/operations/ai.md`). Understand first that, once on,
 the question and the records it reads go to the provider you chose.
 
 ## Use it

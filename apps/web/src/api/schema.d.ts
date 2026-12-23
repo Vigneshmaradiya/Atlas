@@ -93,6 +93,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Asks the provider for its model list with the key typed (or the saved key). Presets call only their fixed address; a
+         *     custom endpoint is checked like a webhook address. A rejected key or an unreachable list is `ok: false` with the reason.
+         *     Needs `ai.settings`.
+         */
+        post: operations["list_ai_models"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The providers with a fixed address (the presets). A custom endpoint is any OpenAI-compatible server and has no entry.
+         *     Needs `ai.settings`.
+         */
+        get: operations["list_ai_providers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/settings": {
         parameters: {
             query?: never;
@@ -100,7 +141,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The organisation's AI settings. The key itself is never stored or returned. Needs `ai.settings`. */
+        /** The organisation's AI settings. The key is stored encrypted and never returned. Needs `ai.settings`. */
         get: operations["get_ai_settings"];
         /** Switches AI on or off and sets the provider. Off by default. Needs `ai.settings`. */
         put: operations["put_ai_settings"];
@@ -122,6 +163,23 @@ export interface paths {
         get: operations["get_ai_status"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends one tiny real request to the chosen model and reports the answer or the provider's real error. Needs `ai.settings`. */
+        post: operations["test_ai_connection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7261,6 +7319,10 @@ export interface components {
             kind: string;
             label: string;
         };
+        ModelInfo: {
+            id: string;
+            name?: string | null;
+        };
         ModuleInput: {
             enabled: boolean;
         };
@@ -7907,6 +7969,24 @@ export interface components {
              */
             unit_price: string;
         };
+        ProbeInput: {
+            allow_private_endpoint?: boolean;
+            api_key?: components["schemas"]["Secret"] | null;
+            /** @description Custom endpoints only; a preset always uses its own address. */
+            base_url?: string | null;
+            extra_header_name?: string | null;
+            /** @description For the connection test: the model to send the request to. */
+            model?: string | null;
+            provider: string;
+        };
+        ProbeResult: {
+            /** @description What went wrong, in a sentence. Never contains the key. */
+            error?: string | null;
+            models: components["schemas"]["ModelInfo"][];
+            ok: boolean;
+            /** @description The start of the model's answer to the test request. */
+            reply?: string | null;
+        };
         Product: {
             active: boolean;
             /** @description Custom field values by key (ADR 0009); definitions come from `GET /custom-fields`. */
@@ -8078,6 +8158,13 @@ export interface components {
             sent_back?: components["schemas"]["SentBack"] | null;
             /** @description The steps this order needs under the current policy and total. */
             steps: components["schemas"]["StepProgress"][];
+        };
+        /** @description One provider the settings page can offer. */
+        ProviderInfo: {
+            /** @description The fixed address Atlas calls for this provider. */
+            base_url: string;
+            id: string;
+            label: string;
         };
         /** @description What anyone may know about an organisation before signing in. */
         PublicOrganisation: {
@@ -8807,6 +8894,7 @@ export interface components {
             name: string;
             state: unknown;
         };
+        Secret: string;
         /** @description Body of `POST /purchase-orders/{id}/send-back`. */
         SendBackInput: {
             /** @description Why the order goes back, 1 to 500 characters. */
@@ -8907,9 +8995,14 @@ export interface components {
             allow_private_endpoint: boolean;
             /** @description Name of the server environment variable holding the key; must start with `ATLAS_AI_KEY_`. */
             api_key_env?: string | null;
+            /** @description Whether a usable key exists (stored or from the environment). The key itself is never returned, not even a hint. */
             api_key_set: boolean;
+            /** @description `stored` (encrypted in the database), `stored_unreadable` (the server secret changed: enter it again), `env` or `none`. */
+            api_key_source: string;
             base_url?: string | null;
             enabled: boolean;
+            /** @description Custom endpoints: a second header that also carries the key. */
+            extra_header_name?: string | null;
             /** Format: int32 */
             max_tokens: number;
             model?: string | null;
@@ -8917,6 +9010,8 @@ export interface components {
             monthly_request_cap: number;
             /** @description `anthropic` (Messages API; endpoint defaults to api.anthropic.com), `openai_compatible` or `local` (an OpenAI-compatible server you run). */
             provider: string;
+            /** @description Whether the server has `ATLAS_SECRETS_KEY`, which storing a key needs. */
+            secrets_key_configured: boolean;
             /** Format: int64 */
             used_this_month: number;
             /** Format: int32 */
@@ -8924,9 +9019,14 @@ export interface components {
         };
         SettingsInput: {
             allow_private_endpoint: boolean;
+            api_key?: components["schemas"]["Secret"] | null;
             api_key_env?: string | null;
             base_url?: string | null;
+            /** @description Deletes the stored key (ignored when `api_key` is given). */
+            clear_api_key?: boolean;
             enabled: boolean;
+            /** @description Custom endpoints: a second header that also carries the key. */
+            extra_header_name?: string | null;
             /**
              * Format: int32
              * @description Output token budget per model call, 64 to 8192.
@@ -8935,6 +9035,7 @@ export interface components {
             model?: string | null;
             /** Format: int32 */
             monthly_request_cap: number;
+            /** @description `anthropic`, `openai`, `gemini`, `mistral`, `groq`, `openrouter`, `together` (fixed addresses), or `openai_compatible` / `local` (custom endpoint). */
             provider: string;
             /**
              * Format: int32
@@ -10077,6 +10178,88 @@ export interface operations {
             };
         };
     };
+    list_ai_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeResult"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_ai_providers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderInfo"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     get_ai_settings: {
         parameters: {
             query?: never;
@@ -10177,6 +10360,53 @@ export interface operations {
                 };
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    test_ai_connection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeResult"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

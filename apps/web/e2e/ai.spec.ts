@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { loginAs, pick } from './auth.js'
 
 // Written for the admin (carol) and a plain user (bob) of the dev organisation.
@@ -170,4 +172,80 @@ test('an administrator edits the glossary, sees the diff between versions, and a
   await expect(bob.getByText(`Terms ${stamp}`)).toHaveCount(0)
   await expect(bob.getByRole('button', { name: 'Edit' })).toHaveCount(0)
   await bob.context().close()
+})
+
+// A loopback stand-in for a model provider: lists three models for the right key, 401 for any other, answers a chat request.
+// The organisation ticks "Allow a private-network ... address" (as an administrator of a local model would); no real provider is called.
+const GOOD_KEY = 'e2e-provider-key-4242'
+test('an administrator connects a custom provider with a key, picks a model from the list, tests it, and the key is never shown again', async ({ browser }) => {
+  const seen: string[] = []
+  const server = http.createServer((req, res) => {
+    seen.push(`${req.method} ${req.url} ${req.headers.authorization ?? ''}`)
+    res.setHeader('content-type', 'application/json')
+    if (req.headers.authorization !== `Bearer ${GOOD_KEY}`) { res.statusCode = 401; res.end(JSON.stringify({ error: { message: 'bad key' } })); return }
+    if (req.url === '/v1/models') res.end(JSON.stringify({ data: [{ id: 'fake-small' }, { id: 'fake-large' }, { id: 'other-model' }] }))
+    else res.end(JSON.stringify({ choices: [{ message: { content: 'OK' } }] }))
+  })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`
+  const page = await loginAs(browser, 'carol', 'carol-dev')
+  const bodies: string[] = []
+  page.on('response', async (r) => { if (r.url().includes('/ai/')) bodies.push(await r.text().catch(() => '')) })
+  try {
+    await page.goto('/ai')
+    await expect(page.getByRole('heading', { name: 'Provider' })).toBeVisible()
+    // A preset has one fixed address (no endpoint box), and cannot be switched on without a key.
+    await pick(page, 'Provider', 'OpenAI')
+    await expect(page.getByText('Atlas will call https://api.openai.com/v1.')).toBeVisible()
+    await expect(page.getByLabel('Endpoint')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled()
+    await page.getByLabel('Model', { exact: true }).fill('gpt-test')
+    await page.getByRole('switch', { name: /Turn on AI/ }).check()
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText(/add the provider's API key before switching AI on/)).toBeVisible()
+    await page.getByRole('switch', { name: /Turn on AI/ }).uncheck()
+
+    // Custom model: wrong key first, with the provider's own reason; then the right key.
+    await pick(page, 'Provider', /^Custom model/)
+    await page.getByLabel('Endpoint').fill(url)
+    await page.getByLabel(/Allow a private-network/).check()
+    await page.getByLabel('API key (optional)').fill('wrong-key-123456')
+    await page.getByRole('button', { name: 'Connect', exact: true }).click()
+    await expect(page.getByText(/the provider rejected the key \(HTTP 401\): bad key/)).toBeVisible()
+    await page.getByLabel('API key (optional)').fill(GOOD_KEY)
+    await page.getByRole('button', { name: 'Connect', exact: true }).click()
+    await expect(page.getByText('3 models found: choose one below.')).toBeVisible()
+    // Search the list by typing in the model box, pick one.
+    await page.getByLabel('Model', { exact: true }).fill('large')
+    const list = page.getByRole('group', { name: 'Available models' })
+    await expect(list.getByRole('button')).toHaveCount(1)
+    await list.getByRole('button', { name: 'fake-large' }).click()
+    await expect(page.getByLabel('Model', { exact: true })).toHaveValue('fake-large')
+    await page.getByRole('button', { name: 'Test connection' }).click()
+    await expect(page.getByText(/The model answered: “OK”/)).toBeVisible()
+    await page.getByRole('switch', { name: /Turn on AI/ }).check()
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText('AI is on for your organisation')).toBeVisible()
+
+    // Reload: the key is stored but never comes back, in the page or in any API reply.
+    await page.reload()
+    await expect(page.getByText(/A key is saved \(encrypted\)/)).toBeVisible()
+    await expect(page.getByLabel('API key (optional)')).toHaveValue('')
+    expect(await page.content()).not.toContain(GOOD_KEY)
+    expect(bodies.join('\n')).not.toContain(GOOD_KEY)
+    // With the saved key and no typing, Connect still works (same address).
+    await page.getByRole('button', { name: 'Connect', exact: true }).click()
+    await expect(page.getByText('3 models found: choose one below.')).toBeVisible()
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+
+    // Remove the key: it is gone, and it was sent to the provider before it was removed.
+    await page.getByRole('button', { name: 'Remove key' }).click()
+    await expect(page.getByText('The saved key was removed')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Remove key' })).toHaveCount(0)
+    expect(seen.some((l) => l.endsWith(`Bearer ${GOOD_KEY}`))).toBe(true)
+  } finally {
+    await setAi(page, false)
+    await page.context().close()
+    server.close()
+  }
 })

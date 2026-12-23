@@ -165,6 +165,7 @@ Delivered (migration 0037, `crates/platform/ai`, `apps/api/src/ai.rs`, the AI se
   permissions `ai.settings` (the ADR calls it `ai.configure`) and `ai.use`, held by the admin role only. The **API key is never stored**: the settings hold
   the name of a server environment variable, which must start with `ATLAS_AI_KEY_` so an administrator cannot point it at `DATABASE_URL` and make Atlas send it
   to an endpoint they chose. The repo has no secrets facility yet; a per-organisation encrypted key store is later work.
+  **Addendum ([0040](0040-ai-providers-and-key.md)):** the key can now also be pasted in the browser and is stored encrypted (AES-256-GCM, server secret `ATLAS_SECRETS_KEY`), write-only; the environment variable stays supported.
 - **Endpoints**: `GET/PUT /ai/settings`, `GET /ai/status`, `GET /ai/tools` (catalogue generated from the OpenAPI contract: five read tools, and `create_*`
   operations listed as "proposal only, not implemented"; approve, post, pay, reverse, role, policy and AI settings operations never appear), `POST /ai/ask`.
 - **Provider**: a trait plus one client for OpenAI-compatible chat endpoints, using `reqwest` (already in the workspace; no new dependency) with the webhook

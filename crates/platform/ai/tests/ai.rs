@@ -36,6 +36,7 @@ fn input(enabled: bool, cap: i32) -> SettingsInput {
         allow_private_endpoint: true,
         max_tokens: 256,
         user_hourly_limit: 100,
+        ..Default::default()
     }
 }
 

@@ -54,27 +54,37 @@ pub struct OpenAiCompatible {
     base_url: String,
     model: String,
     key: Option<String>,
+    /// Name of a second header that also carries the key (custom endpoints only).
+    extra_header: Option<String>,
     allow_private: bool,
     max_tokens: i32,
 }
 
 impl OpenAiCompatible {
-    /// Reads the key from the environment variable the settings name.
+    /// A preset provider uses its fixed address and never a private one; a custom endpoint uses the stored address.
+    /// The key is the stored encrypted one, else the named environment variable; a custom endpoint may have none.
     pub fn from_settings(r: &Row) -> Result<Self, ApiError> {
-        let (Some(base_url), Some(model)) = (r.base_url.clone(), r.model.clone()) else {
+        let preset = crate::presets::preset(&r.provider);
+        let (Some(base_url), Some(model)) = (
+            preset
+                .map(|p| p.base_url.to_string())
+                .or(r.base_url.clone()),
+            r.model.clone(),
+        ) else {
             return Err(ApiError::Unavailable(
                 "AI endpoint or model is not configured".into(),
             ));
         };
-        let key = key_of(r);
-        if key.is_none() && r.provider != "local" {
+        let key = key_of(r)?;
+        if key.is_none() && preset.is_some() {
             return Err(key_missing(r));
         }
         Ok(Self {
             base_url,
             model,
             key,
-            allow_private: r.allow_private_endpoint,
+            extra_header: r.extra_header_name.clone(),
+            allow_private: preset.is_none() && r.allow_private_endpoint,
             max_tokens: r.max_tokens,
         })
     }
@@ -88,6 +98,7 @@ impl OpenAiCompatible {
             base_url,
             model: model.into(),
             key: None,
+            extra_header: None,
             allow_private: true,
             max_tokens: 256,
         }
@@ -111,7 +122,7 @@ fn message_json(m: &Message) -> Value {
     }
 }
 
-fn parse_reply(v: &Value) -> Result<Assistant, ProviderError> {
+pub(crate) fn parse_reply(v: &Value) -> Result<Assistant, ProviderError> {
     let m = v
         .pointer("/choices/0/message")
         .ok_or_else(|| ProviderError("no message in reply".into()))?;
@@ -141,11 +152,21 @@ fn parse_reply(v: &Value) -> Result<Assistant, ProviderError> {
     })
 }
 
-fn key_of(r: &Row) -> Option<String> {
-    r.api_key_env
+/// The key to use: the encrypted one stored in the database, else the one in the server environment variable the
+/// settings name. A stored key that cannot be decrypted is an error, never a silent fallback to another key.
+pub(crate) fn key_of(r: &Row) -> Result<Option<String>, ApiError> {
+    if let Some(sealed) = &r.api_key_cipher {
+        let plain = crate::secret::Vault::from_env()
+            .and_then(|v| v.open(r.tenant_id, sealed))
+            .map_err(|e| {
+                ApiError::Unavailable(format!("{}: enter the key again in the AI settings", e.0))
+            })?;
+        return Ok(Some(plain));
+    }
+    Ok(r.api_key_env
         .as_deref()
         .and_then(|n| std::env::var(n).ok())
-        .filter(|k| !k.is_empty())
+        .filter(|k| !k.is_empty()))
 }
 
 /// Names the variable so an administrator can see what to set on the server (the value is never shown).
@@ -154,24 +175,34 @@ fn key_missing(r: &Row) -> ApiError {
         Some(n) => format!(
             "the AI key is not set on the server: set the environment variable {n} and restart the API"
         ),
-        None => {
-            "no AI key variable is configured: name one (ATLAS_AI_KEY_...) in the AI settings".into()
-        }
+        None => "no AI key is set: paste one in the AI settings".into(),
     })
 }
 
-/// POSTs `body` to `{base_url}{path}` under the webhook SSRF rule (ADR 0011): https unless a private endpoint is
-/// allowed, and the connection goes to exactly the addresses checked here. Returns the JSON reply.
-async fn post_json(
+/// Sends one request to `{base_url}{path}` under the webhook SSRF rule (ADR 0011): https unless a private endpoint is
+/// allowed, and the connection goes to exactly the addresses checked here. Returns the JSON reply. A refusal by the
+/// provider becomes a plain sentence; with `quote_provider` (the admin's connect and test) it adds the provider's own message,
+/// minus any header value we sent. Chat calls never quote it: that text is logged, not shown (see `ProviderError`).
+#[allow(clippy::too_many_arguments)] // two call sites per caller kind; a struct would only rename the arguments
+pub(crate) async fn send_json(
+    method: reqwest::Method,
     base_url: &str,
     path: &str,
+    query: &[(&str, &str)],
     allow_private: bool,
     headers: &[(&str, &str)],
-    body: &Value,
+    body: Option<&Value>,
+    quote_provider: bool,
 ) -> Result<Value, ProviderError> {
     let fail = |m: String| ProviderError(m);
-    let url = reqwest::Url::parse(&format!("{}{path}", base_url.trim_end_matches('/')))
+    let mut url = reqwest::Url::parse(&format!("{}{path}", base_url.trim_end_matches('/')))
         .map_err(|_| fail("endpoint is not a valid address".into()))?;
+    if !query.is_empty() {
+        url.query_pairs_mut().extend_pairs(query);
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(fail("endpoint must not carry credentials".into()));
+    }
     if !(url.scheme() == "https" || (url.scheme() == "http" && allow_private)) {
         return Err(fail("endpoint scheme is not allowed".into()));
     }
@@ -198,20 +229,100 @@ async fn post_json(
         .resolve_to_addrs(&host, &addrs)
         .build()
         .map_err(|e| fail(e.to_string()))?;
-    let mut req = client.post(url).json(body);
+    let mut req = client.request(method, url);
+    if let Some(b) = body {
+        req = req.json(b);
+    }
     for (k, v) in headers {
         req = req.header(*k, *v);
     }
-    let res = req
+    let mut res = req
         .send()
         .await
         .map_err(|e| fail(format!("request failed: {}", e.without_url())))?;
-    if !res.status().is_success() {
-        return Err(fail(format!("provider answered {}", res.status())));
-    }
-    res.json()
+    let status = res.status();
+    // At most 4 MiB, so a hostile or broken server cannot make the API buffer without bound.
+    let mut bytes = Vec::new();
+    while let Some(chunk) = res
+        .chunk()
         .await
-        .map_err(|e| fail(format!("bad reply: {}", e.without_url())))
+        .map_err(|e| fail(format!("bad reply: {}", e.without_url())))?
+    {
+        bytes.extend_from_slice(&chunk);
+        if bytes.len() > 4 << 20 {
+            return Err(fail("the reply is too large".into()));
+        }
+    }
+    if !status.is_success() {
+        return Err(fail(refusal(
+            status.as_u16(),
+            &bytes,
+            headers,
+            quote_provider,
+        )));
+    }
+    serde_json::from_slice(&bytes).map_err(|_| fail("the reply is not JSON".into()))
+}
+
+/// A sentence for a non-success status, with the provider's own message when it has one.
+fn refusal(status: u16, body: &[u8], headers: &[(&str, &str)], quote: bool) -> String {
+    let lead = match status {
+        401 | 403 => "the provider rejected the key",
+        404 => "the provider has no such address or model",
+        429 => "the provider is limiting requests (rate limit or no credit)",
+        500..=599 => "the provider had an error",
+        _ => "the provider refused the request",
+    };
+    let v: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+    let mut msg = v
+        .pointer("/error/message")
+        .or_else(|| v.get("message"))
+        .or_else(|| v.get("error"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    for (_, h) in headers {
+        let secret = h.strip_prefix("Bearer ").unwrap_or(h);
+        if secret.len() >= 8 {
+            msg = msg.replace(secret, "***");
+        }
+    }
+    let msg: String = if quote {
+        msg.chars().filter(|c| !c.is_control()).take(200).collect()
+    } else {
+        String::new()
+    };
+    if msg.is_empty() {
+        format!("{lead} (HTTP {status})")
+    } else {
+        format!("{lead} (HTTP {status}): {msg}")
+    }
+}
+
+/// The request headers that carry a key: `Authorization: Bearer` (OpenAI style) or `x-api-key` (Anthropic), plus the
+/// optional extra header of a custom endpoint.
+pub(crate) fn auth_headers(
+    anthropic: bool,
+    key: Option<&str>,
+    extra: Option<&str>,
+) -> Vec<(String, String)> {
+    let mut h = Vec::new();
+    if let Some(k) = key {
+        if anthropic {
+            h.push(("x-api-key".to_string(), k.to_string()));
+            h.push(("anthropic-version".to_string(), "2023-06-01".to_string()));
+        } else {
+            h.push(("authorization".to_string(), format!("Bearer {k}")));
+        }
+        if let Some(n) = extra {
+            h.push((n.to_string(), k.to_string()));
+        }
+    }
+    h
+}
+
+pub(crate) fn as_refs(h: &[(String, String)]) -> Vec<(&str, &str)> {
+    h.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect()
 }
 
 impl Provider for OpenAiCompatible {
@@ -231,15 +342,16 @@ impl Provider for OpenAiCompatible {
                 .map(|t| json!({"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.parameters}}))
                 .collect();
         }
-        let auth = self.key.as_ref().map(|k| format!("Bearer {k}"));
-        let headers: Vec<(&str, &str)> =
-            auth.iter().map(|a| ("authorization", a.as_str())).collect();
-        let v = post_json(
+        let owned = auth_headers(false, self.key.as_deref(), self.extra_header.as_deref());
+        let v = send_json(
+            reqwest::Method::POST,
             &self.base_url,
             "/chat/completions",
+            &[],
             self.allow_private,
-            &headers,
-            &body,
+            &as_refs(&owned),
+            Some(&body),
+            false,
         )
         .await?;
         parse_reply(&v)
@@ -267,7 +379,7 @@ impl Anthropic {
         Ok(Self {
             base_url: r.base_url.clone().unwrap_or_else(|| ANTHROPIC_URL.into()),
             model,
-            key: key_of(r).ok_or_else(|| key_missing(r))?,
+            key: key_of(r)?.ok_or_else(|| key_missing(r))?,
             allow_private: r.allow_private_endpoint,
             max_tokens: r.max_tokens,
         })
@@ -321,7 +433,7 @@ fn anthropic_messages(messages: &[Message]) -> (String, Vec<Value>) {
     (system, out)
 }
 
-fn parse_anthropic(v: &Value) -> Result<Assistant, ProviderError> {
+pub(crate) fn parse_anthropic(v: &Value) -> Result<Assistant, ProviderError> {
     let blocks = v["content"]
         .as_array()
         .ok_or_else(|| ProviderError("no content in reply".into()))?;
@@ -363,16 +475,16 @@ impl Provider for Anthropic {
                 .map(|t| json!({"name": t.name, "description": t.description, "input_schema": t.parameters}))
                 .collect();
         }
-        let headers = [
-            ("x-api-key", self.key.as_str()),
-            ("anthropic-version", "2023-06-01"),
-        ];
-        let v = post_json(
+        let owned = auth_headers(true, Some(&self.key), None);
+        let v = send_json(
+            reqwest::Method::POST,
             &self.base_url,
             "/v1/messages",
+            &[],
             self.allow_private,
-            &headers,
-            &body,
+            &as_refs(&owned),
+            Some(&body),
+            false,
         )
         .await?;
         parse_anthropic(&v)
@@ -458,6 +570,7 @@ impl ProviderKind {
         if r.provider == "anthropic" {
             Anthropic::from_settings(r).map(Self::Anthropic)
         } else {
+            // Custom endpoints and every OpenAI-compatible preset.
             OpenAiCompatible::from_settings(r).map(Self::OpenAi)
         }
     }
@@ -476,9 +589,13 @@ impl Provider for ProviderKind {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use uuid::Uuid;
 
     fn row(provider: &str, env: Option<&str>) -> Row {
         Row {
+            tenant_id: Uuid::nil(),
+            api_key_cipher: None,
+            extra_header_name: None,
             enabled: true,
             provider: provider.into(),
             base_url: None,

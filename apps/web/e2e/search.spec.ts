@@ -33,8 +33,8 @@ test('settings are found by what they do and opening one lands on it, highlighte
 
   await search(admin, 'api key')
   await admin.getByRole('option', { name: /AI API key/ }).click()
-  await expect(admin).toHaveURL(/\/ai#ai-key$/)
-  await expect(admin.locator('#ai-key')).toBeVisible()
+  await expect(admin).toHaveURL(/\/ai#ai-secret$/)
+  await expect(admin.locator('#ai-secret')).toBeVisible()
 
   // A switch on a page: found by its own words, not only by the page's.
   await search(admin, 'e-mail documents')

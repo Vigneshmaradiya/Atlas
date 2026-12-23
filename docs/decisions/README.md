@@ -33,4 +33,4 @@ Identity, organisations, operations: [0021](0021-native-identity.md) native iden
 
 Web, reporting, AI: [0010](0010-nextjs-web-frontend.md) Next.js · [0031](0031-design-system.md) design system ·
 [0034](0034-design-direction-2.md) design direction 2 · [0036](0036-dashboards.md) dashboards and reporting layer ·
-[0014](0014-ai-integration.md) AI integration · [0035](0035-ask-atlas.md) Ask Atlas · [0037](0037-glossary.md) company glossary.
+[0014](0014-ai-integration.md) AI integration · [0035](0035-ask-atlas.md) Ask Atlas · [0037](0037-glossary.md) company glossary · [0040](0040-ai-providers-and-key.md) AI providers and key.

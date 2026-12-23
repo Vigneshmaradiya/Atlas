@@ -4,7 +4,9 @@
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
 use crate::extract::ApiJson;
 use crate::system::ErrorBody;
-use atlas_ai::{Answer, ProviderKind, Settings, SettingsInput, ToolRunner, ToolSpec};
+use atlas_ai::{
+    Answer, ProbeInput, ProbeResult, ProviderKind, Settings, SettingsInput, ToolRunner, ToolSpec,
+};
 use atlas_audit::Actor;
 use atlas_errors::ApiError;
 use axum::{extract::State, Extension, Json};
@@ -281,7 +283,7 @@ impl ToolRunner for UserTools<'_> {
     }
 }
 
-/// The organisation's AI settings. The key itself is never stored or returned. Needs `ai.settings`.
+/// The organisation's AI settings. The key is stored encrypted and never returned. Needs `ai.settings`.
 #[utoipa::path(get, path = "/ai/settings", operation_id = "get_ai_settings", security(("bearer" = [])), responses(
     (status = 200, body = Settings), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
 pub async fn get_settings(
@@ -312,6 +314,120 @@ pub async fn put_settings(
     let out = atlas_ai::put_settings(&mut tx, &actor, body).await?;
     tx.commit().await?;
     Ok(Json(out))
+}
+
+/// One provider the settings page can offer.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ProviderInfo {
+    pub id: String,
+    pub label: String,
+    /// The fixed address Atlas calls for this provider.
+    pub base_url: String,
+}
+
+/// The providers with a fixed address (the presets). A custom endpoint is any OpenAI-compatible server and has no entry.
+/// Needs `ai.settings`.
+#[utoipa::path(get, path = "/ai/providers", operation_id = "list_ai_providers", security(("bearer" = [])), responses(
+    (status = 200, body = Vec<ProviderInfo>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+pub async fn providers(user: AuthUser) -> Result<Json<Vec<ProviderInfo>>, ApiError> {
+    user.require("ai.settings", Scope::Tenant)?;
+    Ok(Json(
+        atlas_ai::PRESETS
+            .iter()
+            .map(|p| ProviderInfo {
+                id: p.id.into(),
+                label: p.label.into(),
+                base_url: p.base_url.into(),
+            })
+            .collect(),
+    ))
+}
+
+/// Which action to run against the provider.
+#[derive(Clone, Copy)]
+enum Probe {
+    Models,
+    Test,
+}
+
+/// Runs a probe with no transaction open during the network call, then audits it (without the key).
+async fn probe(
+    s: &AppState,
+    user: &AuthUser,
+    rid: &RequestId,
+    input: ProbeInput,
+    kind: Probe,
+) -> Result<Json<ProbeResult>, ApiError> {
+    let mut tx = s.tenant_tx(user).await?;
+    let saved = atlas_ai::saved(&mut tx).await?;
+    // Private or plain-http addresses for Connect and Test are an operator decision, like ATLAS_EMAIL_ALLOW_PRIVATE.
+    let private_ok = std::env::var("ATLAS_AI_ALLOW_PRIVATE").is_ok_and(|v| v == "1");
+    let target = atlas_ai::target(
+        &input,
+        saved.as_ref(),
+        matches!(kind, Probe::Test),
+        private_ok,
+    )?;
+    drop(tx);
+    // A failure here is the provider's answer (wrong key, no list endpoint, refused address), not an Atlas error: 200 with `ok: false`.
+    let res = match kind {
+        Probe::Models => target.list_models().await.map(|m| (m, None)),
+        Probe::Test => target.test_chat().await.map(|r| (Vec::new(), Some(r))),
+    };
+    let out = match res {
+        Ok((models, reply)) => ProbeResult {
+            ok: true,
+            error: None,
+            models,
+            reply,
+        },
+        Err(e) => ProbeResult {
+            ok: false,
+            error: Some(e),
+            models: Vec::new(),
+            reply: None,
+        },
+    };
+    let mut tx = s.tenant_tx(user).await?;
+    let actor = Actor {
+        user_id: user.user_id,
+        request_id: &rid.0,
+    };
+    let action = match kind {
+        Probe::Models => "ai.models_listed",
+        Probe::Test => "ai.connection_tested",
+    };
+    atlas_ai::record_probe(&mut tx, &actor, action, &input.provider, out.ok).await?;
+    tx.commit().await?;
+    Ok(Json(out))
+}
+
+/// Asks the provider for its model list with the key typed (or the saved key). Presets call only their fixed address; a
+/// custom endpoint is checked like a webhook address. A rejected key or an unreachable list is `ok: false` with the reason.
+/// Needs `ai.settings`.
+#[utoipa::path(post, path = "/ai/models", operation_id = "list_ai_models", security(("bearer" = [])), request_body = ProbeInput, responses(
+    (status = 200, body = ProbeResult), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn models(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiJson(body): ApiJson<ProbeInput>,
+) -> Result<Json<ProbeResult>, ApiError> {
+    user.require("ai.settings", Scope::Tenant)?;
+    probe(&s, &user, &rid, body, Probe::Models).await
+}
+
+/// Sends one tiny real request to the chosen model and reports the answer or the provider's real error. Needs `ai.settings`.
+#[utoipa::path(post, path = "/ai/test", operation_id = "test_ai_connection", security(("bearer" = [])), request_body = ProbeInput, responses(
+    (status = 200, body = ProbeResult), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn test_connection(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiJson(body): ApiJson<ProbeInput>,
+) -> Result<Json<ProbeResult>, ApiError> {
+    user.require("ai.settings", Scope::Tenant)?;
+    probe(&s, &user, &rid, body, Probe::Test).await
 }
 
 /// Whether the shell should offer the assistant: AI is on for the organisation and the caller holds `ai.use`.
@@ -393,6 +509,30 @@ mod tests {
             tenant_id: tenant,
             permissions: perms.iter().map(|p| p.to_string()).collect(),
         }
+    }
+
+    #[tokio::test]
+    async fn provider_list_needs_ai_settings_and_names_the_presets() {
+        let (t, u) = (Uuid::new_v4(), Uuid::new_v4());
+        assert!(matches!(
+            providers(user(t, u, &["ai.use"])).await,
+            Err(ApiError::Forbidden)
+        ));
+        let Json(list) = providers(user(t, u, &["ai.settings"])).await.unwrap();
+        let ids: Vec<_> = list.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "anthropic",
+                "openai",
+                "gemini",
+                "mistral",
+                "groq",
+                "openrouter",
+                "together"
+            ]
+        );
+        assert!(list.iter().all(|p| p.base_url.starts_with("https://")));
     }
 
     /// A tenant with one user and one product named `sku`.

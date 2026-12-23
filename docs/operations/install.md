@@ -101,6 +101,8 @@ run when the API starts. A migrated database cannot be rolled back in place, onl
 - [ ] Pin `ATLAS_VERSION` to a release tag and upgrade deliberately.
 - [ ] Schedule the backups above, store them off the machine, and rehearse a restore.
 - [ ] `ATLAS_WEBHOOKS_ALLOW_HTTP` is never set (it lets webhooks reach private networks).
+- [ ] `ATLAS_SECRETS_KEY` (64 hex characters; `install.sh` generates it into `deploy/.env`) is backed up with that file. Without it an AI provider key cannot be stored (see `docs/operations/ai.md`).
+- [ ] `ATLAS_AI_ALLOW_PRIVATE` is unset unless administrators are trusted and use a local model on the private network (Connect and Test only; see `docs/operations/ai.md`).
 - [ ] `ATLAS_EMAIL_ALLOW_PRIVATE` is set only for a trusted internal mail relay (see `docs/operations/email.md`).
 - [ ] Keep the host and Docker up to date.
 

@@ -9,6 +9,8 @@ x-api-env: &api-env
   ATLAS_PUBLIC_URL: ${ATLAS_WEB_URL:?run scripts/install.sh}
   ATLAS_SIGNING_KEY: ${ATLAS_SIGNING_KEY:?run scripts/install.sh}
   ATLAS_TRUST_PROXY: ${ATLAS_TRUST_PROXY:-0}
+  # 64 hex characters (openssl rand -hex 32). Encrypts the AI provider key an administrator pastes (ADR 0040). Empty: the key cannot be stored.
+  ATLAS_SECRETS_KEY: ${ATLAS_SECRETS_KEY:-}
 
 services:
   postgres:

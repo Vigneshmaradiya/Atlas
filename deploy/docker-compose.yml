@@ -20,6 +20,8 @@ x-api-env: &api-env
   ATLAS_SIGNUP: ${ATLAS_SIGNUP:-closed}
   ATLAS_SIGNUP_CODE: ${ATLAS_SIGNUP_CODE:-}
   ATLAS_SIGNUP_LIMIT_PER_DAY: ${ATLAS_SIGNUP_LIMIT_PER_DAY:-200}
+  # 64 hex characters (openssl rand -hex 32). Encrypts the AI provider key an administrator pastes (ADR 0040). Empty: the key cannot be stored.
+  ATLAS_SECRETS_KEY: ${ATLAS_SECRETS_KEY:-}
 
 services:
   postgres:

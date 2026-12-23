@@ -2,8 +2,17 @@
 //! AI is optional and off by default. It never writes: the loop only offers the tools it is given (read tools),
 //! those run with the signed-in user's own permissions, and every call is audited with actor kind `ai`.
 //! Tool output is untrusted data and reaches the model only inside a delimited block.
+mod connect;
+mod presets;
 mod provider;
+mod secret;
 mod settings;
+
+pub use connect::{parse_models, target, ModelInfo, ProbeInput, ProbeResult, Secret, Target};
+pub use presets::{preset, Preset, Wire, PRESETS};
+pub use provider::ANTHROPIC_URL;
+pub use secret::{Vault, VaultError};
+pub use settings::{record_probe, saved};
 
 pub use provider::{
     Anthropic, Assistant, Fake, Message, OpenAiCompatible, Provider, ProviderError, ProviderKind,

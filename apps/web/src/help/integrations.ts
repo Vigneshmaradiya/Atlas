@@ -101,21 +101,21 @@ export const ai: HelpTopic = {
   purpose: 'An optional assistant that answers questions from records each person can already see. It never changes data.',
   how: [
     'It is off by default. Atlas works fully without it.',
-    'When on, the question and the records it reads go to the AI provider you configure.',
-    'Atlas never stores the key: you set it in the server environment and enter only its name here.',
+    'When on, the question and the records it reads go to the provider you choose.',
+    'The key you paste is encrypted before it is saved and is never shown again. Operators can use a server variable instead.',
     'Monthly and hourly limits cap use, and every request is recorded in the audit log.',
   ],
   steps: [
-    'Choose a provider and model.',
-    'Enter the name of the server variable that holds the key (it starts with ATLAS_AI_KEY_).',
-    'Set the limits.',
-    'Switch it on and save.',
+    'Choose a provider, or Custom model for your own server.',
+    'Paste the key and press Connect: the models appear.',
+    'Pick a model (or type its id) and press Test connection.',
+    'Set the limits, switch it on and save.',
   ],
   example: {
     title: 'A cautious start',
     text: '500 requests a month, 20 per person per hour, answers up to 1,024 tokens. Raise the limits later if people use it.',
   },
-  keywords: 'artificial intelligence model provider ask llm assistant',
+  keywords: 'artificial intelligence model provider ask llm assistant api key openai anthropic gemini mistral groq ollama',
 }
 
 export const email: HelpTopic = {
