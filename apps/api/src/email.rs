@@ -8,7 +8,8 @@ use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_email::{
     EmailContext, EmailMessage, EmailSettings, EmailSettingsInput, EmailStatus, EmailTestInput,
-    EmailTestResult, Extras, Letterhead, SendEmailInput, Signer,
+    EmailTestResult, Extras, Letterhead, SendEmailInput, Signer, StatementData, StatementLine,
+    StatementRange,
 };
 use atlas_errors::ApiError;
 use axum::{extract::State, http::StatusCode, Extension, Json};
@@ -19,9 +20,14 @@ use uuid::Uuid;
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct DocParams {
-    /// `purchase_order`, `quotation`, `sales_order` or `customer_invoice`.
+    /// `purchase_order`, `quotation`, `sales_order`, `customer_invoice` or `supplier_statement` (then `doc_id` is the supplier).
     pub doc_type: String,
     pub doc_id: Uuid,
+    /// For `supplier_statement`: the company, currency and period of the statement (all four are required then).
+    pub company_id: Option<Uuid>,
+    pub currency: Option<String>,
+    pub from: Option<chrono::NaiveDate>,
+    pub to: Option<chrono::NaiveDate>,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -38,6 +44,58 @@ pub struct LogParams {
 fn may_send(user: &AuthUser, doc_type: &str) -> Result<(), ApiError> {
     user.require("email.send", Scope::Tenant)?;
     user.require(atlas_email::spec(doc_type)?.read, Scope::Tenant)
+}
+
+/// The supplier's statement for the dialog and the mail: computed by the finance crate under the caller's tenant (so another
+/// organisation's supplier is a 404), then handed over as plain text. `None` for every other kind of document.
+async fn statement_data(
+    c: &mut PgConnection,
+    doc_type: &str,
+    id: Uuid,
+    r: Option<StatementRange>,
+) -> Result<Option<StatementData>, ApiError> {
+    if doc_type != "supplier_statement" {
+        return Ok(None);
+    }
+    let r = r.ok_or_else(|| {
+        ApiError::Validation("give the statement's company, currency and period".into())
+    })?;
+    let currency = r.currency.trim().to_ascii_uppercase();
+    if currency.len() != 3 || !currency.chars().all(|c| c.is_ascii_uppercase()) {
+        return Err(ApiError::Validation(
+            "currency must be 3 letters, for example INR".into(),
+        ));
+    }
+    let st = atlas_finance::payments::statement(
+        c,
+        id,
+        &atlas_finance::payments::StatementParams {
+            company_id: r.company_id,
+            currency,
+            from: r.from,
+            to: r.to,
+        },
+    )
+    .await?;
+    Ok(Some(StatementData {
+        currency: st.currency,
+        from: st.from.to_string(),
+        to: st.to.to_string(),
+        opening: st.opening_balance.to_string(),
+        closing: st.closing_balance.to_string(),
+        lines: st
+            .lines
+            .into_iter()
+            .map(|l| StatementLine {
+                date: l.date.to_string(),
+                kind: l.kind,
+                number: l.number,
+                reference: l.reference,
+                amount: l.amount.to_string(),
+                balance: l.balance.to_string(),
+            })
+            .collect(),
+    }))
 }
 
 /// (user, name, roles, action, when, has a picture)
@@ -68,6 +126,8 @@ async fn extras(c: &mut PgConnection, doc_type: &str, id: Uuid) -> Result<Extras
         b.legal_name
     };
     let trail: Vec<Trail> = match doc_type {
+        // A statement is not signed.
+        "supplier_statement" => vec![],
         "purchase_order" => {
             let s = atlas_procurement::approvals::signers(c, id).await?;
             std::iter::once(("prepared", s.prepared))
@@ -114,6 +174,7 @@ async fn extras(c: &mut PgConnection, doc_type: &str, id: Uuid) -> Result<Extras
         });
     }
     Ok(Extras {
+        statement: None,
         letterhead: Some(Letterhead {
             name,
             address: b.address_lines,
@@ -192,8 +253,23 @@ pub async fn context(
 ) -> Result<Json<EmailContext>, ApiError> {
     may_send(&user, &p.doc_type)?;
     let mut tx = s.tenant_tx(&user).await?;
+    let range = match (p.company_id, p.currency, p.from, p.to) {
+        (Some(company_id), Some(currency), Some(from), Some(to)) => Some(StatementRange {
+            company_id,
+            currency,
+            from,
+            to,
+        }),
+        _ => None,
+    };
+    let statement = statement_data(&mut tx, &p.doc_type, p.doc_id, range).await?;
+    // The warning about characters the PDF font cannot draw reads the same sheet the PDF is made from.
+    let x = Extras {
+        statement,
+        ..extras(&mut tx, &p.doc_type, p.doc_id).await?
+    };
     Ok(Json(
-        atlas_email::context(&mut tx, &p.doc_type, p.doc_id).await?,
+        atlas_email::context(&mut tx, &p.doc_type, p.doc_id, x).await?,
     ))
 }
 
@@ -224,12 +300,54 @@ pub async fn send(
         user_id: user.user_id,
         request_id: &rid.0,
     };
-    let x = if body.attach_pdf {
+    let mut x = if body.attach_pdf {
         extras(&mut tx, &body.doc_type, body.doc_id).await?
     } else {
         Extras::default()
     };
+    x.statement =
+        statement_data(&mut tx, &body.doc_type, body.doc_id, body.statement.clone()).await?;
     let out = atlas_email::queue(&mut tx, &actor, body, x).await?;
+    let res = idem.finish(&mut tx, StatusCode::ACCEPTED, &out).await?;
+    tx.commit().await?;
+    Ok(res)
+}
+
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+pub struct ResendInput {
+    /// The e-mail to send again (from the Sent e-mails list).
+    pub message_id: Uuid,
+}
+
+/// Sends an e-mail again: queues a new message with the same recipients, subject, text and PDF attachment as the one given, which
+/// must be `sent` or `failed`. Send an `Idempotency-Key` per click so a double click queues one mail. Needs `email.send` and the
+/// read permission of the original's document type. 409 while the original is still waiting; 429 past the hourly limit.
+#[utoipa::path(post, path = "/email/messages/resend", operation_id = "resend_email", security(("bearer" = [])),
+    params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. The same key within 24 hours returns the first answer instead of sending again")),
+    request_body = ResendInput, responses(
+    (status = 202, body = EmailMessage), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 404, body = ErrorBody),
+    (status = 409, body = ErrorBody), (status = 422, body = ErrorBody), (status = 429, body = ErrorBody)))]
+pub async fn resend(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    IdemJson(body, idem): IdemJson<ResendInput>,
+) -> Result<axum::response::Response, ApiError> {
+    user.require("email.send", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    let original = atlas_email::message(&mut tx, body.message_id).await?;
+    may_send(&user, &original.doc_type).inspect_err(
+        |_| tracing::warn!(user = %user.user_id, "e-mail resend refused: missing permission"),
+    )?;
+    let idem = match idem.begin(&mut tx).await? {
+        Begin::Run(i) => i,
+        Begin::Replay(r) => return Ok(r),
+    };
+    let actor = Actor {
+        user_id: user.user_id,
+        request_id: &rid.0,
+    };
+    let out = atlas_email::resend(&mut tx, &actor, body.message_id).await?;
     let res = idem.finish(&mut tx, StatusCode::ACCEPTED, &out).await?;
     tx.commit().await?;
     Ok(res)
@@ -269,7 +387,12 @@ pub async fn list(
     }
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(
-        atlas_email::list(&mut tx, p.doc_id, p.limit.unwrap_or(100)).await?,
+        atlas_email::list(
+            &mut tx,
+            p.doc_type.as_deref().zip(p.doc_id),
+            p.limit.unwrap_or(100),
+        )
+        .await?,
     ))
 }
 
@@ -313,6 +436,26 @@ mod tests {
             may_send(&user(&["email.send"]), "journal"),
             Err(ApiError::Validation(_))
         ));
+    }
+
+    #[test]
+    fn a_supplier_statement_needs_email_send_and_the_permission_to_see_the_statement() {
+        // The same permission the statement itself needs (finance.read), nothing looser.
+        assert!(may_send(&user(&["email.send", "finance.read"]), "supplier_statement").is_ok());
+        for perms in [
+            &["email.send"][..],
+            &["finance.read"],
+            &["email.send", "purchase_order.read"],
+            &["email.manage", "finance.read"],
+        ] {
+            assert!(
+                matches!(
+                    may_send(&user(perms), "supplier_statement"),
+                    Err(ApiError::Forbidden)
+                ),
+                "{perms:?}"
+            );
+        }
     }
 
     #[test]

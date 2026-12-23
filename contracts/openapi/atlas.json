@@ -6505,7 +6505,7 @@
           {
             "name": "doc_type",
             "in": "query",
-            "description": "`purchase_order`, `quotation`, `sales_order` or `customer_invoice`.",
+            "description": "`purchase_order`, `quotation`, `sales_order`, `customer_invoice` or `supplier_statement` (then `doc_id` is the supplier).",
             "required": true,
             "schema": {
               "type": "string"
@@ -6518,6 +6518,42 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "company_id",
+            "in": "query",
+            "description": "For `supplier_statement`: the company, currency and period of the statement (all four are required then).",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           }
         ],
@@ -6684,6 +6720,109 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SendEmailInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailMessage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/email/messages/resend": {
+      "post": {
+        "tags": [
+          "email"
+        ],
+        "summary": "Sends an e-mail again: queues a new message with the same recipients, subject, text and PDF attachment as the one given, which\nmust be `sent` or `failed`. Send an `Idempotency-Key` per click so a double click queues one mail. Needs `email.send` and the\nread permission of the original's document type. 409 while the original is still waiting; 429 past the hourly limit.",
+        "operationId": "resend_email",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. The same key within 24 hours returns the first answer instead of sending again",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendInput"
               }
             }
           },
@@ -27192,7 +27331,9 @@
           "number",
           "partner_name",
           "subject",
-          "message"
+          "message",
+          "unsupported_characters",
+          "unsupported_more"
         ],
         "properties": {
           "configured": {
@@ -27223,6 +27364,18 @@
               "null"
             ],
             "description": "The partner's address on file, to suggest in To. Nothing is sent to it unless the person keeps it and sends."
+          },
+          "unsupported_characters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Characters of the PDF's text that the bundled font cannot draw: they print as \"?\" in the PDF (the mail text is not affected).\nEmpty when there are none."
+          },
+          "unsupported_more": {
+            "type": "integer",
+            "description": "How many more there are beyond the 20 listed (0 when the list is complete).",
+            "minimum": 0
           }
         }
       },
@@ -27333,6 +27486,7 @@
           "port",
           "security",
           "password_set",
+          "secrets_key_configured",
           "from_address",
           "user_hourly_limit"
         ],
@@ -27364,6 +27518,10 @@
               "string",
               "null"
             ]
+          },
+          "secrets_key_configured": {
+            "type": "boolean",
+            "description": "Whether the server has `ATLAS_SECRETS_KEY`, which storing a password needs."
           },
           "security": {
             "type": "string",
@@ -27413,7 +27571,7 @@
               "string",
               "null"
             ],
-            "description": "Empty or missing keeps the stored password."
+            "description": "Empty or missing keeps the stored password. Stored encrypted; needs `ATLAS_SECRETS_KEY` on the server."
           },
           "port": {
             "type": "integer",
@@ -34157,6 +34315,19 @@
           }
         }
       },
+      "ResendInput": {
+        "type": "object",
+        "required": [
+          "message_id"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The e-mail to send again (from the Sent e-mails list)."
+          }
+        }
+      },
       "Reservation": {
         "type": "object",
         "required": [
@@ -35068,11 +35239,22 @@
           },
           "doc_type": {
             "type": "string",
-            "description": "`purchase_order`, `quotation`, `sales_order` or `customer_invoice`."
+            "description": "`purchase_order`, `quotation`, `sales_order`, `customer_invoice` or `supplier_statement` (then `doc_id` is the supplier's\nid and `statement` is required)."
           },
           "message": {
             "type": "string",
             "description": "The covering note; up to 10000 characters. The document summary is added below it."
+          },
+          "statement": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StatementRange",
+                "description": "For `supplier_statement` only."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "subject": {
             "type": "string",
@@ -36100,6 +36282,34 @@
           },
           "postable": {
             "type": "boolean"
+          }
+        }
+      },
+      "StatementRange": {
+        "type": "object",
+        "description": "The company, currency and period of a supplier statement (`doc_type` `supplier_statement`, `doc_id` the supplier).",
+        "required": [
+          "company_id",
+          "currency",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "description": "One currency per statement, for example `INR`."
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
           }
         }
       },

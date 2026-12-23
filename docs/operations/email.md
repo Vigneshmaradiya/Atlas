@@ -28,7 +28,9 @@ an account may send per day; the per-person hourly limit in Atlas does not repla
   type and the people who prepared and approved it (with their signature images when they have one). It is at most 5 MB and 2000 lines.
   The Sent e-mails list shows its file name and size. The PDF font covers Latin letters, accents and the rupee sign; other scripts print as "?".
 - Every mail is in the document's **Sent e-mails** list and in Administration > Sent e-mails (who, to whom, when, status).
-- **The password is stored unencrypted in the database**, like webhook signing secrets (ADR 0039). Atlas never shows it again, but anyone with database access can read it. Use a dedicated app password or a limited account that can only send mail, never a personal password.
+- **The password is stored encrypted** (AES-256-GCM, bound to the organisation) with the server secret `ATLAS_SECRETS_KEY` (64 hex characters, for example `openssl rand -hex 32`), the same secret as the AI provider key (ADR 0039 addendum, ADR 0040). Atlas never shows it again. Set the secret for **both the API and the worker** (the worker opens it to log in); the Compose files pass it through. **Without it the page refuses to store a password** and says so, and a stored password fails with a plain message and is retried with the usual backoff (so a worker started without the secret loses nothing once it is added); nothing is stored or used in plain text. If the secret is lost or changed, save the password again. Keep a copy with your other secrets.
+- **A password saved by an earlier version is encrypted automatically** the first time mail is sent, a test e-mail is sent or the settings are saved, once the secret is set. Until then it keeps working as it was.
+- Still use a dedicated app password or a limited account that can only send mail, never a personal password.
 
 ## For the server administrator
 

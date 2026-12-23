@@ -1,184 +1,17 @@
 //! E-mailing documents: settings, validation, tenant isolation, delivery through the outbox to a loopback SMTP server,
 //! retries, and the permissions the standard roles get.
-use atlas_audit::Actor;
 use atlas_database::begin_tenant;
 use atlas_email::{
     get_settings, heartbeat, list, put_settings, queue, send_test, status as worker_status,
     EmailSettingsInput, EmailTestInput, Extras, Letterhead, SendEmailInput, Signer,
 };
 use atlas_errors::ApiError;
-use atlas_reliability::drain_after;
 use sqlx::PgPool;
-use std::sync::{Arc, Mutex};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use uuid::Uuid;
 
-/// A tiny SMTP server on a loopback port: accepts every mail (or refuses recipients with 550) and keeps what it received.
-#[derive(Clone, Default)]
-struct Fake {
-    mails: Arc<Mutex<Vec<String>>>,
-}
-
-async fn fake_smtp(listener: TcpListener, refuse: bool) -> Fake {
-    let fake = Fake::default();
-    let keep = fake.clone();
-    tokio::spawn(async move {
-        loop {
-            let Ok((s, _)) = listener.accept().await else {
-                return;
-            };
-            let keep = keep.clone();
-            tokio::spawn(async move {
-                let (r, mut w) = s.into_split();
-                let mut r = BufReader::new(r);
-                let _ = w.write_all(b"220 fake ESMTP\r\n").await;
-                let (mut line, mut data, mut in_data) = (String::new(), String::new(), false);
-                loop {
-                    line.clear();
-                    if r.read_line(&mut line).await.unwrap_or(0) == 0 {
-                        return;
-                    }
-                    if in_data {
-                        if line == ".\r\n" {
-                            in_data = false;
-                            keep.mails.lock().unwrap().push(std::mem::take(&mut data));
-                            let _ = w.write_all(b"250 queued\r\n").await;
-                        } else {
-                            data += &line;
-                        }
-                        continue;
-                    }
-                    let up = line.to_ascii_uppercase();
-                    let reply: &[u8] = if up.starts_with("EHLO") {
-                        b"250-fake\r\n250 8BITMIME\r\n"
-                    } else if up.starts_with("RCPT") && refuse {
-                        b"550 5.1.1 no such user\r\n"
-                    } else if up.starts_with("DATA") {
-                        in_data = true;
-                        b"354 go on\r\n"
-                    } else if up.starts_with("QUIT") {
-                        let _ = w.write_all(b"221 bye\r\n").await;
-                        return;
-                    } else {
-                        b"250 ok\r\n"
-                    };
-                    let _ = w.write_all(reply).await;
-                }
-            });
-        }
-    });
-    fake
-}
-
-struct W {
-    tenant: Uuid,
-    user: Uuid,
-    po: Uuid,
-}
-
-fn act(u: Uuid) -> Actor<'static> {
-    Actor {
-        user_id: u,
-        request_id: "t",
-    }
-}
-
-/// A tenant with a user and one purchase order (raw inserts as the table owner), e-mail not yet set up.
-async fn world(pool: &PgPool, name: &str) -> W {
-    let q = |s: &'static str| sqlx::query_scalar::<_, Uuid>(s);
-    let tenant = q("INSERT INTO tenants (name) VALUES ($1) RETURNING id")
-        .bind(name)
-        .fetch_one(pool)
-        .await
-        .unwrap();
-    let user = q("INSERT INTO users (tenant_id, issuer, subject, email) VALUES ($1, 'iss', $2, $3) RETURNING id")
-        .bind(tenant).bind(name).bind(format!("u@{name}.test")).fetch_one(pool).await.unwrap();
-    let co = q("INSERT INTO companies (tenant_id, name) VALUES ($1, 'Co') RETURNING id")
-        .bind(tenant)
-        .fetch_one(pool)
-        .await
-        .unwrap();
-    let wh = q("INSERT INTO warehouses (tenant_id, company_id, code, name) VALUES ($1, $2, 'MAIN', 'Main') RETURNING id").bind(tenant).bind(co).fetch_one(pool).await.unwrap();
-    let sup = q("INSERT INTO suppliers (tenant_id, code, name, email) VALUES ($1, 'S1', 'Supplier One', 'orders@supplier.test') RETURNING id").bind(tenant).fetch_one(pool).await.unwrap();
-    let uom = q(
-        "INSERT INTO units_of_measure (tenant_id, code, name) VALUES ($1, 'KG', 'Kg') RETURNING id",
-    )
-    .bind(tenant)
-    .fetch_one(pool)
-    .await
-    .unwrap();
-    let prod = q("INSERT INTO products (tenant_id, sku, name, uom_id) VALUES ($1, 'P1', 'Bolt', $2) RETURNING id").bind(tenant).bind(uom).fetch_one(pool).await.unwrap();
-    let po = q("INSERT INTO purchase_orders (tenant_id, number, company_id, supplier_id, warehouse_id, created_by) VALUES ($1, 'PO-000001', $2, $3, $4, $5) RETURNING id")
-        .bind(tenant).bind(co).bind(sup).bind(wh).bind(user).fetch_one(pool).await.unwrap();
-    sqlx::query("INSERT INTO purchase_order_lines (tenant_id, purchase_order_id, line_no, product_id, quantity, unit_price, uom_id, base_quantity) VALUES ($1, $2, 1, $3, 10, 12.5, $4, 10)")
-        .bind(tenant).bind(po).bind(prod).bind(uom).execute(pool).await.unwrap();
-    W { tenant, user, po }
-}
-
-fn input(host: &str, port: i32, enabled: bool) -> EmailSettingsInput {
-    EmailSettingsInput {
-        enabled,
-        host: host.into(),
-        port,
-        security: "none".into(),
-        username: None,
-        password: None,
-        from_name: Some("Acme Orders".into()),
-        from_address: "orders@acme.test".into(),
-        reply_to: Some("reply@acme.test".into()),
-        user_hourly_limit: 20,
-    }
-}
-
-async fn configure(pool: &PgPool, w: &W, port: i32) {
-    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
-    put_settings(&mut tx, &act(w.user), input("127.0.0.1", port, true))
-        .await
-        .unwrap();
-    tx.commit().await.unwrap();
-}
-
-fn send_input(w: &W) -> SendEmailInput {
-    SendEmailInput {
-        doc_type: "purchase_order".into(),
-        doc_id: w.po,
-        to: vec!["orders@supplier.test".into()],
-        cc: vec![],
-        subject: "Purchase order PO-000001".into(),
-        message: "Hello,\n\nplease confirm.".into(),
-        attach_pdf: true,
-    }
-}
-
-async fn queue_one(pool: &PgPool, w: &W) -> Result<atlas_email::EmailMessage, ApiError> {
-    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
-    let out = queue(&mut tx, &act(w.user), send_input(w), Extras::default()).await?;
-    tx.commit().await.unwrap();
-    Ok(out)
-}
-
-/// One worker pass the way the worker binary does it (no waiting between tries).
-async fn work(pool: &PgPool) {
-    std::env::set_var("ATLAS_EMAIL_ALLOW_PRIVATE", "1");
-    drain_after(
-        pool,
-        10,
-        atlas_email::MAX_ATTEMPTS,
-        |_| 0,
-        |e| async move {
-            assert_eq!(e.event_type, "email.send");
-            atlas_email::deliver(pool, &e).await
-        },
-    )
-    .await
-    .unwrap();
-}
-
-async fn status(pool: &PgPool, w: &W) -> atlas_email::EmailMessage {
-    let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
-    list(&mut tx, Some(w.po), 10).await.unwrap().remove(0)
-}
+mod common;
+use common::*;
 
 #[sqlx::test(migrations = "../../../database/migrations")]
 async fn a_queued_mail_is_delivered_once_with_the_document_summary(pool: PgPool) {
@@ -394,6 +227,7 @@ async fn mail_needs_setup_and_respects_the_hourly_limit(pool: PgPool) {
 
 #[sqlx::test(migrations = "../../../database/migrations")]
 async fn settings_never_return_the_password_and_keep_it_when_blank(pool: PgPool) {
+    set_key();
     let w = world(&pool, "A").await;
     let save = |f: fn(&mut EmailSettingsInput)| {
         let (pool, w) = (pool.clone(), &w);
@@ -419,8 +253,11 @@ async fn settings_never_return_the_password_and_keep_it_when_blank(pool: PgPool)
             .await
             .unwrap()
     };
+    // Stored sealed, never as typed; a blank password keeps it.
+    let sealed = stored(pool.clone()).await.unwrap();
+    assert!(sealed.starts_with("v1:") && !sealed.contains("s3cret-pw"));
     save(|i| i.password = Some(String::new())).await.unwrap();
-    assert_eq!(stored(pool.clone()).await.as_deref(), Some("s3cret-pw"));
+    assert_eq!(stored(pool.clone()).await.as_deref(), Some(sealed.as_str()));
     save(|i| i.username = None).await.unwrap();
     assert_eq!(stored(pool.clone()).await, None);
     // The password is in no audit entry.
@@ -628,6 +465,7 @@ async fn a_signer_with_a_picture_and_a_letterhead_do_not_stop_the_mail(pool: PgP
             at: chrono::Utc::now(),
             image: Some(png),
         }],
+        statement: None,
     };
     let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
     let m = queue(&mut tx, &act(w.user), send_input(&w), x)
@@ -730,4 +568,523 @@ async fn the_screens_warn_only_while_mail_waits_and_no_worker_has_drained(pool: 
         .await
         .unwrap();
     assert!(waiting().await, "a worker stopped five minutes ago");
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn the_password_is_sealed_at_rest_never_returned_and_used_to_log_in(pool: PgPool) {
+    set_key();
+    let w = world(&pool, "A").await;
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = i32::from(l.local_addr().unwrap().port());
+    let fake = fake_smtp(l, false).await;
+    let mut i = input("127.0.0.1", port, true);
+    i.username = Some("acme".into());
+    i.password = Some("s3cret-pw".into());
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let s = put_settings(&mut tx, &act(w.user), i).await.unwrap();
+    tx.commit().await.unwrap();
+    assert!(s.password_set && s.secrets_key_configured);
+    assert!(!serde_json::to_string(&s).unwrap().contains("s3cret-pw"));
+    let (stored, sealed): (String, bool) =
+        sqlx::query_as("SELECT password, password_sealed FROM email_settings")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(sealed && stored.starts_with("v1:") && !stored.contains("s3cret-pw"));
+    // The worker opens it: the server saw the real login, and the mail went out.
+    queue_one(&pool, &w).await.unwrap();
+    work(&pool).await;
+    assert_eq!(status(&pool, &w).await.status, "sent");
+    assert_eq!(
+        *fake.auths.lock().unwrap(),
+        vec![format!("AUTH PLAIN {}", plain_login("acme", "s3cret-pw"))]
+    );
+    // It is in no audit entry.
+    let audit: Vec<String> = sqlx::query_scalar("SELECT metadata::text FROM audit_logs")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert!(audit
+        .iter()
+        .all(|a| !a.contains("s3cret") && !a.contains("v1:")));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn an_old_plaintext_password_still_works_and_is_sealed_on_first_use(pool: PgPool) {
+    set_key();
+    let w = world(&pool, "A").await;
+    // Looks like a sealed value on purpose: the flag, not the prefix, says what is stored.
+    let old = "v1:old-plain-pw";
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = i32::from(l.local_addr().unwrap().port());
+    let fake = fake_smtp(l, false).await;
+    configure(&pool, &w, port).await;
+    sqlx::query(
+        "UPDATE email_settings SET username = 'acme', password = $1, password_sealed = false",
+    )
+    .bind(old)
+    .execute(&pool)
+    .await
+    .unwrap();
+    queue_one(&pool, &w).await.unwrap();
+    work(&pool).await;
+    assert_eq!(status(&pool, &w).await.status, "sent");
+    assert_eq!(
+        *fake.auths.lock().unwrap(),
+        vec![format!("AUTH PLAIN {}", plain_login("acme", old))]
+    );
+    // The first delivery sealed it (with an audit entry that has no password), and it still opens to the same text.
+    let (stored, sealed): (String, bool) =
+        sqlx::query_as("SELECT password, password_sealed FROM email_settings")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(sealed && stored != old);
+    assert_eq!(
+        atlas_ai::Vault::from_hex(KEY)
+            .unwrap()
+            .open(w.tenant, &stored)
+            .unwrap(),
+        old
+    );
+    let audit: Vec<String> = sqlx::query_scalar(
+        "SELECT metadata::text FROM audit_logs WHERE action = 'email.password_sealed'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(audit, vec!["{}".to_string()]);
+    // A second mail works with the sealed value.
+    queue_one(&pool, &w).await.unwrap();
+    work(&pool).await;
+    assert_eq!(fake.auths.lock().unwrap().len(), 2);
+    // A sealed value copied to another organisation does not open there.
+    assert!(atlas_ai::Vault::from_hex(KEY)
+        .unwrap()
+        .open(Uuid::new_v4(), &stored)
+        .is_err());
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn saving_the_settings_seals_an_old_password_it_keeps(pool: PgPool) {
+    set_key();
+    let w = world(&pool, "A").await;
+    let mut i = input("127.0.0.1", 2525, true);
+    i.username = Some("acme".into());
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    put_settings(&mut tx, &act(w.user), i).await.unwrap();
+    tx.commit().await.unwrap();
+    sqlx::query("UPDATE email_settings SET password = 'old-pw', password_sealed = false")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut i = input("127.0.0.1", 2525, true);
+    i.username = Some("acme".into()); // no new password: keep the old one
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    assert!(
+        put_settings(&mut tx, &act(w.user), i)
+            .await
+            .unwrap()
+            .password_set
+    );
+    tx.commit().await.unwrap();
+    let (stored, sealed): (String, bool) =
+        sqlx::query_as("SELECT password, password_sealed FROM email_settings")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(sealed);
+    assert_eq!(
+        atlas_ai::Vault::from_hex(KEY)
+            .unwrap()
+            .open(w.tenant, &stored)
+            .unwrap(),
+        "old-pw"
+    );
+}
+
+async fn start_fake(pool: &PgPool, w: &W) -> Fake {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = i32::from(l.local_addr().unwrap().port());
+    let fake = fake_smtp(l, false).await;
+    configure(pool, w, port).await;
+    fake
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_mail_can_be_sent_again_with_the_same_content_and_pdf(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let fake = start_fake(&pool, &w).await;
+    let first = queue_one(&pool, &w).await.unwrap();
+    let again = |pool: PgPool, user: Uuid, id: Uuid, tenant: Uuid| async move {
+        let mut tx = begin_tenant(&pool, tenant).await.unwrap();
+        let r = atlas_email::resend(&mut tx, &act(user), id).await;
+        tx.commit().await.unwrap();
+        r
+    };
+    // Still waiting for the worker: not sent again yet.
+    assert!(matches!(
+        again(pool.clone(), w.user, first.id, w.tenant).await,
+        Err(ApiError::Conflict(_))
+    ));
+    work(&pool).await;
+    assert_eq!(status(&pool, &w).await.status, "sent");
+
+    let second = again(pool.clone(), w.user, first.id, w.tenant)
+        .await
+        .unwrap();
+    assert_ne!(second.id, first.id);
+    assert_eq!(second.status, "queued");
+    assert_eq!(
+        (
+            &second.to_addresses,
+            &second.cc_addresses,
+            &second.subject,
+            &second.doc_number,
+            &second.doc_type,
+            second.doc_id
+        ),
+        (
+            &first.to_addresses,
+            &first.cc_addresses,
+            &first.subject,
+            &first.doc_number,
+            &first.doc_type,
+            first.doc_id
+        )
+    );
+    assert_eq!(
+        (&second.attachment_name, second.attachment_size),
+        (&first.attachment_name, first.attachment_size)
+    );
+    let same: bool = sqlx::query_scalar(
+        "SELECT (SELECT body FROM email_messages WHERE id = $1) = (SELECT body FROM email_messages WHERE id = $2)
+            AND (SELECT bytes FROM email_attachments WHERE message_id = $1) = (SELECT bytes FROM email_attachments WHERE message_id = $2)",
+    )
+    .bind(first.id)
+    .bind(second.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(same, "same text and same PDF bytes");
+    work(&pool).await;
+    assert_eq!(fake.mails.lock().unwrap().len(), 2);
+    // Audited, and the audit entry says where it came from.
+    let from: Vec<String> = sqlx::query_scalar(
+        "SELECT metadata->>'resent_from' FROM audit_logs WHERE action = 'email.queued' AND metadata->>'resent_from' IS NOT NULL",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(from, vec![first.id.to_string()]);
+
+    // Another organisation cannot see the message, so cannot send it again.
+    let b = world(&pool, "B").await;
+    configure(&pool, &b, 1).await;
+    assert!(matches!(
+        again(pool.clone(), b.user, first.id, b.tenant).await,
+        Err(ApiError::NotFound(_))
+    ));
+    // With e-mail switched off nothing is queued.
+    sqlx::query("UPDATE email_settings SET enabled = false WHERE tenant_id = $1")
+        .bind(w.tenant)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(matches!(
+        again(pool.clone(), w.user, first.id, w.tenant).await,
+        Err(ApiError::Conflict(_))
+    ));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_failed_mail_can_be_sent_again(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    // Nothing listens on the port: the mail ends up failed after its tries.
+    configure(&pool, &w, 1).await;
+    let first = queue_one(&pool, &w).await.unwrap();
+    for _ in 0..atlas_email::MAX_ATTEMPTS {
+        work(&pool).await;
+    }
+    assert_eq!(status(&pool, &w).await.status, "failed");
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let second = atlas_email::resend(&mut tx, &act(w.user), first.id)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(
+        (second.status.as_str(), second.subject),
+        ("queued", first.subject)
+    );
+}
+
+fn statement(closing: &str) -> atlas_email::StatementData {
+    atlas_email::StatementData {
+        currency: "INR".into(),
+        from: "2026-01-01".into(),
+        to: "2026-12-23".into(),
+        opening: "100.00".into(),
+        closing: closing.into(),
+        lines: vec![
+            atlas_email::StatementLine {
+                date: "2026-02-01".into(),
+                kind: "invoice".into(),
+                number: "SINV-000001".into(),
+                reference: Some("INV/77".into()),
+                amount: "250.00".into(),
+                balance: "350.00".into(),
+            },
+            atlas_email::StatementLine {
+                date: "2026-03-01".into(),
+                kind: "payment".into(),
+                number: "PAY-000001".into(),
+                reference: None,
+                amount: "-100.00".into(),
+                balance: closing.into(),
+            },
+        ],
+    }
+}
+
+async fn supplier_of(pool: &PgPool, w: &W) -> Uuid {
+    sqlx::query_scalar("SELECT id FROM suppliers WHERE tenant_id = $1")
+        .bind(w.tenant)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+fn statement_input(w: &W, sup: Uuid) -> SendEmailInput {
+    let mut i = send_input(w);
+    i.doc_type = "supplier_statement".into();
+    i.doc_id = sup;
+    i.subject = "Statement".into();
+    i
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_supplier_statement_is_mailed_with_a_pdf_and_listed_under_the_supplier(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let fake = start_fake(&pool, &w).await;
+    let sup = supplier_of(&pool, &w).await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let x = Extras {
+        statement: Some(statement("250.00")),
+        ..Default::default()
+    };
+    let m = queue(&mut tx, &act(w.user), statement_input(&w, sup), x)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!((m.doc_type.as_str(), m.doc_id), ("supplier_statement", sup));
+    assert_eq!(
+        m.attachment_name.as_deref(),
+        Some("Supplier-statement-INR-2026-01-01-to-2026-12-23.pdf")
+    );
+    work(&pool).await;
+    let mails = fake.mails.lock().unwrap().clone();
+    assert_eq!(mails.len(), 1);
+    assert!(
+        mails[0].contains("Content-Type: application/pdf")
+            && mails[0].contains("Closing balance: 250.00 INR")
+    );
+    assert!(mails[0].contains("SINV-000001 (INV/77)"), "{}", mails[0]);
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let l = list(&mut tx, Some(("supplier_statement", sup)), 10)
+        .await
+        .unwrap();
+    assert_eq!((l.len(), l[0].status.as_str()), (1, "sent"));
+    assert_eq!(
+        atlas_email::spec("supplier_statement").unwrap().read,
+        "finance.read"
+    );
+    // Without the period it is refused, and nothing is queued.
+    let r = queue(
+        &mut tx,
+        &act(w.user),
+        statement_input(&w, sup),
+        Extras::default(),
+    )
+    .await;
+    assert!(matches!(r, Err(ApiError::Validation(_))));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn another_organisations_supplier_cannot_be_mailed(pool: PgPool) {
+    let (a, b) = (world(&pool, "A").await, world(&pool, "B").await);
+    configure(&pool, &b, 2525).await;
+    let sup_a = supplier_of(&pool, &a).await;
+    let mut tx = begin_tenant(&pool, b.tenant).await.unwrap();
+    let x = Extras {
+        statement: Some(statement("250.00")),
+        ..Default::default()
+    };
+    let r = queue(&mut tx, &act(b.user), statement_input(&b, sup_a), x).await;
+    assert!(matches!(r, Err(ApiError::NotFound(_))), "{r:?}");
+    drop(tx);
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM email_messages")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+    // The composite key stops a row pointing at A's supplier from B, even for the table owner.
+    let r = sqlx::query("INSERT INTO email_messages (tenant_id, supplier_id, doc_number, to_addresses, subject, body, created_by) VALUES ($1, $2, 'S', ARRAY['a@x.test'], 'S', 'b', $3)")
+        .bind(b.tenant).bind(sup_a).bind(b.user).execute(&pool).await;
+    assert!(r.is_err());
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn the_dialog_names_characters_the_pdf_font_cannot_draw(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let ctx = |pool: PgPool, tenant: Uuid, po: Uuid| async move {
+        let mut tx = begin_tenant(&pool, tenant).await.unwrap();
+        atlas_email::context(&mut tx, "purchase_order", po, Extras::default())
+            .await
+            .unwrap()
+    };
+    // Latin, accents and the rupee sign: nothing to warn about.
+    sqlx::query("UPDATE suppliers SET name = 'Zoë Müller & Søn ₹'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(ctx(pool.clone(), w.tenant, w.po)
+        .await
+        .unsupported_characters
+        .is_empty());
+    // A Devanagari supplier name prints as "?" in the PDF: the warning names the characters.
+    sqlx::query("UPDATE suppliers SET name = 'श्री राम Traders'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let c = ctx(pool.clone(), w.tenant, w.po).await;
+    for ch in ["श", "र", "म"] {
+        assert!(
+            c.unsupported_characters.contains(&ch.to_string()),
+            "{ch} in {:?}",
+            c.unsupported_characters
+        );
+    }
+    assert!(!c
+        .unsupported_characters
+        .iter()
+        .any(|x| x == "T" || x == " "));
+    // The mail itself still goes out: the name is in the text, only the PDF shows "?".
+    let fake = start_fake(&pool, &w).await;
+    queue_one(&pool, &w).await.unwrap();
+    work(&pool).await;
+    assert_eq!(fake.mails.lock().unwrap().len(), 1);
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_statement_currency_is_three_letters_and_a_long_one_is_a_422_not_a_500(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let _fake = start_fake(&pool, &w).await;
+    let sup = supplier_of(&pool, &w).await;
+    for (currency, ok) in [
+        ("inr", true),
+        ("INR", true),
+        ("X".repeat(40).as_str(), false),
+        ("IN", false),
+        ("I2R", false),
+        ("", false),
+        ("रुप", false),
+    ] {
+        let mut s = statement("1.00");
+        s.currency = currency.into();
+        let x = Extras {
+            statement: Some(s),
+            ..Default::default()
+        };
+        let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+        let r = queue(&mut tx, &act(w.user), statement_input(&w, sup), x).await;
+        match (ok, &r) {
+            (true, Ok(m)) => assert!(m.doc_number.starts_with("INR "), "{}", m.doc_number),
+            (false, Err(ApiError::Validation(_))) => {}
+            _ => panic!("{currency:?}: {r:?}"),
+        }
+        if r.is_ok() {
+            tx.commit().await.unwrap();
+        }
+    }
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_document_log_is_filtered_by_its_own_type_so_one_type_cannot_read_anothers(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let _fake = start_fake(&pool, &w).await;
+    let sup = supplier_of(&pool, &w).await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let x = Extras {
+        statement: Some(statement("1.00")),
+        ..Default::default()
+    };
+    queue(&mut tx, &act(w.user), statement_input(&w, sup), x)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    // The statement log under its own type, but nothing when the supplier's id is asked for as a purchase order or any other type.
+    assert_eq!(
+        list(&mut tx, Some(("supplier_statement", sup)), 10)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    for t in [
+        "purchase_order",
+        "quotation",
+        "sales_order",
+        "customer_invoice",
+    ] {
+        assert!(
+            list(&mut tx, Some((t, sup)), 10).await.unwrap().is_empty(),
+            "{t}"
+        );
+    }
+    assert!(matches!(
+        list(&mut tx, Some(("journal", sup)), 10).await,
+        Err(ApiError::Validation(_))
+    ));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_password_that_cannot_be_sealed_does_not_stall_the_mail(pool: PgPool) {
+    set_key();
+    let w = world(&pool, "A").await;
+    let fake = start_fake(&pool, &w).await;
+    sqlx::query(
+        "UPDATE email_settings SET username = 'acme', password = 'old-pw', password_sealed = false",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    // Any write of a sealed (longer) value now fails: the old password must still be used, and sealing is retried later.
+    sqlx::query("ALTER TABLE email_settings ADD CONSTRAINT too_short CHECK (length(password) <= 20) NOT VALID")
+        .execute(&pool)
+        .await
+        .unwrap();
+    queue_one(&pool, &w).await.unwrap();
+    work(&pool).await;
+    assert_eq!(status(&pool, &w).await.status, "sent");
+    assert_eq!(
+        *fake.auths.lock().unwrap(),
+        vec![format!("AUTH PLAIN {}", plain_login("acme", "old-pw"))]
+    );
+    let sealed: bool = sqlx::query_scalar("SELECT password_sealed FROM email_settings")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(!sealed);
+    sqlx::query("ALTER TABLE email_settings DROP CONSTRAINT too_short")
+        .execute(&pool)
+        .await
+        .unwrap();
+    queue_one(&pool, &w).await.unwrap();
+    work(&pool).await;
+    let sealed: bool = sqlx::query_scalar("SELECT password_sealed FROM email_settings")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(sealed, "sealed on a later use");
 }

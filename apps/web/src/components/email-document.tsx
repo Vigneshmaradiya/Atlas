@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Mail } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { ok } from '@/api/call'
@@ -16,14 +16,33 @@ import { emailColumns } from '@/lib/email-columns'
 import { useMe } from '@/shell/me'
 import type { EmailMessage } from '@/lib/email-columns'
 
-export type DocType = 'purchase_order' | 'quotation' | 'sales_order' | 'customer_invoice'
-const READ: Record<DocType, string> = { purchase_order: 'purchase_order.read', quotation: 'quotation.read', sales_order: 'sales_order.read', customer_invoice: 'customer_invoice.read' }
+export type DocType = 'purchase_order' | 'quotation' | 'sales_order' | 'customer_invoice' | 'supplier_statement'
+const READ: Record<DocType, string> = { purchase_order: 'purchase_order.read', quotation: 'quotation.read', sales_order: 'sales_order.read', customer_invoice: 'customer_invoice.read', supplier_statement: 'finance.read' }
 
 const split = (s: string) => s.split(/[,;\s]+/).filter(Boolean)
 
 export function EmailStatus({ m }: { m: EmailMessage }) {
   const tone = m.status === 'sent' ? 'success' : m.status === 'failed' ? 'destructive' : 'warning'
   return <StatusPill tone={tone}>{m.status === 'queued' && m.attempts > 0 ? 'Retrying' : m.status[0].toUpperCase() + m.status.slice(1)}</StatusPill>
+}
+
+/** Sends a sent or failed e-mail again, the same recipients, text and PDF. Shown to people who may send that kind of document. */
+export function ResendButton({ m }: { m: EmailMessage }) {
+  const { can } = useMe()
+  const qc = useQueryClient()
+  // One key until the send went through: a double click or a retry after a lost answer queues one mail; the next deliberate click gets a new key.
+  const key = useRef<string>(undefined)
+  const send = useMutation({
+    mutationFn: () => {
+      key.current ??= crypto.randomUUID()
+      return ok(api.POST('/email/messages/resend', { params: { header: { 'Idempotency-Key': key.current } }, body: { message_id: m.id } }))
+    },
+    onSuccess: () => { key.current = undefined; toast.success('E-mail queued again. Its status shows in the list.'); void qc.invalidateQueries({ queryKey: ['emails'] }) },
+    onError: (e) => toast.error(e.message),
+  })
+  const read = READ[m.doc_type as DocType]
+  if (m.status === 'queued' || !read || !can('email.send') || !can(read)) return null
+  return <Button size="sm" variant="outline" aria-label={`Send again: ${m.subject}`} disabled={send.isPending} onClick={() => send.mutate()}>{send.isPending ? 'Sending…' : 'Send again'}</Button>
 }
 
 /** Shown while e-mails are queued and no worker has looked for work lately: nothing will be sent until one runs. */
@@ -73,6 +92,11 @@ function EmailDialog({ docType, docId, onClose }: { docType: DocType; docId: str
       {ctx.error && <MessageStrip tone="error">{ctx.error.message}</MessageStrip>}
       {ctx.data && !ctx.data.configured && (
         <MessageStrip tone="warning">E-mail is not set up for this organisation. {can('email.manage') ? <Link className="underline" to="/email">Set it up in Administration</Link> : 'Ask an administrator to set it up in Administration > E-mail.'}</MessageStrip>
+      )}
+      {f && ctx.data && f.pdf && ctx.data.unsupported_characters.length > 0 && (
+        <MessageStrip tone="warning">
+          The PDF cannot draw these characters, so they print as "?" in it: <strong>{ctx.data.unsupported_characters.join(' ')}{ctx.data.unsupported_more > 0 && ` ... and ${ctx.data.unsupported_more} more`}</strong>. The e-mail text shows them correctly. Untick Attach PDF to send without it.
+        </MessageStrip>
       )}
       {f && ctx.data && (<>
         <Field label="To" htmlFor="em-to" hint={ctx.data.to ? `Suggested from ${ctx.data.partner_name}'s contact. Check it, change it, or add more (separate with commas).` : `${ctx.data.partner_name} has no e-mail address on file. Type one.`}>

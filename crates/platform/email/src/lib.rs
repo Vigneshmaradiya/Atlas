@@ -7,11 +7,12 @@ mod queue;
 mod settings;
 mod smtp;
 
-pub use docs::{spec, SPECS};
+pub use docs::{spec, StatementData, StatementLine, SPECS};
 pub use pdf::{Extras, Letterhead, Signer, MAX_PDF_BYTES};
 pub use queue::{
-    context, deliver, heartbeat, list, queue, send_test, status, EmailContext, EmailMessage,
-    EmailStatus, EmailTestInput, EmailTestResult, SendEmailInput, MAX_ATTEMPTS,
+    context, deliver, heartbeat, list, message, queue, resend, send_test, status, EmailContext,
+    EmailMessage, EmailStatus, EmailTestInput, EmailTestResult, SendEmailInput, StatementRange,
+    MAX_ATTEMPTS,
 };
 pub use settings::{get_settings, put_settings, EmailSettings, EmailSettingsInput};
 

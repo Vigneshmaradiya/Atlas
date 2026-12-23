@@ -1,4 +1,4 @@
-use crate::docs::{self, Doc};
+use crate::docs::{self, spec, Doc};
 use crate::pdf::{self, Extras, Sheet, MAX_PDF_BYTES};
 use crate::settings::{self, Row};
 use crate::{address, bad, smtp};
@@ -6,7 +6,7 @@ use atlas_audit::{record, Actor, Entry};
 use atlas_database::begin_tenant;
 use atlas_errors::ApiError;
 use atlas_reliability::Event;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
@@ -29,13 +29,32 @@ pub struct EmailContext {
     pub subject: String,
     pub message: String,
     pub from_address: Option<String>,
+    /// Characters of the PDF's text that the bundled font cannot draw: they print as "?" in the PDF (the mail text is not affected).
+    /// Empty when there are none.
+    pub unsupported_characters: Vec<String>,
+    /// How many more there are beyond the 20 listed (0 when the list is complete).
+    pub unsupported_more: usize,
+}
+
+/// The company, currency and period of a supplier statement (`doc_type` `supplier_statement`, `doc_id` the supplier).
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+pub struct StatementRange {
+    pub company_id: Uuid,
+    /// One currency per statement, for example `INR`.
+    pub currency: String,
+    pub from: NaiveDate,
+    pub to: NaiveDate,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct SendEmailInput {
-    /// `purchase_order`, `quotation`, `sales_order` or `customer_invoice`.
+    /// `purchase_order`, `quotation`, `sales_order`, `customer_invoice` or `supplier_statement` (then `doc_id` is the supplier's
+    /// id and `statement` is required).
     pub doc_type: String,
     pub doc_id: Uuid,
+    /// For `supplier_statement` only.
+    #[serde(default)]
+    pub statement: Option<StatementRange>,
     /// 1 to 5 addresses, typed or confirmed by the person sending.
     pub to: Vec<String>,
     /// 0 to 5 addresses.
@@ -91,8 +110,8 @@ macro_rules! view {
         concat!(
             "SELECT m.id,
                 CASE WHEN m.purchase_order_id IS NOT NULL THEN 'purchase_order' WHEN m.quotation_id IS NOT NULL THEN 'quotation'
-                     WHEN m.sales_order_id IS NOT NULL THEN 'sales_order' ELSE 'customer_invoice' END AS doc_type,
-                COALESCE(m.purchase_order_id, m.quotation_id, m.sales_order_id, m.customer_invoice_id) AS doc_id,
+                     WHEN m.sales_order_id IS NOT NULL THEN 'sales_order' WHEN m.supplier_id IS NOT NULL THEN 'supplier_statement' ELSE 'customer_invoice' END AS doc_type,
+                COALESCE(m.purchase_order_id, m.quotation_id, m.sales_order_id, m.customer_invoice_id, m.supplier_id) AS doc_id,
                 m.doc_number, m.to_addresses, m.cc_addresses, m.subject,
                 CASE WHEN a.sent_at IS NOT NULL THEN 'sent' WHEN a.final THEN 'failed' ELSE 'queued' END AS status,
                 a.n AS attempts, CASE WHEN a.sent_at IS NULL THEN a.last_error END AS last_error,
@@ -141,8 +160,11 @@ pub async fn context(
     c: &mut PgConnection,
     doc_type: &str,
     doc_id: Uuid,
+    extras: Extras,
 ) -> Result<EmailContext, ApiError> {
-    let d = docs::load(c, doc_type, doc_id).await?;
+    let d = docs::load(c, doc_type, doc_id, extras.statement.as_ref()).await?;
+    // The same sheet the PDF is made from, so the warning is about exactly what would print.
+    let (unsupported_characters, unsupported_more) = pdf::unsupported(&Sheet::new(&d, extras));
     let s = settings::load(c, false).await?;
     let sender = s
         .as_ref()
@@ -159,6 +181,8 @@ pub async fn context(
             sender
         ),
         from_address: s.map(|s| s.from_address).filter(|a| !a.is_empty()),
+        unsupported_characters,
+        unsupported_more,
         number: d.number,
         partner_name: d.partner_name,
         to: d.partner_email,
@@ -193,7 +217,7 @@ pub async fn queue(
         ));
     };
     within_limit(c, actor.user_id, s.user_hourly_limit).await?;
-    let d: Doc = docs::load(c, &i.doc_type, i.doc_id).await?;
+    let d: Doc = docs::load(c, &i.doc_type, i.doc_id, extras.statement.as_ref()).await?;
     // The PDF is made now and stored with the message: what is sent is the document as it was when it was queued.
     let pdf = if i.attach_pdf {
         if d.too_many_lines {
@@ -218,24 +242,62 @@ pub async fn queue(
         None
     };
     let body = format!("{}\n\n--\n{}", i.message.trim_end(), d.summary);
-    let col = d.spec.column;
-    let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO email_messages (tenant_id, purchase_order_id, quotation_id, sales_order_id, customer_invoice_id, doc_number, to_addresses, cc_addresses, subject, body, created_by)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+    store(
+        c,
+        actor,
+        &Stored {
+            kind: d.spec.kind,
+            doc_id: i.doc_id,
+            number: &d.number,
+            to: &to,
+            cc: &cc,
+            subject: &subject,
+            body: &body,
+            pdf: pdf.as_ref().map(|(n, b)| (n.as_str(), b.as_slice())),
+            resent_from: None,
+        },
     )
-    .bind((col == "purchase_order_id").then_some(i.doc_id))
-    .bind((col == "quotation_id").then_some(i.doc_id))
-    .bind((col == "sales_order_id").then_some(i.doc_id))
-    .bind((col == "customer_invoice_id").then_some(i.doc_id))
-    .bind(&d.number)
-    .bind(&to)
-    .bind(&cc)
-    .bind(&subject)
-    .bind(&body)
+    .await
+}
+
+/// What `store` writes: one message with its optional PDF.
+struct Stored<'a> {
+    kind: &'static str,
+    doc_id: Uuid,
+    number: &'a str,
+    to: &'a [String],
+    cc: &'a [String],
+    subject: &'a str,
+    body: &'a str,
+    pdf: Option<(&'a str, &'a [u8])>,
+    resent_from: Option<Uuid>,
+}
+
+/// The row, its PDF, the outbox event and the audit entry, in the caller's transaction. Shared by `queue` and `resend`.
+async fn store(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    m: &Stored<'_>,
+) -> Result<EmailMessage, ApiError> {
+    let col = spec(m.kind)?.column;
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO email_messages (tenant_id, purchase_order_id, quotation_id, sales_order_id, customer_invoice_id, supplier_id, doc_number, to_addresses, cc_addresses, subject, body, created_by)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
+    )
+    .bind((col == "purchase_order_id").then_some(m.doc_id))
+    .bind((col == "quotation_id").then_some(m.doc_id))
+    .bind((col == "sales_order_id").then_some(m.doc_id))
+    .bind((col == "customer_invoice_id").then_some(m.doc_id))
+    .bind((col == "supplier_id").then_some(m.doc_id))
+    .bind(m.number)
+    .bind(m.to)
+    .bind(m.cc)
+    .bind(m.subject)
+    .bind(m.body)
     .bind(actor.user_id)
     .fetch_one(&mut *c)
     .await?;
-    if let Some((name, bytes)) = &pdf {
+    if let Some((name, bytes)) = m.pdf {
         sqlx::query(
             "INSERT INTO email_attachments (tenant_id, message_id, file_name, content_type, size_bytes, bytes)
              VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, 'application/pdf', $3, $4)",
@@ -261,14 +323,69 @@ pub async fn queue(
         Entry {
             actor: Some(actor.user_id),
             action: "email.queued",
-            entity_type: d.spec.kind,
-            entity_id: Some(i.doc_id),
+            entity_type: m.kind,
+            entity_id: Some(m.doc_id),
             request_id: Some(actor.request_id),
-            metadata: json!({ "message_id": id, "document": d.number, "recipients": to.len() + cc.len(), "pdf_bytes": pdf.as_ref().map(|p| p.1.len()) }),
+            metadata: json!({ "message_id": id, "document": m.number, "recipients": m.to.len() + m.cc.len(), "pdf_bytes": m.pdf.map(|p| p.1.len()), "resent_from": m.resent_from }),
         },
     )
     .await?;
     one(c, id).await
+}
+
+/// The message with this id (404 for another organisation's), for the HTTP layer to check the permission of its document type.
+pub async fn message(c: &mut PgConnection, id: Uuid) -> Result<EmailMessage, ApiError> {
+    one(c, id).await
+}
+
+/// Queues the same mail again: the same recipients, subject, text and PDF (the stored one, byte for byte: it is what was sent
+/// then, and what the person sees in the list). Only a mail that is `sent` or `failed` can be sent again. Counts toward the
+/// hourly limit like any mail. The caller checked the send permission of the original's document type.
+pub async fn resend(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    id: Uuid,
+) -> Result<EmailMessage, ApiError> {
+    let o = one(c, id).await?;
+    if o.status == "queued" {
+        return Err(ApiError::Conflict(
+            "this e-mail is still waiting to be delivered; send it again once it has been sent or has failed".into(),
+        ));
+    }
+    let s = settings::load(c, true)
+        .await?
+        .filter(|s| s.enabled && !s.host.is_empty());
+    let Some(s) = s else {
+        return Err(ApiError::Conflict(
+            "e-mail is not set up for this organisation (an administrator does it in Administration > E-mail)".into(),
+        ));
+    };
+    within_limit(c, actor.user_id, s.user_hourly_limit).await?;
+    let (body,): (String,) = sqlx::query_as("SELECT body FROM email_messages WHERE id = $1")
+        .bind(id)
+        .fetch_one(&mut *c)
+        .await?;
+    let pdf: Option<(String, Vec<u8>)> =
+        sqlx::query_as("SELECT file_name, bytes FROM email_attachments WHERE message_id = $1")
+            .bind(id)
+            .fetch_optional(&mut *c)
+            .await?;
+    store(
+        c,
+        actor,
+        &Stored {
+            kind: spec(&o.doc_type)?.kind,
+            doc_id: o.doc_id,
+            number: &o.doc_number,
+            to: &o.to_addresses,
+            cc: &o.cc_addresses,
+            subject: &o.subject,
+            body: &body,
+            pdf: pdf.as_ref().map(|(n, b)| (n.as_str(), b.as_slice())),
+            resent_from: Some(id),
+        },
+    )
+    .await
 }
 
 /// `Purchase-order-PO-000001.pdf`: anything outside letters, digits, dot, dash and underscore becomes a dash, so a number such
@@ -326,16 +443,19 @@ async fn one(c: &mut PgConnection, id: Uuid) -> Result<EmailMessage, ApiError> {
 
 /// Newest first. With a document: that document's messages (the caller needs `email.send` and its read permission); without:
 /// the whole organisation's log (the caller needs `email.manage`). The HTTP layer decides which.
+/// A document is `(doc_type, id)` and matches only that type's own column, so a purchase order reader cannot read a supplier's log.
 pub async fn list(
     c: &mut PgConnection,
-    doc_id: Option<Uuid>,
+    doc: Option<(&str, Uuid)>,
     limit: i64,
 ) -> Result<Vec<EmailMessage>, ApiError> {
+    let kind = doc.map(|d| spec(d.0).map(|s| s.kind)).transpose()?;
     Ok(sqlx::query_as(view!(
-        "($1::uuid IS NULL OR COALESCE(m.purchase_order_id, m.quotation_id, m.sales_order_id, m.customer_invoice_id) = $1)"
+        "($1::uuid IS NULL OR (CASE $3 WHEN 'purchase_order' THEN m.purchase_order_id WHEN 'quotation' THEN m.quotation_id WHEN 'sales_order' THEN m.sales_order_id WHEN 'customer_invoice' THEN m.customer_invoice_id WHEN 'supplier_statement' THEN m.supplier_id END) = $1)"
     ))
-    .bind(doc_id)
+    .bind(doc.map(|d| d.1))
     .bind(limit.clamp(1, 200))
+    .bind(kind)
     .fetch_all(c)
     .await?)
 }
@@ -354,14 +474,16 @@ pub struct EmailTestResult {
     pub error: Option<String>,
 }
 
-fn config(s: &Row) -> Result<smtp::Config, ApiError> {
+/// The login needs the password open: with a sealed one and no (or a changed) server secret this is a plain message, not a panic.
+fn config(s: &Row, tenant: Uuid) -> Result<smtp::Config, ApiError> {
     let from = address::parse(&s.from_address, "from address")?;
+    let password = settings::password(tenant, s).map_err(bad)?;
     Ok(smtp::Config {
         host: s.host.clone(),
         port: u16::try_from(s.port).map_err(|_| bad("port"))?,
         security: s.security.clone(),
         username: s.username.clone(),
-        password: s.password.clone(),
+        password,
         from: lettre::message::Mailbox::new(s.from_name.clone(), from),
         reply_to: s
             .reply_to
@@ -384,9 +506,11 @@ pub async fn send_test(
     let s = settings::load(&mut tx, true)
         .await?
         .filter(|s| !s.host.is_empty());
-    let Some(s) = s else {
+    let Some(mut s) = s else {
         return Err(bad("save the server settings first"));
     };
+    // An old plaintext password is sealed with the audit entry below, in the same transaction.
+    settings::seal_legacy(&mut tx, tenant, &mut s).await?;
     within_limit(&mut tx, actor.user_id, s.user_hourly_limit).await?;
     let entry = |action, metadata| Entry {
         actor: Some(actor.user_id),
@@ -398,7 +522,7 @@ pub async fn send_test(
     };
     record(&mut tx, entry("email.test_sent", json!({ "host": s.host }))).await?;
     tx.commit().await?;
-    let cfg = config(&s)?;
+    let cfg = config(&s, tenant)?;
     let msg = smtp::build(
         &cfg,
         Uuid::new_v4(),
@@ -470,7 +594,12 @@ pub async fn deliver(pool: &PgPool, event: &Event) -> Result<(), String> {
             .fetch_optional(&mut *tx)
             .await
             .map_err(|x| e(&x))?;
-    let settings = settings::load(&mut tx, false).await.map_err(|x| e(&x))?;
+    let mut settings = settings::load(&mut tx, false).await.map_err(|x| e(&x))?;
+    if let Some(s) = settings.as_mut() {
+        settings::seal_legacy(&mut tx, event.tenant_id, s)
+            .await
+            .map_err(|x| e(&x))?;
+    }
     tx.commit().await.map_err(|x| e(&x))?;
 
     let attempt = tried + 1;
@@ -480,20 +609,24 @@ pub async fn deliver(pool: &PgPool, event: &Event) -> Result<(), String> {
                 permanent: true,
                 text: "e-mail is switched off or not set up".into(),
             }),
-            Some(s) => match config(&s).map_err(|x| e(&x)).and_then(|cfg| {
-                smtp::build(
-                    &cfg,
-                    id,
-                    &m.0,
-                    &m.1,
-                    &m.2,
-                    &m.3,
-                    pdf.as_ref().map(|p| (p.0.as_str(), p.1.as_slice())),
-                )
-                .map(|msg| (cfg, msg))
-            }) {
+            Some(s) => match config(&s, event.tenant_id)
+                .map_err(|x| e(&x))
+                .and_then(|cfg| {
+                    smtp::build(
+                        &cfg,
+                        id,
+                        &m.0,
+                        &m.1,
+                        &m.2,
+                        &m.3,
+                        pdf.as_ref().map(|p| (p.0.as_str(), p.1.as_slice())),
+                    )
+                    .map(|msg| (cfg, msg))
+                }) {
+                // A password that cannot be opened (no secret on this worker, or a rotated one) is retried with the normal
+                // backoff, so a worker deployed without the key loses nothing; other setup errors cannot be fixed by waiting.
                 Err(text) => Err(smtp::SendError {
-                    permanent: true,
+                    permanent: text != settings::CANNOT_READ,
                     text,
                 }),
                 Ok((cfg, msg)) => smtp::send(&cfg, msg).await,

@@ -1,7 +1,7 @@
 //! The PDF of a document, written on the server with no browser (ADR 0041). Two steps: `layout` turns a `Sheet` into pages of
 //! positioned text, rectangles and images (testable without reading PDF bytes), `render` writes those with krilla.
 //! One bundled font (Roboto, OFL) covers Latin, accents and the rupee sign; text it has no glyph for prints as "?".
-use crate::docs::Doc;
+use crate::docs::{Doc, StatementData};
 use chrono::{DateTime, NaiveDate, Utc};
 use krilla::{
     color::rgb,
@@ -211,6 +211,8 @@ pub struct Letterhead {
 pub struct Extras {
     pub letterhead: Option<Letterhead>,
     pub signers: Vec<Signer>,
+    /// Only for a supplier statement: the lines the finance crate computed.
+    pub statement: Option<StatementData>,
 }
 
 pub(crate) enum Op {
@@ -309,6 +311,7 @@ pub(crate) struct Sheet {
     pub partner_label: String,
     pub partner: String,
     pub facts: Vec<(String, String)>,
+    pub cols: [&'static str; 6],
     pub lines: Vec<[String; 6]>,
     pub totals: Vec<(String, String)>,
     /// `(label, people)`: a line nobody signed stays blank.
@@ -333,12 +336,21 @@ const COLS: [&str; 6] = [
     "Amount",
 ];
 
+const STATEMENT_COLS: [&str; 6] = ["Date", "Document", "", "", "Amount", "Balance"];
+
 impl Sheet {
     pub fn new(d: &Doc, x: Extras) -> Sheet {
         let head = x.letterhead.unwrap_or_default();
         let money = |s: &str| group(s, 2);
+        let statement = d.spec.kind == "supplier_statement";
         let mut totals = vec![];
-        if d.total.is_some() {
+        if statement {
+            totals.push(("Opening balance".to_string(), money(&d.net)));
+            totals.push((
+                format!("Closing balance {}", d.currency),
+                money(d.total.as_deref().unwrap_or("")),
+            ));
+        } else if d.total.is_some() {
             totals.push(("Subtotal".to_string(), money(&d.net)));
             if let Some(t) = &d.tax {
                 totals.push(("Tax".into(), money(t)));
@@ -351,6 +363,7 @@ impl Sheet {
             totals.push((format!("Total {}", d.currency), money(&d.net)));
         }
         let wanted: &[(&str, Option<&str>)] = match d.spec.kind {
+            "supplier_statement" => &[],
             "customer_invoice" => &[
                 ("Prepared by", Some("prepared")),
                 ("Authorised by", Some("posted")),
@@ -403,9 +416,14 @@ impl Sheet {
             partner_label: d.spec.partner.to_string(),
             partner: d.partner_name.clone(),
             facts: vec![
-                ("Status".into(), status),
+                if statement {
+                    ("Period".into(), d.status.clone())
+                } else {
+                    ("Status".into(), status)
+                },
                 ("Currency".into(), d.currency.clone()),
             ],
+            cols: if statement { STATEMENT_COLS } else { COLS },
             lines: d
                 .lines
                 .iter()
@@ -535,7 +553,7 @@ pub(crate) fn layout(s: &Sheet, with_images: bool) -> Layout {
     let right_aligned = |c: usize| matches!(c, 2 | 4 | 5);
     let header = |p: &mut Pen| {
         p.rect(M, p.y, right - M, 17.0, accent);
-        for (c, name) in COLS.iter().enumerate() {
+        for (c, name) in s.cols.iter().enumerate() {
             if right_aligned(c) {
                 p.right(
                     xs[c] + widths[c] - 5.0,
@@ -703,6 +721,41 @@ pub(crate) fn layout(s: &Sheet, with_images: bool) -> Layout {
     }
 }
 
+/// Zero-width, bidi, variation-selector and other format characters: named as `U+XXXX` in the warning, never put in the page raw.
+fn invisible(c: char) -> bool {
+    matches!(c as u32,
+        0xAD | 0x61C | 0x180E | 0x200B..=0x200F | 0x2028..=0x202E | 0x2060..=0x206F | 0xFE00..=0xFE0F | 0xFEFF
+        | 0xFFF9..=0xFFFB | 0xE0000..=0xE007F | 0xE0100..=0xE01EF)
+}
+
+/// The characters of the sheet's text that the bundled font cannot draw (they print as "?"), each once, in order: the first 20
+/// and how many more there are. Invisible ones are named `U+XXXX`. Read from the real layout, so the letterhead, signers and every
+/// line are covered.
+pub(crate) fn unsupported(s: &Sheet) -> (Vec<String>, usize) {
+    let mut found = std::collections::BTreeSet::new();
+    for op in layout(s, false).pages.iter().flatten() {
+        if let Op::Text { text, .. } = op {
+            found.extend(
+                text.chars()
+                    .filter(|c| !c.is_control() && !METRICS.cmap.contains_key(&(*c as u32))),
+            );
+        }
+    }
+    let more = found.len().saturating_sub(20);
+    let named = found
+        .into_iter()
+        .take(20)
+        .map(|c| {
+            if invisible(c) {
+                format!("U+{:04X}", c as u32)
+            } else {
+                c.to_string()
+            }
+        })
+        .collect();
+    (named, more)
+}
+
 fn render(l: &Layout, title: &str) -> Result<Vec<u8>, String> {
     let font = Font::new(FONT.into(), 0).ok_or("font")?;
     let mut doc = Document::new();
@@ -799,6 +852,7 @@ mod tests {
             partner_label: "Supplier".into(),
             partner: "Zoë Müller & Søn, São Paulo ₹".into(),
             facts: vec![("Status".into(), "Approved".into()), ("Currency".into(), "INR".into())],
+            cols: COLS,
             lines: (1..=n)
                 .map(|i| {
                     [
@@ -833,6 +887,48 @@ mod tests {
             assert_ne!(METRICS.glyph(c).unwrap().0, q, "{c}");
         }
         assert!(width("₹ 100", 10.0) > 0.0);
+    }
+
+    #[test]
+    fn characters_the_font_cannot_draw_are_named_and_latin_text_is_not() {
+        // The test sheet is Latin with accents and the rupee sign: nothing to warn about.
+        assert!(unsupported(&sheet(2)).0.is_empty());
+        let mut s = sheet(1);
+        s.partner = "श्री राम Traders 日本".into();
+        s.lines[0][1] = "Café ₹ मेज़".into();
+        let got = unsupported(&s).0;
+        for c in ["श", "र", "म", "日", "本", "ज"] {
+            assert!(got.contains(&c.to_string()), "{c} in {got:?}");
+        }
+        assert!(
+            !got.iter()
+                .any(|c| matches!(c.as_str(), "é" | "₹" | "T" | " ")),
+            "{got:?}"
+        );
+        // A letterhead name is covered too, and each character is named once.
+        s.head.name = "अ अ".into();
+        assert_eq!(unsupported(&s).0.iter().filter(|c| *c == "अ").count(), 1);
+    }
+
+    #[test]
+    fn invisible_characters_are_named_by_code_and_a_long_list_says_how_many_more() {
+        let mut s = sheet(1);
+        // A bidi override and a variation selector are never put in the page raw.
+        s.partner = "Acme \u{202e}evil\u{202c} \u{fe0f}".into();
+        let (got, more) = unsupported(&s);
+        assert!(
+            got.iter()
+                .all(|c| !c.contains('\u{202e}') && !c.contains('\u{fe0f}')),
+            "{got:?}"
+        );
+        assert!(got.contains(&"U+202E".to_string()), "{got:?} {more}");
+        // 30 distinct CJK characters: 20 are listed, 10 more are counted.
+        s.partner = (0x4e00u32..0x4e00 + 30)
+            .filter_map(char::from_u32)
+            .collect();
+        s.head.name = String::new();
+        let (got, more) = unsupported(&s);
+        assert_eq!((got.len(), more), (20, 10));
     }
 
     #[test]

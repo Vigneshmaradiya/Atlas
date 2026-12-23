@@ -119,7 +119,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         notifications::list, notifications::unread_count, notifications::mark_read, notifications::mark_all_read,
         workspace::search, workspace::home_summary,
         ai::get_settings, ai::put_settings, ai::usage, ai::model_prices, ai::put_model_price, ai::providers, ai::models, ai::test_connection, ai::status, ai::tools, ai::ask,
-        email::get_settings, email::put_settings, email::test, email::context, email::send, email::list, email::status,
+        email::get_settings, email::put_settings, email::test, email::context, email::send, email::resend, email::list, email::status,
         modules::list, modules::set,
         custom_fields::list, custom_fields::create, custom_fields::update,
         saved_views::list, saved_views::save, saved_views::delete,
@@ -173,7 +173,7 @@ async fn request_id(req: Request, next: Next) -> Response {
     ),
     components(schemas(
         atlas_email::EmailSettings, atlas_email::EmailSettingsInput, atlas_email::EmailTestInput, atlas_email::EmailTestResult, atlas_email::EmailContext,
-        atlas_email::SendEmailInput, atlas_email::EmailMessage, atlas_email::EmailStatus, ai::AiStatus, ai::ToolInfo, ai::AskInput, atlas_ai::Settings, atlas_ai::SettingsInput, atlas_ai::UsageReport, atlas_ai::UsageRow, atlas_ai::ModelPrice, atlas_ai::ModelPriceInput, atlas_ai::ProbeInput, atlas_ai::ProbeResult, atlas_ai::ModelInfo, ai::ProviderInfo, atlas_ai::Answer, atlas_ai::ToolCallLog,
+        atlas_email::SendEmailInput, atlas_email::StatementRange, email::ResendInput, atlas_email::EmailMessage, atlas_email::EmailStatus, ai::AiStatus, ai::ToolInfo, ai::AskInput, atlas_ai::Settings, atlas_ai::SettingsInput, atlas_ai::UsageReport, atlas_ai::UsageRow, atlas_ai::ModelPrice, atlas_ai::ModelPriceInput, atlas_ai::ProbeInput, atlas_ai::ProbeResult, atlas_ai::ModelInfo, ai::ProviderInfo, atlas_ai::Answer, atlas_ai::ToolCallLog,
         atlas_notifications::Notification, atlas_notifications::Page, notifications::UnreadCount,
         atlas_search::Results, atlas_search::Group, atlas_search::Hit, workspace::HomeSummary,
         system::Me, system::ProfileInput, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::UserPage, atlas_administration::RoleRow, atlas_administration::NewUser,
@@ -385,6 +385,7 @@ fn routes(state: AppState) -> Router {
             .route("/email/test", post(email::test))
             .route("/email/context", get(email::context))
             .route("/email/status", get(email::status))
+            .route("/email/messages/resend", post(email::resend))
             .route("/email/messages", get(email::list).post(email::send))
             .route("/setup/packs", get(onboarding::packs))
             .route("/setup/status", get(onboarding::status))

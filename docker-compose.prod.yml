@@ -9,7 +9,7 @@ x-api-env: &api-env
   ATLAS_PUBLIC_URL: ${ATLAS_WEB_URL:?run scripts/install.sh}
   ATLAS_SIGNING_KEY: ${ATLAS_SIGNING_KEY:?run scripts/install.sh}
   ATLAS_TRUST_PROXY: ${ATLAS_TRUST_PROXY:-0}
-  # 64 hex characters (openssl rand -hex 32). Encrypts the AI provider key an administrator pastes (ADR 0040). Empty: the key cannot be stored.
+  # 64 hex characters (openssl rand -hex 32). Encrypts the AI provider key (ADR 0040) and the SMTP password (ADR 0039) an administrator pastes. Empty: they cannot be stored.
   ATLAS_SECRETS_KEY: ${ATLAS_SECRETS_KEY:-}
 
 services:
@@ -45,6 +45,8 @@ services:
       api: { condition: service_healthy }
     environment:
       DATABASE_URL: postgres://atlas:${POSTGRES_PASSWORD}@postgres:5432/atlas
+      # The worker opens the sealed SMTP password to send mail (ADR 0039): the same secret as the API.
+      ATLAS_SECRETS_KEY: ${ATLAS_SECRETS_KEY:-}
     healthcheck: { disable: true }
 
   web:

@@ -252,6 +252,7 @@ dependencies = [
 name = "atlas-email"
 version = "0.1.0"
 dependencies = [
+ "atlas-ai",
  "atlas-audit",
  "atlas-database",
  "atlas-errors",

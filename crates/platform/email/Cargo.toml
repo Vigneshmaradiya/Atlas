@@ -6,6 +6,8 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+# Only for `Vault`, which seals the SMTP password with the server secret (ADR 0039 addendum). No cycle: `atlas-ai` does not depend on this crate.
+atlas-ai = { version = "0.1.0", path = "../ai" }
 atlas-audit = { version = "0.1.0", path = "../audit" }
 atlas-database = { version = "0.1.0", path = "../../infrastructure/database" }
 atlas-errors = { version = "0.1.0", path = "../errors" }

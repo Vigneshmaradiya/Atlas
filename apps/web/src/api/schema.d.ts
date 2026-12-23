@@ -1455,6 +1455,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/email/messages/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends an e-mail again: queues a new message with the same recipients, subject, text and PDF attachment as the one given, which
+         *     must be `sent` or `failed`. Send an `Idempotency-Key` per click so a double click queues one mail. Needs `email.send` and the
+         *     read permission of the original's document type. 409 while the original is still waiting; 429 past the hourly limit.
+         */
+        post: operations["resend_email"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/email/settings": {
         parameters: {
             query?: never;
@@ -6323,6 +6344,13 @@ export interface components {
             subject: string;
             /** @description The partner's address on file, to suggest in To. Nothing is sent to it unless the person keeps it and sends. */
             to?: string | null;
+            /**
+             * @description Characters of the PDF's text that the bundled font cannot draw: they print as "?" in the PDF (the mail text is not affected).
+             *     Empty when there are none.
+             */
+            unsupported_characters: string[];
+            /** @description How many more there are beyond the 20 listed (0 when the list is complete). */
+            unsupported_more: number;
         };
         EmailMessage: {
             /** @description The attached PDF's file name, if the mail has one. */
@@ -6365,6 +6393,8 @@ export interface components {
             /** Format: int32 */
             port: number;
             reply_to?: string | null;
+            /** @description Whether the server has `ATLAS_SECRETS_KEY`, which storing a password needs. */
+            secrets_key_configured: boolean;
             /** @description `starttls` (usually port 587), `tls` (usually port 465) or `none` (only for a server on this machine). */
             security: string;
             /**
@@ -6379,7 +6409,7 @@ export interface components {
             from_address: string;
             from_name?: string | null;
             host: string;
-            /** @description Empty or missing keeps the stored password. */
+            /** @description Empty or missing keeps the stored password. Stored encrypted; needs `ATLAS_SECRETS_KEY` on the server. */
             password?: string | null;
             /** Format: int32 */
             port: number;
@@ -8651,6 +8681,13 @@ export interface components {
             status: string;
             warehouse_code: string;
         };
+        ResendInput: {
+            /**
+             * Format: uuid
+             * @description The e-mail to send again (from the Sent e-mails list).
+             */
+            message_id: string;
+        };
         Reservation: {
             /** Format: date-time */
             closed_at?: string | null;
@@ -8959,10 +8996,14 @@ export interface components {
             cc?: string[];
             /** Format: uuid */
             doc_id: string;
-            /** @description `purchase_order`, `quotation`, `sales_order` or `customer_invoice`. */
+            /**
+             * @description `purchase_order`, `quotation`, `sales_order`, `customer_invoice` or `supplier_statement` (then `doc_id` is the supplier's
+             *     id and `statement` is required).
+             */
             doc_type: string;
             /** @description The covering note; up to 10000 characters. The document summary is added below it. */
             message: string;
+            statement?: components["schemas"]["StatementRange"] | null;
             /** @description 1 to 200 characters, one line. */
             subject: string;
             /** @description 1 to 5 addresses, typed or confirmed by the person sending. */
@@ -9296,6 +9337,17 @@ export interface components {
             /** Format: uuid */
             parent_id?: string | null;
             postable: boolean;
+        };
+        /** @description The company, currency and period of a supplier statement (`doc_type` `supplier_statement`, `doc_id` the supplier). */
+        StatementRange: {
+            /** Format: uuid */
+            company_id: string;
+            /** @description One currency per statement, for example `INR`. */
+            currency: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
         };
         StatementRow: {
             /** @description Added to what is owed (invoices) or taken off it (negative: payments and cancellations). */
@@ -14513,9 +14565,14 @@ export interface operations {
     get_email_context: {
         parameters: {
             query: {
-                /** @description `purchase_order`, `quotation`, `sales_order` or `customer_invoice`. */
+                /** @description `purchase_order`, `quotation`, `sales_order`, `customer_invoice` or `supplier_statement` (then `doc_id` is the supplier). */
                 doc_type: string;
                 doc_id: string;
+                /** @description For `supplier_statement`: the company, currency and period of the statement (all four are required then). */
+                company_id?: string;
+                currency?: string;
+                from?: string;
+                to?: string;
             };
             header?: never;
             path?: never;
@@ -14627,6 +14684,80 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SendEmailInput"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailMessage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    resend_email: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional, 1-64 characters: letters, digits, _ . : -. The same key within 24 hours returns the first answer instead of sending again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendInput"];
             };
         };
         responses: {

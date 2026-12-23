@@ -52,7 +52,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
         </Field>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="User name" htmlFor="em-user" hint="Leave empty for a server without sign-in."><Input id="em-user" value={form.username ?? ''} onChange={(e) => set('username', e.target.value)} autoComplete="off" /></Field>
-          <Field label="Password" htmlFor="em-pw" hint={`${settings.password_set ? 'A password is saved. Leave empty to keep it; it is never shown again. ' : ''}It is stored unencrypted in the database, like webhook secrets: use a dedicated app password or a limited account.`}>
+          <Field label="Password" htmlFor="em-pw" hint={`${settings.password_set ? 'A password is saved. Leave empty to keep it; it is never shown again. ' : ''}${settings.secrets_key_configured ? 'It is encrypted before it is saved. Use a dedicated app password or a limited account.' : 'This server has no ATLAS_SECRETS_KEY, so a password cannot be stored here: ask whoever runs Atlas to set it (the worker needs it too), or leave this empty if your mail server needs none.'}`}>
             <Input id="em-pw" type="password" value={form.password ?? ''} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" placeholder={settings.password_set ? '••••••••' : ''} />
           </Field>
         </div>

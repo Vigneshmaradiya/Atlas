@@ -1,6 +1,6 @@
 import type { components } from '@/api/schema'
 import type { GridColumn } from '@/components/data-grid/types'
-import { EmailStatus } from '@/components/email-document'
+import { EmailStatus, ResendButton } from '@/components/email-document'
 import { formatDateTime } from '@/lib/format'
 
 /** Plain size for an attachment: "48 KB", "1.2 MB". */
@@ -16,5 +16,6 @@ export const emailColumns = (withDoc: boolean): GridColumn<EmailMessage>[] => [
   { id: 'subject', header: 'Subject', value: (m) => m.subject },
   { id: 'pdf', header: 'Attachment', value: (m) => m.attachment_name ?? '', render: (m) => (m.attachment_name ? <span className="break-all">{m.attachment_name}<span className="block text-xs text-muted-foreground">{fileSize(m.attachment_size ?? 0)}</span></span> : <span className="text-muted-foreground">None</span>) },
   { id: 'who', header: 'Sent by', value: (m) => m.created_by_email ?? '' },
+  { id: 'actions', header: 'Actions', value: () => '', sortable: false, render: (m) => <ResendButton m={m} /> },
 ]
 

@@ -73,15 +73,15 @@ else
   fi
 fi
 
-# 2b. The server secret that encrypts an AI provider key pasted in the browser (ADR 0040), added to a new or an existing
+# 2b. The server secret that encrypts an AI provider key pasted in the browser (ADR 0040) and the SMTP password (ADR 0039), added to a new or an existing
 # deploy/.env when absent. Unlike POSTGRES_PASSWORD it is not tied to the database volume: losing it only makes stored AI keys
-# unreadable (they are pasted again). Existing values are never replaced.
+# and the SMTP password unreadable (they are entered again). Existing values are never replaced.
 if [ -f "$ENVF" ] && ! grep -q '^ATLAS_SECRETS_KEY=.' "$ENVF"; then
   if [ $DRY = 1 ]; then say "[dry-run] would add ATLAS_SECRETS_KEY to deploy/.env"; else
     grep -v '^ATLAS_SECRETS_KEY=' "$ENVF" > "$ENVF.tmp" || true
     printf 'ATLAS_SECRETS_KEY=%s\n' "$(openssl rand -hex 32)" >> "$ENVF.tmp"
     chmod 600 "$ENVF.tmp" && mv "$ENVF.tmp" "$ENVF"
-    say "Added ATLAS_SECRETS_KEY to deploy/.env (it encrypts AI provider keys). Back the file up."
+    say "Added ATLAS_SECRETS_KEY to deploy/.env (it encrypts AI provider keys and the SMTP password). Back the file up."
   fi
 fi
 
