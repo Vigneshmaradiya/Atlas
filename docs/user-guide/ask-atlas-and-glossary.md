@@ -46,3 +46,7 @@ Ask Atlas reads the current version so its answers use your words.
 - **Treating an answer as audited.** Check the listed lookups, and the numbers on the real report.
 - **Expecting it to change things.** It has no write tools.
 - **A key typed into the settings page.** Enter the variable's name, not the key.
+
+## What Ask Atlas can use
+
+Besides your reports, Ask Atlas can search records by number or name (only kinds you may read) and read this user guide, so it can answer "how do I…" questions as well as numbers. It can take up to 24 steps for one question, so you can ask for several things at once, for example "compare this quarter's purchasing with sales and tell me which suppliers grew". It never changes anything, and a narrowed question (data-source chips) cannot search other records.

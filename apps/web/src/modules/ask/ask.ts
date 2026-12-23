@@ -80,6 +80,8 @@ const OPS: Record<string, string> = { eq: 'is', in: 'is any of', gte: 'is on or 
 /** One step in words: which report, dataset and filters were used. */
 export function describeStep(s: Step, cat?: Catalogue): string {
   if (s.tool === 'list_datasets') return 'Looked up which datasets you may report on'
+  if (s.tool === 'search') return `Searched records for “${String((s.arguments as { q?: string }).q ?? '')}”`
+  if (s.tool === 'read_guide') return 'Read the user guide'
   if (s.tool !== 'run_report') return `Looked up ${s.tool.replaceAll('_', ' ')}`
   const a = s.arguments as Partial<Def>
   const ds = cat?.datasets.find((d) => d.key === a.dataset)

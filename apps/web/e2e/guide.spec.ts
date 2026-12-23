@@ -22,6 +22,14 @@ test('a guide panel starts closed, opens on request, and stays open after a relo
   await expect(carol.getByRole('dialog').getByLabel('Rate', { exact: true })).toHaveValue('0.9215')
   await carol.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 
+  // Hovering the selected tab keeps its label readable (light on dark), it must not turn dark on dark.
+  const selected = guide.getByRole('tab', { name: 'Example' })
+  const colour = () => selected.evaluate((e) => getComputedStyle(e).color)
+  const before = await colour()
+  await selected.hover()
+  await carol.waitForTimeout(500) // the colour transitions
+  expect(await colour()).toBe(before)
+
   // It stays open for this person after a reload.
   await carol.reload()
   await expect(carol.getByRole('region', { name: 'Guide: Currencies' }).getByRole('button', { name: /^Guide: Currencies/ })).toHaveAttribute('aria-expanded', 'true')

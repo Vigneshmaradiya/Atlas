@@ -215,8 +215,121 @@ impl UserTools<'_> {
     }
 }
 
+/// The user guide, compiled in: how Atlas works, for "how do I" questions. Public documentation, no tenant data.
+const GUIDE: &[(&str, &str)] = &[
+    (
+        "getting-started",
+        include_str!("../../../docs/user-guide/getting-started.md"),
+    ),
+    (
+        "concepts",
+        include_str!("../../../docs/user-guide/concepts.md"),
+    ),
+    (
+        "procure-to-pay",
+        include_str!("../../../docs/user-guide/procure-to-pay.md"),
+    ),
+    (
+        "quote-to-cash",
+        include_str!("../../../docs/user-guide/quote-to-cash.md"),
+    ),
+    ("stock", include_str!("../../../docs/user-guide/stock.md")),
+    (
+        "finance",
+        include_str!("../../../docs/user-guide/finance.md"),
+    ),
+    (
+        "controlling",
+        include_str!("../../../docs/user-guide/controlling.md"),
+    ),
+    (
+        "manufacturing",
+        include_str!("../../../docs/user-guide/manufacturing.md"),
+    ),
+    (
+        "reports-and-dashboards",
+        include_str!("../../../docs/user-guide/reports-and-dashboards.md"),
+    ),
+    (
+        "ask-atlas-and-glossary",
+        include_str!("../../../docs/user-guide/ask-atlas-and-glossary.md"),
+    ),
+    (
+        "glossary",
+        include_str!("../../../docs/user-guide/glossary.md"),
+    ),
+    (
+        "data-import-export",
+        include_str!("../../../docs/user-guide/data-import-export.md"),
+    ),
+    (
+        "email-and-signatures",
+        include_str!("../../../docs/user-guide/email-and-signatures.md"),
+    ),
+    (
+        "administration",
+        include_str!("../../../docs/user-guide/administration.md"),
+    ),
+    ("faq", include_str!("../../../docs/user-guide/faq.md")),
+];
+
+#[derive(Deserialize)]
+struct SearchArg {
+    q: String,
+}
+
+#[derive(Deserialize)]
+struct GuideArg {
+    topic: Option<String>,
+}
+
 impl ToolRunner for UserTools<'_> {
     fn specs(&self) -> Vec<ToolSpec> {
+        let mut specs = self.report_specs();
+        if self.datasets.is_none() {
+            specs.push(ToolSpec {
+                name: "search".into(),
+                description: "Find records by number, code, SKU or name across orders, invoices, products, customers, suppliers and more. Returns up to 5 hits per kind, only kinds the person may read. Use it to resolve a name or number the person mentioned before running a report.".into(),
+                parameters: json!({"type":"object","properties":{"q":{"type":"string","description":"2-80 characters"}},"required":["q"]}),
+            });
+        }
+        specs.push(ToolSpec {
+            name: "read_guide".into(),
+            description: format!("How Atlas works and how to do things in it (screens, steps, concepts, terms). Call with no topic to list the topics, or with one of: {}. Use it for how-do-I and what-does-this-mean questions.", GUIDE.iter().map(|g| g.0).collect::<Vec<_>>().join(", ")),
+            parameters: json!({"type":"object","properties":{"topic":{"type":"string"}}}),
+        });
+        specs
+    }
+
+    async fn run(&self, name: &str, a: Value) -> Result<Value, ApiError> {
+        match name {
+            "read_guide" => {
+                return Ok(match args::<GuideArg>(a)?.topic {
+                    None => json!({"topics": GUIDE.iter().map(|g| g.0).collect::<Vec<_>>()}),
+                    Some(t) => match GUIDE.iter().find(|g| g.0 == t) {
+                        Some(g) => json!({"topic": g.0, "text": g.1}),
+                        None => {
+                            return Err(ApiError::Validation(
+                                "unknown topic; call read_guide with no topic to list them".into(),
+                            ))
+                        }
+                    },
+                });
+            }
+            "search" if self.datasets.is_none() => {
+                let q = args::<SearchArg>(a)?.q;
+                let mut tx = atlas_database::begin_tenant(self.pool, self.user.tenant_id).await?;
+                let r = atlas_search::search(&mut tx, &self.user.permissions, &q).await?;
+                return serde_json::to_value(r).map_err(ApiError::internal);
+            }
+            _ => {}
+        }
+        self.run_report_tool(name, a).await
+    }
+}
+
+impl UserTools<'_> {
+    fn report_specs(&self) -> Vec<ToolSpec> {
         catalogue()
             .into_iter()
             .filter(|t| {
@@ -233,7 +346,7 @@ impl ToolRunner for UserTools<'_> {
             .collect()
     }
 
-    async fn run(&self, name: &str, a: Value) -> Result<Value, ApiError> {
+    async fn run_report_tool(&self, name: &str, a: Value) -> Result<Value, ApiError> {
         // Only the allowlist, and only what this user's permissions allow: the same check the endpoint makes.
         let (_, _, perm) = READ_TOOLS
             .iter()
@@ -582,6 +695,55 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "../../database/migrations")]
+    async fn guide_and_search_tools_are_offered_scoped_and_tenant_safe(pool: PgPool) {
+        let (ta, ua) = tenant(&pool, "A", "SKU-A").await;
+        let (tb, ub) = tenant(&pool, "B", "SKU-B").await;
+        let au = user(ta, ua, &["product.read"]);
+        let tools = UserTools {
+            pool: &pool,
+            user: &au,
+            datasets: None,
+        };
+        let names: Vec<_> = tools.specs().into_iter().map(|s| s.name).collect();
+        assert!(names.contains(&"search".into()) && names.contains(&"read_guide".into()));
+        let g = tools
+            .run("read_guide", json!({"topic": "stock"}))
+            .await
+            .unwrap();
+        assert!(g["text"].as_str().unwrap().len() > 100);
+        assert!(tools
+            .run("read_guide", json!({"topic": "../x"}))
+            .await
+            .is_err());
+        let hit = tools
+            .run("search", json!({"q": "SKU-A"}))
+            .await
+            .unwrap()
+            .to_string();
+        assert!(hit.contains("SKU-A"));
+        // Another tenant's user never sees it; a narrowed question has no search tool at all.
+        let bu = user(tb, ub, &["product.read"]);
+        let btools = UserTools {
+            pool: &pool,
+            user: &bu,
+            datasets: None,
+        };
+        assert!(!btools
+            .run("search", json!({"q": "SKU-A"}))
+            .await
+            .unwrap()
+            .to_string()
+            .contains("SKU-A"));
+        let narrow = UserTools {
+            pool: &pool,
+            user: &au,
+            datasets: Some(vec!["stock_movements"]),
+        };
+        assert!(!narrow.specs().iter().any(|s| s.name == "search"));
+        assert!(narrow.run("search", json!({"q": "SKU-A"})).await.is_err());
+    }
+
+    #[sqlx::test(migrations = "../../database/migrations")]
     async fn tools_use_the_callers_permissions_and_tenant(pool: PgPool) {
         let (ta, ua) = tenant(&pool, "A", "SKU-A").await;
         let (tb, ub) = tenant(&pool, "B", "SKU-B").await;
@@ -636,7 +798,7 @@ mod tests {
                 .iter()
                 .map(|s| s.name.as_str())
                 .collect::<Vec<_>>(),
-            ["list_customers"]
+            ["list_customers", "search", "read_guide"]
         );
     }
 
