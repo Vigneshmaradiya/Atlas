@@ -1,11 +1,16 @@
 import { expect, test } from '@playwright/test'
 import { loginAs } from './auth.js'
 
-test('a guide panel explains the page, collapses, and stays collapsed after a reload', async ({ browser }) => {
+test('a guide panel starts closed, opens on request, and stays open after a reload', async ({ browser }) => {
   const carol = await loginAs(browser, 'carol', 'carol-dev')
   await carol.goto('/currencies')
   const guide = carol.getByRole('region', { name: 'Guide: Currencies' })
   const toggle = guide.getByRole('button', { name: /^Guide: Currencies/ })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+  // Open it with the keyboard.
+  await toggle.focus()
+  await carol.keyboard.press('Enter')
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(guide).toContainText('base currency')
 
@@ -17,16 +22,13 @@ test('a guide panel explains the page, collapses, and stays collapsed after a re
   await expect(carol.getByRole('dialog').getByLabel('Rate', { exact: true })).toHaveValue('0.9215')
   await carol.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 
-  // Close it with the keyboard: it stays closed for this person after a reload.
-  await toggle.focus()
-  await carol.keyboard.press('Enter')
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  // It stays open for this person after a reload.
   await carol.reload()
-  await expect(carol.getByRole('region', { name: 'Guide: Currencies' }).getByRole('button', { name: /^Guide: Currencies/ })).toHaveAttribute('aria-expanded', 'false')
+  await expect(carol.getByRole('region', { name: 'Guide: Currencies' }).getByRole('button', { name: /^Guide: Currencies/ })).toHaveAttribute('aria-expanded', 'true')
 
-  // Another page's guide is unaffected.
+  // Another page's guide is unaffected: still closed.
   await carol.goto('/roles')
-  await expect(carol.getByRole('region', { name: 'Guide: Roles' }).getByRole('button', { name: /^Guide: Roles/ })).toHaveAttribute('aria-expanded', 'true')
+  await expect(carol.getByRole('region', { name: 'Guide: Roles' }).getByRole('button', { name: /^Guide: Roles/ })).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('the Help page is in the user menu, is searchable, and links to the pages', async ({ browser }) => {
@@ -48,6 +50,7 @@ test('the example on a list page fills the add dialog and saves nothing', async 
   const carol = await loginAs(browser, 'carol', 'carol-dev')
   await carol.goto('/users')
   const guide = carol.getByRole('region', { name: 'Guide: Users' })
+  await guide.getByRole('button', { name: /^Guide: Users/ }).click()
   await guide.getByRole('tab', { name: 'Example' }).click()
   await guide.getByRole('button', { name: 'Use this example' }).click()
   const dialog = carol.getByRole('dialog')

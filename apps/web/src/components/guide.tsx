@@ -7,24 +7,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { HelpTopic } from '@/help/types'
 import { cn } from '@/lib/utils'
 
-const key = (sub: string) => `atlas-guides:${sub}`
+const key = (sub: string) => `atlas-guides-open:${sub}`
 const read = (sub: string): Record<string, boolean> => {
   try { return JSON.parse(localStorage.getItem(key(sub)) ?? '{}') as Record<string, boolean> } catch { return {} }
 }
 
 /**
  * The card at the top of a page that says what the page is for, how it works, how to set it up and one worked example.
- * Open the first time; whether a person closed it is remembered in this browser, per user and per page (nothing is sent anywhere).
+ * Closed until a person opens it; the pages they opened are remembered in this browser, per user and per page (nothing is sent anywhere).
  * Pass `onUseExample` where the page has a form: the button fills the form in without saving it.
  */
 export function GuidePanel({ topic, onUseExample, className }: { topic: HelpTopic; onUseExample?: () => void; className?: string }) {
   const sub = useAuth().user?.profile.sub ?? 'anonymous'
-  const [collapsed, setCollapsed] = useState(() => !!read(sub)[topic.id])
+  const [collapsed, setCollapsed] = useState(() => !read(sub)[topic.id])
   const id = useId()
   const toggle = () => {
     const next = !collapsed
     setCollapsed(next)
-    try { localStorage.setItem(key(sub), JSON.stringify({ ...read(sub), [topic.id]: next })) } catch { /* blocked: it just opens again next time */ }
+    try { localStorage.setItem(key(sub), JSON.stringify({ ...read(sub), [topic.id]: !next })) } catch { /* blocked: it just starts closed again next time */ }
   }
   return (
     <section aria-label={`Guide: ${topic.title}`} className={cn('rounded-card bg-card shadow-soft ring-1 ring-border/70', className)}>
