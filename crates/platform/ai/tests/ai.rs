@@ -78,6 +78,7 @@ impl Provider for Fake {
             Some(Message::Tool { .. }) => Assistant {
                 content: Some("done".into()),
                 tool_calls: vec![],
+                usage: (100, 40),
             },
             _ => Assistant {
                 content: None,
@@ -86,6 +87,7 @@ impl Provider for Fake {
                     name: "echo".into(),
                     arguments: "{}".into(),
                 }],
+                usage: (100, 40),
             },
         })
     }
@@ -157,7 +159,9 @@ async fn answers_audit_as_ai_with_the_human_and_treat_tool_output_as_data(pool: 
         rows,
         [
             ("ai.request".into(), "ai".into(), Some(u)),
-            ("ai.tool_call".into(), "ai".into(), Some(u))
+            ("ai.usage".into(), "ai".into(), Some(u)),
+            ("ai.tool_call".into(), "ai".into(), Some(u)),
+            ("ai.usage".into(), "ai".into(), Some(u))
         ]
     );
     // The settings change is a human action; existing-style rows default to human.
@@ -353,6 +357,7 @@ async fn anthropic_client_merges_parallel_tool_results_and_maps_errors() {
         Message::Assistant(Assistant {
             content: None,
             tool_calls: vec![call("a"), call("b")],
+            ..Default::default()
         }),
         Message::Tool {
             call_id: "a".into(),
@@ -394,4 +399,46 @@ async fn per_user_hourly_limit_and_token_budget_are_enforced(pool: PgPool) {
         .unwrap();
     let r = ask(&pool, t, u, "r", "hi", "", &Echo, |_| Ok(&f)).await;
     assert!(matches!(r, Err(ApiError::Conflict(m)) if m.contains("hourly")));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn usage_adds_tokens_and_prices_them_exactly_with_no_prices_no_cost(pool: PgPool) {
+    let (t, u) = tenant_user(&pool, "A").await;
+    save(&pool, t, u, input(true, 10)).await.unwrap();
+    let f = Fake::new();
+    ask(&pool, t, u, "r1", "hi", "", &Echo, |_| Ok(&f))
+        .await
+        .unwrap();
+    let mut tx = begin_tenant(&pool, t).await.unwrap();
+    let r = atlas_ai::usage_report(&mut tx, 30).await.unwrap();
+    assert_eq!(
+        (
+            r.requests,
+            r.totals.calls,
+            r.totals.input_tokens,
+            r.totals.output_tokens
+        ),
+        (1, 2, 200, 80)
+    );
+    assert!(!r.prices_set && r.totals.cost.is_none() && r.by_model[0].label == "m");
+    tx.rollback().await.unwrap();
+
+    // 2.5 per million in, 10 per million out: 200 * 2.5 / 1e6 + 80 * 10 / 1e6 = 0.0013
+    let mut i = input(true, 10);
+    i.price_input_per_m = Some("2.5".into());
+    i.price_output_per_m = Some("10".into());
+    save(&pool, t, u, i).await.unwrap();
+    let mut tx = begin_tenant(&pool, t).await.unwrap();
+    let r = atlas_ai::usage_report(&mut tx, 30).await.unwrap();
+    assert_eq!(r.totals.cost.as_deref(), Some("0.0013"));
+    assert_eq!(r.by_day[0].cost.as_deref(), Some("0.0013"));
+    assert!(atlas_ai::usage_report(&mut tx, 0).await.is_err());
+    tx.rollback().await.unwrap();
+
+    // A price that is not a plain number is refused, not stored.
+    for bad in ["abc", "-1", "1e3", "1.23456", ".5"] {
+        let mut i = input(true, 10);
+        i.price_input_per_m = Some(bad.into());
+        assert!(save(&pool, t, u, i).await.is_err(), "{bad}");
+    }
 }

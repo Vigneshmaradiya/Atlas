@@ -7,6 +7,7 @@ mod presets;
 mod provider;
 mod secret;
 mod settings;
+mod usage;
 
 pub use connect::{parse_models, target, ModelInfo, ProbeInput, ProbeResult, Secret, Target};
 pub use presets::{preset, Preset, Wire, PRESETS};
@@ -19,6 +20,7 @@ pub use provider::{
     ToolCall, ToolSpec,
 };
 pub use settings::{get_settings, put_settings, Settings, SettingsInput};
+pub use usage::{report as usage_report, UsageReport, UsageRow};
 
 use atlas_audit::{record_as, ActorKind, Entry};
 use atlas_database::begin_tenant;
@@ -117,6 +119,34 @@ async fn begin_request(
     Ok(row)
 }
 
+/// One audit row per provider call, so usage survives a failed or abandoned question and adds up per day, person and model.
+async fn record_usage(
+    pool: &PgPool,
+    tenant: Uuid,
+    user: Uuid,
+    rid: &str,
+    session: Uuid,
+    model: &Option<String>,
+    (input, output): (i64, i64),
+) -> Result<(), ApiError> {
+    let mut tx = begin_tenant(pool, tenant).await?;
+    record_as(
+        &mut tx,
+        ActorKind::Ai,
+        Entry {
+            actor: Some(user),
+            action: "ai.usage",
+            entity_type: "ai_session",
+            entity_id: Some(session),
+            request_id: Some(rid),
+            metadata: json!({ "model": model, "input_tokens": input, "output_tokens": output }),
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
 /// Wraps tool output as data. The delimiter cannot appear inside it.
 fn wrap(tool: &str, data: &str) -> String {
     let clean: String = data
@@ -160,6 +190,7 @@ pub async fn ask<P: Provider, T: ToolRunner>(
             tracing::warn!(error = %e.0, "AI provider failed");
             ApiError::Unavailable("the AI provider did not answer; try again later".into())
         })?;
+        record_usage(pool, tenant, user, rid, session, &row.model, reply.usage).await?;
         if reply.tool_calls.is_empty() {
             return Ok(Answer {
                 answer: reply.content.unwrap_or_default(),

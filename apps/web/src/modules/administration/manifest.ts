@@ -45,6 +45,7 @@ export const administration: ModuleManifest = {
     { label: 'AI model', to: '/ai', anchor: 'ai-model', permission: 'ai.settings', keywords: 'llm gpt claude' },
     { label: 'AI API key', to: '/ai', anchor: 'ai-secret', permission: 'ai.settings', keywords: 'api key secret token environment variable provider credential' },
     { label: 'AI monthly request limit', to: '/ai', anchor: 'ai-cap', permission: 'ai.settings', keywords: 'cap budget quota' },
+    { label: 'AI usage, tokens and cost', to: '/ai', anchor: 'ai-usage', permission: 'ai.settings', keywords: 'tokens spend billing price estimate how much used' },
     { label: 'AI requests per person per hour', to: '/ai', anchor: 'ai-hourly', permission: 'ai.settings', keywords: 'limit rate throttle' },
     { label: 'Organisation name', to: '/organisation', anchor: 'o-name', permission: 'organisation.manage', keywords: 'rename company title' },
     { label: 'Organisation web address (subdomain)', to: '/organisation', anchor: 'o-slug', permission: 'organisation.manage', keywords: 'slug url subdomain link' },

@@ -28,11 +28,13 @@ pub struct Row {
     pub allow_private_endpoint: bool,
     pub max_tokens: i32,
     pub user_hourly_limit: i32,
+    pub price_input_per_m: Option<String>,
+    pub price_output_per_m: Option<String>,
 }
 
 macro_rules! cols {
     () => {
-        "tenant_id, api_key_cipher, extra_header_name, enabled, provider, base_url, model, api_key_env, monthly_request_cap, allow_private_endpoint, max_tokens, user_hourly_limit"
+        "tenant_id, api_key_cipher, extra_header_name, enabled, provider, base_url, model, api_key_env, monthly_request_cap, allow_private_endpoint, max_tokens, user_hourly_limit, price_input_per_m::text AS price_input_per_m, price_output_per_m::text AS price_output_per_m"
     };
 }
 
@@ -59,6 +61,9 @@ pub struct Settings {
     pub allow_private_endpoint: bool,
     pub max_tokens: i32,
     pub user_hourly_limit: i32,
+    /// What the provider charges per million input tokens, as entered (any currency). Optional; used for cost estimates.
+    pub price_input_per_m: Option<String>,
+    pub price_output_per_m: Option<String>,
     pub used_this_month: i64,
 }
 
@@ -85,6 +90,11 @@ pub struct SettingsInput {
     pub max_tokens: i32,
     /// Requests one user may make per hour, 1 to 10000.
     pub user_hourly_limit: i32,
+    /// Price per million input tokens, a plain decimal such as `2.5`. Optional.
+    #[serde(default)]
+    pub price_input_per_m: Option<String>,
+    #[serde(default)]
+    pub price_output_per_m: Option<String>,
 }
 
 pub(crate) async fn lock(c: &mut PgConnection) -> Result<Option<Row>, sqlx::Error> {
@@ -134,6 +144,8 @@ pub async fn get_settings(c: &mut PgConnection) -> Result<Settings, ApiError> {
         allow_private_endpoint: false,
         max_tokens: 1024,
         user_hourly_limit: 30,
+        price_input_per_m: None,
+        price_output_per_m: None,
     });
     let source = if r.api_key_cipher.is_some() {
         if crate::connect::stored_key_opens(&r) {
@@ -160,6 +172,8 @@ pub async fn get_settings(c: &mut PgConnection) -> Result<Settings, ApiError> {
         allow_private_endpoint: r.allow_private_endpoint,
         max_tokens: r.max_tokens,
         user_hourly_limit: r.user_hourly_limit,
+        price_input_per_m: r.price_input_per_m,
+        price_output_per_m: r.price_output_per_m,
         used_this_month: used,
     })
 }
@@ -212,6 +226,25 @@ pub async fn put_settings(
     if !(1..=10_000).contains(&i.user_hourly_limit) {
         return Err(bad("per-user hourly limit must be 1 to 10000"));
     }
+    let price = |v: &Option<String>, what: &str| -> Result<Option<String>, ApiError> {
+        match clean(v) {
+            None => Ok(None),
+            // A plain non-negative decimal: digits, at most one point, at most 4 decimals. Never parsed as a float.
+            Some(t)
+                if t.len() <= 12
+                    && t.chars().filter(|c| *c == '.').count() <= 1
+                    && t.chars().all(|c| c.is_ascii_digit() || c == '.')
+                    && !t.starts_with('.')
+                    && !t.ends_with('.')
+                    && t.split('.').nth(1).is_none_or(|d| d.len() <= 4) =>
+            {
+                Ok(Some(t))
+            }
+            Some(_) => Err(bad(&format!("{what} must be a plain number such as 2.5"))),
+        }
+    };
+    let price_in = price(&i.price_input_per_m, "the input price")?;
+    let price_out = price(&i.price_output_per_m, "the output price")?;
     let custom = is_custom(&i.provider);
     let fixed = preset(&i.provider).filter(|p| p.id != "anthropic");
     // A preset (other than legacy Anthropic) has one address and never a private one, whatever the form says.
@@ -292,10 +325,10 @@ pub async fn put_settings(
         }
     }
     sqlx::query(
-        "INSERT INTO ai_settings (tenant_id, enabled, provider, base_url, model, api_key_env, api_key_cipher, extra_header_name, monthly_request_cap, allow_private_endpoint, max_tokens, user_hourly_limit, updated_by, updated_at)
-         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now())
+        "INSERT INTO ai_settings (tenant_id, enabled, provider, base_url, model, api_key_env, api_key_cipher, extra_header_name, monthly_request_cap, allow_private_endpoint, max_tokens, user_hourly_limit, updated_by, price_input_per_m, price_output_per_m, updated_at)
+         VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::numeric, $14::numeric, now())
          ON CONFLICT (tenant_id) DO UPDATE SET enabled = $1, provider = $2, base_url = $3, model = $4, api_key_env = $5, api_key_cipher = $6, extra_header_name = $7,
-           monthly_request_cap = $8, allow_private_endpoint = $9, max_tokens = $10, user_hourly_limit = $11, updated_by = $12, updated_at = now()",
+           monthly_request_cap = $8, allow_private_endpoint = $9, max_tokens = $10, user_hourly_limit = $11, updated_by = $12, price_input_per_m = $13::numeric, price_output_per_m = $14::numeric, updated_at = now()",
     )
     .bind(i.enabled)
     .bind(&i.provider)
@@ -309,6 +342,8 @@ pub async fn put_settings(
     .bind(i.max_tokens)
     .bind(i.user_hourly_limit)
     .bind(actor.user_id)
+    .bind(&price_in)
+    .bind(&price_out)
     .execute(&mut *c)
     .await?;
     record(

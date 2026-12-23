@@ -50,3 +50,7 @@ Ask Atlas reads the current version so its answers use your words.
 ## What Ask Atlas can use
 
 Besides your reports, Ask Atlas can search records by number or name (only kinds you may read) and read this user guide, so it can answer "how do I…" questions as well as numbers. It can take up to 24 steps for one question, so you can ask for several things at once, for example "compare this quarter's purchasing with sales and tell me which suppliers grew". It never changes anything, and a narrowed question (data-source chips) cannot search other records.
+
+## Usage and cost
+
+Administration → AI assistant shows, below the settings, how many questions and model calls were made and how many tokens went in and out, per day, per person and per model. Providers do not report prices, so enter the price per million input and output tokens (from your provider's price list) under Limits to get an estimated cost. It is an estimate in the currency you enter; the provider's own bill is the truth.

@@ -2,7 +2,7 @@
 //! The tools are read-only calls to the same domain functions the list and get endpoints use, run with the caller's own
 //! permissions inside the caller's tenant transaction. Nothing here writes business data.
 use crate::auth::{AppState, AuthUser, RequestId, Scope};
-use crate::extract::ApiJson;
+use crate::extract::{ApiJson, ApiQuery};
 use crate::system::ErrorBody;
 use atlas_ai::{
     Answer, ProbeInput, ProbeResult, ProviderKind, Settings, SettingsInput, ToolRunner, ToolSpec,
@@ -438,6 +438,29 @@ pub struct ProviderInfo {
     pub base_url: String,
 }
 
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct UsageParams {
+    /// How many days back, 1 to 366. Default 30.
+    pub days: Option<i32>,
+}
+
+/// What the AI used in the last `days` days: questions, model calls and tokens in total, per day, per person and per model,
+/// and an estimated cost when prices are set in the AI settings. Needs `ai.settings`.
+#[utoipa::path(get, path = "/ai/usage", operation_id = "get_ai_usage", security(("bearer" = [])), params(UsageParams), responses(
+    (status = 200, body = atlas_ai::UsageReport), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn usage(
+    State(s): State<AppState>,
+    user: AuthUser,
+    ApiQuery(p): ApiQuery<UsageParams>,
+) -> Result<Json<atlas_ai::UsageReport>, ApiError> {
+    user.require("ai.settings", Scope::Tenant)?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(
+        atlas_ai::usage_report(&mut tx, p.days.unwrap_or(30)).await?,
+    ))
+}
+
 /// The providers with a fixed address (the presets). A custom endpoint is any OpenAI-compatible server and has no entry.
 /// Needs `ai.settings`.
 #[utoipa::path(get, path = "/ai/providers", operation_id = "list_ai_providers", security(("bearer" = [])), responses(
@@ -858,6 +881,7 @@ mod tests {
                 Some(Message::Tool { content, .. }) => Assistant {
                     content: Some(content.clone()),
                     tool_calls: vec![],
+                    ..Default::default()
                 },
                 _ => Assistant {
                     content: None,
@@ -866,6 +890,7 @@ mod tests {
                         name: "list_products".into(),
                         arguments: "{}".into(),
                     }],
+                    ..Default::default()
                 },
             })
         }

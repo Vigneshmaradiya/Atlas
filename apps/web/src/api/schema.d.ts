@@ -207,6 +207,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the AI used in the last `days` days: questions, model calls and tokens in total, per day, per person and per model,
+         *     and an estimated cost when prices are set in the AI settings. Needs `ai.settings`.
+         */
+        get: operations["get_ai_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ap/aging": {
         parameters: {
             query?: never;
@@ -9008,6 +9028,9 @@ export interface components {
             model?: string | null;
             /** Format: int32 */
             monthly_request_cap: number;
+            /** @description What the provider charges per million input tokens, as entered (any currency). Optional; used for cost estimates. */
+            price_input_per_m?: string | null;
+            price_output_per_m?: string | null;
             /** @description `anthropic` (Messages API; endpoint defaults to api.anthropic.com), `openai_compatible` or `local` (an OpenAI-compatible server you run). */
             provider: string;
             /** @description Whether the server has `ATLAS_SECRETS_KEY`, which storing a key needs. */
@@ -9035,6 +9058,9 @@ export interface components {
             model?: string | null;
             /** Format: int32 */
             monthly_request_cap: number;
+            /** @description Price per million input tokens, a plain decimal such as `2.5`. Optional. */
+            price_input_per_m?: string | null;
+            price_output_per_m?: string | null;
             /** @description `anthropic`, `openai`, `gemini`, `mistral`, `groq`, `openrouter`, `together` (fixed addresses), or `openai_compatible` / `local` (custom endpoint). */
             provider: string;
             /**
@@ -9672,6 +9698,36 @@ export interface components {
         UnreadCount: {
             /** Format: int64 */
             unread: number;
+        };
+        UsageReport: {
+            by_day: components["schemas"]["UsageRow"][];
+            by_model: components["schemas"]["UsageRow"][];
+            by_person: components["schemas"]["UsageRow"][];
+            /** Format: int32 */
+            days: number;
+            /** @description Whether prices are set, so the page can say how to get a cost. */
+            prices_set: boolean;
+            /**
+             * Format: int64
+             * @description Questions asked in the period.
+             */
+            requests: number;
+            totals: components["schemas"]["UsageRow"];
+        };
+        UsageRow: {
+            /**
+             * Format: int64
+             * @description Calls to the provider (one question can take several).
+             */
+            calls: number;
+            /** @description Estimated, in the currency the prices were entered in; `null` when no prices are set. */
+            cost?: string | null;
+            /** Format: int64 */
+            input_tokens: number;
+            /** @description A day (YYYY-MM-DD), a person, or a model, depending on the list. */
+            label: string;
+            /** Format: int64 */
+            output_tokens: number;
         };
         UserPage: {
             /**
@@ -10442,6 +10498,52 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_ai_usage: {
+        parameters: {
+            query?: {
+                /** @description How many days back, 1 to 366. Default 30. */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

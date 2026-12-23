@@ -249,3 +249,14 @@ test('an administrator connects a custom provider with a key, picks a model from
     server.close()
   }
 })
+
+test('the AI page shows usage and cost, and refuses prices that are not numbers', async ({ browser }) => {
+  const carol = await loginAs(browser, 'carol', 'carol-dev')
+  await carol.goto('/ai')
+  await expect(carol.getByRole('heading', { name: 'Usage and cost' })).toBeVisible()
+  // A fresh organisation has no use yet: the page says so, it is not an empty or broken table.
+  await expect(carol.locator('#ai-usage')).toContainText(/No AI use in this period|Model calls/)
+  await carol.getByLabel('Price per million input tokens').fill('abc')
+  await carol.getByRole('button', { name: 'Save' }).click()
+  await expect(carol.getByText(/plain number/)).toBeVisible()
+})

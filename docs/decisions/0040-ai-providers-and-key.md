@@ -69,3 +69,7 @@ No preset was called with a real key in this work.
 Key rotation or re-encryption on a new `ATLAS_SECRETS_KEY`; a per-user key; filtering the list to chat-capable models (providers mark this inconsistently, so the list is shown whole and is searchable);
 more than 5 pages of Anthropic models; rate limiting of Connect and Test (they need `ai.settings`, are audited, and each is one provider call); encrypting the e-mail password the same way (0039 still stores it as typed;
 the vault could be reused); streaming; embeddings. Atlas makes no claim about what a provider does with the data sent to it.
+
+## Addendum: usage and cost
+
+Each provider call writes an `ai.usage` audit row (model, input and output tokens, as the provider reports them; zero when it does not). `GET /ai/usage` (permission `ai.settings`) sums them per day, person and model. Prices per million tokens are optional settings (`numeric`, migration 0069); cost is computed in Postgres `numeric` and shown as an estimate, never as a bill. No new table: the audit log is the append-only record.

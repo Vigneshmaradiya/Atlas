@@ -26,6 +26,8 @@ pub struct ToolCall {
 pub struct Assistant {
     pub content: Option<String>,
     pub tool_calls: Vec<ToolCall>,
+    /// Tokens the provider says this call used: (input, output). (0, 0) when it does not say.
+    pub usage: (i64, i64),
 }
 
 #[derive(Debug, Clone)]
@@ -122,6 +124,11 @@ fn message_json(m: &Message) -> Value {
     }
 }
 
+fn tokens(v: &Value, input: &str, output: &str) -> (i64, i64) {
+    let n = |p: &str| v.pointer(p).and_then(Value::as_i64).unwrap_or(0).max(0);
+    (n(input), n(output))
+}
+
 pub(crate) fn parse_reply(v: &Value) -> Result<Assistant, ProviderError> {
     let m = v
         .pointer("/choices/0/message")
@@ -149,6 +156,7 @@ pub(crate) fn parse_reply(v: &Value) -> Result<Assistant, ProviderError> {
     Ok(Assistant {
         content: m["content"].as_str().map(str::to_string),
         tool_calls,
+        usage: tokens(v, "/usage/prompt_tokens", "/usage/completion_tokens"),
     })
 }
 
@@ -572,6 +580,7 @@ pub(crate) fn parse_anthropic(v: &Value) -> Result<Assistant, ProviderError> {
     Ok(Assistant {
         content: (!text.is_empty()).then_some(text),
         tool_calls,
+        usage: tokens(v, "/usage/input_tokens", "/usage/output_tokens"),
     })
 }
 
@@ -639,6 +648,7 @@ impl Provider for Fake {
         let say = |s: &str| Assistant {
             content: Some(s.into()),
             tool_calls: vec![],
+            ..Default::default()
         };
         if let Some(Message::Tool { content, .. }) = m.last() {
             return Ok(say(if content.contains("error:") {
@@ -666,8 +676,7 @@ impl Provider for Fake {
                         id: "fake-1".into(),
                         name: "run_report".into(),
                         arguments: json!({"dataset": dataset, "dimensions": [dim], "measures": [measure], "sort": [{"key": measure, "desc": true}], "limit": 10}).to_string(),
-                    }],
-                })
+                    }], ..Default::default() })
             }
             _ => Ok(say("Test provider: ask about suppliers, customers, stock or accounts.")),
         }
@@ -710,6 +719,16 @@ mod tests {
     use super::*;
     use uuid::Uuid;
 
+    #[test]
+    fn token_usage_is_read_from_both_wire_formats_and_defaults_to_zero() {
+        let o = json!({"choices":[{"message":{"content":"x"}}],"usage":{"prompt_tokens":12,"completion_tokens":3}});
+        assert_eq!(parse_reply(&o).unwrap().usage, (12, 3));
+        let a = json!({"content":[{"type":"text","text":"x"}],"usage":{"input_tokens":7,"output_tokens":2}});
+        assert_eq!(parse_anthropic(&a).unwrap().usage, (7, 2));
+        let none = json!({"choices":[{"message":{"content":"x"}}]});
+        assert_eq!(parse_reply(&none).unwrap().usage, (0, 0));
+    }
+
     fn row(provider: &str, env: Option<&str>) -> Row {
         Row {
             tenant_id: Uuid::nil(),
@@ -724,6 +743,8 @@ mod tests {
             allow_private_endpoint: false,
             max_tokens: 128,
             user_hourly_limit: 5,
+            price_input_per_m: None,
+            price_output_per_m: None,
         }
     }
 
