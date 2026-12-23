@@ -1,6 +1,6 @@
 # 0039: E-mailing documents
 
-Status: accepted. Built: migration 0065, crate `atlas-email`, worker step `email.send`, API `/email/*`, Administration > E-mail and Sent e-mails, the Email action on purchase orders, quotations, sales orders and customer invoices.
+Status: accepted. Extended by [0041](0041-email-pdf-attachment.md) (PDF attachment, worker heartbeat). Built: migration 0065, crate `atlas-email`, worker step `email.send`, API `/email/*`, Administration > E-mail and Sent e-mails, the Email action on purchase orders, quotations, sales orders and customer invoices.
 
 ## Context
 
@@ -28,11 +28,11 @@ sending must not be lost when the mail server is down, must not double-send on a
   and for one document's list, granted to every role that holds a read permission of the four document types (standard roles
   through `@read`, custom roles by the migration), and the caller must also hold that document's own read permission. This includes
   the `viewer` role, following "roles that can read the document". Remove it from a role to stop that.
-- **Content: text summary, no attachment (v1).** The mail is plain text: the person's message, then a summary built on the server from
-  the database (document number, date, status, partner, lines, net amount, and tax and total for invoices). The client sends no
-  document content. There is no PDF: the print layout is rendered by the browser, and a server-side renderer is a heavy dependency.
-  There is no view link either: it would need a public, token-protected document endpoint, and a link that needs an account is little help
-  to a supplier. The dialog says so. A later version can attach a PDF.
+- **Content: text summary, and a PDF (ADR 0041).** The mail is plain text: the person's message, then a summary built on the server from
+  the database (document number, date, status, partner, lines, subtotal, tax and total). The client sends no document content. Since
+  ADR 0041 the document is attached as a PDF (made when the mail is queued) unless "Attach PDF" is unticked; v1 had no attachment.
+  There is no view link: it would need a public, token-protected document endpoint, and a link that needs an account is little help
+  to a supplier.
 - **Rate limit.** Per person per hour, counted from audit rows (`email.queued`, `email.test_sent`), under a lock on the settings row.
 - **Outbound address check.** The SMTP host is resolved, must be a public address (same rule as webhooks, `is_public`) and the
   connection goes to that address, with the certificate checked against the host name. `ATLAS_EMAIL_ALLOW_PRIVATE=1` lets an
@@ -47,5 +47,5 @@ sending must not be lost when the mail server is down, must not double-send on a
 
 ## Not done
 
-Supplier statements (no printable layout exists; only the customer statement has one), attachments, a view link, bounce handling,
+Supplier statements (no printable layout exists; only the customer statement has one), a view link, bounce handling,
 read receipts, per-document templates, a "send again" button for a failed mail, encryption of the stored password.

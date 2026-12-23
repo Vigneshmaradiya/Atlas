@@ -7,6 +7,7 @@ import { api } from '@/api/client'
 import type { components } from '@/api/schema'
 import { OptionSelect } from '@/components/controls'
 import { Field } from '@/components/form'
+import { WorkerWarning } from '@/components/email-document'
 import { GuidePanel } from '@/components/guide'
 import { ErrorState, MessageStrip, PageHeader, TableSkeleton } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
@@ -84,6 +85,7 @@ export default function EmailSettings() {
   return (
     <div className="space-y-6">
       <PageHeader title="E-mail" description="The mail account Atlas uses to e-mail documents. Mail is sent from your own account." actions={<Button variant="outline" render={<Link to="/email-log" />}>Sent e-mails</Button>} />
+      <WorkerWarning />
       <GuidePanel topic={guide} />
       {q.error && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {q.isPending && <TableSkeleton rows={4} cols={2} />}

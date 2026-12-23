@@ -1,5 +1,5 @@
 //! The documents that can be e-mailed and the plain-text summary that is sent for them. Built here from the database, never
-//! taken from the caller, so the mail says what Atlas holds. v1 sends no PDF (ADR 0039).
+//! taken from the caller, so the mail says what Atlas holds. The same data feeds the PDF attachment (ADR 0041).
 use atlas_errors::ApiError;
 use sqlx::PgConnection;
 use uuid::Uuid;
@@ -11,7 +11,7 @@ pub struct Spec {
     pub read: &'static str,
     /// The `email_messages` column that references it.
     pub column: &'static str,
-    partner: &'static str,
+    pub partner: &'static str,
     head: &'static str,
     lines: &'static str,
 }
@@ -34,12 +34,21 @@ macro_rules! head {
     };
 }
 macro_rules! lines {
-    ($t:literal, $fk:literal) => {
+    ($t:literal, $fk:literal, $uom:literal) => {
         concat!(
-            "SELECT l.line_no, pr.sku, pr.name, trim_scale(l.quantity)::text, trim_scale(l.unit_price)::text, l.line_total::text
+            "SELECT l.line_no, pr.sku, pr.name, trim_scale(l.quantity)::text, trim_scale(l.unit_price)::text, l.line_total::text, u.code
                FROM ", $t, " l JOIN products pr ON pr.tenant_id = l.tenant_id AND pr.id = l.product_id
-              WHERE l.", $fk, " = $1 ORDER BY l.line_no LIMIT 101"
+               JOIN units_of_measure u ON u.tenant_id = l.tenant_id AND u.id = ", $uom, "
+              WHERE l.", $fk, " = $1 ORDER BY l.line_no LIMIT 2001"
         )
+    };
+}
+/// Subtotal, tax and total as the purchase order's print sheet shows them.
+macro_rules! po_amounts {
+    () => {
+        "(SELECT COALESCE(sum(line_total), 0)::text FROM purchase_order_lines l WHERE l.purchase_order_id = d.id),
+         (SELECT COALESCE(sum(tax_amount), 0)::text FROM purchase_order_lines l WHERE l.purchase_order_id = d.id),
+         (SELECT (COALESCE(sum(line_total), 0) + COALESCE(sum(tax_amount), 0))::text FROM purchase_order_lines l WHERE l.purchase_order_id = d.id)"
     };
 }
 macro_rules! net {
@@ -66,9 +75,9 @@ pub const SPECS: [Spec; 4] = [
             "order_date",
             "suppliers",
             "supplier_id",
-            net!("purchase_order_lines", "purchase_order_id")
+            po_amounts!()
         ),
-        lines: lines!("purchase_order_lines", "purchase_order_id"),
+        lines: lines!("purchase_order_lines", "purchase_order_id", "l.uom_id"),
     },
     Spec {
         kind: "quotation",
@@ -83,7 +92,7 @@ pub const SPECS: [Spec; 4] = [
             "customer_id",
             net!("quotation_lines", "quotation_id")
         ),
-        lines: lines!("quotation_lines", "quotation_id"),
+        lines: lines!("quotation_lines", "quotation_id", "pr.uom_id"),
     },
     Spec {
         kind: "sales_order",
@@ -98,7 +107,7 @@ pub const SPECS: [Spec; 4] = [
             "customer_id",
             net!("sales_order_lines", "sales_order_id")
         ),
-        lines: lines!("sales_order_lines", "sales_order_id"),
+        lines: lines!("sales_order_lines", "sales_order_id", "pr.uom_id"),
     },
     Spec {
         kind: "customer_invoice",
@@ -113,7 +122,7 @@ pub const SPECS: [Spec; 4] = [
             "customer_id",
             "d.subtotal::text, d.tax_total::text, d.total::text"
         ),
-        lines: lines!("customer_invoice_lines", "invoice_id"),
+        lines: lines!("customer_invoice_lines", "invoice_id", "pr.uom_id"),
     },
 ];
 
@@ -133,6 +142,25 @@ pub struct Doc {
     pub partner_email: Option<String>,
     /// The facts and lines as plain text.
     pub summary: String,
+    pub date: String,
+    pub status: String,
+    pub currency: String,
+    /// The subtotal (or, for quotations and sales orders, the total).
+    pub net: String,
+    pub tax: Option<String>,
+    pub total: Option<String>,
+    /// Every line (up to 2000; `too_many_lines` says more exist), unlike the summary which stops at 100.
+    pub lines: Vec<DocLine>,
+    pub too_many_lines: bool,
+}
+
+pub struct DocLine {
+    pub sku: String,
+    pub name: String,
+    pub qty: String,
+    pub unit: String,
+    pub price: String,
+    pub amount: String,
 }
 
 type Head = (
@@ -146,7 +174,7 @@ type Head = (
     Option<String>,
     Option<String>,
 );
-type Line = (i32, String, String, String, String, String);
+type Line = (i32, String, String, String, String, String, String);
 
 pub async fn load(c: &mut PgConnection, kind: &str, id: Uuid) -> Result<Doc, ApiError> {
     let spec = spec(kind)?;
@@ -160,13 +188,26 @@ pub async fn load(c: &mut PgConnection, kind: &str, id: Uuid) -> Result<Doc, Api
         .bind(id)
         .fetch_all(&mut *c)
         .await?;
+    let too_many_lines = lines.len() > 2000;
+    lines.truncate(2000);
     let more = lines.len() > 100;
+    let all: Vec<DocLine> = lines
+        .iter()
+        .map(|(_, sku, name, qty, price, amount, unit)| DocLine {
+            sku: sku.clone(),
+            name: name.clone(),
+            qty: qty.clone(),
+            unit: unit.clone(),
+            price: price.clone(),
+            amount: amount.clone(),
+        })
+        .collect();
     lines.truncate(100);
     let mut s = format!(
         "{} {number}\nDate: {date}\nStatus: {status}\n{}: {partner_name}\nCurrency: {currency}\n\n",
         spec.label, spec.partner
     );
-    for (no, sku, name, qty, price, amount) in lines {
+    for (no, sku, name, qty, price, amount, _) in lines {
         s += &format!("{no}. {sku} {name}: {qty} x {price} = {amount}\n");
     }
     if more {
@@ -174,16 +215,12 @@ pub async fn load(c: &mut PgConnection, kind: &str, id: Uuid) -> Result<Doc, Api
     }
     s += &format!(
         "\n{}: {net} {currency}\n",
-        if total.is_some() {
-            "Subtotal"
-        } else {
-            "Net amount"
-        }
+        if total.is_some() { "Subtotal" } else { "Total" }
     );
-    if let Some(t) = tax {
+    if let Some(t) = &tax {
         s += &format!("Tax: {t} {currency}\n");
     }
-    if let Some(t) = total {
+    if let Some(t) = &total {
         s += &format!("Total: {t} {currency}\n");
     }
     Ok(Doc {
@@ -192,5 +229,13 @@ pub async fn load(c: &mut PgConnection, kind: &str, id: Uuid) -> Result<Doc, Api
         partner_name,
         partner_email,
         summary: s,
+        date,
+        status,
+        currency,
+        net,
+        tax,
+        total,
+        lines: all,
+        too_many_lines,
     })
 }

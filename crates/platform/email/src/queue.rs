@@ -1,4 +1,5 @@
 use crate::docs::{self, Doc};
+use crate::pdf::{self, Extras, Sheet, MAX_PDF_BYTES};
 use crate::settings::{self, Row};
 use crate::{address, bad, smtp};
 use atlas_audit::{record, Actor, Entry};
@@ -44,6 +45,21 @@ pub struct SendEmailInput {
     pub subject: String,
     /// The covering note; up to 10000 characters. The document summary is added below it.
     pub message: String,
+    /// Attach the document as a PDF, made now from the document as it stands. Default true.
+    #[serde(default = "yes")]
+    #[schema(default = true)]
+    pub attach_pdf: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// Whether mail is waiting for a worker that is not running.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct EmailStatus {
+    /// Mail is queued and no worker has looked for work in the last 90 seconds (or ever).
+    pub worker_waiting: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
@@ -64,6 +80,10 @@ pub struct EmailMessage {
     pub created_by_email: Option<String>,
     pub created_at: DateTime<Utc>,
     pub sent_at: Option<DateTime<Utc>>,
+    /// The attached PDF's file name, if the mail has one.
+    pub attachment_name: Option<String>,
+    /// Its size in bytes.
+    pub attachment_size: Option<i32>,
 }
 
 macro_rules! view {
@@ -76,8 +96,9 @@ macro_rules! view {
                 m.doc_number, m.to_addresses, m.cc_addresses, m.subject,
                 CASE WHEN a.sent_at IS NOT NULL THEN 'sent' WHEN a.final THEN 'failed' ELSE 'queued' END AS status,
                 a.n AS attempts, CASE WHEN a.sent_at IS NULL THEN a.last_error END AS last_error,
-                m.created_by, u.email AS created_by_email, m.created_at, a.sent_at
+                m.created_by, u.email AS created_by_email, m.created_at, a.sent_at, x.file_name AS attachment_name, x.size_bytes AS attachment_size
                FROM email_messages m
+               LEFT JOIN email_attachments x ON x.tenant_id = m.tenant_id AND x.message_id = m.id
                JOIN users u ON u.tenant_id = m.tenant_id AND u.id = m.created_by
                LEFT JOIN LATERAL (
                  SELECT count(*)::int AS n, COALESCE(bool_or(final), false) AS final,
@@ -150,6 +171,7 @@ pub async fn queue(
     c: &mut PgConnection,
     actor: &Actor<'_>,
     i: SendEmailInput,
+    extras: Extras,
 ) -> Result<EmailMessage, ApiError> {
     let to = address::parse_list(&i.to, "To", 5)?;
     let cc = address::parse_list(&i.cc, "Cc", 5)?;
@@ -172,6 +194,29 @@ pub async fn queue(
     };
     within_limit(c, actor.user_id, s.user_hourly_limit).await?;
     let d: Doc = docs::load(c, &i.doc_type, i.doc_id).await?;
+    // The PDF is made now and stored with the message: what is sent is the document as it was when it was queued.
+    let pdf = if i.attach_pdf {
+        if d.too_many_lines {
+            return Err(bad(
+                "this document has more than 2000 lines, too many for a PDF; send it without the PDF",
+            ));
+        }
+        let sheet = Sheet::new(&d, extras);
+        let bytes = tokio::task::spawn_blocking(move || pdf::build(&sheet))
+            .await
+            .map_err(|e| ApiError::Internal(e.to_string()))?
+            .map_err(ApiError::Internal)?;
+        if bytes.len() > MAX_PDF_BYTES {
+            return Err(bad(format!(
+                "the PDF is {:.1} MB, over the {} MB limit; send the e-mail without the PDF",
+                bytes.len() as f64 / 1_048_576.0,
+                MAX_PDF_BYTES / 1_048_576
+            )));
+        }
+        Some((file_name(d.spec.label, &d.number), bytes))
+    } else {
+        None
+    };
     let body = format!("{}\n\n--\n{}", i.message.trim_end(), d.summary);
     let col = d.spec.column;
     let id: Uuid = sqlx::query_scalar(
@@ -190,6 +235,18 @@ pub async fn queue(
     .bind(actor.user_id)
     .fetch_one(&mut *c)
     .await?;
+    if let Some((name, bytes)) = &pdf {
+        sqlx::query(
+            "INSERT INTO email_attachments (tenant_id, message_id, file_name, content_type, size_bytes, bytes)
+             VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, 'application/pdf', $3, $4)",
+        )
+        .bind(id)
+        .bind(name)
+        .bind(bytes.len() as i32)
+        .bind(bytes)
+        .execute(&mut *c)
+        .await?;
+    }
     // The event carries only the id: the worker reads the message (and the password) itself.
     atlas_reliability::enqueue(
         c,
@@ -207,11 +264,55 @@ pub async fn queue(
             entity_type: d.spec.kind,
             entity_id: Some(i.doc_id),
             request_id: Some(actor.request_id),
-            metadata: json!({ "message_id": id, "document": d.number, "recipients": to.len() + cc.len() }),
+            metadata: json!({ "message_id": id, "document": d.number, "recipients": to.len() + cc.len(), "pdf_bytes": pdf.as_ref().map(|p| p.1.len()) }),
         },
     )
     .await?;
     one(c, id).await
+}
+
+/// `Purchase-order-PO-000001.pdf`: anything outside letters, digits, dot, dash and underscore becomes a dash, so a number such
+/// as `INV/2026/7` or one with a line break cannot reach a header.
+fn file_name(label: &str, number: &str) -> String {
+    let safe: String = format!("{label}-{number}")
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '-'
+            }
+        })
+        .take(110)
+        .collect();
+    format!("{safe}.pdf")
+}
+
+/// Mail is queued and no worker has drained the outbox for 90 seconds: the screens show a warning.
+pub async fn status(c: &mut PgConnection) -> Result<EmailStatus, ApiError> {
+    let worker_waiting: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM email_messages m WHERE NOT EXISTS
+                 (SELECT 1 FROM email_attempts t WHERE t.tenant_id = m.tenant_id AND t.message_id = m.id AND (t.outcome = 'sent' OR t.final)))
+            AND COALESCE((SELECT last_drain_at FROM worker_heartbeat), '-infinity') < now() - interval '90 seconds'",
+    )
+    .fetch_one(c)
+    .await?;
+    Ok(EmailStatus { worker_waiting })
+}
+
+/// The worker calls this as it loops: it records that someone is looking for work.
+pub async fn heartbeat(pool: &PgPool) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("SET LOCAL ROLE atlas_worker")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "INSERT INTO worker_heartbeat (id, last_drain_at) VALUES (true, now())
+         ON CONFLICT (id) DO UPDATE SET last_drain_at = now()",
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await
 }
 
 async fn one(c: &mut PgConnection, id: Uuid) -> Result<EmailMessage, ApiError> {
@@ -305,6 +406,7 @@ pub async fn send_test(
         &[],
         "Atlas e-mail test",
         "This is a test message from Atlas. If you can read it, the e-mail settings work.\n",
+        None,
     )
     .map_err(ApiError::Internal)?;
     let out = smtp::send(&cfg, msg).await;
@@ -362,6 +464,12 @@ pub async fn deliver(pool: &PgPool, event: &Event) -> Result<(), String> {
     .fetch_one(&mut *tx)
     .await
     .map_err(|x| e(&x))?;
+    let pdf: Option<(String, Vec<u8>)> =
+        sqlx::query_as("SELECT file_name, bytes FROM email_attachments WHERE message_id = $1")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|x| e(&x))?;
     let settings = settings::load(&mut tx, false).await.map_err(|x| e(&x))?;
     tx.commit().await.map_err(|x| e(&x))?;
 
@@ -372,10 +480,18 @@ pub async fn deliver(pool: &PgPool, event: &Event) -> Result<(), String> {
                 permanent: true,
                 text: "e-mail is switched off or not set up".into(),
             }),
-            Some(s) => match config(&s)
-                .map_err(|x| e(&x))
-                .and_then(|cfg| smtp::build(&cfg, id, &m.0, &m.1, &m.2, &m.3).map(|msg| (cfg, msg)))
-            {
+            Some(s) => match config(&s).map_err(|x| e(&x)).and_then(|cfg| {
+                smtp::build(
+                    &cfg,
+                    id,
+                    &m.0,
+                    &m.1,
+                    &m.2,
+                    &m.3,
+                    pdf.as_ref().map(|p| (p.0.as_str(), p.1.as_slice())),
+                )
+                .map(|msg| (cfg, msg))
+            }) {
                 Err(text) => Err(smtp::SendError {
                     permanent: true,
                     text,
@@ -410,5 +526,22 @@ pub async fn deliver(pool: &PgPool, event: &Event) -> Result<(), String> {
     match error {
         Some(text) if !last => Err(text),
         _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::file_name;
+
+    #[test]
+    fn the_file_name_holds_only_safe_characters() {
+        assert_eq!(file_name("Invoice", "INV/2026/7"), "Invoice-INV-2026-7.pdf");
+        let n = file_name("Purchase order", "PO\r\nBcc: x@y.z\"; ..");
+        assert!(
+            n.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)),
+            "{n}"
+        );
+        assert!(file_name("Invoice", &"9".repeat(500)).len() <= 114);
     }
 }

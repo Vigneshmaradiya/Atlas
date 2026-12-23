@@ -6301,7 +6301,7 @@
         "tags": [
           "email"
         ],
-        "summary": "Queues an e-mail about a document. The mail body is a plain-text summary built from the document plus the message given; no\nPDF is attached. Delivery happens in the worker (status `queued`, then `sent` or `failed`). Send an `Idempotency-Key` per\ndialog so a double click or retry does not send twice. Needs `email.send` and the document's read permission. 429 past the hourly limit.",
+        "summary": "Queues an e-mail about a document. The mail body is a plain-text summary built from the document plus the message given, and\n(unless `attach_pdf` is false) the document as a PDF, made now and kept with the message (ADR 0041; 422 if it is over\n5 MB or has more than 2000 lines). Delivery happens in the worker (status `queued`, then `sent` or `failed`). Send an `Idempotency-Key` per\ndialog so a double click or retry does not send twice. Needs `email.send` and the document's read permission. 429 past the hourly limit.",
         "operationId": "send_email",
         "parameters": [
           {
@@ -6486,6 +6486,49 @@
             }
           },
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/email/status": {
+      "get": {
+        "tags": [
+          "email"
+        ],
+        "summary": "Whether mail is queued while no worker has looked for work lately, so the screen can say the sending is not running.\nNeeds `email.send` or `email.manage`.",
+        "operationId": "get_email_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
             "content": {
               "application/json": {
                 "schema": {
@@ -26837,6 +26880,21 @@
           "created_at"
         ],
         "properties": {
+          "attachment_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The attached PDF's file name, if the mail has one."
+          },
+          "attachment_size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Its size in bytes."
+          },
           "attempts": {
             "type": "integer",
             "format": "int32"
@@ -27019,6 +27077,19 @@
               "null"
             ],
             "description": "Leave empty for a server without sign-in; the stored password is then removed."
+          }
+        }
+      },
+      "EmailStatus": {
+        "type": "object",
+        "description": "Whether mail is waiting for a worker that is not running.",
+        "required": [
+          "worker_waiting"
+        ],
+        "properties": {
+          "worker_waiting": {
+            "type": "boolean",
+            "description": "Mail is queued and no worker has looked for work in the last 90 seconds (or ever)."
           }
         }
       },
@@ -34456,6 +34527,11 @@
           "message"
         ],
         "properties": {
+          "attach_pdf": {
+            "type": "boolean",
+            "description": "Attach the document as a PDF, made now from the document as it stands. Default true.",
+            "default": true
+          },
           "cc": {
             "type": "array",
             "items": {

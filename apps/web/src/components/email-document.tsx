@@ -26,6 +26,17 @@ export function EmailStatus({ m }: { m: EmailMessage }) {
   return <StatusPill tone={tone}>{m.status === 'queued' && m.attempts > 0 ? 'Retrying' : m.status[0].toUpperCase() + m.status.slice(1)}</StatusPill>
 }
 
+/** Shown while e-mails are queued and no worker has looked for work lately: nothing will be sent until one runs. */
+export function WorkerWarning() {
+  const { can } = useMe()
+  const q = useQuery({
+    queryKey: ['email-status'], enabled: can('email.send') || can('email.manage'),
+    queryFn: () => ok(api.GET('/email/status')), refetchInterval: 5000,
+  })
+  if (!q.data?.worker_waiting) return null
+  return <MessageStrip tone="warning">Waiting for the background worker. Start it with: <code>cargo run -p atlas-worker</code>, or check docker compose.</MessageStrip>
+}
+
 /** The Email action of a document page: opens the dialog. Shown only to people who may send and see this kind of document. */
 export function EmailButton({ docType, docId }: { docType: DocType; docId: string }) {
   const { can } = useMe()
@@ -43,15 +54,15 @@ function EmailDialog({ docType, docId, onClose }: { docType: DocType; docId: str
   const qc = useQueryClient()
   const { can } = useMe()
   const ctx = useQuery({ queryKey: ['email-context', docType, docId], queryFn: () => ok(api.GET('/email/context', { params: { query: { doc_type: docType, doc_id: docId } } })), staleTime: 0, gcTime: 0 })
-  const [draft, setDraft] = useState<{ to: string; cc: string; subject: string; message: string }>()
+  const [draft, setDraft] = useState<{ to: string; cc: string; subject: string; message: string; pdf: boolean }>()
   // One key per opening of the dialog: a double click or a retry after a lost answer cannot send twice.
   const [key] = useState(() => crypto.randomUUID())
-  const f = draft ?? (ctx.data ? { to: ctx.data.to ?? '', cc: '', subject: ctx.data.subject, message: ctx.data.message } : undefined)
+  const f = draft ?? (ctx.data ? { to: ctx.data.to ?? '', cc: '', subject: ctx.data.subject, message: ctx.data.message, pdf: true } : undefined)
   const set = (k: 'to' | 'cc' | 'subject' | 'message', v: string) => f && setDraft({ ...f, [k]: v })
   const send = useMutation({
     mutationFn: () => ok(api.POST('/email/messages', {
       params: { header: { 'Idempotency-Key': key } },
-      body: { doc_type: docType, doc_id: docId, to: split(f!.to), cc: split(f!.cc), subject: f!.subject, message: f!.message },
+      body: { doc_type: docType, doc_id: docId, to: split(f!.to), cc: split(f!.cc), subject: f!.subject, message: f!.message, attach_pdf: f!.pdf },
     })),
     onSuccess: () => { toast.success('E-mail queued. Its status shows under Sent e-mails.'); void qc.invalidateQueries({ queryKey: ['emails', docId] }); onClose() },
   })
@@ -69,10 +80,13 @@ function EmailDialog({ docType, docId, onClose }: { docType: DocType; docId: str
         </Field>
         <Field label="Cc" htmlFor="em-cc"><Input id="em-cc" type="text" inputMode="email" autoComplete="off" value={f.cc} onChange={(e) => set('cc', e.target.value)} /></Field>
         <Field label="Subject" htmlFor="em-subject"><Input id="em-subject" required maxLength={200} value={f.subject} onChange={(e) => set('subject', e.target.value)} /></Field>
-        <Field label="Message" htmlFor="em-message" hint={`Atlas adds a plain-text summary of ${ctx.data.number} (details and lines) below your message.`}>
+        <Field label="Message" htmlFor="em-message" hint={`Atlas adds a plain-text summary of ${ctx.data.number} (details and lines) below your message, so it can be read without opening the PDF.`}>
           <Textarea id="em-message" rows={6} maxLength={10000} value={f.message} onChange={(e) => set('message', e.target.value)} />
         </Field>
-        <MessageStrip tone="info">No PDF is attached in this version: the recipient gets the summary as text. To send the full printed layout, use Print, save as PDF and send that yourself.</MessageStrip>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 size-4" checked={f.pdf} onChange={(e) => setDraft({ ...f, pdf: e.target.checked })} />
+          <span><span className="font-medium">Attach PDF</span><span className="block text-muted-foreground">The document as a PDF, made when you press Send and kept with the e-mail. It carries the letterhead, lines, totals and who signed.</span></span>
+        </label>
       </>)}
     </FormDialog>
   )
@@ -92,6 +106,7 @@ export function SentEmails({ docType, docId }: { docType: DocType; docId: string
   if (!allowed) return null
   return (
     <Section title="Sent e-mails" description="Every e-mail sent about this document, with its delivery status.">
+      <WorkerWarning />
       <DataGrid cards caption="Sent e-mails" columns={columns} rows={q.data} getRowId={(m) => m.id} loading={q.isFetching} error={q.error} onRetry={() => q.refetch()} columnPicker={false}
         empty={<EmptyState title="Nothing sent yet" hint="Use Email at the top of the page to send this document." />} />
     </Section>

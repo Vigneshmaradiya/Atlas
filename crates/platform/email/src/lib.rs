@@ -2,14 +2,16 @@
 //! together with an outbox event and an audit entry, and a delivery step the worker runs. Every attempt is an append-only row.
 mod address;
 mod docs;
+mod pdf;
 mod queue;
 mod settings;
 mod smtp;
 
 pub use docs::{spec, SPECS};
+pub use pdf::{Extras, Letterhead, Signer, MAX_PDF_BYTES};
 pub use queue::{
-    context, deliver, list, queue, send_test, EmailContext, EmailMessage, EmailTestInput,
-    EmailTestResult, SendEmailInput, MAX_ATTEMPTS,
+    context, deliver, heartbeat, list, queue, send_test, status, EmailContext, EmailMessage,
+    EmailStatus, EmailTestInput, EmailTestResult, SendEmailInput, MAX_ATTEMPTS,
 };
 pub use settings::{get_settings, put_settings, EmailSettings, EmailSettingsInput};
 

@@ -3,8 +3,7 @@
 Atlas e-mails a purchase order, quotation, sales order or invoice **from your organisation's own mail account**. Atlas is not a mail
 service: it logs in to the SMTP server you give it and sends as that account. Whether a message lands in the inbox or in spam is decided
 by that account's provider and the recipient's server. Atlas sets up no SPF, DKIM or DMARC and cannot promise deliverability; if you
-send from your own domain, ask your mail provider how to configure those for it. See ADR 0039 for what is and is not built (no PDF
-attachment yet: the mail holds a text summary).
+send from your own domain, ask your mail provider how to configure those for it. See ADRs 0039 and 0041 for what is and is not built. The mail holds a text summary and, unless you untick **Attach PDF**, the document as a PDF.
 
 ## Set it up
 
@@ -24,6 +23,10 @@ an account may send per day; the per-person hourly limit in Atlas does not repla
 
 - A sent mail is **queued**, then **sent** or **failed**. If the server is down Atlas retries after 30 seconds, 2, 8 and 32 minutes
   (5 tries), then marks it failed with the server's message. "Sent" means the SMTP server accepted it, not that it was read.
+- **The PDF** is made when you press Send and kept with the e-mail, so it shows the document as it was then, even if the order is
+  amended later. It has your letterhead and logo from Administration > Branding, the lines, totals, the legal text for that document
+  type and the people who prepared and approved it (with their signature images when they have one). It is at most 5 MB and 2000 lines.
+  The Sent e-mails list shows its file name and size. The PDF font covers Latin letters, accents and the rupee sign; other scripts print as "?".
 - Every mail is in the document's **Sent e-mails** list and in Administration > Sent e-mails (who, to whom, when, status).
 - **The password is stored unencrypted in the database**, like webhook signing secrets (ADR 0039). Atlas never shows it again, but anyone with database access can read it. Use a dedicated app password or a limited account that can only send mail, never a personal password.
 
@@ -33,3 +36,5 @@ an account may send per day; the per-person hourly limit in Atlas does not repla
   on the **API and the worker** (the API sends the test e-mail). Do not set it where administrators are not trusted.
 - `ATLAS_OUTBOX_RETRY_SECS` (worker, default 30) is the first retry wait; each next one is 4 times longer, at most an hour.
 - The worker must be able to reach the mail server on its port.
+- The worker writes a heartbeat every 10 seconds. If mail is queued and none has been written for 90 seconds, the E-mail settings page and
+  the Sent e-mails lists say "Waiting for the background worker": start it with `cargo run -p atlas-worker`, or check `docker compose`.

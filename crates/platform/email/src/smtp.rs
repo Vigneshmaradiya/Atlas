@@ -1,7 +1,7 @@
 //! The SMTP side: one connection per message, to an address checked first, with a time limit.
 use atlas_webhooks::is_public;
 use lettre::{
-    message::{header::ContentType, Mailbox},
+    message::{header::ContentType, Attachment, Mailbox, MultiPart, SinglePart},
     transport::smtp::{
         authentication::Credentials,
         client::{Tls, TlsParameters},
@@ -41,7 +41,8 @@ fn transient(text: impl Into<String>) -> SendError {
     }
 }
 
-/// Plain-text message with a stable `Message-ID` (derived from the message row), so a repeated delivery is recognisable.
+/// Plain-text message, with an optional PDF attached (`multipart/mixed`: the text stays the readable part), and a stable
+/// `Message-ID` (derived from the message row), so a repeated delivery is recognisable. The file name must already be safe.
 pub fn build(
     cfg: &Config,
     id: uuid::Uuid,
@@ -49,12 +50,12 @@ pub fn build(
     cc: &[String],
     subject: &str,
     body: &str,
+    pdf: Option<(&str, &[u8])>,
 ) -> Result<Message, String> {
     let mut m = Message::builder()
         .from(cfg.from.clone())
         .subject(subject)
-        .message_id(Some(format!("<{id}@{}>", cfg.from.email.domain())))
-        .header(ContentType::TEXT_PLAIN);
+        .message_id(Some(format!("<{id}@{}>", cfg.from.email.domain())));
     if let Some(r) = &cfg.reply_to {
         m = m.reply_to(Mailbox::new(None, r.clone()));
     }
@@ -70,7 +71,22 @@ pub fn build(
             a.parse().map_err(|_| format!("bad cc {a}"))?,
         ));
     }
-    m.body(body.to_string()).map_err(|e| e.to_string())
+    match pdf {
+        None => m
+            .header(ContentType::TEXT_PLAIN)
+            .body(body.to_string())
+            .map_err(|e| e.to_string()),
+        Some((name, bytes)) => m
+            .multipart(
+                MultiPart::mixed()
+                    .singlepart(SinglePart::plain(body.to_string()))
+                    .singlepart(Attachment::new(name.to_string()).body(
+                        bytes.to_vec(),
+                        ContentType::parse("application/pdf").map_err(|e| e.to_string())?,
+                    )),
+            )
+            .map_err(|e| e.to_string()),
+    }
 }
 
 /// Sends one message. The host is resolved and checked here and the connection goes to that address, so what was checked is
@@ -151,6 +167,7 @@ mod tests {
             &[],
             "s",
             "b",
+            None,
         )
         .unwrap();
         let e = send(&cfg, msg).await.unwrap_err();
@@ -159,5 +176,36 @@ mod tests {
             "{}",
             e.text
         );
+    }
+
+    #[test]
+    fn a_pdf_makes_the_mail_multipart_mixed_with_the_text_first() {
+        let cfg = Config {
+            host: "h".into(),
+            port: 25,
+            security: "none".into(),
+            username: None,
+            password: None,
+            from: "a@example.com".parse().unwrap(),
+            reply_to: None,
+        };
+        let m = build(
+            &cfg,
+            uuid::Uuid::new_v4(),
+            &["b@example.com".into()],
+            &[],
+            "s",
+            "the readable summary",
+            Some(("Invoice-INV-1.pdf", b"%PDF-1.7 test")),
+        )
+        .unwrap();
+        let t = String::from_utf8(m.formatted()).unwrap();
+        assert!(t.contains("multipart/mixed"), "{t}");
+        assert!(
+            t.find("text/plain").unwrap() < t.find("application/pdf").unwrap(),
+            "{t}"
+        );
+        assert!(t.contains("filename=\"Invoice-INV-1.pdf\""), "{t}");
+        assert!(t.contains("the readable summary"), "{t}");
     }
 }

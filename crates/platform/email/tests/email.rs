@@ -3,8 +3,8 @@
 use atlas_audit::Actor;
 use atlas_database::begin_tenant;
 use atlas_email::{
-    get_settings, list, put_settings, queue, send_test, EmailSettingsInput, EmailTestInput,
-    SendEmailInput,
+    get_settings, heartbeat, list, put_settings, queue, send_test, status as worker_status,
+    EmailSettingsInput, EmailTestInput, Extras, Letterhead, SendEmailInput, Signer,
 };
 use atlas_errors::ApiError;
 use atlas_reliability::drain_after;
@@ -147,12 +147,13 @@ fn send_input(w: &W) -> SendEmailInput {
         cc: vec![],
         subject: "Purchase order PO-000001".into(),
         message: "Hello,\n\nplease confirm.".into(),
+        attach_pdf: true,
     }
 }
 
 async fn queue_one(pool: &PgPool, w: &W) -> Result<atlas_email::EmailMessage, ApiError> {
     let mut tx = begin_tenant(pool, w.tenant).await.unwrap();
-    let out = queue(&mut tx, &act(w.user), send_input(w)).await?;
+    let out = queue(&mut tx, &act(w.user), send_input(w), Extras::default()).await?;
     tx.commit().await.unwrap();
     Ok(out)
 }
@@ -343,7 +344,7 @@ async fn line_breaks_and_bad_recipients_are_refused(pool: PgPool) {
             let mut i = send_input(w);
             f(&mut i);
             let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
-            queue(&mut tx, &act(w.user), i).await
+            queue(&mut tx, &act(w.user), i, Extras::default()).await
         }
     };
     let cases: [fn(&mut SendEmailInput); 8] = [
@@ -474,7 +475,7 @@ async fn tenants_cannot_see_or_reference_each_others_mail(pool: PgPool) {
     let mut i = send_input(&a);
     i.doc_id = a.po;
     assert!(matches!(
-        queue(&mut tx, &act(b.user), i).await,
+        queue(&mut tx, &act(b.user), i, Extras::default()).await,
         Err(ApiError::NotFound(_))
     ));
     drop(tx);
@@ -530,4 +531,203 @@ async fn standard_roles_get_the_permissions_the_brief_names(pool: PgPool) {
     ] {
         assert!(!has(role, "email.manage").await, "{role}");
     }
+}
+
+/// The part of a captured mail that follows the first header block of the part naming `needle`.
+fn part<'a>(mail: &'a str, needle: &str) -> &'a str {
+    let at = mail
+        .find(needle)
+        .unwrap_or_else(|| panic!("no {needle} in {mail}"));
+    &mail[at..]
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn the_pdf_is_stored_with_the_message_and_arrives_as_an_attachment(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let fake = fake_smtp(l, false).await;
+    configure(&pool, &w, port as i32).await;
+    let m = queue_one(&pool, &w).await.unwrap();
+    assert_eq!(
+        m.attachment_name.as_deref(),
+        Some("Purchase-order-PO-000001.pdf")
+    );
+    let stored: Vec<u8> = sqlx::query_scalar("SELECT bytes FROM email_attachments")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(stored.starts_with(b"%PDF"));
+    assert_eq!(m.attachment_size, Some(stored.len() as i32));
+
+    // The document changing afterwards does not change what is sent (the stored bytes are what the worker reads).
+    sqlx::query("UPDATE purchase_order_lines SET unit_price = 99")
+        .execute(&pool)
+        .await
+        .unwrap();
+    work(&pool).await;
+    let mail = fake.mails.lock().unwrap()[0].clone();
+    assert!(mail.contains("Content-Type: multipart/mixed"), "{mail}");
+    assert!(mail.contains("Content-Type: text/plain"), "{mail}");
+    assert!(mail.contains("Content-Type: application/pdf"), "{mail}");
+    assert!(
+        mail.contains("filename=\"Purchase-order-PO-000001.pdf\""),
+        "{mail}"
+    );
+    // The text summary stays the readable part, and the attachment is base64 of "%PDF-".
+    assert!(mail.contains("1. P1 Bolt: 10 x 12.5 = 125.00"), "{mail}");
+    assert!(part(&mail, "application/pdf").contains("JVBERi0"), "{mail}");
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn without_the_checkbox_the_mail_is_plain_text_with_no_attachment(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let fake = fake_smtp(l, false).await;
+    configure(&pool, &w, port as i32).await;
+    let mut i = send_input(&w);
+    i.attach_pdf = false;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let m = queue(&mut tx, &act(w.user), i, Extras::default())
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!((m.attachment_name, m.attachment_size), (None, None));
+    work(&pool).await;
+    let mail = fake.mails.lock().unwrap()[0].clone();
+    assert!(
+        !mail.contains("application/pdf") && !mail.contains("multipart"),
+        "{mail}"
+    );
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_signer_with_a_picture_and_a_letterhead_do_not_stop_the_mail(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    configure(&pool, &w, 2525).await;
+    let png: Vec<u8> = vec![
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x38,
+        0x21, 0x27, 0xF7, 0x1F, 0x00, 0x04, 0xBA, 0x02, 0x04, 0x3E, 0x57, 0x1F, 0xC7, 0x00, 0x00,
+        0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    let x = Extras {
+        letterhead: Some(Letterhead {
+            name: "Acme Traders".into(),
+            address: vec!["1 Main Road".into(), "Chennai".into()],
+            accent: "#aa3300".into(),
+            logo: Some(png.clone()),
+            ..Default::default()
+        }),
+        signers: vec![Signer {
+            action: "prepared".into(),
+            name: "Zoë Ñandú".into(),
+            roles: vec!["buyer".into()],
+            at: chrono::Utc::now(),
+            image: Some(png),
+        }],
+    };
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let m = queue(&mut tx, &act(w.user), send_input(&w), x)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert!(m.attachment_size.unwrap() > 1000);
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_document_with_too_many_lines_is_refused_clearly_and_the_database_caps_the_size(
+    pool: PgPool,
+) {
+    let w = world(&pool, "A").await;
+    configure(&pool, &w, 2525).await;
+    sqlx::query("INSERT INTO products (tenant_id, sku, name, uom_id) SELECT pr.tenant_id, 'X' || g, 'Item ' || g, pr.uom_id FROM products pr, generate_series(2, 2100) g WHERE pr.sku = 'P1'")
+        .execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO purchase_order_lines (tenant_id, purchase_order_id, line_no, product_id, quantity, unit_price, uom_id, base_quantity)
+                 SELECT tenant_id, $1, row_number() OVER (ORDER BY sku) + 1, id, 1, 1, uom_id, 1 FROM products WHERE sku LIKE 'X%'")
+        .bind(w.po).execute(&pool).await.unwrap();
+    let Err(ApiError::Validation(m)) = queue_one(&pool, &w).await else {
+        panic!("expected a refusal")
+    };
+    assert!(m.contains("more than 2000 lines"), "{m}");
+    // Without the PDF the same document can be mailed.
+    let mut i = send_input(&w);
+    i.attach_pdf = false;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    queue(&mut tx, &act(w.user), i, Extras::default())
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    // 5 MB is the most the table accepts, and the name cannot carry a line break.
+    let id: Uuid = sqlx::query_scalar("SELECT id FROM email_messages")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let ins = |name: &'static str, n: i32| {
+        let (pool, tenant) = (pool.clone(), w.tenant);
+        async move {
+            sqlx::query("INSERT INTO email_attachments (tenant_id, message_id, file_name, content_type, size_bytes, bytes) VALUES ($1, $2, $3, 'application/pdf', $4, decode(repeat('00', $4), 'hex'))")
+                .bind(tenant).bind(id).bind(name).bind(n).execute(&pool).await
+        }
+    };
+    assert!(ins("a.pdf", 5_242_881).await.is_err());
+    assert!(ins("a\r\nBcc: x.pdf", 10).await.is_err());
+    assert!(ins("a.pdf", 5_242_880).await.is_ok());
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn attachments_are_tenant_scoped_and_append_only(pool: PgPool) {
+    let a = world(&pool, "A").await;
+    let b = world(&pool, "B").await;
+    configure(&pool, &a, 2525).await;
+    queue_one(&pool, &a).await.unwrap();
+    let mut tx = begin_tenant(&pool, b.tenant).await.unwrap();
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM email_attachments")
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+    assert!(list(&mut tx, None, 10).await.unwrap().is_empty());
+    drop(tx);
+    let can = |p: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, bool>(
+                "SELECT has_table_privilege('atlas_app', 'email_attachments', $1)",
+            )
+            .bind(p)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    assert!(can("INSERT").await && can("SELECT").await);
+    assert!(!can("UPDATE").await && !can("DELETE").await);
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn the_screens_warn_only_while_mail_waits_and_no_worker_has_drained(pool: PgPool) {
+    let w = world(&pool, "A").await;
+    configure(&pool, &w, 2525).await;
+    let waiting = || {
+        let (pool, t) = (pool.clone(), w.tenant);
+        async move {
+            worker_status(&mut begin_tenant(&pool, t).await.unwrap())
+                .await
+                .unwrap()
+                .worker_waiting
+        }
+    };
+    assert!(!waiting().await, "nothing queued");
+    queue_one(&pool, &w).await.unwrap();
+    assert!(waiting().await, "queued and no worker has ever run");
+    heartbeat(&pool).await.unwrap();
+    assert!(!waiting().await, "a worker just looked");
+    sqlx::query("UPDATE worker_heartbeat SET last_drain_at = now() - interval '5 minutes'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(waiting().await, "a worker stopped five minutes ago");
 }

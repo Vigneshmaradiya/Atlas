@@ -7,6 +7,12 @@ Atlas itself is Apache-2.0 (see `LICENSE`). The web app also contains the follow
 `apps/web/src/fonts/Manrope-Variable.woff2`, from the Manrope project (Copyright 2018 The Manrope Project Authors),
 licensed under the SIL Open Font License 1.1. The licence text is in `apps/web/src/fonts/Manrope-OFL.txt`.
 
+## Roboto (font)
+
+`crates/platform/email/assets/Roboto-Regular.ttf`, from the Roboto 3 Classic project (Copyright 2011 The Roboto Project Authors),
+licensed under the SIL Open Font License 1.1. It is embedded (subset) in the PDFs attached to e-mails. The licence text is in
+`crates/platform/email/assets/Roboto-OFL.txt`.
+
 ## Magic UI (components)
 
 Files in `apps/web/src/components/magicui/` are copied from the Magic UI registry

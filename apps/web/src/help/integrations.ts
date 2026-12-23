@@ -125,7 +125,7 @@ export const email: HelpTopic = {
   purpose: 'Send purchase orders, quotations, sales orders and invoices by e-mail from your own mail account.',
   how: [
     'Mail goes out through the server you enter here, from your own account. Atlas does not vouch for delivery or spam filtering.',
-    'The e-mail holds your message and a text summary of the document. No PDF is attached yet.',
+    'The e-mail holds your message, a text summary and the document as a PDF attachment, made when you press Send. Untick Attach PDF to leave it out.',
     'A queued e-mail is sent by the worker and retried if the server is down. Sent e-mails shows each status.',
     'The password is stored unencrypted and never shown again: use a dedicated app password.',
   ],

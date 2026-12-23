@@ -5,6 +5,7 @@ use tokio::sync::watch;
 const BATCH: u32 = 50;
 // Also the number of tries an e-mail gets (atlas_email::MAX_ATTEMPTS).
 const MAX_ATTEMPTS: i32 = atlas_email::MAX_ATTEMPTS;
+const HEARTBEAT_EVERY: Duration = Duration::from_secs(10);
 const IDLE: Duration = Duration::from_secs(2);
 const SWEEP_EVERY: Duration = Duration::from_secs(3600);
 const ERROR_BACKOFF: Duration = Duration::from_secs(10);
@@ -43,7 +44,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!("worker started");
     // The loop wakes every couple of seconds; the invoice sweep only needs to run about once an hour.
     let mut last_sweep: Option<std::time::Instant> = None;
+    // The screens warn when mail is queued and this has not been written for 90 seconds (ADR 0041).
+    let mut last_beat: Option<std::time::Instant> = None;
     while !*stop.borrow() {
+        if last_beat.is_none_or(|t| t.elapsed() >= HEARTBEAT_EVERY) {
+            last_beat = Some(std::time::Instant::now());
+            if let Err(e) = atlas_email::heartbeat(&pool).await {
+                tracing::error!(error = %e, "worker heartbeat failed");
+            }
+        }
         if last_sweep.is_none_or(|t| t.elapsed() >= SWEEP_EVERY) {
             last_sweep = Some(std::time::Instant::now());
             match atlas_worker::sweep_due(&pool, chrono::Utc::now().date_naive()).await {

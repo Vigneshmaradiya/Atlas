@@ -93,7 +93,8 @@ test('a purchase order is e-mailed through the worker and shows sent; with the s
   await page.getByRole('button', { name: 'Email', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel('Subject')).toHaveValue(new RegExp(number))
-  await expect(dialog.getByText(/No PDF is attached/)).toBeVisible()
+  // The PDF is attached unless the box is unticked.
+  await expect(dialog.getByRole('checkbox', { name: /Attach PDF/ })).toBeChecked()
   // Header injection is refused, nothing is queued.
   await dialog.getByLabel('To', { exact: true }).fill('buyer@supplier.test, not-an-address')
   await dialog.getByRole('button', { name: 'Send e-mail' }).click()
@@ -105,6 +106,13 @@ test('a purchase order is e-mailed through the worker and shows sent; with the s
   const row = page.getByRole('row', { name: new RegExp('buyer@supplier.test') })
   await expect(row.getByText('Sent', { exact: true })).toBeVisible({ timeout: 30_000 })
   await expect.poll(() => mails.filter((m) => m.includes(number) && m.includes('buyer@supplier.test'))).toHaveLength(1)
+  // The mail is multipart with the text summary and a PDF named after the document, and the list shows the attachment.
+  const sent = mails.find((m) => m.includes(number) && m.includes('buyer@supplier.test')) ?? ''
+  expect(sent).toMatch(/Content-Type: multipart\/mixed/i)
+  expect(sent).toMatch(/Content-Type: application\/pdf/i)
+  expect(sent).toContain(`filename="Purchase-order-${number}.pdf"`)
+  expect(sent).toContain('JVBERi0') // base64 of "%PDF-"
+  await expect(row.getByText(`Purchase-order-${number}.pdf`)).toBeVisible()
 
   // The server goes away: the mail is retried and ends up failed, with the error text.
   await stopSmtp()

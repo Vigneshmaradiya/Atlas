@@ -7,12 +7,13 @@ use crate::idempotency::{Begin, IdemJson};
 use crate::system::ErrorBody;
 use atlas_audit::Actor;
 use atlas_email::{
-    EmailContext, EmailMessage, EmailSettings, EmailSettingsInput, EmailTestInput, EmailTestResult,
-    SendEmailInput,
+    EmailContext, EmailMessage, EmailSettings, EmailSettingsInput, EmailStatus, EmailTestInput,
+    EmailTestResult, Extras, Letterhead, SendEmailInput, Signer,
 };
 use atlas_errors::ApiError;
 use axum::{extract::State, http::StatusCode, Extension, Json};
 use serde::Deserialize;
+use sqlx::PgConnection;
 use uuid::Uuid;
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -37,6 +38,93 @@ pub struct LogParams {
 fn may_send(user: &AuthUser, doc_type: &str) -> Result<(), ApiError> {
     user.require("email.send", Scope::Tenant)?;
     user.require(atlas_email::spec(doc_type)?.read, Scope::Tenant)
+}
+
+/// (user, name, roles, action, when, has a picture)
+type Trail = (
+    Uuid,
+    String,
+    Vec<String>,
+    String,
+    chrono::DateTime<chrono::Utc>,
+    bool,
+);
+
+/// What the PDF needs from the crates that know it: the letterhead (branding, logo) and the document's real signers with
+/// their signature images, exactly the people the print sheet shows. A missing logo or signature just leaves that part out.
+async fn extras(c: &mut PgConnection, doc_type: &str, id: Uuid) -> Result<Extras, ApiError> {
+    use atlas_administration::signature::{self, DocKind};
+    let b = atlas_organisation::branding::get(c).await?;
+    let logo = if b.has_logo {
+        Some(atlas_organisation::branding::logo(c).await?.1)
+    } else {
+        None
+    };
+    let name = if b.legal_name.is_empty() {
+        sqlx::query_scalar("SELECT name FROM tenants WHERE id = NULLIF(current_setting('app.tenant_id', true), '')::uuid")
+            .fetch_one(&mut *c)
+            .await?
+    } else {
+        b.legal_name
+    };
+    let trail: Vec<Trail> = match doc_type {
+        "purchase_order" => {
+            let s = atlas_procurement::approvals::signers(c, id).await?;
+            std::iter::once(("prepared", s.prepared))
+                .chain(s.authorised.into_iter().map(|a| ("approved", a)))
+                .map(|(a, p)| {
+                    (
+                        p.user_id,
+                        p.name,
+                        vec![],
+                        a.to_string(),
+                        p.at,
+                        p.has_signature,
+                    )
+                })
+                .collect()
+        }
+        other => {
+            let k = match other {
+                "quotation" => DocKind::Quotation,
+                "sales_order" => DocKind::SalesOrder,
+                _ => DocKind::CustomerInvoice,
+            };
+            signature::document_signers(c, k, id)
+                .await?
+                .signers
+                .into_iter()
+                .map(|p| (p.user_id, p.name, p.roles, p.action, p.at, p.has_signature))
+                .collect()
+        }
+    };
+    let mut signers = vec![];
+    for (user, name, roles, action, at, has) in trail {
+        let image = if has {
+            signature::get(c, user).await?.map(|g| g.1)
+        } else {
+            None
+        };
+        signers.push(Signer {
+            action,
+            name,
+            roles,
+            at,
+            image,
+        });
+    }
+    Ok(Extras {
+        letterhead: Some(Letterhead {
+            name,
+            address: b.address_lines,
+            tax_number: b.tax_number,
+            footer: b.footer_text,
+            accent: b.accent_colour,
+            terms: b.doc_texts.get(doc_type).cloned(),
+            logo,
+        }),
+        signers,
+    })
 }
 
 /// The organisation's SMTP settings. The password is never returned. Needs `email.manage`.
@@ -109,8 +197,9 @@ pub async fn context(
     ))
 }
 
-/// Queues an e-mail about a document. The mail body is a plain-text summary built from the document plus the message given; no
-/// PDF is attached. Delivery happens in the worker (status `queued`, then `sent` or `failed`). Send an `Idempotency-Key` per
+/// Queues an e-mail about a document. The mail body is a plain-text summary built from the document plus the message given, and
+/// (unless `attach_pdf` is false) the document as a PDF, made now and kept with the message (ADR 0041; 422 if it is over
+/// 5 MB or has more than 2000 lines). Delivery happens in the worker (status `queued`, then `sent` or `failed`). Send an `Idempotency-Key` per
 /// dialog so a double click or retry does not send twice. Needs `email.send` and the document's read permission. 429 past the hourly limit.
 #[utoipa::path(post, path = "/email/messages", operation_id = "send_email", security(("bearer" = [])),
     params(("Idempotency-Key" = Option<String>, Header, description = "Optional, 1-64 characters: letters, digits, _ . : -. The same key within 24 hours returns the first answer instead of sending again")),
@@ -135,10 +224,29 @@ pub async fn send(
         user_id: user.user_id,
         request_id: &rid.0,
     };
-    let out = atlas_email::queue(&mut tx, &actor, body).await?;
+    let x = if body.attach_pdf {
+        extras(&mut tx, &body.doc_type, body.doc_id).await?
+    } else {
+        Extras::default()
+    };
+    let out = atlas_email::queue(&mut tx, &actor, body, x).await?;
     let res = idem.finish(&mut tx, StatusCode::ACCEPTED, &out).await?;
     tx.commit().await?;
     Ok(res)
+}
+
+/// Whether mail is queued while no worker has looked for work lately, so the screen can say the sending is not running.
+/// Needs `email.send` or `email.manage`.
+#[utoipa::path(get, path = "/email/status", operation_id = "get_email_status", security(("bearer" = [])), responses(
+    (status = 200, body = EmailStatus), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+pub async fn status(
+    State(s): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<EmailStatus>, ApiError> {
+    user.require("email.send", Scope::Tenant)
+        .or_else(|_| user.require("email.manage", Scope::Tenant))?;
+    let mut tx = s.tenant_tx(&user).await?;
+    Ok(Json(atlas_email::status(&mut tx).await?))
 }
 
 /// Sent e-mails, newest first: one document's (`doc_type` and `doc_id`; needs `email.send` and the document's read permission) or the

@@ -1347,8 +1347,9 @@ export interface paths {
         get: operations["list_emails"];
         put?: never;
         /**
-         * Queues an e-mail about a document. The mail body is a plain-text summary built from the document plus the message given; no
-         *     PDF is attached. Delivery happens in the worker (status `queued`, then `sent` or `failed`). Send an `Idempotency-Key` per
+         * Queues an e-mail about a document. The mail body is a plain-text summary built from the document plus the message given, and
+         *     (unless `attach_pdf` is false) the document as a PDF, made now and kept with the message (ADR 0041; 422 if it is over
+         *     5 MB or has more than 2000 lines). Delivery happens in the worker (status `queued`, then `sent` or `failed`). Send an `Idempotency-Key` per
          *     dialog so a double click or retry does not send twice. Needs `email.send` and the document's read permission. 429 past the hourly limit.
          */
         post: operations["send_email"];
@@ -1369,6 +1370,26 @@ export interface paths {
         get: operations["get_email_settings"];
         /** Replaces the SMTP settings. An empty password keeps the stored one. Needs `email.manage`. */
         put: operations["put_email_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether mail is queued while no worker has looked for work lately, so the screen can say the sending is not running.
+         *     Needs `email.send` or `email.manage`.
+         */
+        get: operations["get_email_status"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -6208,6 +6229,13 @@ export interface components {
             to?: string | null;
         };
         EmailMessage: {
+            /** @description The attached PDF's file name, if the mail has one. */
+            attachment_name?: string | null;
+            /**
+             * Format: int32
+             * @description Its size in bytes.
+             */
+            attachment_size?: number | null;
             /** Format: int32 */
             attempts: number;
             cc_addresses: string[];
@@ -6268,6 +6296,11 @@ export interface components {
             user_hourly_limit: number;
             /** @description Leave empty for a server without sign-in; the stored password is then removed. */
             username?: string | null;
+        };
+        /** @description Whether mail is waiting for a worker that is not running. */
+        EmailStatus: {
+            /** @description Mail is queued and no worker has looked for work in the last 90 seconds (or ever). */
+            worker_waiting: boolean;
         };
         EmailTestInput: {
             /** @description Where to send the test. The person types it; it is never filled in by the server. */
@@ -8780,6 +8813,11 @@ export interface components {
             reason: string;
         };
         SendEmailInput: {
+            /**
+             * @description Attach the document as a PDF, made now from the document as it stands. Default true.
+             * @default true
+             */
+            attach_pdf: boolean;
             /** @description 0 to 5 addresses. */
             cc?: string[];
             /** Format: uuid */
@@ -14265,6 +14303,41 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_email_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailStatus"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
