@@ -8,7 +8,8 @@ import type { HelpTopic } from './types'
 import { workflows } from './workflows'
 
 export type { HelpTopic } from './types'
-export { gettingStarted } from './start'
+export { gettingStarted, search } from './start'
+import { search } from './start'
 
 /** Every topic, grouped the way /help lists them. */
 export const HELP_GROUPS: { label: string; topics: HelpTopic[] }[] = [
@@ -17,6 +18,7 @@ export const HELP_GROUPS: { label: string; topics: HelpTopic[] }[] = [
   { label: 'Products and stock', topics: [products, warehouses, savedViews] },
   { label: 'Finance', topics: [postingRules, fiscalPeriods, statements, cashFlow, budgetVsActual, currencies, exchangeDifferences, revaluation, companies] },
   { label: 'People and access', topics: [users, roles, organisation, partners] },
+  { label: 'Find your way', topics: [search] },
   { label: 'Set up and connect', topics: [setup, modules, customFields, branding, webhooks, email, imports, data, ai, reports] },
 ]
 

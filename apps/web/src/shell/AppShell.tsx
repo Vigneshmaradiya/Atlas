@@ -10,6 +10,7 @@ import { ShellBar } from '@/shell/ShellBar'
 import { NavList, Sidebar } from '@/shell/Sidebar'
 import { RecordTitleProvider } from '@/shell/record-title'
 import { SpaceProvider } from '@/shell/SpaceProvider'
+import { useScrollToAnchor } from '@/shell/useScrollToAnchor'
 
 const KEY = 'atlas-nav-collapsed'
 
@@ -30,6 +31,8 @@ export function AppShell() {
   }, [])
   // After navigating, move focus to the content so keyboard and screen-reader users start at the new page.
   useEffect(() => { main.current?.focus({ preventScroll: true }); main.current?.scrollTo({ top: 0 }) }, [pathname])
+
+  useScrollToAnchor()
 
   const toggle = () => setCollapsed((c) => { localStorage.setItem(KEY, c ? '0' : '1'); return !c })
   return (

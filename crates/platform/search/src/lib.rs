@@ -56,6 +56,24 @@ const KINDS: &[(&str, &str, &str, &str, &str)] = &[
     ("supplier_invoice", "Supplier invoices", "finance.read", "/supplier-invoices/",
      "SELECT i.id, i.number, s.name || ' · ' || i.supplier_invoice_number FROM supplier_invoices i JOIN suppliers s ON s.tenant_id = i.tenant_id AND s.id = i.supplier_id
       WHERE i.number ILIKE $1 OR i.supplier_invoice_number ILIKE $1 ORDER BY i.number DESC LIMIT $2"),
+    ("customer_invoice", "Customer invoices", "customer_invoice.read", "/customer-invoices/",
+     "SELECT i.id, i.number, c.name || ' · ' || i.status FROM customer_invoices i JOIN customers c ON c.tenant_id = i.tenant_id AND c.id = i.customer_id
+      WHERE i.number ILIKE $1 OR i.credit_note_number ILIKE $1 OR c.name ILIKE $1 ORDER BY i.number DESC LIMIT $2"),
+    ("customer_receipt", "Customer receipts", "customer_invoice.read", "/customer-receipts",
+     "SELECT r.id, r.number, c.name || ' · ' || r.status FROM customer_receipts r JOIN customers c ON c.tenant_id = r.tenant_id AND c.id = r.customer_id
+      WHERE r.number ILIKE $1 OR r.reference ILIKE $1 OR c.name ILIKE $1 ORDER BY r.number DESC LIMIT $2"),
+    ("supplier_payment", "Supplier payments", "finance.read", "/supplier-payments",
+     "SELECT p.id, p.number, s.name || ' · ' || p.status FROM supplier_payments p JOIN suppliers s ON s.tenant_id = p.tenant_id AND s.id = p.supplier_id
+      WHERE p.number ILIKE $1 OR p.reference ILIKE $1 OR s.name ILIKE $1 ORDER BY p.number DESC LIMIT $2"),
+    ("incoming_order", "Incoming orders", "partner.read", "/incoming-orders/",
+     "SELECT o.id, o.buyer_po_number, c.name || ' · ' || o.status FROM incoming_orders o JOIN customers c ON c.tenant_id = o.tenant_id AND c.id = o.customer_id
+      WHERE o.buyer_po_number ILIKE $1 OR c.name ILIKE $1 ORDER BY o.created_at DESC LIMIT $2"),
+    ("stock_transfer", "Stock transfers", "stock.read", "/stock-transfers/",
+     "SELECT t.id, t.number, f.code || ' → ' || d.code FROM stock_transfers t JOIN warehouses f ON f.tenant_id = t.tenant_id AND f.id = t.from_warehouse_id
+      JOIN warehouses d ON d.tenant_id = t.tenant_id AND d.id = t.to_warehouse_id WHERE t.number ILIKE $1 ORDER BY t.number DESC LIMIT $2"),
+    ("stock_count", "Stock counts", "stock.read", "/stock-counts/",
+     "SELECT c.id, c.number, w.code || ' · ' || c.status FROM stock_counts c JOIN warehouses w ON w.tenant_id = c.tenant_id AND w.id = c.warehouse_id
+      WHERE c.number ILIKE $1 ORDER BY c.number DESC LIMIT $2"),
     ("journal_entry", "Journals", "finance.read", "/journal-entries/",
      "SELECT id, number, memo FROM journal_entries WHERE number ILIKE $1 OR memo ILIKE $1 ORDER BY number DESC LIMIT $2"),
     ("production_order", "Production orders", "production_order.read", "/production-orders/",
@@ -67,8 +85,34 @@ const KINDS: &[(&str, &str, &str, &str, &str)] = &[
      "SELECT id, code, name FROM customers WHERE code ILIKE $1 OR name ILIKE $1 ORDER BY code LIMIT $2"),
     ("product", "Products", "product.read", "/products/",
      "SELECT id, sku, name FROM products WHERE sku ILIKE $1 OR name ILIKE $1 ORDER BY sku LIMIT $2"),
+    ("bom", "Bills of materials", "bom.read", "/boms",
+     "SELECT b.id, p.sku || ' v' || b.version, p.name FROM boms b JOIN products p ON p.tenant_id = b.tenant_id AND p.id = b.product_id
+      WHERE p.sku ILIKE $1 OR p.name ILIKE $1 OR b.note ILIKE $1 ORDER BY p.sku, b.version DESC LIMIT $2"),
+    ("warehouse", "Warehouses", "warehouse.read", "/warehouses",
+     "SELECT id, code, name FROM warehouses WHERE code ILIKE $1 OR name ILIKE $1 ORDER BY code LIMIT $2"),
+    ("account", "Accounts", "finance.read", "/accounts",
+     "SELECT id, code, name FROM accounts WHERE code ILIKE $1 OR name ILIKE $1 ORDER BY code LIMIT $2"),
+    ("cost_centre", "Cost centres", "cost_centre.read", "/cost-centres",
+     "SELECT id, code, name FROM cost_centres WHERE code ILIKE $1 OR name ILIKE $1 ORDER BY code LIMIT $2"),
+    ("tax_code", "Tax codes", "tax_code.read", "/tax-codes",
+     "SELECT id, code, name FROM tax_codes WHERE code ILIKE $1 OR name ILIKE $1 ORDER BY code LIMIT $2"),
+    ("company", "Companies", "company.read", "/companies",
+     "SELECT id, name, NULL::text FROM companies WHERE name ILIKE $1 ORDER BY name LIMIT $2"),
+    ("partner", "Partners", "partner.read", "/partners",
+     "SELECT id, counterparty_name, local_kind || ' · ' || status FROM partner_links WHERE counterparty_name ILIKE $1 ORDER BY counterparty_name LIMIT $2"),
+    ("user", "People", "user.read", "/users",
+     "SELECT id, COALESCE(display_name, email, 'Unnamed'), email FROM users WHERE display_name ILIKE $1 OR email ILIKE $1 ORDER BY COALESCE(display_name, email) LIMIT $2"),
+    ("role", "Roles", "role.read", "/roles",
+     "SELECT id, name, CASE WHEN standard THEN 'Standard role' ELSE 'Custom role' END FROM roles WHERE name ILIKE $1 ORDER BY name LIMIT $2"),
+    ("custom_field", "Custom fields", "custom_field.write", "/custom-fields",
+     "SELECT id, label, entity || ' · ' || key FROM custom_field_definitions WHERE label ILIKE $1 OR key ILIKE $1 ORDER BY label LIMIT $2"),
+    // The address is matched and shown without its query string, which may carry a token.
+    ("webhook", "Webhooks", "webhook.manage", "/webhooks",
+     "SELECT id, COALESCE(description, split_part(url, '?', 1)), split_part(url, '?', 1) FROM webhook_endpoints
+      WHERE description ILIKE $1 OR split_part(url, '?', 1) ILIKE $1 ORDER BY COALESCE(description, url) LIMIT $2"),
 ];
 
+/// Matches are plain `ILIKE` scans: fine for tens of thousands of rows per kind (shortcut: add `pg_trgm` GIN indexes if a table grows far beyond that).
 /// Matches of `q` (2-80 characters) in every kind of record the holder of `permissions` may read, at most five per kind.
 pub async fn search(
     c: &mut PgConnection,
@@ -99,11 +143,11 @@ pub async fn search(
         let hits = rows
             .into_iter()
             .map(|(id, label, hint)| Hit {
-                // A customer has no page of its own yet: the hit opens the customer list.
-                link: if *kind == "customer" {
-                    (*link).to_string()
-                } else {
+                // A kind whose prefix ends in "/" has a page per record; the others open their list.
+                link: if link.ends_with('/') {
                     format!("{link}{id}")
+                } else {
+                    (*link).to_string()
                 },
                 id,
                 label,

@@ -38,7 +38,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
     <div className="max-w-2xl space-y-8">
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
         <label className="flex items-center gap-3 text-sm font-medium">
-          <input type="checkbox" role="switch" className="size-4" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />
+          <input id="em-enabled" type="checkbox" role="switch" className="size-4" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />
           Allow people to e-mail documents
           <Badge variant={settings.enabled ? 'success' : 'neutral'}>{settings.enabled ? 'On' : 'Off'}</Badge>
         </label>

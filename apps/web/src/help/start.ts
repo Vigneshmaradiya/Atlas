@@ -1,3 +1,26 @@
+import type { HelpTopic } from './types'
+
+/** How to find things: the search box at the top of every page. */
+export const search: HelpTopic = {
+  id: 'search',
+  title: 'Search',
+  path: '/help',
+  purpose: 'One box finds documents, people, pages, settings and help. Open it from the top bar, or press Ctrl K (Command K on a Mac).',
+  how: [
+    'Documents, products, people and other records show only if your role may read them.',
+    'Pages and settings you cannot open are left out.',
+    'Choosing a setting opens its page and highlights it.',
+    'Dark mode and Sign out run straight from the box.',
+  ],
+  steps: [
+    'Press Ctrl K or Command K, or choose the search box.',
+    'Type a number, a name or a word such as smtp.',
+    'Move with the arrow keys and press Enter.',
+  ],
+  example: { title: 'Find the mail server', text: 'Type smtp and choose SMTP server. E-mail settings opens with the server field highlighted.' },
+  keywords: 'find command palette shortcut ctrl k command k jump look up',
+}
+
 /** The first-day path through Atlas, in the order the real screens need it. Plain data, like the topics. */
 export type StartStep = { title: string; text: string; path: string }
 

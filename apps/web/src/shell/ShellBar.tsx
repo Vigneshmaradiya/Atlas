@@ -69,7 +69,7 @@ export function ShellBar({ collapsed, onToggle, onMenu, onSearch }: { collapsed:
         className="mx-auto hidden h-(--control-md) w-full max-w-md items-center gap-2.5 rounded-pill bg-card px-5 text-sm text-muted-foreground shadow-field ring-1 ring-border/70 transition-colors hover:text-foreground sm:flex"
       >
         <Search className="size-4" aria-hidden />
-        <span className="flex-1 truncate whitespace-nowrap text-left">Search documents, suppliers and pages</span>
+        <span className="flex-1 truncate whitespace-nowrap text-left">Search documents, settings and pages</span>
         <kbd className="rounded-pill bg-muted px-2 py-0.5 font-sans text-xs">{mac ? '⌘' : 'Ctrl'} K</kbd>
       </button>
       <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:ml-0 sm:gap-2">

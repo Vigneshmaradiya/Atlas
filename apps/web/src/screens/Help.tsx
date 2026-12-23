@@ -44,7 +44,7 @@ export default function Help() {
             <h3 className="text-sm font-semibold text-muted-foreground">{g.label}</h3>
             <ul className="divide-y rounded-card bg-card shadow-soft ring-1 ring-border/70">
               {g.topics.map((t) => (
-                <li key={t.id} className="px-4 py-3 text-sm">
+                <li key={t.id} id={`help-${t.id}`} className="px-4 py-3 text-sm">
                   <Link to={t.path} className="font-medium underline-offset-4 hover:underline">{t.title}</Link>
                   <p className="text-muted-foreground">{t.purpose}</p>
                 </li>

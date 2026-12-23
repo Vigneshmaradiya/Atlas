@@ -240,6 +240,10 @@
   }
 }
 
+/* A setting opened from search: a ring that fades. Without animation (reduced motion) the ring just stays until the class is removed. */
+.search-highlight { border-radius: var(--radius-lg, 0.75rem); outline: 2px solid var(--ring); outline-offset: 4px; animation: search-highlight 2.6s ease-out; }
+@keyframes search-highlight { 0%, 70% { outline-color: var(--ring); background-color: color-mix(in srgb, var(--ring) 10%, transparent); } 100% { outline-color: transparent; background-color: transparent; } }
+
 /* Magic UI keyframes (MIT, registry source unchanged). Every animation is also switched off by the reduced-motion block above. */
 @keyframes shiny-text { 0%, 90%, 100% { background-position: calc(-100% - var(--shiny-width)) 0; } 30%, 60% { background-position: calc(100% + var(--shiny-width)) 0; } }
 @keyframes shimmer-slide { to { transform: translate(calc(100cqw - 100%), 0); } }
