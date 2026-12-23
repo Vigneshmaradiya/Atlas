@@ -1,5 +1,5 @@
 import { approvalPolicy, budgetVsActual, cashFlow, exchangeDifferences, fiscalPeriods, postingRules, revaluation, statements } from './finance'
-import { ai, customFields, data, imports, webhooks } from './integrations'
+import { ai, customFields, data, email, imports, webhooks } from './integrations'
 import { customers, products, purchaseOrders, quotations, requisitions, salesOrders, suppliers, warehouses } from './lists'
 import { branding, companies, currencies, modules, organisation, partners, setup } from './organisation'
 import { roles, users } from './people'
@@ -17,7 +17,7 @@ export const HELP_GROUPS: { label: string; topics: HelpTopic[] }[] = [
   { label: 'Products and stock', topics: [products, warehouses, savedViews] },
   { label: 'Finance', topics: [postingRules, fiscalPeriods, statements, cashFlow, budgetVsActual, currencies, exchangeDifferences, revaluation, companies] },
   { label: 'People and access', topics: [users, roles, organisation, partners] },
-  { label: 'Set up and connect', topics: [setup, modules, customFields, branding, webhooks, imports, data, ai, reports] },
+  { label: 'Set up and connect', topics: [setup, modules, customFields, branding, webhooks, email, imports, data, ai, reports] },
 ]
 
 export const HELP_TOPICS: HelpTopic[] = HELP_GROUPS.flatMap((g) => g.topics)

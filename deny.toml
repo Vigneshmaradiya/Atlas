@@ -1,6 +1,7 @@
 # Dependency policy (ADR 0007): permissive licences only, no copyleft pulled into the binary.
 [licenses]
-allow = ["Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib", "CC0-1.0", "MPL-2.0", "OpenSSL", "BSL-1.0", "Unlicense", "CDLA-Permissive-2.0"]
+# 0BSD: quoted_printable, pulled in by lettre (ADR 0039); it is more permissive than ISC.
+allow = ["Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib", "CC0-1.0", "MPL-2.0", "OpenSSL", "BSL-1.0", "Unlicense", "CDLA-Permissive-2.0", "0BSD"]
 confidence-threshold = 0.9
 
 [bans]

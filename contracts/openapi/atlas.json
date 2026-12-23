@@ -6132,6 +6132,447 @@
         }
       }
     },
+    "/email/context": {
+      "get": {
+        "tags": [
+          "email"
+        ],
+        "summary": "What the Email dialog opens with: the partner's address to suggest, a subject and a message to edit, and whether e-mail is set up.\nNeeds `email.send` and the document's read permission.",
+        "operationId": "get_email_context",
+        "parameters": [
+          {
+            "name": "doc_type",
+            "in": "query",
+            "description": "`purchase_order`, `quotation`, `sales_order` or `customer_invoice`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "doc_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailContext"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/email/messages": {
+      "get": {
+        "tags": [
+          "email"
+        ],
+        "summary": "Sent e-mails, newest first: one document's (`doc_type` and `doc_id`; needs `email.send` and the document's read permission) or the\nwhole organisation's (needs `email.manage`).",
+        "operationId": "list_emails",
+        "parameters": [
+          {
+            "name": "doc_type",
+            "in": "query",
+            "description": "With `doc_id`: that document's messages. Without both: the organisation's log (needs `email.manage`).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "doc_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 200, default 100.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmailMessage"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "email"
+        ],
+        "summary": "Queues an e-mail about a document. The mail body is a plain-text summary built from the document plus the message given; no\nPDF is attached. Delivery happens in the worker (status `queued`, then `sent` or `failed`). Send an `Idempotency-Key` per\ndialog so a double click or retry does not send twice. Needs `email.send` and the document's read permission. 429 past the hourly limit.",
+        "operationId": "send_email",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional, 1-64 characters: letters, digits, _ . : -. The same key within 24 hours returns the first answer instead of sending again",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendEmailInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailMessage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/email/settings": {
+      "get": {
+        "tags": [
+          "email"
+        ],
+        "summary": "The organisation's SMTP settings. The password is never returned. Needs `email.manage`.",
+        "operationId": "get_email_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "email"
+        ],
+        "summary": "Replaces the SMTP settings. An empty password keeps the stored one. Needs `email.manage`.",
+        "operationId": "put_email_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailSettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/email/test": {
+      "post": {
+        "tags": [
+          "email"
+        ],
+        "summary": "Sends a test message to the address given, with the saved settings, and returns the mail server's real answer\n(`ok: false` with its reason when it refused or could not be reached). Needs `email.manage`; counts toward the hourly limit.",
+        "operationId": "send_test_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailTestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailTestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/exports": {
       "get": {
         "tags": [
@@ -26338,6 +26779,280 @@
           }
         }
       },
+      "EmailContext": {
+        "type": "object",
+        "description": "What the dialog needs to open: the document, who it is for, and the defaults to edit.",
+        "required": [
+          "configured",
+          "number",
+          "partner_name",
+          "subject",
+          "message"
+        ],
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "E-mail is switched on and has a server."
+          },
+          "from_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "partner_name": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The partner's address on file, to suggest in To. Nothing is sent to it unless the person keeps it and sends."
+          }
+        }
+      },
+      "EmailMessage": {
+        "type": "object",
+        "required": [
+          "id",
+          "doc_type",
+          "doc_id",
+          "doc_number",
+          "to_addresses",
+          "cc_addresses",
+          "subject",
+          "status",
+          "attempts",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cc_addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_by_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "doc_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_number": {
+            "type": "string"
+          },
+          "doc_type": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The latest error of a message that is not sent."
+          },
+          "sent_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "`queued` (waiting or retrying), `sent` or `failed`."
+          },
+          "subject": {
+            "type": "string"
+          },
+          "to_addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "EmailSettings": {
+        "type": "object",
+        "description": "What the API returns. The password is never returned; `password_set` says whether one is stored.",
+        "required": [
+          "enabled",
+          "host",
+          "port",
+          "security",
+          "password_set",
+          "from_address",
+          "user_hourly_limit"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "from_address": {
+            "type": "string"
+          },
+          "from_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "type": "string"
+          },
+          "password_set": {
+            "type": "boolean"
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reply_to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "security": {
+            "type": "string",
+            "description": "`starttls` (usually port 587), `tls` (usually port 465) or `none` (only for a server on this machine)."
+          },
+          "user_hourly_limit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "E-mails one person may queue per hour (test e-mails count too)."
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "EmailSettingsInput": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "host",
+          "port",
+          "security",
+          "from_address",
+          "user_hourly_limit"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "from_address": {
+            "type": "string"
+          },
+          "from_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "type": "string"
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Empty or missing keeps the stored password."
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reply_to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "security": {
+            "type": "string"
+          },
+          "user_hourly_limit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 to 1000."
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Leave empty for a server without sign-in; the stored password is then removed."
+          }
+        }
+      },
+      "EmailTestInput": {
+        "type": "object",
+        "required": [
+          "to"
+        ],
+        "properties": {
+          "to": {
+            "type": "string",
+            "description": "Where to send the test. The person types it; it is never filled in by the server."
+          }
+        }
+      },
+      "EmailTestResult": {
+        "type": "object",
+        "description": "The real answer of the mail server.",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The server's reason when it failed."
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        }
+      },
       "Endpoint": {
         "type": "object",
         "required": [
@@ -33728,6 +34443,48 @@
           "reason": {
             "type": "string",
             "description": "Why the order goes back, 1 to 500 characters."
+          }
+        }
+      },
+      "SendEmailInput": {
+        "type": "object",
+        "required": [
+          "doc_type",
+          "doc_id",
+          "to",
+          "subject",
+          "message"
+        ],
+        "properties": {
+          "cc": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "0 to 5 addresses."
+          },
+          "doc_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_type": {
+            "type": "string",
+            "description": "`purchase_order`, `quotation`, `sales_order` or `customer_invoice`."
+          },
+          "message": {
+            "type": "string",
+            "description": "The covering note; up to 10000 characters. The document summary is added below it."
+          },
+          "subject": {
+            "type": "string",
+            "description": "1 to 200 characters, one line."
+          },
+          "to": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "1 to 5 addresses, typed or confirmed by the person sending."
           }
         }
       },

@@ -101,6 +101,7 @@ run when the API starts. A migrated database cannot be rolled back in place, onl
 - [ ] Pin `ATLAS_VERSION` to a release tag and upgrade deliberately.
 - [ ] Schedule the backups above, store them off the machine, and rehearse a restore.
 - [ ] `ATLAS_WEBHOOKS_ALLOW_HTTP` is never set (it lets webhooks reach private networks).
+- [ ] `ATLAS_EMAIL_ALLOW_PRIVATE` is set only for a trusted internal mail relay (see `docs/operations/email.md`).
 - [ ] Keep the host and Docker up to date.
 
 ## Known limits

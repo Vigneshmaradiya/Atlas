@@ -151,6 +151,22 @@ where
     F: Fn(Event) -> Fut,
     Fut: std::future::Future<Output = Result<(), String>>,
 {
+    drain_after(pool, batch, max_attempts, |_| 0, handler).await
+}
+
+/// Like [`drain`], but a failed event waits `retry_after(n)` seconds after its n-th failure before it is offered again
+/// (`available_at`), so an outage of something external is not burnt through in seconds. `drain` retries on the next call.
+pub async fn drain_after<F, Fut>(
+    pool: &PgPool,
+    batch: u32,
+    max_attempts: i32,
+    retry_after: impl Fn(i32) -> i64,
+    handler: F,
+) -> Result<Drained, ApiError>
+where
+    F: Fn(Event) -> Fut,
+    Fut: std::future::Future<Output = Result<(), String>>,
+{
     let mut done = Drained::default();
     // Failed in this call: not retried until the next call, so a bad event does not burn its attempts at once.
     let mut skip: Vec<Uuid> = Vec::new();
@@ -161,9 +177,9 @@ where
             .execute(&mut *tx)
             .await?;
         let Some(row) = sqlx::query(
-            "SELECT id, tenant_id, event_type, aggregate_type, aggregate_id, schema_version, payload
+            "SELECT id, tenant_id, event_type, aggregate_type, aggregate_id, schema_version, payload, attempts
                FROM outbox_events
-              WHERE published_at IS NULL AND attempts < $1 AND id <> ALL($2)
+              WHERE published_at IS NULL AND attempts < $1 AND id <> ALL($2) AND available_at <= now()
               ORDER BY created_at, id
               LIMIT 1
                 FOR UPDATE SKIP LOCKED",
@@ -184,7 +200,7 @@ where
             schema_version: row.try_get("schema_version")?,
             payload: row.try_get("payload")?,
         };
-        let id = event.id;
+        let (id, failures): (Uuid, i32) = (event.id, row.try_get("attempts")?);
         match handler(event).await {
             Ok(()) => {
                 sqlx::query("UPDATE outbox_events SET published_at = now() WHERE id = $1")
@@ -195,10 +211,12 @@ where
             }
             Err(message) => {
                 sqlx::query(
-                    "UPDATE outbox_events SET attempts = attempts + 1, last_error = $2 WHERE id = $1",
+                    "UPDATE outbox_events SET attempts = attempts + 1, last_error = $2,
+                            available_at = now() + make_interval(secs => $3) WHERE id = $1",
                 )
                 .bind(id)
                 .bind(message)
+                .bind(retry_after(failures + 1) as f64)
                 .execute(&mut *tx)
                 .await?;
                 skip.push(id);

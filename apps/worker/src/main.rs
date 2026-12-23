@@ -3,7 +3,8 @@ use std::time::Duration;
 use tokio::sync::watch;
 
 const BATCH: u32 = 50;
-const MAX_ATTEMPTS: i32 = 5;
+// Also the number of tries an e-mail gets (atlas_email::MAX_ATTEMPTS).
+const MAX_ATTEMPTS: i32 = atlas_email::MAX_ATTEMPTS;
 const IDLE: Duration = Duration::from_secs(2);
 const SWEEP_EVERY: Duration = Duration::from_secs(3600);
 const ERROR_BACKOFF: Duration = Duration::from_secs(10);
@@ -33,6 +34,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let local = atlas_webhooks::Local::from_env();
+    // A failed event waits base * 4^(n-1) seconds before try n+1 (30 s, 2 min, 8 min, 32 min), at most an hour.
+    // ATLAS_OUTBOX_RETRY_SECS=0 retries on the next loop (tests).
+    let base: i64 = std::env::var("ATLAS_OUTBOX_RETRY_SECS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(30);
     tracing::info!("worker started");
     // The loop wakes every couple of seconds; the invoice sweep only needs to run about once an hour.
     let mut last_sweep: Option<std::time::Instant> = None;
@@ -61,9 +68,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Err(e) => tracing::error!(error = %e, "idempotency purge failed"),
             }
         }
-        let wait = match atlas_reliability::drain(&pool, BATCH, MAX_ATTEMPTS, |e| {
-            dispatch(&pool, e)
-        })
+        let wait = match atlas_reliability::drain_after(
+            &pool,
+            BATCH,
+            MAX_ATTEMPTS,
+            |n| (base * 4_i64.pow((n - 1) as u32)).min(3600),
+            |e| dispatch(&pool, e),
+        )
         .await
         {
             Ok(d) if d.published + d.failed > 0 => {

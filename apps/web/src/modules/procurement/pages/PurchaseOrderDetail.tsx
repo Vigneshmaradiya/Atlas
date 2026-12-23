@@ -22,6 +22,7 @@ import ReceiveGoods from './ReceiveGoods'
 import { PartnerStatus } from './PartnerStatus'
 import { partnerSummary, usePoPartner, type ShipSuggestion } from '@/lib/po-partner'
 import { PrintButton, PrintSheet } from '@/components/print'
+import { EmailButton, SentEmails } from '@/components/email-document'
 import { fxFacts } from '@/components/doc-rate'
 import { ProductCell } from '@/components/cells'
 import { PO_LINES, useDocumentSigners } from '@/lib/signers'
@@ -129,7 +130,7 @@ export default function PurchaseOrderDetail() {
       <RecordHeader
         title={<>{o.number} <StatusBadge status={o.status} /></>}
         actions={<>
-          <PrintButton label={`Purchase order ${o.number}`} />
+          <PrintButton label={`Purchase order ${o.number}`} /><EmailButton docType="purchase_order" docId={id} />
           {o.status === 'draft' && (
             <>
               <Button variant="outline" render={<Link to={`/purchase-orders/${id}/edit`} />}>Edit</Button>
@@ -206,6 +207,7 @@ export default function PurchaseOrderDetail() {
 
       <div id="receiving" className="scroll-mt-14"><ReceiveGoods order={o} suggested={suggestion} /></div>
 
+      <SentEmails docType="purchase_order" docId={id} />
       <PrintSheet docType="purchase_order" title="Purchase order" number={o.number} date={formatDate(o.order_date)}
         parties={[{ label: 'Supplier', lines: [o.supplier_name] }, { label: 'Deliver to', lines: [o.company_name, o.warehouse_code] }]}
         facts={[['Currency', o.currency], ['Expected by', o.expected_date ? formatDate(o.expected_date) : null]]}

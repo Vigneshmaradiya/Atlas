@@ -19,7 +19,7 @@ WEB_PORT="${E2E_WEB_PORT:-5199}"
 PUBLIC_URL="${E2E_BASE_URL:-http://localhost:$WEB_PORT}"
 psql_e2e() { docker compose exec -T postgres psql -U atlas -v ON_ERROR_STOP=1 -q "$@"; }
 
-cargo build -p atlas-api
+cargo build -p atlas-api -p atlas-worker
 psql_e2e -d atlas -c "DROP DATABASE IF EXISTS atlas_e2e WITH (FORCE)" -c "CREATE DATABASE atlas_e2e"
 sqlx migrate run --database-url "$E2E_URL" --source database/migrations
 psql_e2e -d atlas_e2e < database/seeds/dev.sql
@@ -28,6 +28,9 @@ psql_e2e -d atlas_e2e -v "issuer=$PUBLIC_URL" < database/seeds/dev-native.sql
 KEY="${TMPDIR:-/tmp}/atlas-e2e-signing-$$.pem"
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$KEY" 2>/dev/null
 chmod 600 "$KEY"
+
+# The e-mail spec starts its own worker (and a loopback SMTP server) and needs the e2e database address.
+export E2E_DATABASE_URL="$E2E_URL"
 
 # Only the processes started here are stopped on exit; whatever runs on :3000 and :5173 is left alone.
 for p in "$API_PORT" "$WEB_PORT"; do
@@ -41,7 +44,7 @@ trap cleanup EXIT INT TERM
 
 # ATLAS_BASE_DOMAIN=localhost and open sign-up: the organisations spec signs up and uses http://<slug>.localhost:<web port> (ADR 0022).
 ATLAS_API_ADDR="127.0.0.1:$API_PORT" DATABASE_URL="$E2E_URL" ATLAS_PUBLIC_URL="$PUBLIC_URL" ATLAS_SIGNING_KEY_FILE="$KEY" \
-  ATLAS_RATE_LIMIT_PER_MIN=0 ATLAS_BASE_DOMAIN=localhost ATLAS_SIGNUP=open ATLAS_SIGNUP_LIMIT_PER_DAY=1000 ATLAS_AI_FAKE=1 \
+  ATLAS_RATE_LIMIT_PER_MIN=0 ATLAS_BASE_DOMAIN=localhost ATLAS_SIGNUP=open ATLAS_SIGNUP_LIMIT_PER_DAY=1000 ATLAS_AI_FAKE=1 ATLAS_EMAIL_ALLOW_PRIVATE=1 \
   nohup ./target/debug/atlas-api >"$LOG" 2>&1 &
 for _ in $(seq 1 30); do curl -sf "localhost:$API_PORT/health" >/dev/null && break; sleep 1; done
 curl -sf "localhost:$API_PORT/health" >/dev/null || { echo "API did not start, see $LOG"; exit 1; }

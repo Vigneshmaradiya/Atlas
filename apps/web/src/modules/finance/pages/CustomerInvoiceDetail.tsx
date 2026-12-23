@@ -14,6 +14,7 @@ import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { useDocumentSigners } from '@/lib/signers'
+import { EmailButton, SentEmails } from '@/components/email-document'
 import { fxFacts, SetRate } from '@/components/doc-rate'
 import { ProductCell } from '@/components/cells'
 
@@ -69,7 +70,7 @@ export default function CustomerInvoiceDetail() {
     <div className="space-y-6">
       <RecordHeader title={h.number} meta={<StatusBadge status={h.payment_status ?? h.status} />}
         actions={<>
-          <PrintButton label={`Invoice ${h.number}`} />
+          <PrintButton label={`Invoice ${h.number}`} /><EmailButton docType="customer_invoice" docId={id} />
           {h.status === 'draft' && can('customer_invoice.write') && <SetRate kind="customer_invoice" id={id} current={h.exchange_rate} currency={h.currency} base={h.base_currency} queryKeys={[['customer-invoice', id]]} />}
           {h.status === 'draft' && can('customer_invoice.post') && <Button disabled={post.isPending} onClick={() => post.mutate()}>Post</Button>}
           {h.status === 'posted' && can('customer_invoice.post') && <Button variant="outline" disabled={voidIt.isPending} onClick={() => voidIt.mutate()}>Void invoice</Button>}
@@ -100,6 +101,7 @@ export default function CustomerInvoiceDetail() {
         </Section>
       )}
       <RelatedDocuments before={before} after={after} />
+      <SentEmails docType="customer_invoice" docId={id} />
       <PrintSheet docType="customer_invoice" title="Invoice" number={h.number} date={h.invoice_date}
         parties={[{ label: 'Bill to', lines: [h.customer_name] }, { label: 'Order', lines: [h.sales_order_number] }]}
         facts={[['Due', h.due_date], ['Currency', h.currency]]}

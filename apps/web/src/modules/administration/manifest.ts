@@ -1,4 +1,4 @@
-import { Blocks, LayoutDashboard, Coins, Fingerprint, Building2, Handshake, Landmark, Download, Palette, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook, Workflow } from 'lucide-react'
+import { Blocks, LayoutDashboard, Coins, Fingerprint, Building2, Handshake, Landmark, Download, Mail, Palette, FileUp, ListChecks, MailPlus, ShieldCheck, Sparkles, SlidersHorizontal, Users as UsersIcon, Webhook, Workflow } from 'lucide-react'
 import { lazy } from 'react'
 import type { ModuleManifest } from '../types'
 
@@ -21,6 +21,8 @@ export const administration: ModuleManifest = {
       { to: '/branding', label: 'Branding', icon: Palette, permission: 'branding.read', keywords: 'logo letterhead print pdf colour terms footer legal white label' },
       { to: '/workflows', label: 'Workflows', icon: Workflow, permission: 'workflow.read', keywords: 'approval approvers steps conditions rules sign-off segregation' },
       { to: '/webhooks', label: 'Webhooks', icon: Webhook, permission: 'webhook.manage', keywords: 'integration events notify callback api signed' },
+      { to: '/email', label: 'E-mail', icon: Mail, permission: 'email.manage', keywords: 'smtp mail send documents gmail outlook server password test' },
+      { to: '/email-log', label: 'Sent e-mails', icon: MailPlus, permission: 'email.manage', keywords: 'mail log sent failed delivery documents' },
       { to: '/data', label: 'Data export', icon: Download, keywords: 'csv download export backup extract' },
       { to: '/imports', label: 'Data import', icon: FileUp, permission: 'import.run', keywords: 'csv upload migrate load suppliers products customers accounts opening stock balances bom' },
       { to: '/ai', label: 'AI assistant', icon: Sparkles, permission: 'ai.settings', keywords: 'artificial intelligence model provider ask llm' },
@@ -40,6 +42,8 @@ export const administration: ModuleManifest = {
     { path: 'branding', page: lazy(() => import('./pages/Branding')) },
     { path: 'workflows', page: lazy(() => import('./pages/Workflows')) },
     { path: 'webhooks', page: lazy(() => import('./pages/Webhooks')) },
+    { path: 'email', page: lazy(() => import('./pages/EmailSettings')) },
+    { path: 'email-log', page: lazy(() => import('./pages/EmailLog')) },
     { path: 'imports', page: lazy(() => import('./pages/Imports')) },
     { path: 'data', page: lazy(() => import('./pages/Data')) },
     { path: 'ai', page: lazy(() => import('./pages/AiSettings')) },

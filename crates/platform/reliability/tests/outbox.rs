@@ -243,3 +243,42 @@ async fn a_worker_is_not_blocked_by_another_workers_inflight_event(pool: PgPool)
     release.notify_one();
     assert_eq!(a.await.unwrap().published, 1);
 }
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_failed_event_waits_before_it_is_offered_again(pool: PgPool) {
+    let t = tenant(&pool, "A").await;
+    let id = event(&pool, t, "slow").await;
+    let fail = |_: atlas_reliability::Event| async { Err::<(), _>("down".to_string()) };
+    let first = atlas_reliability::drain_after(&pool, 10, 5, |n| 60 * i64::from(n), fail)
+        .await
+        .unwrap();
+    assert_eq!(
+        first,
+        Drained {
+            published: 0,
+            failed: 1
+        }
+    );
+    // Within the wait nothing is offered.
+    let again =
+        atlas_reliability::drain_after(&pool, 10, 5, |_| 0, |_| async { panic!("too early") })
+            .await
+            .unwrap();
+    assert_eq!(again, Drained::default());
+    // Once the wait is over it is offered, and succeeds.
+    sqlx::query("UPDATE outbox_events SET available_at = now() WHERE id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let done = atlas_reliability::drain_after(&pool, 10, 5, |_| 0, |_| async { Ok(()) })
+        .await
+        .unwrap();
+    assert_eq!(
+        done,
+        Drained {
+            published: 1,
+            failed: 0
+        }
+    );
+}

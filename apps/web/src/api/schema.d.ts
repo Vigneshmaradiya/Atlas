@@ -1313,6 +1313,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/email/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the Email dialog opens with: the partner's address to suggest, a subject and a message to edit, and whether e-mail is set up.
+         *     Needs `email.send` and the document's read permission.
+         */
+        get: operations["get_email_context"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sent e-mails, newest first: one document's (`doc_type` and `doc_id`; needs `email.send` and the document's read permission) or the
+         *     whole organisation's (needs `email.manage`).
+         */
+        get: operations["list_emails"];
+        put?: never;
+        /**
+         * Queues an e-mail about a document. The mail body is a plain-text summary built from the document plus the message given; no
+         *     PDF is attached. Delivery happens in the worker (status `queued`, then `sent` or `failed`). Send an `Idempotency-Key` per
+         *     dialog so a double click or retry does not send twice. Needs `email.send` and the document's read permission. 429 past the hourly limit.
+         */
+        post: operations["send_email"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organisation's SMTP settings. The password is never returned. Needs `email.manage`. */
+        get: operations["get_email_settings"];
+        /** Replaces the SMTP settings. An empty password keeps the stored one. Needs `email.manage`. */
+        put: operations["put_email_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends a test message to the address given, with the saved settings, and returns the mail server's real answer
+         *     (`ok: false` with its reason when it refused or could not be reached). Needs `email.manage`; counts toward the hourly limit.
+         */
+        post: operations["send_test_email"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/exports": {
         parameters: {
             query?: never;
@@ -6112,6 +6195,90 @@ export interface components {
             /** Format: date-time */
             verified_at?: string | null;
         };
+        /** @description What the dialog needs to open: the document, who it is for, and the defaults to edit. */
+        EmailContext: {
+            /** @description E-mail is switched on and has a server. */
+            configured: boolean;
+            from_address?: string | null;
+            message: string;
+            number: string;
+            partner_name: string;
+            subject: string;
+            /** @description The partner's address on file, to suggest in To. Nothing is sent to it unless the person keeps it and sends. */
+            to?: string | null;
+        };
+        EmailMessage: {
+            /** Format: int32 */
+            attempts: number;
+            cc_addresses: string[];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            created_by: string;
+            created_by_email?: string | null;
+            /** Format: uuid */
+            doc_id: string;
+            doc_number: string;
+            doc_type: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The latest error of a message that is not sent. */
+            last_error?: string | null;
+            /** Format: date-time */
+            sent_at?: string | null;
+            /** @description `queued` (waiting or retrying), `sent` or `failed`. */
+            status: string;
+            subject: string;
+            to_addresses: string[];
+        };
+        /** @description What the API returns. The password is never returned; `password_set` says whether one is stored. */
+        EmailSettings: {
+            enabled: boolean;
+            from_address: string;
+            from_name?: string | null;
+            host: string;
+            password_set: boolean;
+            /** Format: int32 */
+            port: number;
+            reply_to?: string | null;
+            /** @description `starttls` (usually port 587), `tls` (usually port 465) or `none` (only for a server on this machine). */
+            security: string;
+            /**
+             * Format: int32
+             * @description E-mails one person may queue per hour (test e-mails count too).
+             */
+            user_hourly_limit: number;
+            username?: string | null;
+        };
+        EmailSettingsInput: {
+            enabled: boolean;
+            from_address: string;
+            from_name?: string | null;
+            host: string;
+            /** @description Empty or missing keeps the stored password. */
+            password?: string | null;
+            /** Format: int32 */
+            port: number;
+            reply_to?: string | null;
+            security: string;
+            /**
+             * Format: int32
+             * @description 1 to 1000.
+             */
+            user_hourly_limit: number;
+            /** @description Leave empty for a server without sign-in; the stored password is then removed. */
+            username?: string | null;
+        };
+        EmailTestInput: {
+            /** @description Where to send the test. The person types it; it is never filled in by the server. */
+            to: string;
+        };
+        /** @description The real answer of the mail server. */
+        EmailTestResult: {
+            /** @description The server's reason when it failed. */
+            error?: string | null;
+            ok: boolean;
+        };
         Endpoint: {
             active: boolean;
             /** Format: int32 */
@@ -8611,6 +8778,20 @@ export interface components {
         SendBackInput: {
             /** @description Why the order goes back, 1 to 500 characters. */
             reason: string;
+        };
+        SendEmailInput: {
+            /** @description 0 to 5 addresses. */
+            cc?: string[];
+            /** Format: uuid */
+            doc_id: string;
+            /** @description `purchase_order`, `quotation`, `sales_order` or `customer_invoice`. */
+            doc_type: string;
+            /** @description The covering note; up to 10000 characters. The document summary is added below it. */
+            message: string;
+            /** @description 1 to 200 characters, one line. */
+            subject: string;
+            /** @description 1 to 5 addresses, typed or confirmed by the person sending. */
+            to: string[];
         };
         /** @description An approver's return of a draft with the reason; the newest one counts until the draft is edited again. */
         SentBack: {
@@ -13824,6 +14005,321 @@ export interface operations {
                 content?: never;
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_email_context: {
+        parameters: {
+            query: {
+                /** @description `purchase_order`, `quotation`, `sales_order` or `customer_invoice`. */
+                doc_type: string;
+                doc_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailContext"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_emails: {
+        parameters: {
+            query?: {
+                /** @description With `doc_id`: that document's messages. Without both: the organisation's log (needs `email.manage`). */
+                doc_type?: string;
+                doc_id?: string;
+                /** @description 1 to 200, default 100. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailMessage"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    send_email: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional, 1-64 characters: letters, digits, _ . : -. The same key within 24 hours returns the first answer instead of sending again */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailInput"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailMessage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_email_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_email_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailSettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailSettings"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    send_test_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTestInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTestResult"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

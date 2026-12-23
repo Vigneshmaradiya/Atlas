@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 atlas-database = { path = "../../crates/infrastructure/database" }
 atlas-currency = { path = "../../crates/domains/currency" }
+atlas-email = { path = "../../crates/platform/email" }
 atlas-finance = { path = "../../crates/domains/finance" }
 atlas-inventory = { path = "../../crates/domains/inventory" }
 chrono = "0.4.45"

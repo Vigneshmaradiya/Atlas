@@ -117,3 +117,27 @@ export const ai: HelpTopic = {
   },
   keywords: 'artificial intelligence model provider ask llm assistant',
 }
+
+export const email: HelpTopic = {
+  id: 'email',
+  title: 'E-mail documents',
+  path: '/email',
+  purpose: 'Send purchase orders, quotations, sales orders and invoices by e-mail from your own mail account.',
+  how: [
+    'Mail goes out through the server you enter here, from your own account. Atlas does not vouch for delivery or spam filtering.',
+    'The e-mail holds your message and a text summary of the document. No PDF is attached yet.',
+    'A queued e-mail is sent by the worker and retried if the server is down. Sent e-mails shows each status.',
+    'The password is stored unencrypted and never shown again: use a dedicated app password.',
+  ],
+  steps: [
+    'Enter the server, port, security, account and from address.',
+    'Switch e-mail on and save.',
+    'Send a test e-mail to yourself and read the answer.',
+    'Open a document and choose Email.',
+  ],
+  example: {
+    title: 'Gmail',
+    text: 'Server smtp.gmail.com, port 587, STARTTLS, your address as user name, and an app password (not your normal password).',
+  },
+  keywords: 'smtp mail email send purchase order invoice quotation gmail outlook app password',
+}

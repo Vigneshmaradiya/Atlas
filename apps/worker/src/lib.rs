@@ -21,6 +21,8 @@ pub async fn dispatch(pool: &PgPool, event: Event) -> Result<(), String> {
                 .map_err(|e| format!("{e:?}"))?;
             tx.commit().await.map_err(|e| e.to_string())
         }
+        // A queued document e-mail: send it through the organisation's SMTP account (retried by the outbox on failure).
+        "email.send" => atlas_email::deliver(pool, &event).await,
         // Public events become one pending webhook delivery per matching endpoint; sending happens in its own loop.
         t if atlas_webhooks::EVENTS.contains(&t) => {
             let mut tx = begin_tenant(pool, event.tenant_id)

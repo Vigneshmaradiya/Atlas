@@ -10,6 +10,7 @@ atlas-administration = { version = "0.1.0", path = "../../crates/domains/adminis
 atlas-ai = { version = "0.1.0", path = "../../crates/platform/ai" }
 atlas-audit = { version = "0.1.0", path = "../../crates/platform/audit" }
 atlas-database = { version = "0.1.0", path = "../../crates/infrastructure/database" }
+atlas-email = { version = "0.1.0", path = "../../crates/platform/email" }
 atlas-errors = { version = "0.1.0", path = "../../crates/platform/errors" }
 atlas-controlling = { version = "0.1.0", path = "../../crates/domains/controlling" }
 atlas-data-exchange = { version = "0.1.0", path = "../../crates/domains/data-exchange" }

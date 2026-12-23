@@ -19,6 +19,7 @@ import { formatAmount, formatDate, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { useDocumentSigners } from '@/lib/signers'
+import { EmailButton, SentEmails } from '@/components/email-document'
 import { fxFacts } from '@/components/doc-rate'
 import { ProductCell } from '@/components/cells'
 
@@ -98,7 +99,7 @@ export default function SalesOrderDetail() {
     <div className="space-y-6">
       <RecordHeader title={<>{o.number} <StatusBadge status={o.status} /></>}
         actions={<>
-          <PrintButton label={`Sales order ${o.number}`} />
+          <PrintButton label={`Sales order ${o.number}`} /><EmailButton docType="sales_order" docId={id} />
           {o.status === 'draft' && can('sales_order.write') && <Button variant="outline" render={<Link to={`/sales-orders/${id}/edit`} />}>Edit</Button>}
           {o.status === 'draft' && can('sales_order.confirm') && <Button disabled={busy} onClick={() => confirm.mutate(null)}>Confirm order</Button>}
           {o.status === 'draft' && overLimit && can('sales_order.credit_override') && <Button variant="outline" onClick={() => setOverriding(true)}>Confirm over the credit limit</Button>}
@@ -137,6 +138,7 @@ export default function SalesOrderDetail() {
           ...(billing.data?.invoices ?? []).map((i): RelatedDoc => ({ kind: 'Invoice', label: i.number, to: `/customer-invoices/${i.id}`, status: i.status })),
         ]} />
 
+      <SentEmails docType="sales_order" docId={id} />
       <PrintSheet docType="sales_order" title="Sales order" number={o.number} date={formatDate(o.order_date)}
         parties={[{ label: 'Customer', lines: [o.customer_name] }]}
         facts={[['Currency', o.currency], ['Delivery date', o.delivery_date ? formatDate(o.delivery_date) : null], ['Ship from', o.warehouse_code]]}

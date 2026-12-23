@@ -4,7 +4,7 @@ One file per material decision (architecture, a rule the code must keep, a depen
 
 ## Writing one
 
-- Name it `NNNN-short-title.md`. Numbers are sequential with no gaps; the next free number is **0039**. Never renumber on your own.
+- Name it `NNNN-short-title.md`. Numbers are sequential with no gaps; the next free number is **0040**. Never renumber on your own.
 - Start with `# NNNN: Title` and a `Status:` line (proposed, accepted, superseded by NNNN).
 - Say the context, the decision, what it costs, and what is deliberately not done. Keep it short; link code and other ADRs by number.
 - When a decision stops being true, change or remove the file in the same pull request and copy any still-true rule into the record that
@@ -20,7 +20,7 @@ Foundations and governance: [0001](0001-tenant-isolation-rls.md) tenant isolatio
 
 Procurement, stock, workflow: [0003](0003-purchase-order-rules.md) purchase orders · [0004](0004-goods-receipt-and-stock-ledger.md) receipts and ledger ·
 [0005](0005-companies-and-permission-scope.md) companies and permission scope · [0008](0008-outbox-worker.md) outbox worker ·
-[0011](0011-signed-webhooks.md) signed webhooks · [0018](0018-stock-valuation-and-posting.md) stock valuation · [0019](0019-workflow-engine.md) workflow engine · [0038](0038-document-dates.md) document dates.
+[0011](0011-signed-webhooks.md) signed webhooks · [0039](0039-email-documents.md) e-mailing documents · [0018](0018-stock-valuation-and-posting.md) stock valuation · [0019](0019-workflow-engine.md) workflow engine · [0038](0038-document-dates.md) document dates.
 
 Finance and tax: [0013](0013-finance-domain-review.md) finance review · [0015](0015-accounts-payable.md) accounts payable ·
 [0017](0017-accounts-receivable.md) accounts receivable · [0020](0020-tax-engine.md) tax · [0028](0028-ledger-hash-chain.md) ledger hash chain ·

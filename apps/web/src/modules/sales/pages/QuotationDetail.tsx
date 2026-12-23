@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PrintButton, PrintSheet } from '@/components/print'
 import { useDocumentSigners } from '@/lib/signers'
+import { EmailButton, SentEmails } from '@/components/email-document'
 import { formatDate, formatMoney } from '@/lib/format'
 import { useMe } from '@/shell/me'
 import { fxFacts } from '@/components/doc-rate'
@@ -57,7 +58,7 @@ export default function QuotationDetail() {
   return (
     <div className="space-y-6">
       <RecordHeader title={<>{r.number} <StatusBadge status={r.status} /></>}
-        actions={<><PrintButton label={`Quotation ${r.number}`} />{write && <>
+        actions={<><PrintButton label={`Quotation ${r.number}`} /><EmailButton docType="quotation" docId={id} />{write && <>
           {r.status === 'draft' && <><Button variant="outline" render={<Link to={`/quotations/${id}/edit`} />}>Edit</Button>
             <Button disabled={busy} onClick={() => step.mutate('send')}>Mark as sent</Button></>}
           {r.status === 'sent' && <>
@@ -80,6 +81,7 @@ export default function QuotationDetail() {
       <Section title="Items" description={`${r.lines.length} ${r.lines.length === 1 ? 'line' : 'lines'}. Tax per line is computed by the server; an inclusive price is gross.`}>
         <DataGrid caption="Quotation items" columns={lineColumns(r.currency)} rows={r.lines} getRowId={(l) => l.id} columnPicker={false} />
       </Section>
+      <SentEmails docType="quotation" docId={id} />
       <PrintSheet docType="quotation" title="Quotation" number={r.number} date={formatDate(r.quote_date)}
         parties={[{ label: 'Customer', lines: [r.customer_name] }]}
         facts={[['Currency', r.currency], ['Valid until', r.valid_until ? formatDate(r.valid_until) : null], ['Ship from', r.warehouse_code]]}
