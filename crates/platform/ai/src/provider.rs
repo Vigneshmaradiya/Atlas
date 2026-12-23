@@ -194,7 +194,43 @@ pub(crate) async fn send_json(
     body: Option<&Value>,
     quote_provider: bool,
 ) -> Result<Value, ProviderError> {
-    let fail = |m: String| ProviderError(m);
+    send_raw(
+        method,
+        base_url,
+        path,
+        query,
+        allow_private,
+        headers,
+        body,
+        quote_provider,
+    )
+    .await
+    .map_err(|f| f.err)
+}
+
+/// A failed request: the sentence for the user, plus the status and body so a caller can adapt and retry.
+pub(crate) struct Failure {
+    err: ProviderError,
+    status: u16,
+    body: Vec<u8>,
+}
+
+#[allow(clippy::too_many_arguments)] // same arguments as send_json, which wraps it
+async fn send_raw(
+    method: reqwest::Method,
+    base_url: &str,
+    path: &str,
+    query: &[(&str, &str)],
+    allow_private: bool,
+    headers: &[(&str, &str)],
+    body: Option<&Value>,
+    quote_provider: bool,
+) -> Result<Value, Failure> {
+    let fail = |m: String| Failure {
+        err: ProviderError(m),
+        status: 0,
+        body: Vec::new(),
+    };
     let mut url = reqwest::Url::parse(&format!("{}{path}", base_url.trim_end_matches('/')))
         .map_err(|_| fail("endpoint is not a valid address".into()))?;
     if !query.is_empty() {
@@ -254,14 +290,88 @@ pub(crate) async fn send_json(
         }
     }
     if !status.is_success() {
-        return Err(fail(refusal(
-            status.as_u16(),
-            &bytes,
-            headers,
-            quote_provider,
-        )));
+        return Err(Failure {
+            err: ProviderError(refusal(status.as_u16(), &bytes, headers, quote_provider)),
+            status: status.as_u16(),
+            body: bytes,
+        });
     }
     serde_json::from_slice(&bytes).map_err(|_| fail("the reply is not JSON".into()))
+}
+
+/// `POST /chat/completions` that copes with providers and model generations disagreeing on the name of the token limit:
+/// OpenAI's current models want `max_completion_tokens` and refuse `max_tokens`, most other servers want `max_tokens`.
+/// OpenAI itself starts with the new name; a 400 that names the other one is retried once with it, in either direction.
+pub(crate) async fn send_chat(
+    base_url: &str,
+    allow_private: bool,
+    headers: &[(&str, &str)],
+    mut body: Value,
+    quote_provider: bool,
+) -> Result<Value, ProviderError> {
+    let host_is_openai = reqwest::Url::parse(base_url)
+        .ok()
+        .and_then(|u| u.host_str().map(|h| h == "api.openai.com"))
+        .unwrap_or(false);
+    if host_is_openai {
+        swap_token_limit(&mut body, "max_completion_tokens");
+    }
+    for attempt in 0..2 {
+        match send_raw(
+            reqwest::Method::POST,
+            base_url,
+            "/chat/completions",
+            &[],
+            allow_private,
+            headers,
+            Some(&body),
+            quote_provider,
+        )
+        .await
+        {
+            Ok(v) => return Ok(v),
+            Err(f) => {
+                let said = String::from_utf8_lossy(&f.body).to_lowercase();
+                let want = if f.status == 400 && attempt == 0 {
+                    wanted_token_limit(&said, &body)
+                } else {
+                    None
+                };
+                match want {
+                    Some(name) => swap_token_limit(&mut body, name),
+                    None => return Err(f.err),
+                }
+            }
+        }
+    }
+    unreachable!("the loop returns on its second pass")
+}
+
+/// The other token-limit name, when a 400 message complains about the one in use.
+fn wanted_token_limit(said: &str, body: &Value) -> Option<&'static str> {
+    let using_new = body.get("max_completion_tokens").is_some();
+    if !using_new && said.contains("max_completion_tokens") {
+        Some("max_completion_tokens")
+    } else if using_new
+        && said.contains("max_tokens")
+        && !said.contains("use 'max_completion_tokens'")
+    {
+        Some("max_tokens")
+    } else {
+        None
+    }
+}
+
+fn swap_token_limit(body: &mut Value, name: &str) {
+    let n = body
+        .get("max_tokens")
+        .or_else(|| body.get("max_completion_tokens"))
+        .cloned();
+    if let (Some(n), Some(o)) = (n, body.as_object_mut()) {
+        o.remove("max_tokens");
+        o.remove("max_completion_tokens");
+        o.insert(name.into(), n);
+    }
 }
 
 /// A sentence for a non-success status, with the provider's own message when it has one.
@@ -343,14 +453,11 @@ impl Provider for OpenAiCompatible {
                 .collect();
         }
         let owned = auth_headers(false, self.key.as_deref(), self.extra_header.as_deref());
-        let v = send_json(
-            reqwest::Method::POST,
+        let v = send_chat(
             &self.base_url,
-            "/chat/completions",
-            &[],
             self.allow_private,
             &as_refs(&owned),
-            Some(&body),
+            body,
             false,
         )
         .await?;

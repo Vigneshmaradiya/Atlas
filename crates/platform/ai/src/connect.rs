@@ -2,7 +2,7 @@
 //! Outbound calls only ever go to a preset's fixed address, or to the custom endpoint the administrator typed, under the
 //! same public-address rule as webhooks (a private address or plain http needs the explicit option).
 use crate::presets::{preset, Wire};
-use crate::provider::{as_refs, auth_headers, parse_anthropic, parse_reply, send_json};
+use crate::provider::{as_refs, auth_headers, parse_anthropic, parse_reply, send_chat, send_json};
 use crate::secret::Vault;
 use crate::settings::{check_base_url, Row};
 use atlas_errors::ApiError;
@@ -299,18 +299,33 @@ impl Target {
             Wire::Anthropic => "/v1/messages",
             Wire::OpenAi => "/chat/completions",
         };
-        let body = json!({"model": model, "max_tokens": 16, "messages": msg});
-        let v = send_json(
-            reqwest::Method::POST,
-            &self.base_url,
-            path,
-            &[],
-            self.allow_private,
-            &as_refs(&owned),
-            Some(&body),
-            true,
-        )
-        .await
+        // Room for a model that thinks before it answers: a 16-token limit leaves a reasoning model with no visible reply.
+        let body = json!({"model": model, "max_tokens": 256, "messages": msg});
+        let v = match self.wire {
+            Wire::OpenAi => {
+                send_chat(
+                    &self.base_url,
+                    self.allow_private,
+                    &as_refs(&owned),
+                    body,
+                    true,
+                )
+                .await
+            }
+            Wire::Anthropic => {
+                send_json(
+                    reqwest::Method::POST,
+                    &self.base_url,
+                    path,
+                    &[],
+                    self.allow_private,
+                    &as_refs(&owned),
+                    Some(&body),
+                    true,
+                )
+                .await
+            }
+        }
         .map_err(|e| e.0)?;
         let a = match self.wire {
             Wire::Anthropic => parse_anthropic(&v),
@@ -483,7 +498,7 @@ mod tests {
         t.extra_header = Some("api-key".into());
         assert_eq!(t.test_chat().await.unwrap(), "OK");
         let req = seen.lock().unwrap()[0].to_lowercase();
-        assert!(req.starts_with("post /v1/chat/completions") && req.contains("\"max_tokens\":16"));
+        assert!(req.starts_with("post /v1/chat/completions") && req.contains("\"max_tokens\":256"));
         assert!(
             req.contains("authorization: bearer good-key-123")
                 && req.contains("api-key: good-key-123")
@@ -491,6 +506,50 @@ mod tests {
         t.model = Some("nope".into());
         let e = t.test_chat().await.unwrap_err();
         assert!(e.contains("model not found") && e.contains("404"), "{e}");
+    }
+
+    #[tokio::test]
+    async fn the_token_limit_name_adapts_to_what_the_model_accepts() {
+        // A model that wants the new name: the first try is refused, the retry carries `max_completion_tokens`.
+        let (port, seen) = serve(|req| {
+            if req.contains("\"max_tokens\"") {
+                (400, r#"{"error":{"message":"Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead."}}"#.into())
+            } else {
+                (200, r#"{"choices":[{"message":{"content":"OK"}}]}"#.into())
+            }
+        })
+        .await;
+        let mut t = local(Wire::OpenAi, port, Some("k-123456"));
+        t.base_url.push_str("/v1");
+        assert_eq!(t.test_chat().await.unwrap(), "OK");
+        let reqs = seen.lock().unwrap().clone();
+        assert_eq!(reqs.len(), 2);
+        assert!(
+            reqs[1].contains("\"max_completion_tokens\":256")
+                && !reqs[1].contains("\"max_tokens\"")
+        );
+
+        // A server that only knows the old name is never sent the new one (and a real refusal is not retried forever).
+        let (port, seen) = serve(|req| {
+            if req.contains("max_completion_tokens") {
+                (
+                    400,
+                    r#"{"error":{"message":"unknown field max_completion_tokens"}}"#.into(),
+                )
+            } else {
+                (200, r#"{"choices":[{"message":{"content":"OK"}}]}"#.into())
+            }
+        })
+        .await;
+        let mut t = local(Wire::OpenAi, port, None);
+        t.base_url.push_str("/v1");
+        assert_eq!(t.test_chat().await.unwrap(), "OK");
+        assert_eq!(seen.lock().unwrap().len(), 1);
+        let (port, seen) = serve(|_| (400, r#"{"error":{"message":"bad request"}}"#.into())).await;
+        let mut t = local(Wire::OpenAi, port, None);
+        t.base_url.push_str("/v1");
+        assert!(t.test_chat().await.is_err());
+        assert_eq!(seen.lock().unwrap().len(), 1);
     }
 
     fn probe(provider: &str, url: Option<&str>, key: Option<&str>, private: bool) -> ProbeInput {
