@@ -6,6 +6,9 @@ import { Toaster } from '@/components/ui/sonner'
 import { Brand, OrgBlock } from '@/shell/Brand'
 import { Breadcrumbs } from '@/shell/Breadcrumbs'
 import { CommandPalette } from '@/shell/CommandPalette'
+import { DemoBanner } from '@/shell/DemoBanner'
+import { Splash } from '@/shell/Gate'
+import { useMe } from '@/shell/me'
 import { ShellBar } from '@/shell/ShellBar'
 import { NavList, Sidebar } from '@/shell/Sidebar'
 import { RecordTitleProvider } from '@/shell/record-title'
@@ -20,6 +23,7 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(KEY) === '1')
   const [mobile, setMobile] = useState(false)
   const [palette, setPalette] = useState(false)
+  const { loading: meLoading } = useMe() // the demo banner depends on it: draw the shell once, with the banner already in place
 
   // Ctrl/Cmd+K opens search from anywhere.
   useEffect(() => {
@@ -30,15 +34,17 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', h)
   }, [])
   // After navigating, move focus to the content so keyboard and screen-reader users start at the new page.
-  useEffect(() => { main.current?.focus({ preventScroll: true }); main.current?.scrollTo({ top: 0 }) }, [pathname])
+  useEffect(() => { main.current?.focus({ preventScroll: true }); main.current?.scrollTo({ top: 0 }) }, [pathname, meLoading])
 
   useScrollToAnchor()
 
+  if (meLoading) return <Splash />
   const toggle = () => setCollapsed((c) => { localStorage.setItem(KEY, c ? '0' : '1'); return !c })
   return (
     <SpaceProvider>
     <div className="fixed inset-0 flex flex-col">
       <a href="#main" className="sr-only z-50 rounded-pill bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
+      <DemoBanner />
       <ShellBar collapsed={collapsed} onToggle={toggle} onMenu={() => setMobile(true)} onSearch={() => setPalette(true)} />
       <div className="flex min-h-0 flex-1">
         <Sidebar collapsed={collapsed} />

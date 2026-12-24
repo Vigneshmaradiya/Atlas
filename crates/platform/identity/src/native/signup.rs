@@ -77,6 +77,31 @@ pub async fn signup(
     daily_cap: i64,
     ctx: &ClientCtx<'_>,
 ) -> Result<Issued> {
+    signup_with(pool, signer, input, daily_cap, None, ctx).await
+}
+
+/// What an organisation made in demo mode is held to (ADR 0042).
+#[derive(Clone, Copy, Debug)]
+pub struct DemoOrg {
+    /// The organisation is dropped this many days after it is made.
+    pub days: i64,
+    /// Organisations that have not expired yet, across the installation.
+    pub max_orgs: i64,
+    /// Users the organisation may have.
+    pub max_users: i32,
+    /// Demo organisations made in the last hour across all addresses (the throttle that works without a usable client address).
+    pub max_per_hour: i64,
+}
+
+/// `signup`, and in demo mode (`demo` is Some) an organisation that expires and is capped.
+pub async fn signup_with(
+    pool: &PgPool,
+    signer: &Signer,
+    input: SignupInput<'_>,
+    daily_cap: i64,
+    demo: Option<DemoOrg>,
+    ctx: &ClientCtx<'_>,
+) -> Result<Issued> {
     signup_limit(pool, ctx).await?;
     let organisation = name_ok(input.organisation, 200, "the organisation name")?;
     let slug = org::validate_slug(input.slug).map_err(NativeError::Policy)?;
@@ -97,10 +122,35 @@ pub async fn signup(
     let hash = hash_password(input.password).await?;
 
     let mut tx = pool.begin().await?;
+    if let Some(d) = demo {
+        // One at a time, so two sign-ups cannot both see room for one more.
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtext('atlas.demo.orgs'))")
+            .execute(&mut *tx)
+            .await?;
+        let live: i64 = sqlx::query_scalar("SELECT count(*) FROM tenants WHERE expires_at > now()")
+            .fetch_one(&mut *tx)
+            .await?;
+        let hour: i64 = sqlx::query_scalar("SELECT count(*) FROM tenants WHERE expires_at IS NOT NULL AND created_at > now() - interval '1 hour'")
+            .fetch_one(&mut *tx)
+            .await?;
+        if hour >= d.max_per_hour {
+            return Err(NativeError::Unavailable(
+                "Too many organisations are being made right now. Try again in a few minutes."
+                    .into(),
+            ));
+        }
+        if live >= d.max_orgs {
+            return Err(NativeError::Unavailable(
+                "The demo is full right now. Try again later, or use \"Try with demo data\" instead.".into(),
+            ));
+        }
+    }
     let tenant: Uuid =
-        sqlx::query_scalar("INSERT INTO tenants (name, slug) VALUES ($1, $2) RETURNING id")
+        sqlx::query_scalar("INSERT INTO tenants (name, slug, expires_at, max_users) VALUES ($1, $2, now() + make_interval(days => $3), $4) RETURNING id")
             .bind(&organisation)
             .bind(&slug)
+            .bind(demo.map(|d| d.days as i32))
+            .bind(demo.map(|d| d.max_users))
             .fetch_one(&mut *tx)
             .await
             .map_err(|e| taken(e, "that address is already taken; choose another"))?;

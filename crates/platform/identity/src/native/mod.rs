@@ -34,6 +34,9 @@ pub enum NativeError {
     /// A refresh or reset token that is unknown, expired, used or revoked.
     #[error("invalid or expired token")]
     InvalidToken,
+    /// A limit of this installation (demo mode, ADR 0042) or something it lacks right now. The message is safe to show.
+    #[error("{0}")]
+    Unavailable(String),
     #[error("database error: {0}")]
     Db(#[from] sqlx::Error),
     #[error("{0}")]
@@ -234,7 +237,7 @@ pub async fn login(
     limit_check(pool, "login", &email, ctx.ip, ctx.limit_by_ip).await?;
     // The one pre-tenant query: keyed on the email within this installation's issuer, one row at most.
     let cred: Option<Cred> = sqlx::query_as(
-        "SELECT u.id, u.tenant_id, u.subject, u.active, u.email, u.display_name, c.password_hash, c.must_change
+        "SELECT u.id, u.tenant_id, u.subject, (u.active AND (u.expires_at IS NULL OR u.expires_at > now())) AS active, u.email, u.display_name, c.password_hash, c.must_change
          FROM users u JOIN user_credentials c ON c.tenant_id = u.tenant_id AND c.user_id = u.id
          WHERE lower(u.email) = $1 AND u.issuer = $2
            AND ($3::text IS NULL OR u.tenant_id = (SELECT id FROM tenants WHERE slug = $3))",
@@ -482,7 +485,7 @@ async fn find_refresh(pool: &PgPool, raw: &str) -> Result<Option<RefreshRow>> {
     }
     Ok(sqlx::query_as(concat!(
         "SELECT t.id AS token_id, t.tenant_id, t.session_id, s.user_id, s.remember, t.used_at IS NOT NULL AS used,
-                (t.expires_at <= now() OR s.expires_at <= now()) AS dead, u.active, s.revoked_at IS NOT NULL AS revoked,
+                (t.expires_at <= now() OR s.expires_at <= now()) AS dead, (u.active AND (u.expires_at IS NULL OR u.expires_at > now())) AS active, s.revoked_at IS NOT NULL AS revoked,
                 u.subject, u.email, u.display_name
          FROM refresh_tokens t
          JOIN auth_sessions s ON s.tenant_id = t.tenant_id AND s.id = t.session_id
@@ -894,9 +897,13 @@ pub async fn reset_with_token(
     Ok(())
 }
 
+mod demo;
 mod signup;
+pub use demo::*;
 pub use signup::*;
 
+#[cfg(test)]
+mod demo_tests;
 #[cfg(test)]
 mod signup_tests;
 #[cfg(test)]

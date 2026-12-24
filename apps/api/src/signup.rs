@@ -40,6 +40,8 @@ pub struct OrgConfig {
     pub invite_code: Option<String>,
     pub per_day: i64,
     pub doh_url: String,
+    /// Demo mode (ADR 0042).
+    pub demo: crate::demo::DemoConfig,
 }
 
 impl OrgConfig {
@@ -81,11 +83,21 @@ impl OrgConfig {
                 .ok()
                 .filter(|v| !v.is_empty())
                 .unwrap_or_else(|| "https://cloudflare-dns.com/dns-query".into()),
+            demo: crate::demo::DemoConfig::from_env(),
         }
     }
 
     /// Email ownership cannot be proven yet (no mailer, ADR 0022), so joining without approval is unavailable.
     pub const AUTO_JOIN_AVAILABLE: bool = false;
+}
+
+const RESERVED_DEMO: &str = "that address is reserved; choose another";
+
+/// In demo mode the shared demo organisation's address cannot be claimed by sign-up (ADR 0042): `atlas-api demo adopt` gives it
+/// to the organisation the operator seeded.
+fn shared_demo_address(s: &AppState, slug: &str) -> bool {
+    let d = &s.native.org.demo;
+    d.on && d.org_slug == slug
 }
 
 fn same(a: &str, b: &str) -> bool {
@@ -100,6 +112,9 @@ pub struct SignupConfig {
     pub invite_code_required: bool,
     /// Organisations are served at `<slug>.<base_domain>`; absent when no base domain is configured.
     pub base_domain: Option<String>,
+    /// Present only in demo mode (ADR 0042): organisations and visitor accounts are deleted after this many days, and the sign-in page
+    /// offers "Try with demo data".
+    pub demo_days: Option<i64>,
 }
 
 /// Whether sign-up is open here, and the base domain addresses hang off. Public.
@@ -111,6 +126,7 @@ pub async fn config(State(s): State<AppState>) -> Result<Json<SignupConfig>, Api
         open: first || n.org.mode != SignupMode::Closed,
         invite_code_required: !first && n.org.mode == SignupMode::Invite,
         base_domain: n.org.base_domain.clone(),
+        demo_days: n.org.demo.on.then_some(n.org.demo.days),
     }))
 }
 
@@ -142,6 +158,7 @@ pub async fn slug_available(
         .slug
         .unwrap_or_else(|| org::suggest_slug(q.name.as_deref().unwrap_or("")));
     let (slug, reason) = match org::validate_slug(&raw) {
+        Ok(slug) if shared_demo_address(&s, &slug) => (slug, Some(RESERVED_DEMO.to_string())),
         Ok(slug) => match org::slug_available(&s.pool, &slug).await? {
             true => (slug, None),
             false => (slug, Some("that address is already taken".to_string())),
@@ -201,6 +218,12 @@ pub async fn signup(
             "could not create the organisation".into(),
         ));
     }
+    if shared_demo_address(&s, b.slug.trim().to_lowercase().as_str()) {
+        return Err(ApiError::Validation(RESERVED_DEMO.into()));
+    }
+    // In demo mode every organisation expires, the first too: nobody gets a permanent one by sign-up (ADR 0042). The operator's own
+    // is made permanent with `atlas-api demo keep`.
+    let demo = n.org.demo.org_limits();
     let input = SignupInput {
         organisation: &b.organisation,
         slug: &b.slug,
@@ -208,9 +231,16 @@ pub async fn signup(
         email: &b.email,
         password: &b.password,
     };
-    let issued = native::signup(&s.pool, &n.signer, input, n.org.per_day, &client.ctx())
-        .await
-        .map_err(map)?;
+    let issued = native::signup_with(
+        &s.pool,
+        &n.signer,
+        input,
+        n.org.per_day,
+        demo,
+        &client.ctx(),
+    )
+    .await
+    .map_err(map)?;
     Ok(respond(n, issued))
 }
 

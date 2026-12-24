@@ -582,6 +582,7 @@ dependencies = [
  "atlas-database",
  "atlas-email",
  "atlas-finance",
+ "atlas-identity",
  "atlas-inventory",
  "atlas-master-data",
  "atlas-organisation",

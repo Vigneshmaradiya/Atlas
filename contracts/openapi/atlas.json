@@ -6299,6 +6299,72 @@
         ]
       }
     },
+    "/demo/try": {
+      "post": {
+        "tags": [
+          "demo"
+        ],
+        "summary": "Signs a visitor in to the shared demo organisation as a new throw-away user (the session is returned like `/auth/login`).\nThe user can create documents but cannot administer people, roles or settings, and stops working after `ATLAS_DEMO_DAYS`.\n404 when demo mode is off; 503 when the demo organisation has not been set up or the visitor limit is reached; 429 when\nthis address has started too many.",
+        "operationId": "demo_try",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TryBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/documents/{kind}/{id}/signers": {
       "get": {
         "tags": [
@@ -30411,6 +30477,17 @@
           "modules"
         ],
         "properties": {
+          "demo": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MeDemo",
+                "description": "Present only in demo mode, and only for an organisation that is a demo (ADR 0042): the shared demo organisation or one that\nexpires. The operator's own organisation has none, so the banner never claims data will be deleted that will not be."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "display_name": {
             "type": [
               "string",
@@ -30462,6 +30539,25 @@
           "user_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "MeDemo": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`shared` (visitors share it; it is reset every night) or `expiring` (deleted at `expires_at`)."
           }
         }
       },
@@ -36150,6 +36246,14 @@
             ],
             "description": "Organisations are served at `<slug>.<base_domain>`; absent when no base domain is configured."
           },
+          "demo_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Present only in demo mode (ADR 0042): organisations and visitor accounts are deleted after this many days, and the sign-in page\noffers \"Try with demo data\"."
+          },
           "invite_code_required": {
             "type": "boolean",
             "description": "The request must carry the installation's invitation code."
@@ -37614,6 +37718,18 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "TryBody": {
+        "type": "object",
+        "properties": {
+          "website": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bots fill this in; people never see it. Must be empty."
           }
         }
       },

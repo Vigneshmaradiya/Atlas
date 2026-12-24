@@ -87,6 +87,17 @@ export async function signUp(input: SignUpInput) {
   apply(await res.json() as Issued)
 }
 
+/** "Try with demo data" (ADR 0042): a throw-away user in the shared demo organisation, signed in at once. Throws AuthFailure. */
+export async function tryDemo() {
+  const res = await fetch('/api/demo/try', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  })
+  if (!res.ok) throw await failure(res)
+  apply(await res.json() as Issued)
+}
+
 let started: Promise<void> | undefined
 /** Restores a session if there is one. Safe to call from anywhere, any number of times. */
 export function init(): Promise<void> {

@@ -44,9 +44,9 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# ATLAS_BASE_DOMAIN=localhost and open sign-up: the organisations spec signs up and uses http://<slug>.localhost:<web port> (ADR 0022).
+# ATLAS_DEMO=1 (ADR 0042, apps/web/e2e/demo.spec.ts) shows the demo banner and the Try button everywhere. ATLAS_BASE_DOMAIN=localhost and open sign-up: the organisations spec signs up and uses http://<slug>.localhost:<web port> (ADR 0022).
 ATLAS_API_ADDR="127.0.0.1:$API_PORT" DATABASE_URL="$E2E_URL" ATLAS_PUBLIC_URL="$PUBLIC_URL" ATLAS_SIGNING_KEY_FILE="$KEY" \
-  ATLAS_RATE_LIMIT_PER_MIN=0 ATLAS_BASE_DOMAIN=localhost ATLAS_SIGNUP=open ATLAS_SIGNUP_LIMIT_PER_DAY=1000 ATLAS_AI_FAKE=1 ATLAS_EMAIL_ALLOW_PRIVATE=1 ATLAS_AI_ALLOW_PRIVATE=1 \
+  ATLAS_RATE_LIMIT_PER_MIN=0 ATLAS_BASE_DOMAIN=localhost ATLAS_SIGNUP=open ATLAS_DEMO=1 ATLAS_SIGNUP_LIMIT_PER_DAY=1000 ATLAS_AI_FAKE=1 ATLAS_EMAIL_ALLOW_PRIVATE=1 ATLAS_AI_ALLOW_PRIVATE=1 \
   nohup ./target/debug/atlas-api >"$LOG" 2>&1 &
 for _ in $(seq 1 30); do curl -sf "localhost:$API_PORT/health" >/dev/null && break; sleep 1; done
 curl -sf "localhost:$API_PORT/health" >/dev/null || { echo "API did not start, see $LOG"; exit 1; }

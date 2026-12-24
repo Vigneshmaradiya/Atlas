@@ -11,6 +11,7 @@ mod currencies;
 mod custom_fields;
 mod customers;
 mod dashboards;
+mod demo;
 mod email;
 mod exports;
 mod extract;
@@ -113,7 +114,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         system::health, system::livez, system::readyz, system::version, system::me, system::update_profile,
         native_auth::login, native_auth::refresh, native_auth::logout, native_auth::logout_all,
         native_auth::sessions, native_auth::change_password, native_auth::forgot_password, native_auth::reset_password,
-        signup::config, signup::slug_available, signup::signup, signup::by_host, signup::logo, signup::join, signup::allowed,
+        demo::try_demo, signup::config, signup::slug_available, signup::signup, signup::by_host, signup::logo, signup::join, signup::allowed,
         signup::get, signup::update, signup::add_domain, signup::verify_domain, signup::remove_domain,
         signup::list_requests, signup::approve, signup::reject,
         notifications::list, notifications::unread_count, notifications::mark_read, notifications::mark_all_read,
@@ -176,7 +177,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_email::SendEmailInput, atlas_email::StatementRange, email::ResendInput, atlas_email::EmailMessage, atlas_email::EmailStatus, ai::AiStatus, ai::ToolInfo, ai::AskInput, atlas_ai::Settings, atlas_ai::SettingsInput, atlas_ai::UsageReport, atlas_ai::UsageRow, atlas_ai::ModelPrice, atlas_ai::ModelPriceInput, atlas_ai::ProbeInput, atlas_ai::ProbeResult, atlas_ai::ModelInfo, ai::ProviderInfo, atlas_ai::Answer, atlas_ai::ToolCallLog,
         atlas_notifications::Notification, atlas_notifications::Page, notifications::UnreadCount,
         atlas_search::Results, atlas_search::Group, atlas_search::Hit, workspace::HomeSummary,
-        system::Me, system::ProfileInput, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::UserPage, atlas_administration::RoleRow, atlas_administration::NewUser,
+        system::Me, system::MeDemo, system::ProfileInput, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::UserPage, atlas_administration::RoleRow, atlas_administration::NewUser,
         users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, users::ResetLink, system::ErrorBody, system::ErrorDetail,
         native_auth::LoginBody, native_auth::Session, native_auth::SessionUser, native_auth::SessionView,
         native_auth::ChangePasswordBody, native_auth::ForgotBody, native_auth::ResetBody,
@@ -185,7 +186,7 @@ async fn request_id(req: Request, next: Next) -> Response {
         atlas_partners::incoming::IncomingSummary, atlas_partners::incoming::IncomingOrder, atlas_partners::incoming::IncomingLine,
         atlas_partners::incoming::IncomingConfirmInput, atlas_partners::incoming::ConfirmLineInput, atlas_partners::incoming::IncomingRejectInput,
         atlas_partners::incoming::IncomingShipInput, atlas_partners::incoming::ShipLineInput, atlas_partners::incoming::IncomingInvoiceInput,
-        signup::SignupConfig, signup::SlugAnswer, signup::SignupBody, signup::PublicOrganisation, signup::JoinBody, signup::JoinAnswer,
+        demo::TryBody, signup::SignupConfig, signup::SlugAnswer, signup::SignupBody, signup::PublicOrganisation, signup::JoinBody, signup::JoinAnswer,
         signup::OrganisationView, signup::DomainInput, atlas_onboarding::organisation::OrgSettings, atlas_onboarding::organisation::SettingsPatch,
         atlas_onboarding::organisation::DomainView, atlas_onboarding::organisation::JoinRequest,
         atlas_onboarding::setup::PackInfo, atlas_onboarding::setup::SetupInput, atlas_onboarding::setup::SetupRecord, atlas_onboarding::setup::SetupResult,
@@ -336,6 +337,7 @@ fn routes(state: AppState) -> Router {
             .route("/signup/config", get(signup::config))
             .route("/signup/slug-available", get(signup::slug_available))
             .route("/signup", post(signup::signup))
+            .route("/demo/try", post(demo::try_demo))
             .route("/organisations/by-host", get(signup::by_host))
             .route("/organisations/{slug}/logo", get(signup::logo))
             .route("/organisations/{slug}/join-requests", post(signup::join))
@@ -959,9 +961,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is not set")?;
             return audit_cli::run(&url, &args[1..]).await;
         }
+        Some("demo") => {
+            let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is not set")?;
+            return demo::run(&url, &args[1..]).await;
+        }
         Some(other) => {
             return Err(format!(
-                "unknown command {other:?} (commands: migrate [--dry-run], version, audit)"
+                "unknown command {other:?} (commands: migrate [--dry-run], version, audit, demo)"
             )
             .into())
         }
@@ -982,6 +988,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             "ATLAS_AUTO_MIGRATE=false: not migrating (run `atlas-api migrate`)"
         );
     }
+    demo::check_permanent(&pool, &demo::DemoConfig::from_env()).await;
     let state = identity_state(pool)?;
     let addr = std::env::var("ATLAS_API_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".into());
     let listener = tokio::net::TcpListener::bind(&addr).await?;

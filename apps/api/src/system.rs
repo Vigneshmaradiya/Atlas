@@ -27,6 +27,16 @@ pub struct Me {
     pub permissions: Vec<String>,
     /// Ids of the business modules this organisation has on. For showing or hiding screens only.
     pub modules: Vec<String>,
+    /// Present only in demo mode, and only for an organisation that is a demo (ADR 0042): the shared demo organisation or one that
+    /// expires. The operator's own organisation has none, so the banner never claims data will be deleted that will not be.
+    pub demo: Option<MeDemo>,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct MeDemo {
+    /// `shared` (visitors share it; it is reset every night) or `expiring` (deleted at `expires_at`).
+    pub kind: String,
+    pub expires_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 /// The authenticated caller, their tenant and their permissions.
@@ -34,10 +44,29 @@ pub struct Me {
     (status = 200, body = Me), (status = 401, body = ErrorBody)))]
 pub async fn me(State(s): State<AppState>, user: AuthUser) -> Result<Json<Me>, ApiError> {
     let mut tx = s.tenant_tx(&user).await?;
-    let tenant_name: String = sqlx::query_scalar("SELECT name FROM tenants WHERE id = $1")
+    // `slug` is nullable: an organisation made before slugs existed, or by the dev seed, has none.
+    let (tenant_name, slug, expires_at): (
+        String,
+        Option<String>,
+        Option<chrono::DateTime<chrono::Utc>>,
+    ) = sqlx::query_as("SELECT name, slug, expires_at FROM tenants WHERE id = $1")
         .bind(user.tenant_id)
         .fetch_one(&mut *tx)
         .await?;
+    let d = &s.native.org.demo;
+    let demo = if !d.on {
+        None
+    } else if slug.as_deref() == Some(d.org_slug.as_str()) {
+        Some(MeDemo {
+            kind: "shared".into(),
+            expires_at: None,
+        })
+    } else {
+        expires_at.map(|at| MeDemo {
+            kind: "expiring".into(),
+            expires_at: Some(at),
+        })
+    };
     let me = atlas_administration::get_user(&mut tx, user.user_id).await?;
     let modules = atlas_administration::list_modules(&mut tx)
         .await?
@@ -60,6 +89,7 @@ pub async fn me(State(s): State<AppState>, user: AuthUser) -> Result<Json<Me>, A
         roles: me.roles,
         permissions,
         modules,
+        demo,
     }))
 }
 

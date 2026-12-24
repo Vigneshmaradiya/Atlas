@@ -129,7 +129,14 @@ impl FromRequestParts<AppState> for AuthUser {
         }
         // Per-tenant API allowance (ADR 0024); the limiter is an extension added by `hardening::layers`.
         if let Some(limiter) = parts.extensions.get::<Arc<crate::hardening::RateLimiter>>() {
-            limiter.check(user.tenant_id)?;
+            // In demo mode every visitor shares one organisation, so a per-organisation bucket would let one visitor who loops
+            // use up everyone's allowance (ADR 0042): each user gets their own bucket instead.
+            let key = if state.native.org.demo.on {
+                user.id
+            } else {
+                user.tenant_id
+            };
+            limiter.check(key)?;
         }
         let permissions = atlas_identity::permissions(&state.pool, user.tenant_id, user.id)
             .await

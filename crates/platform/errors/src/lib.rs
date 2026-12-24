@@ -100,6 +100,11 @@ impl From<sqlx::Error> for ApiError {
         match e.as_database_error().and_then(|d| d.code()).as_deref() {
             Some("23505") => Self::Conflict("already exists".into()),
             Some("23503") => Self::Validation("a referenced record does not exist".into()),
+            // Raised by our own trigger (demo organisations have a user ceiling, ADR 0042): its message is written to be shown.
+            Some("53400") => Self::Conflict(
+                e.as_database_error()
+                    .map_or_else(String::new, |d| d.message().to_owned()),
+            ),
             _ => Self::internal(e),
         }
     }

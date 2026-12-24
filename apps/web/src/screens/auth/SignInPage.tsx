@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { AuthFailure, signIn } from '@/auth-client'
+import { AuthFailure, signIn, tryDemo } from '@/auth-client'
 import { useAuth } from '@/auth-context'
+import { useDemoDays } from '@/lib/demo'
 import { logoUrl, useHostOrg } from '@/lib/host-org'
 import { afterSignIn } from '@/lib/partner-token'
 import { Splash } from '@/shell/Gate'
@@ -30,6 +31,7 @@ export default function SignInPage() {
   const [step, setStep] = useState<'sign-in' | 'choose'>('sign-in')
   const [error, setError] = useState<string>()
   const [pending, setPending] = useState(false)
+  const demoDays = useDemoDays() // non-null on a demo server (ADR 0042): offers the shared demo organisation
   const { org, loading: orgLoading } = useHostOrg() // on acme.example.com: the organisation's name and logo; the lookup is narrowed to it
 
   if (loading || orgLoading) return <Splash />
@@ -46,6 +48,20 @@ export default function SignInPage() {
       navigate(afterSignIn(), { replace: true })
     } catch (err) {
       if (err instanceof AuthFailure && err.code === 'password_change_required') { setStep('choose'); setError(undefined) } else setError(words(err))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function demo() {
+    if (pending) return
+    setPending(true)
+    setError(undefined)
+    try {
+      await tryDemo()
+      navigate(afterSignIn(), { replace: true })
+    } catch (err) {
+      setError(words(err))
     } finally {
       setPending(false)
     }
@@ -81,6 +97,12 @@ export default function SignInPage() {
         )}
         <button type="submit" className="btn" disabled={pending} aria-busy={pending}>{pending ? 'Signing in…' : choosing ? 'Set password and sign in' : 'Sign in'}</button>
       </form>
+      {!choosing && !org && demoDays !== null && (
+        <>
+          <button type="button" className="btn" onClick={() => void demo()} disabled={pending}>Try with demo data</button>
+          <p className="auth-hint">No sign-up. You get a visitor account in a shared demo organisation that is reset every night, and that account lasts {demoDays} {demoDays === 1 ? 'day' : 'days'}. Do not enter real data.</p>
+        </>
+      )}
       {!choosing && (org
         ? <Link to="/join" className="auth-foot">Ask to join {org.name}</Link>
         : <Link to="/signup" className="auth-foot">New here? Create your organisation</Link>)}

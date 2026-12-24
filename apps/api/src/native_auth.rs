@@ -27,6 +27,7 @@ pub fn map(e: NativeError) -> ApiError {
         NativeError::Policy(m) => ApiError::Validation(m),
         NativeError::Conflict(m) => ApiError::Conflict(m),
         NativeError::InvalidToken => ApiError::Unauthorized,
+        NativeError::Unavailable(m) => ApiError::Unavailable(m),
         NativeError::Db(e) => e.into(),
         NativeError::Internal(m) => ApiError::Internal(m),
     }

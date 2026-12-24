@@ -41,6 +41,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(30);
+    let shared_demo = atlas_identity::native::shared_slug_from_env();
     tracing::info!("worker started");
     // The loop wakes every couple of seconds; the invoice sweep only needs to run about once an hour.
     let mut last_sweep: Option<std::time::Instant> = None;
@@ -70,6 +71,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(n) if n > 0 => tracing::info!(organisations = n, "daily exchange rates stored"),
                 Ok(_) => {}
                 Err(e) => tracing::error!(error = %e, "exchange rate fetch failed"),
+            }
+            // Demo mode (ADR 0042): organisations past their expiry go, whole. Failures are logged by the sweep and retried next time.
+            match atlas_identity::native::sweep_expired(&pool, &shared_demo).await {
+                Ok(s) if !s.dropped.is_empty() => tracing::info!(
+                    dropped = s.dropped.len(),
+                    failed = s.failed.len(),
+                    "expired demo organisations swept"
+                ),
+                Ok(_) => {}
+                Err(e) => tracing::error!(error = %e, "expired organisation sweep failed"),
             }
             match atlas_worker::purge_idempotency(&pool).await {
                 Ok(n) if n > 0 => tracing::info!(purged = n, "expired idempotency keys"),

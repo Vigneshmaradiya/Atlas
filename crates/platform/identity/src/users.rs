@@ -13,13 +13,14 @@ pub struct User {
 /// Looks the user up by identity-provider issuer and subject. The tenant is read from this row,
 /// never from the token. This runs before any tenant is known, so it must use the owner
 /// connection (`pool`), not `begin_tenant`; it is the only query that does, and it is keyed on a
-/// unique `(issuer, subject)`.
+/// unique `(issuer, subject)`. A throw-away demo user past `expires_at` is not found at all, so the caller answers the
+/// ordinary 401 (ADR 0042).
 pub async fn find_user(
     pool: &PgPool,
     issuer: &str,
     subject: &str,
 ) -> Result<Option<User>, sqlx::Error> {
-    sqlx::query_as("SELECT id, tenant_id, active FROM users WHERE issuer = $1 AND subject = $2")
+    sqlx::query_as("SELECT id, tenant_id, active FROM users WHERE issuer = $1 AND subject = $2 AND (expires_at IS NULL OR expires_at > now())")
         .bind(issuer)
         .bind(subject)
         .fetch_optional(pool)

@@ -1347,6 +1347,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/demo/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signs a visitor in to the shared demo organisation as a new throw-away user (the session is returned like `/auth/login`).
+         *     The user can create documents but cannot administer people, roles or settings, and stops working after `ATLAS_DEMO_DAYS`.
+         *     404 when demo mode is off; 503 when the demo organisation has not been set up or the visitor limit is reached; 429 when
+         *     this address has started too many.
+         */
+        post: operations["demo_try"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/{kind}/{id}/signers": {
         parameters: {
             query?: never;
@@ -7364,6 +7386,7 @@ export interface components {
             tolerance_percent: string;
         };
         Me: {
+            demo?: components["schemas"]["MeDemo"] | null;
             display_name?: string | null;
             email?: string | null;
             /** @description True when the caller has stored a signature image. */
@@ -7381,6 +7404,12 @@ export interface components {
             tenant_name: string;
             /** Format: uuid */
             user_id: string;
+        };
+        MeDemo: {
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** @description `shared` (visitors share it; it is reset every night) or `expiring` (deleted at `expires_at`). */
+            kind: string;
         };
         MeasureInfo: {
             key: string;
@@ -9291,6 +9320,12 @@ export interface components {
         SignupConfig: {
             /** @description Organisations are served at `<slug>.<base_domain>`; absent when no base domain is configured. */
             base_domain?: string | null;
+            /**
+             * Format: int64
+             * @description Present only in demo mode (ADR 0042): organisations and visitor accounts are deleted after this many days, and the sign-in page
+             *     offers "Try with demo data".
+             */
+            demo_days?: number | null;
             /** @description The request must carry the installation's invitation code. */
             invite_code_required: boolean;
             /** @description Whether the "Create your organisation" page can be used right now. */
@@ -9760,6 +9795,10 @@ export interface components {
             currency: string;
             debit: string;
             name: string;
+        };
+        TryBody: {
+            /** @description Bots fill this in; people never see it. Must be empty. */
+            website?: string | null;
         };
         Unit: {
             code: string;
@@ -14426,6 +14465,61 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    demo_try: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TryBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
