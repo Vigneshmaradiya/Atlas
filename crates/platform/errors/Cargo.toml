@@ -11,3 +11,6 @@ serde_json = "1.0.154"
 sqlx = { version = "0.9.1", default-features = false }
 thiserror = "2.0.21"
 tracing = "0.1.44"
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["macros", "rt"] } # async test of the response body

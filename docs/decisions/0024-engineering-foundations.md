@@ -68,6 +68,14 @@ a fixed DB pool, `Idempotency-Key` only on goods receipts, no per-tenant rate li
   to parse fields without regexes). Default stays human-readable.
 - `docs/operations/runbook.md`: what to watch, alerts, failures.
 
+## Addendum: the error body (error handling, 2026)
+
+The envelope stays `{"error": {"code", "message"}}`; every key added since is optional, so older clients are unaffected:
+`request_id` (the same id as the `x-request-id` header, added in one place, the request-id middleware, to every JSON error including
+the timeout and body-limit answers), `field` (a 422 about one input: its key in the request body) and `permission` (a 403: what the
+caller lacks). A 5xx still carries only `internal server error`; the detail is in the log under the request id. A 429 from the tenant
+allowance has `Retry-After`; the sign-in, sign-up and demo-start lockouts (also 429 `rate_limited`) send the whole window (15 minutes, 1 hour) as an upper bound, since their window rolls and the exact remainder is not tracked; the hourly e-mail limit sends the exact wait until its oldest counted mail turns an hour old.
+
 ## Consequences
 
 - One migration (0054, two nullable columns). Existing clients are unaffected: every new behaviour is opt-in (the key header) or a

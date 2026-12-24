@@ -5,6 +5,7 @@ import { api } from '@/api/client'
 import { beginSignIn } from '@/auth-client'
 import '@/landing.css'
 import { LogoMark } from '@/shell/Logo'
+import { UnreachableBanner } from '@/shell/UnreachableBanner'
 import { INSTALL_DOC, REPO } from '@/screens/auth/install'
 
 /** Whether sign-up is open. Closed unless the server says open: while loading or failing we assume closed, so no button can lead nowhere. */
@@ -19,6 +20,8 @@ const NAV = [{ to: '/product', label: 'Product' }, { to: '/roadmap', label: 'Roa
 /** The header of every public page: logo, the three pages, and one call to action. */
 export function PublicHeader({ open, start }: { open: boolean; start: () => void }) {
   return (
+    <>
+    <UnreachableBanner />
     <header className="container nav">
       <Link className="mark" to="/"><LogoMark />Atlas</Link>
       <nav aria-label="Site"><ul>
@@ -28,6 +31,7 @@ export function PublicHeader({ open, start }: { open: boolean; start: () => void
         ? <button type="button" className="btn btn-glass nav-cta" onClick={start}>Get started free</button>
         : <a className="btn btn-glass nav-cta" href={INSTALL_DOC}>Run it yourself</a>}
     </header>
+    </>
   )
 }
 

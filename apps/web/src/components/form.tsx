@@ -1,10 +1,13 @@
-import { Children, cloneElement, createContext, isValidElement, useContext, useId, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
+import { Children, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from 'react'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { ApiFailure, plainMessage, referenceOf } from '@/api/call'
+import { ErrorReference } from '@/components/error-reference'
 import { MessageStrip } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { FieldIdContext } from '@/components/field-context'
 import { Label } from '@/components/ui/label'
+import { controlFor } from '@/lib/field-errors'
 import { cn } from '@/lib/utils'
 
 /** Messages for the controls of the enclosing FormDialog that failed their native checks, keyed by control id. */
@@ -55,6 +58,24 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
   // A dialog that opens again starts clean. Done while rendering (React's way to reset state when an input changes).
   const [wasOpen, setWasOpen] = useState(open)
   if (open !== wasOpen) { setWasOpen(open); if (open) { setDirty(false); setErrors({}) } }
+  // A 422 that names its field (`error.field`) marks that control, like a browser check would; any other error stays in the line above the buttons.
+  const formRef = useRef<HTMLFormElement>(null)
+  const [onField, setOnField] = useState<Error | null | undefined>()
+  useEffect(() => { // also when the dialog opens again with the error still there
+    const el = open && error instanceof ApiFailure && formRef.current ? controlFor(formRef.current, error.field) : null
+    if (!el || !el.id) { setOnField(undefined); return }
+    setErrors({ [el.id]: plainMessage(error!) })
+    setLabels({ [el.id]: formRef.current?.querySelector(`label[for="${el.id}"]`)?.textContent ?? el.id })
+    setOnField(error)
+    el.focus()
+  }, [error, open])
+  const sending = useRef(false)
+  const sawPending = useRef(false)
+  useEffect(() => {
+    if (pending) sawPending.current = true
+    else if (sawPending.current) { sawPending.current = false; sending.current = false }
+    if (error) sending.current = false // the answer came (and was an error): a retry is fine
+  }, [pending, error])
   const close = (next: boolean) => { if (!next && dirty && !pending) setAsking(true); else onOpenChange(next) }
   // Checks the browser's own rules (required, email, length) ourselves, so the message sits under the field in our style.
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -63,13 +84,19 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
     setErrors(Object.fromEntries(bad.map((el) => [el.id, el.validationMessage])))
     setLabels(Object.fromEntries(bad.map((el) => [el.id, e.currentTarget.querySelector(`label[for="${el.id}"]`)?.textContent ?? el.id])))
     if (bad.length) bad[0].focus()
-    else onSubmit()
+    else if (!pending && !sending.current) {
+      // `pending` only shows a moment after the click (the mutation reports in a later tick), so a double click needs this lock too. It opens
+      // when the send finishes (pending goes true, then false); a form that never reports pending is unlocked after a second.
+      sending.current = true
+      setTimeout(() => { sending.current = false }, 1000)
+      onSubmit()
+    }
   }
   const clear = (e: FormEvent) => { setDirty(true); const id = (e.target as HTMLElement).id; if (id && errors[id]) setErrors((prev) => { const next = { ...prev }; delete next[id]; return next }) }
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className={wide ? "sm:max-w-3xl" : "sm:max-w-xl"}>
-        <form noValidate onSubmit={submit} onInput={clear} className="space-y-5">
+        <form ref={formRef} noValidate onSubmit={submit} onInput={clear} className="space-y-5">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
@@ -84,7 +111,12 @@ export function FormDialog({ title, description, open, onOpenChange, onSubmit, p
               </ul>
             </MessageStrip>
           )}
-          {error && <p role="alert" className="text-sm text-destructive">{error.message}</p>}
+          {error && onField !== error && (
+            <div role="alert" className="text-sm text-destructive">
+              <p>{plainMessage(error)}</p>
+              <ErrorReference id={referenceOf(error)} />
+            </div>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => close(false)}>Cancel</Button>
             <Button type="submit" disabled={pending || disabled}>{submitLabel}</Button>

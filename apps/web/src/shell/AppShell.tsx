@@ -7,6 +7,7 @@ import { Brand, OrgBlock } from '@/shell/Brand'
 import { Breadcrumbs } from '@/shell/Breadcrumbs'
 import { CommandPalette } from '@/shell/CommandPalette'
 import { DemoBanner } from '@/shell/DemoBanner'
+import { UnreachableBanner } from '@/shell/UnreachableBanner'
 import { Splash } from '@/shell/Gate'
 import { useMe } from '@/shell/me'
 import { ShellBar } from '@/shell/ShellBar'
@@ -44,6 +45,7 @@ export function AppShell() {
     <SpaceProvider>
     <div className="fixed inset-0 flex flex-col">
       <a href="#main" className="sr-only z-50 rounded-pill bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
+      <UnreachableBanner />
       <DemoBanner />
       <ShellBar collapsed={collapsed} onToggle={toggle} onMenu={() => setMobile(true)} onSearch={() => setPalette(true)} />
       <div className="flex min-h-0 flex-1">

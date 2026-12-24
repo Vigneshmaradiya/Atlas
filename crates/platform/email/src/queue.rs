@@ -147,10 +147,20 @@ async fn within_limit(c: &mut PgConnection, user: Uuid, limit: i32) -> Result<()
         "SELECT count(*) FROM audit_logs WHERE actor_user_id = $1 AND action IN ('email.queued', 'email.test_sent') AND created_at >= now() - interval '1 hour'",
     )
     .bind(user)
-    .fetch_one(c)
+    .fetch_one(&mut *c)
     .await?;
     if used >= i64::from(limit) {
-        return Err(ApiError::TooManyRequests);
+        // The slot frees when the (used - limit + 1)th oldest of those mails turns an hour old.
+        let wait: Option<f64> = sqlx::query_scalar(
+            "SELECT EXTRACT(EPOCH FROM created_at + interval '1 hour' - now())::float8 FROM audit_logs WHERE actor_user_id = $1 AND action IN ('email.queued', 'email.test_sent') AND created_at >= now() - interval '1 hour' ORDER BY created_at OFFSET $2 LIMIT 1",
+        )
+        .bind(user)
+        .bind(used - i64::from(limit))
+        .fetch_optional(&mut *c)
+        .await?;
+        return Err(ApiError::RateLimited(
+            wait.map_or(3600, |s| s.ceil().max(1.0) as u64),
+        ));
     }
     Ok(())
 }

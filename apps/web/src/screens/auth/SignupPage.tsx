@@ -3,11 +3,15 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '@/api/client'
 import { AuthFailure, signUp } from '@/auth-client'
+import { controlFor } from '@/lib/field-errors'
 import { Splash } from '@/shell/Gate'
 import { INSTALL_CMD, INSTALL_DOC } from './install'
 import { AuthShell, Field, PasswordField, POLICY_HINT } from './parts'
 
 /** The same lower-case suggestion the server makes (crates/platform/identity/src/org.rs), so the field fills in as you type. */
+/** The API names the request key (`admin_name`); the controls are named for the browser's autofill (`name`, `username`, `new-password`). */
+const CONTROL: Record<string, string> = { admin_name: 'name', email: 'username', password: 'new-password' }
+
 const suggest = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 40).replace(/-+$/, '')
 
 type Check = { state: 'idle' | 'checking' | 'ok' | 'bad'; text?: string }
@@ -29,6 +33,7 @@ export default function SignupPage() {
   const [check, setCheck] = useState<Check>({ state: 'idle' })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string>()
+  const [bad, setBad] = useState<string>() // the request key the API refused, so that control is marked
   const latest = useRef(0)
 
   // Live availability, a short moment after the last keystroke. Only the newest answer is used.
@@ -62,10 +67,13 @@ export default function SignupPage() {
     if (pending) return
     setPending(true)
     setError(undefined)
+    setBad(undefined)
+    const form = e.currentTarget as HTMLFormElement
     try {
       await signUp({ organisation: org, slug, admin_name: admin, email, password, invite_code: code || undefined, website })
       navigate('/setup', { replace: true }) // the setup wizard creates the first company
     } catch (err) {
+      if (err instanceof AuthFailure && err.field) { setBad(err.field); controlFor(form, CONTROL[err.field] ?? err.field)?.focus() }
       setError(err instanceof AuthFailure ? (err.code === 'rate_limited' ? 'Too many attempts. Wait a while, then try again.' : err.message) : 'Atlas could not reach the server. Check your connection and try again.')
     } finally {
       setPending(false)
@@ -75,25 +83,25 @@ export default function SignupPage() {
   return (
     <AuthShell title="Create your organisation">
       {cfg.data.invite_code_required && <p className="auth-hint">This installation is invitation-only. Open the invitation link you were sent, or enter its invitation code below.</p>}
-      <form onSubmit={submit}>
-        <Field label="Organisation name" name="organisation" autoComplete="organization" autoFocus required maxLength={200} value={org}
+      <form onSubmit={submit} onInput={() => setBad(undefined)}>
+        <Field label="Organisation name" name="organisation" autoComplete="organization" autoFocus required maxLength={200} value={org} invalid={bad === 'organisation'} describedBy={bad === 'organisation' ? 'signup-error' : undefined}
           onChange={(e) => { setOrg(e.target.value); if (!slugEdited) setSlug(suggest(e.target.value)) }} />
-        <Field label="Address" name="slug" autoComplete="off" required minLength={3} maxLength={40} spellCheck={false} value={slug} describedBy="signup-slug"
-          invalid={check.state === 'bad'} onChange={(e) => { setSlugEdited(true); setSlug(e.target.value.toLowerCase()) }} />
+        <Field label="Address" name="slug" autoComplete="off" required minLength={3} maxLength={40} spellCheck={false} value={slug} describedBy={bad === 'slug' ? 'signup-slug signup-error' : 'signup-slug'}
+          invalid={check.state === 'bad' || bad === 'slug'} onChange={(e) => { setSlugEdited(true); setSlug(e.target.value.toLowerCase()) }} />
         <p id="signup-slug" className="auth-hint" role="status">
           {base ? `${slug || 'your-address'}.${base}` : 'Lowercase letters, digits and hyphens.'}
           {check.state === 'checking' && ' Checking…'}
           {check.text && ` ${check.text}`}
         </p>
-        <Field label="Your name" name="name" autoComplete="name" required maxLength={100} value={admin} onChange={(e) => setAdmin(e.target.value)} />
-        <Field label="Email" type="email" name="username" autoComplete="username" inputMode="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
-        <PasswordField label="Password" name="new-password" autoComplete="new-password" required minLength={10} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} describedBy="signup-hint" />
+        <Field label="Your name" name="name" autoComplete="name" required maxLength={100} value={admin} invalid={bad === 'admin_name'} describedBy={bad === 'admin_name' ? 'signup-error' : undefined} onChange={(e) => setAdmin(e.target.value)} />
+        <Field label="Email" type="email" name="username" autoComplete="username" inputMode="email" required maxLength={254} value={email} invalid={bad === 'email'} describedBy={bad === 'email' ? 'signup-error' : undefined} onChange={(e) => setEmail(e.target.value)} />
+        <PasswordField label="Password" name="new-password" autoComplete="new-password" required minLength={10} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} invalid={bad === 'password'} describedBy={bad === 'password' ? 'signup-hint signup-error' : 'signup-hint'} />
         <p id="signup-hint" className="auth-hint">{POLICY_HINT}</p>
         {cfg.data.invite_code_required && <Field label="Invitation code" name="invite" autoComplete="off" required value={code} onChange={(e) => setCode(e.target.value)} />}
         <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px' }}>
           <label>Website<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
         </div>
-        {error && <p role="alert" className="auth-error">{error}</p>}
+        {error && <p id="signup-error" role="alert" className="auth-error">{error}</p>}
         <button type="submit" className="btn" disabled={pending || check.state === 'bad'} aria-busy={pending}>{pending ? 'Creating…' : 'Create organisation'}</button>
       </form>
       <Link className="auth-foot" to="/sign-in">Already have an account? Sign in</Link>

@@ -49,7 +49,7 @@ async fn warehouses_belong_to_own_company_and_are_isolated(pool: PgPool) {
     assert_eq!(co_a.name, "Acme");
     assert!(matches!(
         create_company(&mut tx, &act_a, NewCompany { name: "  ".into() }).await,
-        Err(ApiError::Validation(_))
+        Err(ApiError::Validation(_) | ApiError::Invalid { .. })
     ));
     let w = create_warehouse(
         &mut tx,
@@ -77,7 +77,7 @@ async fn warehouses_belong_to_own_company_and_are_isolated(pool: PgPool) {
             }
         )
         .await,
-        Err(ApiError::Validation(_))
+        Err(ApiError::Validation(_) | ApiError::Invalid { .. })
     ));
     let off = update_warehouse(
         &mut tx,
@@ -125,7 +125,10 @@ async fn warehouses_belong_to_own_company_and_are_isolated(pool: PgPool) {
         },
     )
     .await;
-    assert!(matches!(r, Err(ApiError::Validation(_))));
+    assert!(matches!(
+        r,
+        Err(ApiError::Validation(_) | ApiError::Invalid { .. })
+    ));
     drop(tx); // the failed insert aborted this transaction
 
     let mut tx = begin_tenant(&pool, tb).await.unwrap();

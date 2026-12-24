@@ -6,11 +6,15 @@ use axum::{
 use serde_json::json;
 
 /// Error returned by every API handler. Renders as
-/// `{"error": {"code": "...", "message": "..."}}` with a matching status.
+/// `{"error": {"code": "...", "message": "..."}}` with a matching status. Optional extras: `field` (which input a 422 is
+/// about) and `permission` (what a 403 lacks); the API's request middleware adds `request_id`.
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
     #[error("{0}")]
     Validation(String),
+    /// A 422 about one input: `field` is the JSON key in the request body, so a form can mark that field.
+    #[error("{message}")]
+    Invalid { field: String, message: String },
     #[error("authentication required")]
     Unauthorized,
     /// Sign-in failed. One message for every cause (unknown email, wrong password, disabled account), so it reveals nothing.
@@ -30,6 +34,9 @@ pub enum ApiError {
     PayloadTooLarge,
     #[error("not permitted")]
     Forbidden,
+    /// A 403 that names the permission the caller lacks (the caller can already read their own permission list).
+    #[error("not permitted")]
+    MissingPermission(String),
     #[error("{0} not found")]
     NotFound(&'static str),
     #[error("{0}")]
@@ -47,8 +54,20 @@ impl ApiError {
         Self::Internal(e.to_string())
     }
 
+    pub fn invalid(field: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::Invalid {
+            field: field.into(),
+            message: message.into(),
+        }
+    }
+
     fn parts(&self) -> (StatusCode, &'static str, String) {
         match self {
+            Self::Invalid { message, .. } => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "validation_failed",
+                message.clone(),
+            ),
             Self::Validation(m) => (
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "validation_failed",
@@ -80,7 +99,9 @@ impl ApiError {
                 "payload_too_large",
                 self.to_string(),
             ),
-            Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden", self.to_string()),
+            Self::Forbidden | Self::MissingPermission(_) => {
+                (StatusCode::FORBIDDEN, "forbidden", self.to_string())
+            }
             Self::NotFound(_) => (StatusCode::NOT_FOUND, "not_found", self.to_string()),
             Self::Conflict(m) => (StatusCode::CONFLICT, "conflict", m.clone()),
             Self::Unavailable(m) => (StatusCode::SERVICE_UNAVAILABLE, "unavailable", m.clone()),
@@ -116,11 +137,13 @@ impl IntoResponse for ApiError {
             tracing::error!(%detail, "internal error");
         }
         let (status, code, message) = self.parts();
-        let mut res = (
-            status,
-            Json(json!({ "error": { "code": code, "message": message } })),
-        )
-            .into_response();
+        let mut error = json!({ "code": code, "message": message });
+        match &self {
+            Self::Invalid { field, .. } => error["field"] = field.as_str().into(),
+            Self::MissingPermission(p) => error["permission"] = p.as_str().into(),
+            _ => {}
+        }
+        let mut res = (status, Json(json!({ "error": error }))).into_response();
         if let Self::RateLimited(secs) = self {
             res.headers_mut().insert(
                 axum::http::header::RETRY_AFTER,
@@ -156,6 +179,30 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn field_and_permission_are_extra_optional_keys() {
+        async fn body(e: ApiError) -> serde_json::Value {
+            let b = axum::body::to_bytes(e.into_response().into_body(), 4096)
+                .await
+                .unwrap();
+            serde_json::from_slice(&b).unwrap()
+        }
+        let v = body(validate::code("bad code!", "supplier code", 20, true).unwrap_err()).await;
+        assert_eq!(v["error"]["code"], "validation_failed");
+        assert_eq!(v["error"]["field"], "code");
+        let v = body(ApiError::MissingPermission("stock.write".into())).await;
+        assert_eq!(v["error"]["code"], "forbidden");
+        assert_eq!(v["error"]["permission"], "stock.write");
+        // Plain errors keep exactly the old shape.
+        assert_eq!(
+            body(ApiError::NotFound("x")).await["error"]
+                .as_object()
+                .unwrap()
+                .len(),
+            2
+        );
+    }
+
     #[test]
     fn not_found_maps_to_404() {
         assert_eq!(
@@ -184,11 +231,17 @@ pub mod validate {
 
     /// Trimmed, 1..=max characters.
     pub fn name(raw: &str, max: usize) -> Result<String, ApiError> {
+        name_in(raw, max, "name")
+    }
+
+    /// `name`, for a request whose key is not `name` (the 422 then marks that field).
+    pub fn name_in(raw: &str, max: usize, field: &str) -> Result<String, ApiError> {
         let name = raw.trim();
         if name.is_empty() || name.chars().count() > max {
-            return Err(ApiError::Validation(format!(
-                "name must be 1-{max} characters"
-            )));
+            return Err(ApiError::invalid(
+                field,
+                format!("name must be 1-{max} characters"),
+            ));
         }
         Ok(name.to_owned())
     }
@@ -214,9 +267,13 @@ pub mod validate {
             } else {
                 "letters or digits"
             };
-            Err(ApiError::Validation(format!(
-                "{what} must be 1-{max} characters: {allowed}, starting with a letter or digit"
-            )))
+            // The request key is the last word of the label ("supplier code" is `code`, "sku" is `sku`).
+            Err(ApiError::invalid(
+                what.rsplit(' ').next().unwrap_or(what),
+                format!(
+                    "{what} must be 1-{max} characters: {allowed}, starting with a letter or digit"
+                ),
+            ))
         }
     }
 }

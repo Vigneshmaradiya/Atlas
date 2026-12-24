@@ -6566,7 +6566,13 @@ export interface components {
         ErrorDetail: {
             /** @description Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, rate_limited, payload_too_large, unavailable, internal. */
             code: string;
+            /** @description A 422 about one input: its key in the request body. */
+            field?: string | null;
             message: string;
+            /** @description A 403: the permission the caller lacks. */
+            permission?: string | null;
+            /** @description The same id as the `x-request-id` response header: quote it when asking for help, it finds the server's log lines. */
+            request_id?: string | null;
         };
         ExampleReport: {
             chart_type: string;

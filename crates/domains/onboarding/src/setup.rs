@@ -196,7 +196,7 @@ pub async fn apply(
     actor: &Actor<'_>,
     input: SetupInput,
 ) -> Result<SetupResult, ApiError> {
-    let name = validate::name(&input.organisation_name, 200)?;
+    let name = validate::name_in(&input.organisation_name, 200, "organisation_name")?;
     let country = letters(&input.country, 2, "country")?;
     let currency = letters(&input.currency, 3, "currency")?;
     if !(1..=12).contains(&input.fiscal_year_start_month) {

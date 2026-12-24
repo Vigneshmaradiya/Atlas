@@ -11,6 +11,27 @@ fn env_u64(name: &str, default: u64) -> u64 {
         .unwrap_or(default)
 }
 
+/// `DATABASE_URL`, or one line saying what to set (for the API and the worker's startup).
+pub fn url_from_env() -> Result<String, String> {
+    std::env::var("DATABASE_URL").map_err(|_| {
+        "DATABASE_URL is not set (the Postgres address, e.g. postgres://atlas:PASSWORD@localhost:5432/atlas)".into()
+    })
+}
+
+/// `open`, with a failure that fits on one line: it says where it tried (host and port, never the password) and what to check.
+pub async fn open_checked(url: &str) -> Result<PgPool, String> {
+    let o = PgConnectOptions::from_str(url).map_err(|_| {
+        "DATABASE_URL is not a valid address (expected postgres://user:password@host:5432/database)".to_owned()
+    })?;
+    open(url).await.map_err(|e| {
+        format!(
+            "cannot connect to the database at {}:{}: {e}. Is Postgres running, and are the user, password and database name in DATABASE_URL right?",
+            o.get_host(),
+            o.get_port()
+        )
+    })
+}
+
 /// Opens the pool; it does not touch the schema (see `migrate` and `pending`).
 /// Pool: `ATLAS_DB_MAX_CONNECTIONS` (10), `ATLAS_DB_ACQUIRE_TIMEOUT_SECS` (5, how long a request waits for a free
 /// connection before failing instead of hanging), `ATLAS_DB_SLOW_MS` (500, statements slower than this are logged at WARN).

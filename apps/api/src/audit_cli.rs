@@ -34,7 +34,7 @@ async fn tenants(
 }
 
 pub async fn run(url: &str, args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
-    run_on(&atlas_database::open(url).await?, args).await
+    run_on(&crate::open_database(url).await?, args).await
 }
 
 async fn run_on(pool: &sqlx::PgPool, args: &[String]) -> Result<(), Box<dyn std::error::Error>> {

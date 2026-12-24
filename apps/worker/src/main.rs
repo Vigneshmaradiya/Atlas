@@ -11,7 +11,14 @@ const SWEEP_EVERY: Duration = Duration::from_secs(3600);
 const ERROR_BACKOFF: Duration = Duration::from_secs(10);
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() {
+    if let Err(e) = run().await {
+        eprintln!("atlas-worker: {e}");
+        std::process::exit(1);
+    }
+}
+
+async fn run() -> Result<(), Box<dyn std::error::Error>> {
     // ATLAS_LOG_FORMAT=json: one JSON object per line for log shippers.
     if std::env::var("ATLAS_LOG_FORMAT").as_deref() == Ok("json") {
         tracing_subscriber::fmt().json().init();
@@ -19,10 +26,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tracing_subscriber::fmt().init();
     }
     // No migrations here: the API owns them. The worker only needs a pool.
-    let pool = sqlx::postgres::PgPoolOptions::new()
-        .max_connections(5)
-        .connect(&std::env::var("DATABASE_URL")?)
-        .await?;
+    let pool = atlas_database::open_checked(&atlas_database::url_from_env()?).await?;
 
     // On SIGTERM/Ctrl-C finish the batch in hand, then stop. A claim is one transaction, so even a hard stop
     // only means the event is delivered again.

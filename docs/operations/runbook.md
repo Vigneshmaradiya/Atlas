@@ -25,7 +25,8 @@ All optional; the defaults suit one small instance.
 
 - `GET /livez`: 200 while the process runs. Does not touch the database. Use it for restart decisions only.
 - `GET /readyz`: 200 when the database answers and the applied migrations reach the newest this build ships; otherwise 503.
-  Use it to decide whether to send traffic. Example body:
+  Use it to decide whether to send traffic. When it is 503, `reason` says which check failed in plain words (no addresses or secrets):
+  the database does not answer, or the schema is behind this build (run `atlas-api migrate`). Example body:
 
   ```json
   {"status":"ready","database":true,

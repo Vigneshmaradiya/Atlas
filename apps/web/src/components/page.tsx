@@ -1,7 +1,8 @@
 import { AlertTriangle, CheckCircle2, Inbox, Info, XCircle } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { ApiFailure } from '@/api/call'
+import { ApiFailure, plainMessage, referenceOf } from '@/api/call'
+import { ErrorReference } from '@/components/error-reference'
 import { useAuth } from '@/auth-context'
 import { dropRecent } from '@/lib/recent'
 import { Button } from '@/components/ui/button'
@@ -85,13 +86,14 @@ export function EmptyState({ title, hint, action, icon, className }: { title: st
 
 /** A failed load, announced to screen readers, with a way to try again. */
 export function ErrorState({ error, onRetry, className }: { error: Error; onRetry?: () => void; className?: string }) {
-  if (error instanceof ApiFailure && error.status === 404) return <NotFound className={className} />
+  if (error instanceof ApiFailure && error.status === 404) return <NotFound className={className} reference={error.requestId} />
   return (
     <div role="alert" className={cn('flex items-start gap-3 rounded-card border border-destructive/30 bg-destructive-soft px-5 py-4 text-sm', className)}>
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
       <div className="flex-1">
         <p className="font-medium text-destructive">Something went wrong</p>
-        <p className="text-foreground/80">{error.message}</p>
+        <p className="text-foreground/80">{plainMessage(error)}</p>
+        <ErrorReference id={referenceOf(error)} />
       </div>
       {onRetry && <Button variant="outline" size="sm" onClick={onRetry}>Try again</Button>}
     </div>
@@ -99,7 +101,7 @@ export function ErrorState({ error, onRetry, className }: { error: Error; onRetr
 }
 
 /** A record that does not exist (deleted, mistyped, or from before a data reset): trying again cannot help, so it links back to the list. */
-function NotFound({ className }: { className?: string }) {
+function NotFound({ className, reference }: { className?: string; reference?: string }) {
   const { pathname } = useLocation()
   const sub = useAuth().user?.profile.sub
   useEffect(() => { if (sub) dropRecent(sub, pathname) }, [sub, pathname])
@@ -110,6 +112,7 @@ function NotFound({ className }: { className?: string }) {
       <div className="flex-1">
         <p className="font-medium">This record does not exist</p>
         <p className="text-muted-foreground">It may have been removed, or the link is out of date.</p>
+        <ErrorReference id={reference} />
       </div>
       <Button variant="outline" size="sm" render={<Link to={list} />}>Back to the list</Button>
     </div>

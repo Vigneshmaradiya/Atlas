@@ -418,11 +418,11 @@ mod tests {
         // Read access alone, or sending without seeing that kind of document, is refused.
         assert!(matches!(
             may_send(&user(&["purchase_order.read"]), "purchase_order"),
-            Err(ApiError::Forbidden)
+            Err(ApiError::MissingPermission(_))
         ));
         assert!(matches!(
             may_send(&user(&["email.send", "quotation.read"]), "purchase_order"),
-            Err(ApiError::Forbidden)
+            Err(ApiError::MissingPermission(_))
         ));
         // Managing the settings is not sending.
         assert!(matches!(
@@ -430,7 +430,7 @@ mod tests {
                 &user(&["email.manage", "purchase_order.read"]),
                 "purchase_order"
             ),
-            Err(ApiError::Forbidden)
+            Err(ApiError::MissingPermission(_))
         ));
         assert!(matches!(
             may_send(&user(&["email.send"]), "journal"),
@@ -451,7 +451,7 @@ mod tests {
             assert!(
                 matches!(
                     may_send(&user(perms), "supplier_statement"),
-                    Err(ApiError::Forbidden)
+                    Err(ApiError::MissingPermission(_))
                 ),
                 "{perms:?}"
             );

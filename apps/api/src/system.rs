@@ -130,6 +130,12 @@ pub struct ErrorDetail {
     /// Machine-readable: validation_failed, unauthorized, forbidden, not_found, conflict, rate_limited, payload_too_large, unavailable, internal.
     code: String,
     message: String,
+    /// The same id as the `x-request-id` response header: quote it when asking for help, it finds the server's log lines.
+    request_id: Option<String>,
+    /// A 422 about one input: its key in the request body.
+    field: Option<String>,
+    /// A 403: the permission the caller lacks.
+    permission: Option<String>,
 }
 
 /// 200 only while the database answers; otherwise 503.
@@ -207,6 +213,8 @@ async fn outbox_stats(pool: &sqlx::PgPool) -> Result<(i64, i64, i64), sqlx::Erro
 #[derive(Serialize)]
 struct Ready {
     status: &'static str,
+    /// Why it is not ready, in words that carry no addresses or secrets. Absent when ready.
+    reason: Option<String>,
     database: bool,
     /// Newest migration applied / newest this build knows. Ready needs applied >= expected.
     migrations: Migrations,
@@ -248,8 +256,19 @@ pub async fn readyz(State(state): State<AppState>) -> Response {
     };
     let database = stats.is_some();
     let ready = database && applied.is_some_and(|a| a >= expected);
+    let reason = if !database {
+        Some("the database does not answer".to_owned())
+    } else if !ready {
+        Some(format!(
+            "the database schema is behind this build (applied {}, needs {expected}); run `atlas-api migrate`",
+            applied.map_or_else(|| "none".to_owned(), |a| a.to_string())
+        ))
+    } else {
+        None
+    };
     let body = Ready {
         status: if ready { "ready" } else { "not_ready" },
+        reason,
         database,
         migrations: Migrations { applied, expected },
         outbox: Outbox {

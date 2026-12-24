@@ -1,14 +1,17 @@
+import { netFetch } from '@/api/net'
+
 // Who is signed in, and the access token for API calls (ADR 0021, 0051). Atlas's own sign-in page is the only way in. The
 // access token lives only in this module's memory; the refresh token is an HttpOnly cookie the page never sees, used to
 // renew the access token silently.
 
 export type Profile = { sub: string; email?: string; name?: string; given_name?: string; preferred_username?: string }
 export type AuthUser = { profile: Profile }
-export type AuthState = { user: AuthUser | null; loading: boolean; error?: string }
+/** `ended`: a signed-in session was ended by the server (expired or revoked), as opposed to never having been signed in. */
+export type AuthState = { user: AuthUser | null; loading: boolean; error?: string; ended?: boolean }
 
 /** A failed sign-in call. `code` is the API's machine code (invalid_credentials, rate_limited, password_change_required, ...). */
 export class AuthFailure extends Error {
-  constructor(readonly status: number, readonly code: string, message: string) { super(message) }
+  constructor(readonly status: number, readonly code: string, message: string, readonly field?: string, readonly requestId?: string) { super(message) }
 }
 
 let state: AuthState = { user: null, loading: true }
@@ -38,7 +41,7 @@ function apply(s: Issued) {
   // Renew a minute before expiry, so a person working in the page never meets an expired token.
   timer = setTimeout(() => void refreshNative(), Math.max(5_000, s.expires_in * 1000 - 60_000))
   const name = s.user.display_name ?? undefined
-  set({ user: { profile: { sub: s.user.subject, email: s.user.email ?? undefined, name, given_name: name?.split(' ')[0], preferred_username: s.user.email ?? undefined } }, error: undefined })
+  set({ user: { profile: { sub: s.user.subject, email: s.user.email ?? undefined, name, given_name: name?.split(' ')[0], preferred_username: s.user.email ?? undefined } }, error: undefined, ended: undefined })
 }
 
 /** Renews the access token from the refresh cookie. One call at a time here, and one at a time across tabs (Web Locks),
@@ -46,10 +49,10 @@ function apply(s: Issued) {
 export function refreshNative(): Promise<boolean> {
   inflight ??= (async () => {
     try {
-      const run = () => fetch('/api/auth/refresh', { method: 'POST', headers: XHR, credentials: 'same-origin' })
+      const run = () => netFetch('/api/auth/refresh', { method: 'POST', headers: XHR, credentials: 'same-origin' })
       const res = await (navigator.locks ? navigator.locks.request('atlas-refresh', run) : run())
       if (res.ok) { apply(await res.json() as Issued); return true }
-      if (res.status === 401) clearLocal() // no session, or it ended
+      if (res.status === 401) { const was = !!state.user; clearLocal(); if (was) set({ ended: true }) } // no session, or it ended
       return false
     } catch {
       if (!state.user) set({ loading: false, error: 'Atlas could not reach the server. Check your connection and try again.' })
@@ -60,13 +63,13 @@ export function refreshNative(): Promise<boolean> {
 }
 
 async function failure(res: Response): Promise<AuthFailure> {
-  const body = await res.json().catch(() => undefined) as { error?: { code?: string; message?: string } } | undefined
-  return new AuthFailure(res.status, body?.error?.code ?? 'error', body?.error?.message ?? 'Something went wrong. Try again.')
+  const body = await res.json().catch(() => undefined) as { error?: { code?: string; message?: string; field?: string; request_id?: string } } | undefined
+  return new AuthFailure(res.status, body?.error?.code ?? 'error', body?.error?.message ?? 'Something went wrong. Try again.', body?.error?.field, body?.error?.request_id)
 }
 
 /** Signs in. Throws AuthFailure. `newPassword` completes a first sign-in with a temporary password. */
 export async function signIn(email: string, password: string, remember: boolean, newPassword?: string, organisation?: string) {
-  const res = await fetch('/api/auth/login', {
+  const res = await netFetch('/api/auth/login', {
     method: 'POST', credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password, remember, new_password: newPassword, organisation }),
@@ -78,7 +81,7 @@ export async function signIn(email: string, password: string, remember: boolean,
 export type SignUpInput = { organisation: string; slug: string; admin_name: string; email: string; password: string; invite_code?: string; website?: string }
 /** Creates an organisation and signs its first administrator in (ADR 0022). Throws AuthFailure. */
 export async function signUp(input: SignUpInput) {
-  const res = await fetch('/api/signup', {
+  const res = await netFetch('/api/signup', {
     method: 'POST', credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
@@ -89,7 +92,7 @@ export async function signUp(input: SignUpInput) {
 
 /** "Try with demo data" (ADR 0042): a throw-away user in the shared demo organisation, signed in at once. Throws AuthFailure. */
 export async function tryDemo() {
-  const res = await fetch('/api/demo/try', {
+  const res = await netFetch('/api/demo/try', {
     method: 'POST', credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),

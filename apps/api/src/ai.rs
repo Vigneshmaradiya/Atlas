@@ -691,7 +691,7 @@ mod tests {
         let (t, u) = (Uuid::new_v4(), Uuid::new_v4());
         assert!(matches!(
             providers(user(t, u, &["ai.use"])).await,
-            Err(ApiError::Forbidden)
+            Err(ApiError::MissingPermission(_))
         ));
         let Json(list) = providers(user(t, u, &["ai.settings"])).await.unwrap();
         let ids: Vec<_> = list.iter().map(|p| p.id.as_str()).collect();
@@ -830,7 +830,7 @@ mod tests {
         };
         assert!(matches!(
             r.run("list_products", json!({})).await,
-            Err(ApiError::Forbidden)
+            Err(ApiError::MissingPermission(_))
         ));
         // Not on the allowlist: refused, whatever the permissions.
         let admin = user(tb, ub, &["*", "journal.post", "purchase_order.approve"]);

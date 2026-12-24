@@ -89,7 +89,7 @@ impl AuthUser {
         if let Err(e) = logged.await {
             tracing::error!(error = %e, "could not audit denied request");
         }
-        Err(ApiError::Forbidden)
+        Err(ApiError::MissingPermission(permission.to_owned()))
     }
 
     /// Permissions are checked by Rust on every request, never delegated to the identity provider.
@@ -97,7 +97,7 @@ impl AuthUser {
         if self.allows(permission, scope) {
             Ok(())
         } else {
-            Err(ApiError::Forbidden)
+            Err(ApiError::MissingPermission(permission.to_owned()))
         }
     }
 }
@@ -180,11 +180,11 @@ mod tests {
         assert!(u.require("stock.read", company).is_ok());
         assert!(matches!(
             u.require("stock.write", Scope::Tenant),
-            Err(ApiError::Forbidden)
+            Err(ApiError::MissingPermission(_))
         ));
         assert!(matches!(
             u.require("stock.write", company),
-            Err(ApiError::Forbidden)
+            Err(ApiError::MissingPermission(_))
         ));
     }
 }

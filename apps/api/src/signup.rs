@@ -231,6 +231,7 @@ pub async fn signup(
         email: &b.email,
         password: &b.password,
     };
+    let field = native::invalid_field(&input);
     let issued = native::signup_with(
         &s.pool,
         &n.signer,
@@ -240,7 +241,11 @@ pub async fn signup(
         &client.ctx(),
     )
     .await
-    .map_err(map)?;
+    .map_err(|e| match (e, field) {
+        // Only a refusal of one of the inputs names a field (not "paused for today").
+        (native::NativeError::Policy(m), Some(f)) => ApiError::invalid(f, m),
+        (e, _) => crate::native_auth::map_in(e, 3600), // the sign-up limit counts the last hour
+    })?;
     Ok(respond(n, issued))
 }
 

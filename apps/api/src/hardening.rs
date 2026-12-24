@@ -67,8 +67,7 @@ pub fn layers(router: Router, settings: Settings) -> Router {
     let limiter = Arc::new(RateLimiter::new(settings.rate_per_min));
     let max_body = settings.max_body_bytes;
     let settings = Arc::new(settings);
-    router
-        .layer(middleware::from_fn_with_state(settings.clone(), timeout))
+    crate::with_request_id(router.layer(middleware::from_fn_with_state(settings.clone(), timeout)))
         .layer(DefaultBodyLimit::max(max_body))
         .layer(Extension(limiter))
         .layer(Extension(settings.clone()))

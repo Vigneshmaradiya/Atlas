@@ -80,10 +80,16 @@ async fn create_normalises_audits_and_rejects_duplicates(pool: PgPool) {
             },
         )
         .await;
-        assert!(matches!(r, Err(ApiError::Validation(_))), "sku {sku:?}");
+        assert!(
+            matches!(r, Err(ApiError::Validation(_) | ApiError::Invalid { .. })),
+            "sku {sku:?}"
+        );
     }
     let r = create_unit(&mut tx, &actor, unit("not valid!")).await;
-    assert!(matches!(r, Err(ApiError::Validation(_))));
+    assert!(matches!(
+        r,
+        Err(ApiError::Validation(_) | ApiError::Invalid { .. })
+    ));
 
     // Audit entries were written in the same transaction.
     let n: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_logs WHERE request_id = 'r1'")
@@ -177,7 +183,7 @@ async fn tenants_are_isolated_and_cannot_cross_reference(pool: PgPool) {
     ); // literal
     assert!(matches!(
         list_products(&mut tx, &pp(None, None, Some(201))).await,
-        Err(ApiError::Validation(_))
+        Err(ApiError::Validation(_) | ApiError::Invalid { .. })
     ));
     let bad = ProductListParams {
         sort: Some("sku; DROP TABLE products".into()),
@@ -185,7 +191,7 @@ async fn tenants_are_isolated_and_cannot_cross_reference(pool: PgPool) {
     };
     assert!(matches!(
         list_products(&mut tx, &bad).await,
-        Err(ApiError::Validation(_))
+        Err(ApiError::Validation(_) | ApiError::Invalid { .. })
     ));
     let pid = all.items[0].id;
     assert_eq!(get_product(&mut tx, pid).await.unwrap().sku, "P1");
@@ -216,7 +222,10 @@ async fn tenants_are_isolated_and_cannot_cross_reference(pool: PgPool) {
         },
     )
     .await;
-    assert!(matches!(r, Err(ApiError::Validation(_))));
+    assert!(matches!(
+        r,
+        Err(ApiError::Validation(_) | ApiError::Invalid { .. })
+    ));
 }
 
 #[sqlx::test(migrations = "../../../database/migrations")]
@@ -301,7 +310,10 @@ async fn suppliers_validate_normalise_clear_and_isolate(pool: PgPool) {
         "a@@c.com",
     ] {
         let r = create_supplier(&mut tx, &actor, new("SUP-2", Some(bad))).await;
-        assert!(matches!(r, Err(ApiError::Validation(_))), "email {bad:?}");
+        assert!(
+            matches!(r, Err(ApiError::Validation(_) | ApiError::Invalid { .. })),
+            "email {bad:?}"
+        );
     }
     // Patch: absent keeps, empty clears, value replaces.
     let kept = update_supplier(
@@ -380,7 +392,7 @@ async fn suppliers_validate_normalise_clear_and_isolate(pool: PgPool) {
     assert_eq!(none.total, 0); // `%` is searched literally
     assert!(matches!(
         list_suppliers(&mut tx, &ps(None, None, Some(0))).await,
-        Err(ApiError::Validation(_))
+        Err(ApiError::Validation(_) | ApiError::Invalid { .. })
     ));
     let bad = SupplierListParams {
         sort: Some("code; DROP TABLE suppliers".into()),
@@ -388,7 +400,7 @@ async fn suppliers_validate_normalise_clear_and_isolate(pool: PgPool) {
     };
     assert!(matches!(
         list_suppliers(&mut tx, &bad).await,
-        Err(ApiError::Validation(_))
+        Err(ApiError::Validation(_) | ApiError::Invalid { .. })
     ));
     assert_eq!(get_supplier(&mut tx, s.id).await.unwrap().code, "SUP-1");
     drop(tx);

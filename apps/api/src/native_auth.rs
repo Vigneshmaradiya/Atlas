@@ -19,10 +19,19 @@ use utoipa::ToSchema;
 const COOKIE: &str = "atlas_refresh";
 const XHR_HEADER: &str = "x-requested-with";
 
+/// Sign-in lockout window: failures count for 15 minutes (`limit_check` in the identity crate).
+const LOCKOUT_WINDOW_SECS: u64 = 15 * 60;
+
 pub fn map(e: NativeError) -> ApiError {
+    map_in(e, LOCKOUT_WINDOW_SECS)
+}
+
+/// `map`, for an endpoint whose limit window is not the sign-in one. A lockout answers 429 `rate_limited` with `Retry-After` set to
+/// `window_secs`: the exact remainder is not tracked (the window rolls), so this is the longest it can last, never 0.
+pub fn map_in(e: NativeError, window_secs: u64) -> ApiError {
     match e {
         NativeError::InvalidCredentials => ApiError::InvalidCredentials,
-        NativeError::Locked => ApiError::TooManyRequests,
+        NativeError::Locked => ApiError::RateLimited(window_secs.max(1)),
         NativeError::PasswordChangeRequired => ApiError::PasswordChangeRequired,
         NativeError::Policy(m) => ApiError::Validation(m),
         NativeError::Conflict(m) => ApiError::Conflict(m),
@@ -477,6 +486,16 @@ pub async fn reset_password(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::response::IntoResponse;
+
+    #[test]
+    fn a_lockout_is_a_429_with_retry_after() {
+        let res = map(NativeError::Locked).into_response();
+        assert_eq!(res.status(), axum::http::StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(res.headers()["retry-after"], "900");
+        let hourly = map_in(NativeError::Locked, 3600).into_response();
+        assert_eq!(hourly.headers()["retry-after"], "3600");
+    }
 
     #[test]
     fn client_address_believes_only_the_trusted_hops() {

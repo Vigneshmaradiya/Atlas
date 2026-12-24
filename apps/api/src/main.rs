@@ -91,7 +91,40 @@ async fn request_id(req: Request, next: Next) -> Response {
         REQUEST_ID,
         HeaderValue::from_str(&id).expect("validated id"),
     );
-    res
+    with_id_in_error_body(res, &id).await
+}
+
+/// Puts the request id into the body of every JSON error (`error.request_id`), so a person can quote it from the screen. One
+/// place for every producer of an error (handlers, extractors, the timeout and body-limit layers). The bodies are tiny.
+async fn with_id_in_error_body(res: Response, id: &str) -> Response {
+    let is_json = res
+        .headers()
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("application/json"));
+    if !(res.status().is_client_error() || res.status().is_server_error()) || !is_json {
+        return res;
+    }
+    use axum::body::HttpBody;
+    let (mut parts, body) = res.into_parts();
+    // A body that is not known to be small is passed on as it is: never read, never cut.
+    if !body.size_hint().upper().is_some_and(|n| n <= 64 * 1024) {
+        return Response::from_parts(parts, body);
+    }
+    let Ok(bytes) = axum::body::to_bytes(body, 64 * 1024).await else {
+        return Response::from_parts(parts, axum::body::Body::empty());
+    };
+    let patched = serde_json::from_slice::<serde_json::Value>(&bytes)
+        .ok()
+        .and_then(|mut v| {
+            v.get_mut("error")?
+                .as_object_mut()?
+                .insert("request_id".into(), id.into());
+            serde_json::to_vec(&v).ok()
+        })
+        .unwrap_or_else(|| bytes.to_vec());
+    parts.headers.remove(axum::http::header::CONTENT_LENGTH);
+    Response::from_parts(parts, axum::body::Body::from(patched))
 }
 
 #[derive(OpenApi)]
@@ -317,590 +350,606 @@ fn app(state: AppState) -> Router {
 }
 
 fn routes(state: AppState) -> Router {
-    with_request_id(
-        Router::new()
-            .route("/openapi.json", get(|| async { Json(ApiDoc::openapi()) }))
-            .route("/health", get(system::health))
-            .route("/livez", get(system::livez))
-            .route("/readyz", get(system::readyz))
-            .route("/version", get(system::version))
-            .route("/metrics", get(system::metrics))
-            .route("/.well-known/jwks.json", get(native_auth::jwks))
-            .route("/auth/login", post(native_auth::login))
-            .route("/auth/refresh", post(native_auth::refresh))
-            .route("/auth/logout", post(native_auth::logout))
-            .route("/auth/logout-all", post(native_auth::logout_all))
-            .route("/auth/sessions", get(native_auth::sessions))
-            .route("/auth/change-password", post(native_auth::change_password))
-            .route("/auth/forgot-password", post(native_auth::forgot_password))
-            .route("/auth/reset-password", post(native_auth::reset_password))
-            .route("/signup/config", get(signup::config))
-            .route("/signup/slug-available", get(signup::slug_available))
-            .route("/signup", post(signup::signup))
-            .route("/demo/try", post(demo::try_demo))
-            .route("/organisations/by-host", get(signup::by_host))
-            .route("/organisations/{slug}/logo", get(signup::logo))
-            .route("/organisations/{slug}/join-requests", post(signup::join))
-            .route("/domains/allowed", get(signup::allowed))
-            .route("/organisation", get(signup::get).patch(signup::update))
-            .route("/organisation/domains", post(signup::add_domain))
-            .route(
-                "/organisation/domains/{id}/verify",
-                post(signup::verify_domain),
-            )
-            .route(
-                "/organisation/domains/{id}",
-                axum::routing::delete(signup::remove_domain),
-            )
-            .route("/join-requests", get(signup::list_requests))
-            .route("/join-requests/{id}/approve", post(signup::approve))
-            .route("/join-requests/{id}/reject", post(signup::reject))
-            .route("/me", get(system::me).patch(system::update_profile))
-            .route("/notifications", get(notifications::list))
-            .route(
-                "/notifications/unread-count",
-                get(notifications::unread_count),
-            )
-            .route(
-                "/notifications/read-all",
-                post(notifications::mark_all_read),
-            )
-            .route("/notifications/{id}/read", post(notifications::mark_read))
-            .route("/search", get(workspace::search))
-            .route("/home/summary", get(workspace::home_summary))
-            .route("/ai/settings", get(ai::get_settings).put(ai::put_settings))
-            .route("/ai/providers", get(ai::providers))
-            .route("/ai/usage", get(ai::usage))
-            .route(
-                "/ai/model-prices",
-                get(ai::model_prices).put(ai::put_model_price),
-            )
-            .route("/ai/models", post(ai::models))
-            .route("/ai/test", post(ai::test_connection))
-            .route("/ai/status", get(ai::status))
-            .route("/ai/tools", get(ai::tools))
-            .route("/ai/ask", post(ai::ask))
-            .route(
-                "/email/settings",
-                get(email::get_settings).put(email::put_settings),
-            )
-            .route("/email/test", post(email::test))
-            .route("/email/context", get(email::context))
-            .route("/email/status", get(email::status))
-            .route("/email/messages/resend", post(email::resend))
-            .route("/email/messages", get(email::list).post(email::send))
-            .route("/setup/packs", get(onboarding::packs))
-            .route("/setup/status", get(onboarding::status))
-            .route("/setup/apply", post(onboarding::apply))
-            .route(
-                "/invitations",
-                get(onboarding::list).post(onboarding::create),
-            )
-            .route("/invitations/lookup", get(onboarding::lookup))
-            .route("/invitations/accept", post(onboarding::accept))
-            .route("/invitations/{id}/resend", post(onboarding::resend))
-            .route("/invitations/{id}/revoke", post(onboarding::revoke))
-            .route("/users", get(users::list).post(users::create))
-            .route("/roles", get(users::list_roles).post(users::create_role))
-            .route(
-                "/roles/{id}",
-                put(users::update_role).delete(users::delete_role),
-            )
-            .route("/permissions", get(users::list_permissions))
-            .route(
-                "/custom-fields",
-                get(custom_fields::list).post(custom_fields::create),
-            )
-            .route("/custom-fields/{id}", patch(custom_fields::update))
-            .route(
-                "/saved-views",
-                get(saved_views::list).put(saved_views::save),
-            )
-            .route("/reports/datasets", get(reports::datasets))
-            .route("/reports/run", post(reports::run))
-            .route("/saved-reports", get(reports::list).post(reports::create))
-            .route(
-                "/saved-reports/{id}",
-                put(reports::update).delete(reports::delete),
-            )
-            .route(
-                "/saved-reports/{id}/pin",
-                put(reports::pin).delete(reports::unpin),
-            )
-            .route("/glossary", get(glossary::current).put(glossary::save))
-            .route("/glossary/versions", get(glossary::history))
-            .route("/glossary/versions/{version}", get(glossary::version))
-            .route(
-                "/dashboards",
-                get(dashboards::list).post(dashboards::create),
-            )
-            .route("/dashboards/roles", get(dashboards::roles))
-            .route("/dashboards/home", get(dashboards::home))
-            .route(
-                "/dashboards/{id}",
-                get(dashboards::get)
-                    .put(dashboards::update)
-                    .delete(dashboards::delete),
-            )
-            .route("/dashboards/{id}/tiles", post(dashboards::add_tile))
-            .route(
-                "/dashboards/{id}/home",
-                put(dashboards::set_home).delete(dashboards::clear_home),
-            )
-            .route("/exports", get(exports::list))
-            .route("/exports/{entity}", get(exports::run))
-            .route("/imports", get(imports::list))
-            .route("/imports/{entity}", post(imports::run))
-            .route("/imports/{entity}/validate", post(imports::validate))
-            .route(
-                "/saved-views/{id}",
-                axum::routing::delete(saved_views::delete),
-            )
-            .route(
-                "/purchase-requisitions",
-                get(requisitions::list).post(requisitions::create),
-            )
-            .route(
-                "/purchase-requisitions/{id}",
-                get(requisitions::get).put(requisitions::update),
-            )
-            .route(
-                "/purchase-requisitions/{id}/submit",
-                post(requisitions::submit),
-            )
-            .route(
-                "/purchase-requisitions/{id}/approve",
-                post(requisitions::approve),
-            )
-            .route(
-                "/purchase-requisitions/{id}/reject",
-                post(requisitions::reject),
-            )
-            .route(
-                "/purchase-requisitions/{id}/cancel",
-                post(requisitions::cancel),
-            )
-            .route(
-                "/purchase-requisitions/{id}/convert",
-                post(requisitions::convert),
-            )
-            .route(
-                "/stock-transfers",
-                get(transfers::list).post(transfers::create),
-            )
-            .route("/stock-transfers/{id}", get(transfers::get))
-            .route("/stock-counts", get(counts::list).post(counts::open))
-            .route("/stock-counts/{id}", get(counts::get).put(counts::update))
-            .route("/stock-counts/{id}/post", post(counts::post_count))
-            .route("/stock-counts/{id}/cancel", post(counts::cancel))
-            .route(
-                "/stock-reservations",
-                get(reservations::list).post(reservations::create),
-            )
-            .route("/stock-reservations/{id}", get(reservations::get))
-            .route(
-                "/stock-reservations/{id}/release",
-                post(reservations::release),
-            )
-            .route(
-                "/stock-reservations/{id}/fulfil",
-                post(reservations::fulfil),
-            )
-            .route(
-                "/accounts",
-                get(finance::list_accounts).post(finance::create_account),
-            )
-            .route("/accounts/template", post(finance::apply_template))
-            .route("/accounts/{id}", patch(finance::update_account))
-            .route(
-                "/fiscal-periods",
-                get(finance::list_periods).post(finance::create_period),
-            )
-            .route("/fiscal-periods/{id}/close", post(finance::close_period))
-            .route("/fiscal-periods/{id}/reopen", post(finance::reopen_period))
-            .route(
-                "/fiscal-years",
-                get(finance::list_years).post(finance::create_year),
-            )
-            .route("/fiscal-years/{id}/close", post(finance::close_year))
-            .route("/fiscal-years/{id}/reopen", post(finance::reopen_year))
-            .route(
-                "/audit/numbering/status",
-                get(audit_chain::numbering_status),
-            )
-            .route(
-                "/journal-entries",
-                get(finance::list_entries).post(finance::create_entry),
-            )
-            .route("/journal-entries/{id}", get(finance::get_entry))
-            .route("/journal-entries/{id}/post", post(finance::post_entry))
-            .route(
-                "/journal-entries/{id}/reverse",
-                post(finance::reverse_entry),
-            )
-            .route("/trial-balance", get(finance::trial_balance))
-            .route("/control-tower/money", get(control_tower::money))
-            .route("/control-tower/operations", get(control_tower::operations))
-            .route("/control-tower/control", get(control_tower::control))
-            .route("/profit-loss", get(finance::profit_loss))
-            .route("/balance-sheet", get(finance::balance_sheet))
-            .route("/cash-flow", get(finance::cash_flow))
-            .route("/account-lines", get(finance::account_lines))
-            .route(
-                "/cost-centres",
-                get(controlling::list_cost_centres).post(controlling::create_cost_centre),
-            )
-            .route("/cost-centres/{id}", put(controlling::update_cost_centre))
-            .route("/cost-centre-report", get(controlling::cost_centre_report))
-            .route(
-                "/budgets",
-                get(controlling::list_budgets).post(controlling::create_budget),
-            )
-            .route("/budgets/{id}", get(controlling::get_budget))
-            .route("/budget-variance", get(controlling::budget_variance))
-            .route(
-                "/boms",
-                get(manufacturing::list_boms).post(manufacturing::create_bom),
-            )
-            .route("/boms/{id}", get(manufacturing::get_bom))
-            .route(
-                "/production-orders",
-                get(manufacturing::list_orders).post(manufacturing::create_order),
-            )
-            .route("/production-orders/{id}", get(manufacturing::get_order))
-            .route(
-                "/production-orders/{id}/release",
-                post(manufacturing::release_order),
-            )
-            .route(
-                "/production-orders/{id}/cancel",
-                post(manufacturing::cancel_order),
-            )
-            .route(
-                "/production-orders/{id}/complete",
-                post(manufacturing::complete_order),
-            )
-            .route(
-                "/production-orders/{id}/completions/{completion_id}/reverse",
-                post(manufacturing::reverse_completion),
-            )
-            .route("/production-shortages", get(manufacturing::shortages))
-            .route(
-                "/finance/account-settings",
-                get(payables::get_account_settings).put(payables::put_account_settings),
-            )
-            .route(
-                "/finance/ap-settings",
-                get(payables::get_ap_settings).put(payables::put_ap_settings),
-            )
-            .route(
-                "/supplier-invoices",
-                get(payables::list_invoices).post(payables::create_invoice),
-            )
-            .route("/supplier-invoices/{id}", get(payables::get_invoice))
-            .route(
-                "/supplier-invoices/{id}/match",
-                get(payables::match_invoice),
-            )
-            .route("/supplier-invoices/{id}/post", post(payables::post_invoice))
-            .route(
-                "/supplier-invoices/{id}/cancel",
-                post(payables::cancel_invoice),
-            )
-            .route(
-                "/supplier-payments",
-                get(payables::list_payments).post(payables::create_payment),
-            )
-            .route("/supplier-payments/{id}", get(payables::get_payment))
-            .route("/supplier-payments/{id}/post", post(payables::post_payment))
-            .route("/fx/settlement-preview", get(fx::settlement_preview))
-            .route("/fx/revaluation-preview", get(fx::revaluation_preview))
-            .route("/fx/revaluation", post(fx::post_revaluation))
-            .route("/ap/aging", get(payables::aging))
-            .route("/suppliers/{id}/statement", get(payables::statement))
-            .route(
-                "/customer-invoices",
-                get(receivables::list_invoices).post(receivables::create_invoice),
-            )
-            .route("/customer-invoices/{id}", get(receivables::get_invoice))
-            .route(
-                "/customer-invoices/{id}/post",
-                post(receivables::post_invoice),
-            )
-            .route(
-                "/customer-invoices/{id}/void",
-                post(receivables::void_invoice),
-            )
-            .route(
-                "/customer-receipts",
-                get(receivables::list_receipts).post(receivables::create_receipt),
-            )
-            .route("/customer-receipts/{id}", get(receivables::get_receipt))
-            .route(
-                "/customer-receipts/{id}/post",
-                post(receivables::post_receipt),
-            )
-            .route(
-                "/posting-rules",
-                get(stock_posting::list_rules).put(stock_posting::put_rules),
-            )
-            .route("/posting-rules/defaults", get(stock_posting::rule_defaults))
-            .route("/stock-valuation", get(stock_posting::valuation))
-            .route(
-                "/stock-documents/{source_type}/{id}/journals",
-                get(stock_posting::document_journals),
-            )
-            .route("/ar/aging", get(receivables::aging))
-            .route("/customers/{id}/statement", get(receivables::statement))
-            .route(
-                "/sales-orders/{id}/billing",
-                get(receivables::order_billing),
-            )
-            .route("/customers", get(customers::list).post(customers::create))
-            .route(
-                "/customers/{id}",
-                get(customers::get).patch(customers::update),
-            )
-            .route(
-                "/quotations",
-                get(sales::list_quotations).post(sales::create_quotation),
-            )
-            .route(
-                "/quotations/{id}",
-                get(sales::get_quotation).put(sales::update_quotation),
-            )
-            .route("/quotations/{id}/send", post(sales::send))
-            .route("/quotations/{id}/accept", post(sales::accept))
-            .route("/quotations/{id}/reject", post(sales::reject))
-            .route("/quotations/{id}/expire", post(sales::expire))
-            .route(
-                "/quotations/{id}/sales-order",
-                post(sales::quotation_to_order),
-            )
-            .route(
-                "/sales-orders",
-                get(sales::list_orders).post(sales::create_order),
-            )
-            .route(
-                "/sales-orders/{id}",
-                get(sales::get_order).put(sales::update_order),
-            )
-            .route("/sales-orders/{id}/confirm", post(sales::confirm_order))
-            .route("/sales-orders/{id}/cancel", post(sales::cancel_order))
-            .route(
-                "/sales-orders/{id}/deliveries",
-                get(sales::list_order_deliveries).post(sales::create_delivery),
-            )
-            .route("/deliveries", get(sales::list_deliveries))
-            .route("/deliveries/{id}", get(sales::get_delivery))
-            .route("/deliveries/{id}/reverse", post(sales::reverse_delivery))
-            .route("/webhook-events", get(webhooks::events))
-            .route(
-                "/webhook-endpoints",
-                get(webhooks::list).post(webhooks::create),
-            )
-            .route("/webhook-endpoints/{id}", patch(webhooks::update))
-            .route(
-                "/webhook-endpoints/{id}/deliveries",
-                get(webhooks::deliveries),
-            )
-            .route("/webhook-deliveries/{id}/retry", post(webhooks::retry))
-            .route("/modules", get(modules::list))
-            .route("/modules/{id}", put(modules::set))
-            .route("/users/{id}/roles", put(users::set_roles))
-            .route("/users/{id}/active", post(users::set_active))
-            .route("/users/{id}/reset-password", post(users::reset_password))
-            .route("/users/{id}/reset-link", post(users::reset_link))
-            .route("/audit/chain/status", get(audit_chain::status))
-            .route("/audit/chain/verify", post(audit_chain::verify))
-            .route(
-                "/companies",
-                get(organisation::list_companies).post(organisation::create_company),
-            )
-            .route(
-                "/warehouses",
-                get(organisation::list_warehouses).post(organisation::create_warehouse),
-            )
-            .route("/warehouses/{id}", patch(organisation::update_warehouse))
-            .route(
-                "/suppliers",
-                get(master_data::list_suppliers).post(master_data::create_supplier),
-            )
-            .route(
-                "/suppliers/{id}",
-                get(master_data::get_supplier).patch(master_data::update_supplier),
-            )
-            .route(
-                "/purchase-orders",
-                get(procurement::list).post(procurement::create),
-            )
-            .route("/purchase-orders/counts", get(procurement::counts))
-            .route(
-                "/purchase-orders/{id}",
-                get(procurement::get).put(procurement::update),
-            )
-            .route(
-                "/purchase-orders/{id}/send-to-supplier",
-                post(partners::send_order),
-            )
-            .route(
-                "/purchase-orders/{id}/partner",
-                get(partners::order_partner),
-            )
-            .route("/partners/links", get(partners::list_links))
-            .route("/partners/invitations", post(partners::invite))
-            .route("/partners/links/{id}/revoke", post(partners::revoke))
-            .route("/partner/invitation", get(partners::preview))
-            .route("/partner/decline", post(partners::decline))
-            .route("/partner/accept", post(partners::accept))
-            .route("/incoming-orders", get(partners::list_incoming))
-            .route("/incoming-orders/{id}", get(partners::get_incoming))
-            .route("/incoming-orders/{id}/confirm", post(partners::confirm))
-            .route("/incoming-orders/{id}/reject", post(partners::reject))
-            .route("/incoming-orders/{id}/ship", post(partners::ship))
-            .route("/incoming-orders/{id}/invoice", post(partners::invoice))
-            .route("/purchase-orders/{id}/approve", post(procurement::approve))
-            .route("/purchase-orders/{id}/cancel", post(procurement::cancel))
-            .route("/purchase-orders/{id}/approval", get(approvals::progress))
-            .route(
-                "/purchase-orders/{id}/send-back",
-                post(approvals::send_back),
-            )
-            .route(
-                "/requisition-approval-policy",
-                get(requisitions::get_policy).put(requisitions::put_policy),
-            )
-            .route("/approvals/inbox", get(approvals::inbox))
-            .route(
-                "/me/signature",
-                get(signatures::get_own)
-                    .put(signatures::put_own)
-                    .delete(signatures::delete_own),
-            )
-            .route("/purchase-orders/{id}/signers", get(signatures::po_signers))
-            .route(
-                "/purchase-orders/{id}/signers/{user_id}/signature",
-                get(signatures::po_signature),
-            )
-            .route(
-                "/documents/{kind}/{id}/signers",
-                get(signatures::doc_signers),
-            )
-            .route(
-                "/documents/{kind}/{id}/signers/{user_id}/signature",
-                get(signatures::doc_signature),
-            )
-            .route("/branding", get(branding::get).put(branding::put))
-            .route(
-                "/branding/logo",
-                get(branding::get_logo)
-                    .put(branding::put_logo)
-                    .delete(branding::delete_logo),
-            )
-            .route(
-                "/tax/settings",
-                get(tax::get_settings).put(tax::put_settings),
-            )
-            .route("/currencies", get(currencies::list))
-            .route(
-                "/currencies/rates",
-                get(currencies::list_rates).post(currencies::add_rate),
-            )
-            .route("/currencies/rate", get(currencies::get_rate))
-            .route("/currencies/convert", get(currencies::convert))
-            .route(
-                "/currencies/settings",
-                get(currencies::get_settings).put(currencies::put_settings),
-            )
-            .route("/currencies/fetch", post(currencies::fetch_now))
-            .route(
-                "/currencies/document-rate",
-                axum::routing::put(currencies::set_document_rate),
-            )
-            .route(
-                "/companies/{id}/base-currency",
-                axum::routing::put(currencies::set_base),
-            )
-            .route("/tax/codes", get(tax::list_codes).post(tax::create_code))
-            .route("/tax/codes/{id}", patch(tax::update_code))
-            .route(
-                "/tax/codes/{id}/account",
-                axum::routing::put(tax::set_code_account),
-            )
-            .route("/tax/code-accounts", get(tax::list_code_accounts))
-            .route("/tax/groups", get(tax::list_groups).post(tax::create_group))
-            .route("/tax/groups/{id}", patch(tax::update_group))
-            .route("/tax/presets", get(tax::list_presets))
-            .route("/tax/presets/load", post(tax::load_presets))
-            .route(
-                "/tax/exemptions/{party}/{id}",
-                get(tax::get_exemption).put(tax::set_exemption),
-            )
-            .route(
-                "/tax/product-defaults/{id}",
-                get(tax::get_product_defaults).put(tax::set_product_defaults),
-            )
-            .route("/tax/summary", get(tax::summary))
-            .route("/tax/summary/documents", get(tax::summary_documents))
-            .route("/workflows", get(workflows::list))
-            .route(
-                "/workflows/{doc_type}",
-                axum::routing::put(workflows::publish),
-            )
-            .route(
-                "/workflows/{doc_type}/active",
-                axum::routing::delete(workflows::deactivate),
-            )
-            .route("/workflows/{doc_type}/explain", post(workflows::explain))
-            .route(
-                "/workflows/{doc_type}/{id}/timeline",
-                get(workflows::timeline),
-            )
-            .route("/workflows/{doc_type}/{id}/decide", post(workflows::decide))
-            .route(
-                "/approval-policy",
-                get(approvals::get_policy).put(approvals::put_policy),
-            )
-            .route(
-                "/purchase-orders/{id}/receipts",
-                get(procurement::list_receipts).post(procurement::receive),
-            )
-            .route(
-                "/goods-receipts/{id}/reverse",
-                post(procurement::reverse_receipt),
-            )
-            .route("/stock/balances", get(inventory::balances))
-            .route("/stock/movements", get(inventory::movements))
-            .route("/stock/ledger", get(stock_reports::ledger))
-            .route("/stock/overview", get(stock_reports::overview))
-            .route("/stock/low", get(inventory::low_stock))
-            .route(
-                "/reorder-levels",
-                get(inventory::list_reorder_levels).put(inventory::set_reorder_level),
-            )
-            .route(
-                "/units",
-                get(master_data::list_units).post(master_data::create_unit),
-            )
-            .route(
-                "/unit-conversions",
-                get(master_data::list_unit_conversions).post(master_data::create_unit_conversion),
-            )
-            .route(
-                "/products",
-                get(master_data::list_products).post(master_data::create_product),
-            )
-            .route(
-                "/products/{id}",
-                get(master_data::get_product).patch(master_data::update_product),
-            )
-            .with_state(state)
-            .fallback(system::not_found),
-    )
+    Router::new()
+        .route("/openapi.json", get(|| async { Json(ApiDoc::openapi()) }))
+        .route("/health", get(system::health))
+        .route("/livez", get(system::livez))
+        .route("/readyz", get(system::readyz))
+        .route("/version", get(system::version))
+        .route("/metrics", get(system::metrics))
+        .route("/.well-known/jwks.json", get(native_auth::jwks))
+        .route("/auth/login", post(native_auth::login))
+        .route("/auth/refresh", post(native_auth::refresh))
+        .route("/auth/logout", post(native_auth::logout))
+        .route("/auth/logout-all", post(native_auth::logout_all))
+        .route("/auth/sessions", get(native_auth::sessions))
+        .route("/auth/change-password", post(native_auth::change_password))
+        .route("/auth/forgot-password", post(native_auth::forgot_password))
+        .route("/auth/reset-password", post(native_auth::reset_password))
+        .route("/signup/config", get(signup::config))
+        .route("/signup/slug-available", get(signup::slug_available))
+        .route("/signup", post(signup::signup))
+        .route("/demo/try", post(demo::try_demo))
+        .route("/organisations/by-host", get(signup::by_host))
+        .route("/organisations/{slug}/logo", get(signup::logo))
+        .route("/organisations/{slug}/join-requests", post(signup::join))
+        .route("/domains/allowed", get(signup::allowed))
+        .route("/organisation", get(signup::get).patch(signup::update))
+        .route("/organisation/domains", post(signup::add_domain))
+        .route(
+            "/organisation/domains/{id}/verify",
+            post(signup::verify_domain),
+        )
+        .route(
+            "/organisation/domains/{id}",
+            axum::routing::delete(signup::remove_domain),
+        )
+        .route("/join-requests", get(signup::list_requests))
+        .route("/join-requests/{id}/approve", post(signup::approve))
+        .route("/join-requests/{id}/reject", post(signup::reject))
+        .route("/me", get(system::me).patch(system::update_profile))
+        .route("/notifications", get(notifications::list))
+        .route(
+            "/notifications/unread-count",
+            get(notifications::unread_count),
+        )
+        .route(
+            "/notifications/read-all",
+            post(notifications::mark_all_read),
+        )
+        .route("/notifications/{id}/read", post(notifications::mark_read))
+        .route("/search", get(workspace::search))
+        .route("/home/summary", get(workspace::home_summary))
+        .route("/ai/settings", get(ai::get_settings).put(ai::put_settings))
+        .route("/ai/providers", get(ai::providers))
+        .route("/ai/usage", get(ai::usage))
+        .route(
+            "/ai/model-prices",
+            get(ai::model_prices).put(ai::put_model_price),
+        )
+        .route("/ai/models", post(ai::models))
+        .route("/ai/test", post(ai::test_connection))
+        .route("/ai/status", get(ai::status))
+        .route("/ai/tools", get(ai::tools))
+        .route("/ai/ask", post(ai::ask))
+        .route(
+            "/email/settings",
+            get(email::get_settings).put(email::put_settings),
+        )
+        .route("/email/test", post(email::test))
+        .route("/email/context", get(email::context))
+        .route("/email/status", get(email::status))
+        .route("/email/messages/resend", post(email::resend))
+        .route("/email/messages", get(email::list).post(email::send))
+        .route("/setup/packs", get(onboarding::packs))
+        .route("/setup/status", get(onboarding::status))
+        .route("/setup/apply", post(onboarding::apply))
+        .route(
+            "/invitations",
+            get(onboarding::list).post(onboarding::create),
+        )
+        .route("/invitations/lookup", get(onboarding::lookup))
+        .route("/invitations/accept", post(onboarding::accept))
+        .route("/invitations/{id}/resend", post(onboarding::resend))
+        .route("/invitations/{id}/revoke", post(onboarding::revoke))
+        .route("/users", get(users::list).post(users::create))
+        .route("/roles", get(users::list_roles).post(users::create_role))
+        .route(
+            "/roles/{id}",
+            put(users::update_role).delete(users::delete_role),
+        )
+        .route("/permissions", get(users::list_permissions))
+        .route(
+            "/custom-fields",
+            get(custom_fields::list).post(custom_fields::create),
+        )
+        .route("/custom-fields/{id}", patch(custom_fields::update))
+        .route(
+            "/saved-views",
+            get(saved_views::list).put(saved_views::save),
+        )
+        .route("/reports/datasets", get(reports::datasets))
+        .route("/reports/run", post(reports::run))
+        .route("/saved-reports", get(reports::list).post(reports::create))
+        .route(
+            "/saved-reports/{id}",
+            put(reports::update).delete(reports::delete),
+        )
+        .route(
+            "/saved-reports/{id}/pin",
+            put(reports::pin).delete(reports::unpin),
+        )
+        .route("/glossary", get(glossary::current).put(glossary::save))
+        .route("/glossary/versions", get(glossary::history))
+        .route("/glossary/versions/{version}", get(glossary::version))
+        .route(
+            "/dashboards",
+            get(dashboards::list).post(dashboards::create),
+        )
+        .route("/dashboards/roles", get(dashboards::roles))
+        .route("/dashboards/home", get(dashboards::home))
+        .route(
+            "/dashboards/{id}",
+            get(dashboards::get)
+                .put(dashboards::update)
+                .delete(dashboards::delete),
+        )
+        .route("/dashboards/{id}/tiles", post(dashboards::add_tile))
+        .route(
+            "/dashboards/{id}/home",
+            put(dashboards::set_home).delete(dashboards::clear_home),
+        )
+        .route("/exports", get(exports::list))
+        .route("/exports/{entity}", get(exports::run))
+        .route("/imports", get(imports::list))
+        .route("/imports/{entity}", post(imports::run))
+        .route("/imports/{entity}/validate", post(imports::validate))
+        .route(
+            "/saved-views/{id}",
+            axum::routing::delete(saved_views::delete),
+        )
+        .route(
+            "/purchase-requisitions",
+            get(requisitions::list).post(requisitions::create),
+        )
+        .route(
+            "/purchase-requisitions/{id}",
+            get(requisitions::get).put(requisitions::update),
+        )
+        .route(
+            "/purchase-requisitions/{id}/submit",
+            post(requisitions::submit),
+        )
+        .route(
+            "/purchase-requisitions/{id}/approve",
+            post(requisitions::approve),
+        )
+        .route(
+            "/purchase-requisitions/{id}/reject",
+            post(requisitions::reject),
+        )
+        .route(
+            "/purchase-requisitions/{id}/cancel",
+            post(requisitions::cancel),
+        )
+        .route(
+            "/purchase-requisitions/{id}/convert",
+            post(requisitions::convert),
+        )
+        .route(
+            "/stock-transfers",
+            get(transfers::list).post(transfers::create),
+        )
+        .route("/stock-transfers/{id}", get(transfers::get))
+        .route("/stock-counts", get(counts::list).post(counts::open))
+        .route("/stock-counts/{id}", get(counts::get).put(counts::update))
+        .route("/stock-counts/{id}/post", post(counts::post_count))
+        .route("/stock-counts/{id}/cancel", post(counts::cancel))
+        .route(
+            "/stock-reservations",
+            get(reservations::list).post(reservations::create),
+        )
+        .route("/stock-reservations/{id}", get(reservations::get))
+        .route(
+            "/stock-reservations/{id}/release",
+            post(reservations::release),
+        )
+        .route(
+            "/stock-reservations/{id}/fulfil",
+            post(reservations::fulfil),
+        )
+        .route(
+            "/accounts",
+            get(finance::list_accounts).post(finance::create_account),
+        )
+        .route("/accounts/template", post(finance::apply_template))
+        .route("/accounts/{id}", patch(finance::update_account))
+        .route(
+            "/fiscal-periods",
+            get(finance::list_periods).post(finance::create_period),
+        )
+        .route("/fiscal-periods/{id}/close", post(finance::close_period))
+        .route("/fiscal-periods/{id}/reopen", post(finance::reopen_period))
+        .route(
+            "/fiscal-years",
+            get(finance::list_years).post(finance::create_year),
+        )
+        .route("/fiscal-years/{id}/close", post(finance::close_year))
+        .route("/fiscal-years/{id}/reopen", post(finance::reopen_year))
+        .route(
+            "/audit/numbering/status",
+            get(audit_chain::numbering_status),
+        )
+        .route(
+            "/journal-entries",
+            get(finance::list_entries).post(finance::create_entry),
+        )
+        .route("/journal-entries/{id}", get(finance::get_entry))
+        .route("/journal-entries/{id}/post", post(finance::post_entry))
+        .route(
+            "/journal-entries/{id}/reverse",
+            post(finance::reverse_entry),
+        )
+        .route("/trial-balance", get(finance::trial_balance))
+        .route("/control-tower/money", get(control_tower::money))
+        .route("/control-tower/operations", get(control_tower::operations))
+        .route("/control-tower/control", get(control_tower::control))
+        .route("/profit-loss", get(finance::profit_loss))
+        .route("/balance-sheet", get(finance::balance_sheet))
+        .route("/cash-flow", get(finance::cash_flow))
+        .route("/account-lines", get(finance::account_lines))
+        .route(
+            "/cost-centres",
+            get(controlling::list_cost_centres).post(controlling::create_cost_centre),
+        )
+        .route("/cost-centres/{id}", put(controlling::update_cost_centre))
+        .route("/cost-centre-report", get(controlling::cost_centre_report))
+        .route(
+            "/budgets",
+            get(controlling::list_budgets).post(controlling::create_budget),
+        )
+        .route("/budgets/{id}", get(controlling::get_budget))
+        .route("/budget-variance", get(controlling::budget_variance))
+        .route(
+            "/boms",
+            get(manufacturing::list_boms).post(manufacturing::create_bom),
+        )
+        .route("/boms/{id}", get(manufacturing::get_bom))
+        .route(
+            "/production-orders",
+            get(manufacturing::list_orders).post(manufacturing::create_order),
+        )
+        .route("/production-orders/{id}", get(manufacturing::get_order))
+        .route(
+            "/production-orders/{id}/release",
+            post(manufacturing::release_order),
+        )
+        .route(
+            "/production-orders/{id}/cancel",
+            post(manufacturing::cancel_order),
+        )
+        .route(
+            "/production-orders/{id}/complete",
+            post(manufacturing::complete_order),
+        )
+        .route(
+            "/production-orders/{id}/completions/{completion_id}/reverse",
+            post(manufacturing::reverse_completion),
+        )
+        .route("/production-shortages", get(manufacturing::shortages))
+        .route(
+            "/finance/account-settings",
+            get(payables::get_account_settings).put(payables::put_account_settings),
+        )
+        .route(
+            "/finance/ap-settings",
+            get(payables::get_ap_settings).put(payables::put_ap_settings),
+        )
+        .route(
+            "/supplier-invoices",
+            get(payables::list_invoices).post(payables::create_invoice),
+        )
+        .route("/supplier-invoices/{id}", get(payables::get_invoice))
+        .route(
+            "/supplier-invoices/{id}/match",
+            get(payables::match_invoice),
+        )
+        .route("/supplier-invoices/{id}/post", post(payables::post_invoice))
+        .route(
+            "/supplier-invoices/{id}/cancel",
+            post(payables::cancel_invoice),
+        )
+        .route(
+            "/supplier-payments",
+            get(payables::list_payments).post(payables::create_payment),
+        )
+        .route("/supplier-payments/{id}", get(payables::get_payment))
+        .route("/supplier-payments/{id}/post", post(payables::post_payment))
+        .route("/fx/settlement-preview", get(fx::settlement_preview))
+        .route("/fx/revaluation-preview", get(fx::revaluation_preview))
+        .route("/fx/revaluation", post(fx::post_revaluation))
+        .route("/ap/aging", get(payables::aging))
+        .route("/suppliers/{id}/statement", get(payables::statement))
+        .route(
+            "/customer-invoices",
+            get(receivables::list_invoices).post(receivables::create_invoice),
+        )
+        .route("/customer-invoices/{id}", get(receivables::get_invoice))
+        .route(
+            "/customer-invoices/{id}/post",
+            post(receivables::post_invoice),
+        )
+        .route(
+            "/customer-invoices/{id}/void",
+            post(receivables::void_invoice),
+        )
+        .route(
+            "/customer-receipts",
+            get(receivables::list_receipts).post(receivables::create_receipt),
+        )
+        .route("/customer-receipts/{id}", get(receivables::get_receipt))
+        .route(
+            "/customer-receipts/{id}/post",
+            post(receivables::post_receipt),
+        )
+        .route(
+            "/posting-rules",
+            get(stock_posting::list_rules).put(stock_posting::put_rules),
+        )
+        .route("/posting-rules/defaults", get(stock_posting::rule_defaults))
+        .route("/stock-valuation", get(stock_posting::valuation))
+        .route(
+            "/stock-documents/{source_type}/{id}/journals",
+            get(stock_posting::document_journals),
+        )
+        .route("/ar/aging", get(receivables::aging))
+        .route("/customers/{id}/statement", get(receivables::statement))
+        .route(
+            "/sales-orders/{id}/billing",
+            get(receivables::order_billing),
+        )
+        .route("/customers", get(customers::list).post(customers::create))
+        .route(
+            "/customers/{id}",
+            get(customers::get).patch(customers::update),
+        )
+        .route(
+            "/quotations",
+            get(sales::list_quotations).post(sales::create_quotation),
+        )
+        .route(
+            "/quotations/{id}",
+            get(sales::get_quotation).put(sales::update_quotation),
+        )
+        .route("/quotations/{id}/send", post(sales::send))
+        .route("/quotations/{id}/accept", post(sales::accept))
+        .route("/quotations/{id}/reject", post(sales::reject))
+        .route("/quotations/{id}/expire", post(sales::expire))
+        .route(
+            "/quotations/{id}/sales-order",
+            post(sales::quotation_to_order),
+        )
+        .route(
+            "/sales-orders",
+            get(sales::list_orders).post(sales::create_order),
+        )
+        .route(
+            "/sales-orders/{id}",
+            get(sales::get_order).put(sales::update_order),
+        )
+        .route("/sales-orders/{id}/confirm", post(sales::confirm_order))
+        .route("/sales-orders/{id}/cancel", post(sales::cancel_order))
+        .route(
+            "/sales-orders/{id}/deliveries",
+            get(sales::list_order_deliveries).post(sales::create_delivery),
+        )
+        .route("/deliveries", get(sales::list_deliveries))
+        .route("/deliveries/{id}", get(sales::get_delivery))
+        .route("/deliveries/{id}/reverse", post(sales::reverse_delivery))
+        .route("/webhook-events", get(webhooks::events))
+        .route(
+            "/webhook-endpoints",
+            get(webhooks::list).post(webhooks::create),
+        )
+        .route("/webhook-endpoints/{id}", patch(webhooks::update))
+        .route(
+            "/webhook-endpoints/{id}/deliveries",
+            get(webhooks::deliveries),
+        )
+        .route("/webhook-deliveries/{id}/retry", post(webhooks::retry))
+        .route("/modules", get(modules::list))
+        .route("/modules/{id}", put(modules::set))
+        .route("/users/{id}/roles", put(users::set_roles))
+        .route("/users/{id}/active", post(users::set_active))
+        .route("/users/{id}/reset-password", post(users::reset_password))
+        .route("/users/{id}/reset-link", post(users::reset_link))
+        .route("/audit/chain/status", get(audit_chain::status))
+        .route("/audit/chain/verify", post(audit_chain::verify))
+        .route(
+            "/companies",
+            get(organisation::list_companies).post(organisation::create_company),
+        )
+        .route(
+            "/warehouses",
+            get(organisation::list_warehouses).post(organisation::create_warehouse),
+        )
+        .route("/warehouses/{id}", patch(organisation::update_warehouse))
+        .route(
+            "/suppliers",
+            get(master_data::list_suppliers).post(master_data::create_supplier),
+        )
+        .route(
+            "/suppliers/{id}",
+            get(master_data::get_supplier).patch(master_data::update_supplier),
+        )
+        .route(
+            "/purchase-orders",
+            get(procurement::list).post(procurement::create),
+        )
+        .route("/purchase-orders/counts", get(procurement::counts))
+        .route(
+            "/purchase-orders/{id}",
+            get(procurement::get).put(procurement::update),
+        )
+        .route(
+            "/purchase-orders/{id}/send-to-supplier",
+            post(partners::send_order),
+        )
+        .route(
+            "/purchase-orders/{id}/partner",
+            get(partners::order_partner),
+        )
+        .route("/partners/links", get(partners::list_links))
+        .route("/partners/invitations", post(partners::invite))
+        .route("/partners/links/{id}/revoke", post(partners::revoke))
+        .route("/partner/invitation", get(partners::preview))
+        .route("/partner/decline", post(partners::decline))
+        .route("/partner/accept", post(partners::accept))
+        .route("/incoming-orders", get(partners::list_incoming))
+        .route("/incoming-orders/{id}", get(partners::get_incoming))
+        .route("/incoming-orders/{id}/confirm", post(partners::confirm))
+        .route("/incoming-orders/{id}/reject", post(partners::reject))
+        .route("/incoming-orders/{id}/ship", post(partners::ship))
+        .route("/incoming-orders/{id}/invoice", post(partners::invoice))
+        .route("/purchase-orders/{id}/approve", post(procurement::approve))
+        .route("/purchase-orders/{id}/cancel", post(procurement::cancel))
+        .route("/purchase-orders/{id}/approval", get(approvals::progress))
+        .route(
+            "/purchase-orders/{id}/send-back",
+            post(approvals::send_back),
+        )
+        .route(
+            "/requisition-approval-policy",
+            get(requisitions::get_policy).put(requisitions::put_policy),
+        )
+        .route("/approvals/inbox", get(approvals::inbox))
+        .route(
+            "/me/signature",
+            get(signatures::get_own)
+                .put(signatures::put_own)
+                .delete(signatures::delete_own),
+        )
+        .route("/purchase-orders/{id}/signers", get(signatures::po_signers))
+        .route(
+            "/purchase-orders/{id}/signers/{user_id}/signature",
+            get(signatures::po_signature),
+        )
+        .route(
+            "/documents/{kind}/{id}/signers",
+            get(signatures::doc_signers),
+        )
+        .route(
+            "/documents/{kind}/{id}/signers/{user_id}/signature",
+            get(signatures::doc_signature),
+        )
+        .route("/branding", get(branding::get).put(branding::put))
+        .route(
+            "/branding/logo",
+            get(branding::get_logo)
+                .put(branding::put_logo)
+                .delete(branding::delete_logo),
+        )
+        .route(
+            "/tax/settings",
+            get(tax::get_settings).put(tax::put_settings),
+        )
+        .route("/currencies", get(currencies::list))
+        .route(
+            "/currencies/rates",
+            get(currencies::list_rates).post(currencies::add_rate),
+        )
+        .route("/currencies/rate", get(currencies::get_rate))
+        .route("/currencies/convert", get(currencies::convert))
+        .route(
+            "/currencies/settings",
+            get(currencies::get_settings).put(currencies::put_settings),
+        )
+        .route("/currencies/fetch", post(currencies::fetch_now))
+        .route(
+            "/currencies/document-rate",
+            axum::routing::put(currencies::set_document_rate),
+        )
+        .route(
+            "/companies/{id}/base-currency",
+            axum::routing::put(currencies::set_base),
+        )
+        .route("/tax/codes", get(tax::list_codes).post(tax::create_code))
+        .route("/tax/codes/{id}", patch(tax::update_code))
+        .route(
+            "/tax/codes/{id}/account",
+            axum::routing::put(tax::set_code_account),
+        )
+        .route("/tax/code-accounts", get(tax::list_code_accounts))
+        .route("/tax/groups", get(tax::list_groups).post(tax::create_group))
+        .route("/tax/groups/{id}", patch(tax::update_group))
+        .route("/tax/presets", get(tax::list_presets))
+        .route("/tax/presets/load", post(tax::load_presets))
+        .route(
+            "/tax/exemptions/{party}/{id}",
+            get(tax::get_exemption).put(tax::set_exemption),
+        )
+        .route(
+            "/tax/product-defaults/{id}",
+            get(tax::get_product_defaults).put(tax::set_product_defaults),
+        )
+        .route("/tax/summary", get(tax::summary))
+        .route("/tax/summary/documents", get(tax::summary_documents))
+        .route("/workflows", get(workflows::list))
+        .route(
+            "/workflows/{doc_type}",
+            axum::routing::put(workflows::publish),
+        )
+        .route(
+            "/workflows/{doc_type}/active",
+            axum::routing::delete(workflows::deactivate),
+        )
+        .route("/workflows/{doc_type}/explain", post(workflows::explain))
+        .route(
+            "/workflows/{doc_type}/{id}/timeline",
+            get(workflows::timeline),
+        )
+        .route("/workflows/{doc_type}/{id}/decide", post(workflows::decide))
+        .route(
+            "/approval-policy",
+            get(approvals::get_policy).put(approvals::put_policy),
+        )
+        .route(
+            "/purchase-orders/{id}/receipts",
+            get(procurement::list_receipts).post(procurement::receive),
+        )
+        .route(
+            "/goods-receipts/{id}/reverse",
+            post(procurement::reverse_receipt),
+        )
+        .route("/stock/balances", get(inventory::balances))
+        .route("/stock/movements", get(inventory::movements))
+        .route("/stock/ledger", get(stock_reports::ledger))
+        .route("/stock/overview", get(stock_reports::overview))
+        .route("/stock/low", get(inventory::low_stock))
+        .route(
+            "/reorder-levels",
+            get(inventory::list_reorder_levels).put(inventory::set_reorder_level),
+        )
+        .route(
+            "/units",
+            get(master_data::list_units).post(master_data::create_unit),
+        )
+        .route(
+            "/unit-conversions",
+            get(master_data::list_unit_conversions).post(master_data::create_unit_conversion),
+        )
+        .route(
+            "/products",
+            get(master_data::list_products).post(master_data::create_product),
+        )
+        .route(
+            "/products/{id}",
+            get(master_data::get_product).patch(master_data::update_product),
+        )
+        .with_state(state)
+        .fallback(system::not_found)
 }
 
-fn with_request_id(router: Router) -> Router {
+/// Just outside the routes and the timeout (so a timed-out request has an id too) and inside compression (the body is read as JSON).
+pub(crate) fn with_request_id(router: Router) -> Router {
     router.layer(middleware::from_fn(request_id))
+}
+
+fn database_url() -> Result<String, Box<dyn std::error::Error>> {
+    Ok(atlas_database::url_from_env()?)
+}
+
+pub(crate) async fn open_database(url: &str) -> Result<sqlx::PgPool, Box<dyn std::error::Error>> {
+    Ok(atlas_database::open_checked(url).await?)
+}
+
+/// The settings that need no database, checked first so a missing address or key is reported before (and without) a connection attempt.
+fn preflight() -> Result<(), Box<dyn std::error::Error>> {
+    let public_url = std::env::var("ATLAS_PUBLIC_URL").map_err(|_| {
+        "ATLAS_PUBLIC_URL is required (the address people use, e.g. https://atlas.example.com)"
+    })?;
+    atlas_identity::native::Signer::from_pem(&signing_pem()?, public_url.trim_end_matches('/'))?;
+    Ok(())
 }
 
 #[tokio::main]
@@ -914,7 +963,7 @@ async fn main() {
 /// `atlas-api migrate [--dry-run]`: apply pending migrations and exit (ADR 0027). Needs only `DATABASE_URL`.
 /// `--dry-run` only lists what is pending (and still refuses a downgrade or an edited migration).
 async fn migrate_command(url: &str, dry_run: bool) -> Result<(), Box<dyn std::error::Error>> {
-    let pool = atlas_database::open(url).await?;
+    let pool = open_database(url).await?;
     if dry_run {
         let todo = atlas_database::pending(&pool).await?;
         for (v, name) in &todo {
@@ -953,16 +1002,16 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             return Ok(());
         }
         Some("migrate") => {
-            let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is not set")?;
+            let url = database_url()?;
             return migrate_command(&url, args.get(1).map(String::as_str) == Some("--dry-run"))
                 .await;
         }
         Some("audit") => {
-            let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is not set")?;
+            let url = database_url()?;
             return audit_cli::run(&url, &args[1..]).await;
         }
         Some("demo") => {
-            let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is not set")?;
+            let url = database_url()?;
             return demo::run(&url, &args[1..]).await;
         }
         Some(other) => {
@@ -973,9 +1022,10 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         None => {}
     }
-    let url = std::env::var("DATABASE_URL").map_err(|_| "DATABASE_URL is not set")?;
+    preflight()?;
+    let url = database_url()?;
     hardening::init_logging();
-    let pool = atlas_database::open(&url).await?;
+    let pool = open_database(&url).await?;
     if atlas_database::auto_migrate() {
         for m in atlas_database::migrate(&pool).await? {
             tracing::info!(version = m.version, name = %m.description, ms = m.millis, "migration applied");
@@ -991,7 +1041,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     demo::check_permanent(&pool, &demo::DemoConfig::from_env()).await;
     let state = identity_state(pool)?;
     let addr = std::env::var("ATLAS_API_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".into());
-    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    let listener = tokio::net::TcpListener::bind(&addr).await.map_err(|e| {
+        format!("cannot listen on {addr}: {e}. Is another Atlas API already running there, or is ATLAS_API_ADDR wrong?")
+    })?;
     tracing::info!("listening on {addr}");
     // Connect info (inside `serve`) gives native sign-in the client address for its rate limits. SIGTERM drains in-flight requests.
     let grace = std::time::Duration::from_secs(
@@ -1121,12 +1173,106 @@ mod tests {
         let body = to_bytes(res.into_body(), 1024).await.unwrap();
         assert_eq!(
             &body[..],
-            br#"{"error":{"code":"not_found","message":"route not found"}}"#
+            br#"{"error":{"code":"not_found","message":"route not found","request_id":"abc-123"}}"#
         );
 
         // Unsafe input is replaced by a fresh UUID.
         let res = get_with(Some("bad id; drop")).await;
         assert_eq!(res.headers()[REQUEST_ID].len(), 36);
         assert_eq!(get_with(None).await.headers()[REQUEST_ID].len(), 36);
+    }
+
+    /// A 5xx carries the same id in the body as in the header, and nothing of what went wrong inside (SQL, paths).
+    #[tokio::test]
+    async fn server_error_body_has_the_request_id_and_leaks_nothing() {
+        let router = with_request_id(Router::new().route(
+            "/boom",
+            get(|| async {
+                Err::<(), _>(atlas_errors::ApiError::internal(
+                    "error returned from database: relation \"secret_table\" does not exist; SELECT password_hash FROM users at /srv/atlas/src/x.rs:12",
+                ))
+            }),
+        ));
+        let res = router
+            .oneshot(
+                Request::builder()
+                    .uri("/boom")
+                    .header(REQUEST_ID, "req-500")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(res.headers()[REQUEST_ID], "req-500");
+        let len: Option<usize> = res
+            .headers()
+            .get("content-length")
+            .map(|v| v.to_str().unwrap().parse().unwrap());
+        let body = to_bytes(res.into_body(), 4096).await.unwrap();
+        if let Some(len) = len {
+            assert_eq!(len, body.len(), "content-length matches the rewritten body");
+        }
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(v["error"]["request_id"], "req-500");
+        assert_eq!(v["error"]["code"], "internal");
+        let text = String::from_utf8(body.to_vec()).unwrap();
+        for leak in ["SELECT", "secret_table", "/srv/atlas", "password_hash"] {
+            assert!(!text.contains(leak), "{leak} leaked: {text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_large_error_body_is_passed_on_whole() {
+        let big = "x".repeat(100_000);
+        let router = with_request_id(Router::new().route(
+            "/big",
+            get({
+                let big = big.clone();
+                move || {
+                    let big = big.clone();
+                    async move {
+                        (
+                            StatusCode::BAD_REQUEST,
+                            Json(serde_json::json!({"error": {"message": big}})),
+                        )
+                    }
+                }
+            }),
+        ));
+        let res = router
+            .oneshot(Request::builder().uri("/big").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let body = to_bytes(res.into_body(), 1 << 20).await.unwrap();
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(v["error"]["message"].as_str().unwrap().len(), 100_000);
+    }
+
+    #[tokio::test]
+    async fn non_error_and_non_json_responses_are_left_alone() {
+        let router = with_request_id(
+            Router::new()
+                .route(
+                    "/ok",
+                    get(|| async { Json(serde_json::json!({"error": {"x": 1}})) }),
+                )
+                .route(
+                    "/text",
+                    get(|| async { (StatusCode::BAD_GATEWAY, "plain") }),
+                ),
+        );
+        let body = |r: Response| async { to_bytes(r.into_body(), 1024).await.unwrap() };
+        let ok = router
+            .clone()
+            .oneshot(Request::builder().uri("/ok").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(&body(ok).await[..], br#"{"error":{"x":1}}"#);
+        let text = router
+            .oneshot(Request::builder().uri("/text").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(&body(text).await[..], b"plain");
     }
 }

@@ -2,11 +2,13 @@ import { useId, useRef, useState, type ReactNode } from 'react'
 import '@/landing.css'
 import './auth.css'
 import { LogoMark } from '@/shell/Logo'
+import { UnreachableBanner } from '@/shell/UnreachableBanner'
 
 /** The frame of every signed-out page: the Atlas mark, then one card. */
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="landing auth">
+      <UnreachableBanner />
       <header className="container nav">
         <a className="mark" href="/"><LogoMark />Atlas</a>
       </header>

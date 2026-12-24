@@ -1,9 +1,10 @@
 import createClient from 'openapi-fetch'
 import { getAccessToken, refreshNative } from '@/auth-client'
+import { netFetch } from './net'
 import type { paths } from './schema'
 
 // Types come from contracts/openapi/atlas.json (generated from the Rust handlers).
-export const api = createClient<paths>({ baseUrl: '/api' })
+export const api = createClient<paths>({ baseUrl: '/api', fetch: netFetch })
 
 // A copy of each request as it was sent, so one rejected with 401 can be sent again with a renewed token.
 const sent = new WeakMap<Request, Request>()
@@ -25,6 +26,6 @@ api.use({
     const token = await getAccessToken()
     const again = new Request(original)
     if (token) again.headers.set('Authorization', `Bearer ${token}`)
-    return fetch(again)
+    return netFetch(again)
   },
 })

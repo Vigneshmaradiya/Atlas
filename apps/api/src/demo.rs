@@ -3,7 +3,7 @@
 //! in `atlas_identity::native` (`demo.rs` there); this is the settings, the one public endpoint and the `atlas-api demo` command.
 use crate::auth::AppState;
 use crate::extract::ApiJson;
-use crate::native_auth::{map, respond, Client};
+use crate::native_auth::{map_in, respond, Client};
 use crate::system::ErrorBody;
 use atlas_errors::ApiError;
 use atlas_identity::native::{self, DemoOrg, TryDemo};
@@ -109,7 +109,8 @@ pub async fn try_demo(
         &client.ctx(),
     )
     .await
-    .map_err(map)?;
+    .map_err(|e| map_in(e, 3600))? // the demo start limit counts the last hour
+    ;
     Ok(respond(n, issued))
 }
 
@@ -124,7 +125,7 @@ The shared address is ATLAS_DEMO_ORG_SLUG (default atlas-demo).";
 
 /// `atlas-api demo ...`: needs only `DATABASE_URL` and a superuser role (the owner role, like `migrate`).
 pub async fn run(url: &str, args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
-    let pool = atlas_database::open(url).await?;
+    let pool = crate::open_database(url).await?;
     let shared = DemoConfig::from_env().org_slug;
     let force = args.iter().any(|a| a == "--force");
     let words: Vec<&str> = args

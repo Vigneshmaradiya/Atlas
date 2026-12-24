@@ -496,3 +496,34 @@ async fn a_joining_policy_needs_a_default_role(pool: PgPool) {
         .await
         .is_err());
 }
+
+/// A refused sign-up names the input (its JSON key) the web form should mark, the first one `signup_with` would refuse.
+#[test]
+fn invalid_field_names_the_first_refused_input() {
+    let base = || SignupInput {
+        organisation: "Acme Ltd",
+        slug: "acme-ltd",
+        admin_name: "Ada Lovelace",
+        email: "ada@acme.test",
+        password: PASSWORD,
+    };
+    assert_eq!(invalid_field(&base()), None);
+    let with = |f: fn(&mut SignupInput<'static>)| {
+        let mut i = base();
+        f(&mut i);
+        invalid_field(&i)
+    };
+    assert_eq!(with(|i| i.organisation = " "), Some("organisation"));
+    assert_eq!(with(|i| i.slug = "Bad Slug!"), Some("slug"));
+    assert_eq!(with(|i| i.admin_name = ""), Some("admin_name"));
+    assert_eq!(with(|i| i.email = "not-an-email"), Some("email"));
+    assert_eq!(with(|i| i.password = "short"), Some("password"));
+    // The same order `signup_with` checks in.
+    assert_eq!(
+        with(|i| {
+            i.slug = "x";
+            i.password = "short"
+        }),
+        Some("slug")
+    );
+}

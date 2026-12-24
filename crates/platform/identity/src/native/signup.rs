@@ -42,6 +42,29 @@ fn email_ok(raw: &str) -> Result<String> {
     }
 }
 
+/// Which input `signup_with` refuses first (the same checks, in the same order), as its JSON key, so the web form can mark it.
+pub fn invalid_field(input: &SignupInput<'_>) -> Option<&'static str> {
+    if name_ok(input.organisation, 200, "").is_err() {
+        Some("organisation")
+    } else if org::validate_slug(input.slug).is_err() {
+        Some("slug")
+    } else if name_ok(input.admin_name, 100, "").is_err() {
+        Some("admin_name")
+    } else if email_ok(input.email).is_err() {
+        Some("email")
+    } else if password::check_policy(
+        input.password,
+        &norm(input.email),
+        Some(input.admin_name.trim()),
+    )
+    .is_err()
+    {
+        Some("password")
+    } else {
+        None
+    }
+}
+
 /// Every sign-up attempt from a real client address counts, whatever its outcome: 5 an hour.
 async fn signup_limit(pool: &PgPool, ctx: &ClientCtx<'_>) -> Result<()> {
     if !ctx.limit_by_ip {

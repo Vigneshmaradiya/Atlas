@@ -21,7 +21,7 @@ function words(e: unknown): string {
 /** Atlas's own sign-in page (ADR 0021): email and password, with "keep me signed in", and a first-sign-in step for people who
  * were given a temporary password. */
 export default function SignInPage() {
-  const { user, loading, error: startup } = useAuth()
+  const { user, loading, error: startup, ended } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -72,6 +72,7 @@ export default function SignInPage() {
     <AuthShell title={choosing ? 'Choose your password' : org ? `Sign in to ${org.name}` : 'Sign in'}>
       {org?.has_logo && <img src={logoUrl(org.slug)} alt={`${org.name} logo`} style={{ maxHeight: 56, maxWidth: '100%', objectFit: 'contain', justifySelf: 'start' }} />}
       {startup && <p role="alert" className="auth-error">{startup}</p>}
+      {ended && !user && <p role="status" className="auth-hint">Your session has ended. Sign in again to carry on where you were.</p>}
       <form method="post" action="/sign-in" onSubmit={submit} aria-describedby={error ? 'signin-error' : undefined}>
         {choosing
           ? <p>You signed in with a temporary password. Choose your own to continue.</p>

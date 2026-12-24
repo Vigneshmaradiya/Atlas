@@ -47,6 +47,14 @@ If any row fails, nothing is imported. Open **Problems found** after **Check fil
 
 No AI model is configured. See [Ask Atlas](ask-atlas-and-glossary.md). Use the rule-based examples, or ask an administrator.
 
+## An error says "Reference" with a code
+
+That code identifies the request in the server's log. Copy it (the *Copy* button next to it) and give it to whoever runs Atlas: it
+finds what went wrong without you describing it. Nothing from inside the server is shown on screen. Other messages in plain words:
+*You don't have permission* names the permission your role lacks, which an administrator can add under **Administration > Roles**;
+*Try again in N seconds* means you went over the allowance for a moment; *Atlas cannot be reached* (a banner) clears itself when the
+connection returns, or with *Retry*. If your session ends while you work, Atlas asks you to sign in and then returns you to the same page.
+
 ## I forgot my password
 
 Ask an administrator to copy a one-time reset link from **Administration > Users** (row actions). *Forgot password* on the sign-in page only prepares a link; Atlas sends no e-mail for it unless your operator has arranged that.

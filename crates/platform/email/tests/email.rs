@@ -221,7 +221,7 @@ async fn mail_needs_setup_and_respects_the_hourly_limit(pool: PgPool) {
     queue_one(&pool, &w).await.unwrap();
     assert!(matches!(
         queue_one(&pool, &w).await,
-        Err(ApiError::TooManyRequests)
+        Err(ApiError::RateLimited(1..=3600))
     ));
 }
 
