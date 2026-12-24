@@ -107,6 +107,8 @@ fn doc(w: &W, id: Uuid, amount: &str) -> Doc<'static> {
         doc_type: PO,
         id,
         creator: w.creator,
+        open: true,
+        settled: false,
         ctx: Ctx {
             amount: Some(d(amount)),
             currency: Some("INR".into()),

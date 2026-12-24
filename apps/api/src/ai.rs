@@ -319,7 +319,9 @@ impl ToolRunner for UserTools<'_> {
             "search" if self.datasets.is_none() => {
                 let q = args::<SearchArg>(a)?.q;
                 let mut tx = atlas_database::begin_tenant(self.pool, self.user.tenant_id).await?;
-                let r = atlas_search::search(&mut tx, &self.user.permissions, &q).await?;
+                let r =
+                    atlas_search::search(&mut tx, &self.user.permissions, self.user.user_id, &q)
+                        .await?;
                 return serde_json::to_value(r).map_err(ApiError::internal);
             }
             _ => {}

@@ -166,7 +166,8 @@ async fn evaluate(
 ) -> Result<Eval, ApiError> {
     let (creator, currency, total): (Uuid, String, Decimal) = sqlx::query_as(
         "SELECT po.created_by, po.currency,
-                COALESCE((SELECT SUM(l.line_total + l.tax_amount) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id), 0)
+                COALESCE((SELECT SUM(l.line_total + l.tax_amount) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id), 0),
+                po.status = 'draft'
          FROM purchase_orders po WHERE po.id = $1",
     )
     .bind(id)
@@ -314,9 +315,10 @@ pub async fn workflow_doc(
     c: &mut PgConnection,
     id: Uuid,
 ) -> Result<atlas_workflow::Doc<'static>, ApiError> {
-    let (creator, currency, company, warehouse, total): (Uuid, String, Uuid, Uuid, Decimal) = sqlx::query_as(
+    let (creator, currency, company, warehouse, total, draft): (Uuid, String, Uuid, Uuid, Decimal, bool) = sqlx::query_as(
         "SELECT po.created_by, po.currency, po.company_id, po.warehouse_id,
-                COALESCE((SELECT SUM(l.line_total + l.tax_amount) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id), 0)
+                COALESCE((SELECT SUM(l.line_total + l.tax_amount) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id), 0),
+                po.status = 'draft'
          FROM purchase_orders po WHERE po.id = $1",
     )
     .bind(id)
@@ -327,6 +329,8 @@ pub async fn workflow_doc(
         doc_type: "purchase_order",
         id,
         creator,
+        open: draft,
+        settled: !draft,
         ctx: atlas_workflow::Ctx {
             amount: Some(total),
             currency: Some(currency),
@@ -535,9 +539,13 @@ pub async fn progress(
         .fetch_optional(&mut *c)
         .await?
         .ok_or(ApiError::NotFound("purchase order"))?;
-    // An active workflow (ADR 0019) answers instead of the policy tables, in the same shape.
+    // An active workflow (ADR 0019) answers instead of the policy tables, in the same shape. An order that left
+    // draft without an instance was approved before the workflow was published: its trail is in the policy tables.
     let doc = workflow_doc(c, id).await?;
-    if let Some(ev) = atlas_workflow::evaluate(c, &doc).await? {
+    let governed = atlas_workflow::evaluate(c, &doc)
+        .await?
+        .filter(|ev| status == "draft" || ev.instance.is_some());
+    if let Some(ev) = governed {
         let sent_back = if status == "draft" {
             current_return(c, id).await?
         } else {

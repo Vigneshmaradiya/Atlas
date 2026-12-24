@@ -1,6 +1,6 @@
 use atlas_database::begin_tenant;
 use atlas_errors::ApiError;
-use atlas_search::search;
+use atlas_search::search as search_as;
 use sqlx::PgPool;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -48,6 +48,15 @@ async fn data(pool: &PgPool, t: Uuid, suppliers: usize) {
             .await
             .unwrap();
     }
+}
+
+/// Every kind except saved reports ignores who is asking.
+async fn search(
+    c: &mut sqlx::PgConnection,
+    p: &HashSet<String>,
+    q: &str,
+) -> Result<atlas_search::Results, ApiError> {
+    search_as(c, p, Uuid::nil(), q).await
 }
 
 fn kinds(r: &atlas_search::Results) -> Vec<&str> {
@@ -332,4 +341,70 @@ async fn a_customer_invoice_is_found_by_number_or_customer_and_only_with_its_per
             "{code}"
         );
     }
+}
+
+async fn user(pool: &PgPool, t: Uuid, tag: &str) -> Uuid {
+    sqlx::query_scalar("INSERT INTO users (tenant_id, issuer, subject, email) VALUES ($1, 'i-' || $1::text, $2, $3) RETURNING id")
+        .bind(t)
+        .bind(format!("sub-{tag}-{t}"))
+        .bind(format!("{tag}@example.test"))
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn saved_reports_are_found_only_when_owned_or_shared_with_report_read_and_stay_in_their_tenant(
+    pool: PgPool,
+) {
+    let (a, b) = (tenant(&pool, "A").await, tenant(&pool, "B").await);
+    let (ann, bob, other) = (
+        user(&pool, a, "ann").await,
+        user(&pool, a, "bob").await,
+        user(&pool, b, "cy").await,
+    );
+    for (t, owner, name, shared) in [
+        (a, ann, "Margin mine", false),
+        (a, ann, "Margin shared", true),
+        (a, bob, "Margin bobs private", false),
+        (b, other, "Margin elsewhere", true),
+    ] {
+        sqlx::query("INSERT INTO saved_reports (tenant_id, owner_id, name, dataset, definition, shared) VALUES ($1, $2, $3, 'sales', '{}', $4)")
+            .bind(t).bind(owner).bind(name).bind(shared)
+            .execute(&pool).await.unwrap();
+    }
+    let mut tx = begin_tenant(&pool, a).await.unwrap();
+    let r = search_as(&mut tx, &perms(&["report.read"]), ann, "margin")
+        .await
+        .unwrap();
+    assert_eq!(kinds(&r), ["report"]);
+    let mut names: Vec<_> = r.groups[0].hits.iter().map(|h| h.label.as_str()).collect();
+    names.sort();
+    assert_eq!(
+        names,
+        ["Margin mine", "Margin shared"],
+        "own and shared; not another person's private or another tenant's"
+    );
+    let id: Uuid = sqlx::query_scalar("SELECT id FROM saved_reports WHERE name = 'Margin shared'")
+        .fetch_one(&mut *tx)
+        .await
+        .unwrap();
+    let hit = r.groups[0].hits.iter().find(|h| h.id == id).unwrap();
+    assert_eq!(hit.link, format!("/reports?open={id}"));
+    let as_bob = search_as(&mut tx, &perms(&["report.read"]), bob, "margin")
+        .await
+        .unwrap();
+    assert_eq!(
+        as_bob.groups[0].hits.len(),
+        2,
+        "bob: his private one and the shared one"
+    );
+    assert!(
+        search_as(&mut tx, &perms(&["product.read"]), ann, "margin")
+            .await
+            .unwrap()
+            .groups
+            .is_empty(),
+        "no report.read, no reports"
+    );
 }

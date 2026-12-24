@@ -144,3 +144,26 @@ test('the palette fits a phone', async ({ browser }) => {
   expect(await admin.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await admin.context().close()
 })
+
+test('a saved report is found by name and opens that report, not the list', async ({ browser, request }) => {
+  const carol = await as(request, 'carol@acme.test', 'carol-dev')
+  const name = `Spend by supplier ${Date.now()}`
+  const admin = await loginAs(browser, 'carol', 'carol-dev')
+  // The Reports page caches its list first; a report made afterwards must still open (no false "not found" from the stale list).
+  const nav = admin.getByRole('navigation', { name: 'Main' })
+  await nav.getByRole('link', { name: 'Reports', exact: true }).click()
+  await expect(admin.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible()
+  await nav.getByRole('link', { name: 'Purchase orders' }).click()
+  await carol('POST', '/saved-reports', { name, chart_type: 'table', shared: false, definition: { dataset: 'purchase_orders', dimensions: ['supplier'], measures: ['spend'] } })
+  await search(admin, name)
+  await expect(admin.getByRole('group', { name: /^Reports/ })).toBeVisible()
+  await admin.screenshot({ path: 'test-results/search-saved-report-hit.png' })
+  await admin.getByRole('group', { name: /^Reports/ }).getByRole('option', { name: new RegExp(name) }).click()
+  await expect(admin).toHaveURL(/\/reports$/) // the open parameter is consumed once the report has loaded
+  // The saved report itself is loaded: saving offers its own name, which only an opened report has.
+  await admin.getByRole('button', { name: 'Save report' }).click()
+  await expect(admin.getByLabel('Name')).toHaveValue(name)
+  await expect(admin.getByText(/report was not found/)).toHaveCount(0)
+  await admin.screenshot({ path: 'test-results/search-saved-report.png' })
+  await admin.context().close()
+})

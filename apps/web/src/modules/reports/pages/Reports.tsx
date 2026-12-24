@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pin, PinOff, Play, Plus, Save, Trash2, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
 import { done, ok } from '@/api/call'
@@ -101,6 +102,19 @@ export default function Reports() {
   }
   const pickDataset = (key: string) => { setDataset(key); setDims([]); setMeasures([datasets.find((d) => d.key === key)?.measures[0]?.key ?? '']); setFilters([]); setSortKey(''); setOpen(undefined); run.reset() }
   const flip = (list: string[], set: (v: string[]) => void, key: string, on: boolean) => { set(on ? [...list, key] : list.filter((k) => k !== key)); if (!on && key === sortKey) setSortKey('') }
+
+  // Search and links open a saved report as /reports?open=<id>; it loads once, then the address is cleaned.
+  const [params, setParams] = useSearchParams()
+  const wanted = params.get('open')
+  useEffect(() => {
+    if (!wanted || !saved.data || saved.isFetching) return // a stale cached list must not read as "not found"
+    const r = saved.data.find((x) => x.id === wanted)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opening a saved report is synchronising the page with the address
+    if (r) load(r.definition as Def, asChart(r.chart_type), r)
+    else toast.error('That report was not found. It may have been deleted or not shared with you.')
+    setParams({}, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load only when the id or the list arrives
+  }, [wanted, saved.data, saved.isFetching])
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['saved-reports'] })
   const save = useMutation({

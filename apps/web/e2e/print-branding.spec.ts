@@ -54,3 +54,56 @@ test('an administrator sets the letterhead and a purchase order prints with it, 
   await expect(page.locator('#print-root')).toHaveCount(0)
   await expect(nav).toBeVisible()
 })
+
+test('a goods receipt prints as its own sheet: supplier, order, lines, receiver; and without the app around it', async ({ browser }) => {
+  const alice = await loginAs(browser, 'alice', 'alice-dev')
+  const carol = await loginAs(browser, 'carol', 'carol-dev')
+  const stamp = Date.now()
+
+  await alice.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Purchase orders' }).click()
+  await alice.getByRole('link', { name: 'New purchase order' }).click()
+  await alice.getByRole('combobox', { name: 'Supplier' }).click()
+  await alice.getByRole('option').last().click()
+  await alice.getByLabel('Quantity 1').fill('4')
+  await alice.getByLabel('Unit price 1').fill('10')
+  await alice.getByRole('button', { name: 'Create draft' }).click()
+  const heading = alice.getByRole('heading', { name: /PO-\d+ draft/i })
+  await expect(heading).toBeVisible()
+  const number = /PO-\d+/.exec((await heading.textContent()) ?? '')?.[0] ?? ''
+
+  // The creator cannot approve their own order; Carol approves and receives part of it.
+  const nav = carol.getByRole('navigation', { name: 'Main' })
+  await nav.getByRole('link', { name: 'Purchase orders' }).click()
+  await carol.getByLabel('Search purchase orders').fill(number)
+  await carol.getByRole('link', { name: number }).click()
+  await carol.getByRole('button', { name: 'Approve' }).click()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} approved`, 'i') })).toBeVisible()
+  await carol.getByLabel('Receive quantity 1').fill('3')
+  await carol.getByLabel('Receipt notes').fill(`print ${stamp}`)
+  await carol.getByRole('button', { name: 'Receive' }).click()
+  await expect(carol.getByRole('heading', { name: new RegExp(`${number} partially received`, 'i') })).toBeVisible()
+
+  // The headless browser has no print dialog: count the call instead, and keep the sheet on the page.
+  type Counter = { printed: number }
+  await carol.evaluate(() => { (window as unknown as Counter).printed = 0; window.print = () => { (window as unknown as Counter).printed++ } })
+  await expect(carol.locator('[data-exclusive]')).toHaveCount(0)
+  await carol.getByRole('button', { name: /^Print receipt GR-/ }).click()
+  await carol.emulateMedia({ media: 'print' })
+  // The order's own sheet is on the page too; in print only the receipt's (exclusive) sheet shows.
+  const sheet = carol.locator('[data-testid="print-sheet"][data-exclusive]')
+  await expect(sheet).toBeVisible()
+  await expect(carol.getByTestId('print-sheet')).toHaveCount(2)
+  await expect.poll(() => carol.evaluate(() => (window as unknown as Counter).printed)).toBe(1)
+  await expect(sheet.getByRole('heading', { name: 'Goods receipt' })).toBeVisible()
+  await expect(sheet).toContainText(/GR-\d+/)
+  await expect(sheet).toContainText(number)
+  await expect(sheet).toContainText('Supplier')
+  await expect(sheet).toContainText(/\b3 \w+/) // the quantity received, with its unit
+  await expect(sheet).toContainText(`print ${stamp}`)
+  await expect(sheet).toContainText('Received by')
+  await expect(nav).toBeHidden()
+  await carol.screenshot({ path: 'test-results/goods-receipt-print.png' })
+  await carol.emulateMedia({ media: 'screen' })
+  await alice.context().close()
+  await carol.context().close()
+})

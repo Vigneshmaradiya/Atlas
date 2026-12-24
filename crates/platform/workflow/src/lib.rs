@@ -58,6 +58,11 @@ pub struct Doc<'a> {
     pub id: Uuid,
     pub creator: Uuid,
     pub ctx: Ctx,
+    /// Still waiting for approval (draft or submitted). A closed document with no instance was decided before the
+    /// workflow existed, so its timeline is not "not started"; a closed one offers nobody a step to act on.
+    pub open: bool,
+    /// Already decided or closed (not merely not yet submitted): with no instance it was decided before the workflow existed.
+    pub settled: bool,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema, sqlx::FromRow)]
@@ -380,6 +385,16 @@ pub async fn governs(c: &mut PgConnection, doc: &Doc<'_>) -> Result<bool, ApiErr
     Ok(evaluate(c, doc).await?.is_some())
 }
 
+/// A rejection is binding: the document's newest instance, if no live one has started since, was rejected.
+async fn rejected(c: &mut PgConnection, doc: &Doc<'_>) -> Result<bool, ApiError> {
+    let last: Option<String> = sqlx::query_scalar("SELECT status FROM workflow_instances WHERE doc_type = $1 AND doc_id = $2 ORDER BY created_at DESC, id DESC LIMIT 1")
+        .bind(doc.doc_type)
+        .bind(doc.id)
+        .fetch_optional(c)
+        .await?;
+    Ok(last.as_deref() == Some("rejected"))
+}
+
 /// True once the document's instance is fully approved.
 pub async fn is_approved(
     c: &mut PgConnection,
@@ -418,6 +433,11 @@ pub async fn decide(
     let ev = evaluate(c, doc)
         .await?
         .ok_or_else(|| ApiError::Conflict("no workflow is active for this document type".into()))?;
+    if ev.instance.is_none() && rejected(c, doc).await? {
+        return Err(ApiError::Conflict(
+            "this document was rejected; it cannot be approved again".into(),
+        ));
+    }
     ev.check(c, actor.user_id).await?;
     let step = ev.next().expect("checked").step_no;
     let instance = match ev.instance {
@@ -541,7 +561,13 @@ pub async fn timeline(
     user: Uuid,
     holds_permission: bool,
 ) -> Result<Option<Timeline>, ApiError> {
-    let ev = match evaluate(c, doc).await? {
+    let mut ev = evaluate(c, doc).await?;
+    if ev.as_ref().is_some_and(|e| e.instance.is_none())
+        && (doc.settled || rejected(c, doc).await?)
+    {
+        ev = None; // decided before the workflow, or rejected: show the closed instance, never "not started"
+    }
+    let ev = match ev {
         Some(e) => e,
         None => {
             // Switched off or replaced after the document was decided: show the last closed instance read-only.
@@ -594,7 +620,7 @@ pub async fn timeline(
         .map(|(s, done)| TimelineStep {
             state: if *done {
                 "done"
-            } else if Some(s.step_no) == current && ev.status == "pending" {
+            } else if doc.open && Some(s.step_no) == current && ev.status == "pending" {
                 "current"
             } else {
                 "waiting"
@@ -609,7 +635,7 @@ pub async fn timeline(
             step: s.clone(),
         })
         .collect();
-    let (can_act, reason) = if ev.status != "pending" {
+    let (can_act, reason) = if ev.status != "pending" || !doc.open {
         (false, None)
     } else if !holds_permission {
         (

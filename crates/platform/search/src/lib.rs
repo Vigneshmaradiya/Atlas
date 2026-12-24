@@ -100,6 +100,9 @@ const KINDS: &[(&str, &str, &str, &str, &str)] = &[
      "SELECT id, name, NULL::text FROM companies WHERE name ILIKE $1 ORDER BY name LIMIT $2"),
     ("partner", "Partners", "partner.read", "/partners",
      "SELECT id, counterparty_name, local_kind || ' · ' || status FROM partner_links WHERE counterparty_name ILIKE $1 ORDER BY counterparty_name LIMIT $2"),
+    // A person finds their own reports and everyone's shared ones, the same set the Reports page lists; `$3` is the caller.
+    ("report", "Reports", "report.read", "/reports?open=",
+     "SELECT id, name, 'Saved report' FROM saved_reports WHERE name ILIKE $1 AND (owner_id = $3 OR shared) ORDER BY lower(name) LIMIT $2"),
     ("user", "People", "user.read", "/users",
      "SELECT id, COALESCE(display_name, email, 'Unnamed'), email FROM users WHERE display_name ILIKE $1 OR email ILIKE $1 ORDER BY COALESCE(display_name, email) LIMIT $2"),
     ("role", "Roles", "role.read", "/roles",
@@ -117,6 +120,7 @@ const KINDS: &[(&str, &str, &str, &str, &str)] = &[
 pub async fn search(
     c: &mut PgConnection,
     permissions: &HashSet<String>,
+    user_id: Uuid,
     q: &str,
 ) -> Result<Results, ApiError> {
     let q = q.trim();
@@ -126,25 +130,31 @@ pub async fn search(
             "search text must be {MIN_CHARS}-{MAX_CHARS} characters"
         )));
     }
+    if q.chars().any(char::is_control) {
+        return Err(ApiError::Validation(
+            "search text must not contain control characters".into(),
+        ));
+    }
     let pattern = like_pattern(Some(q)).expect("not blank");
     let mut groups = Vec::new();
     for (kind, heading, permission, link, sql) in KINDS {
         if !permissions.contains(*permission) {
             continue;
         }
-        let rows: Vec<(Uuid, String, Option<String>)> = sqlx::query_as(*sql)
-            .bind(&pattern)
-            .bind(PER_TYPE)
-            .fetch_all(&mut *c)
-            .await?;
+        let query = sqlx::query_as(*sql).bind(&pattern).bind(PER_TYPE);
+        let rows: Vec<(Uuid, String, Option<String>)> = if sql.contains("$3") {
+            query.bind(user_id).fetch_all(&mut *c).await?
+        } else {
+            query.fetch_all(&mut *c).await?
+        };
         if rows.is_empty() {
             continue;
         }
         let hits = rows
             .into_iter()
             .map(|(id, label, hint)| Hit {
-                // A kind whose prefix ends in "/" has a page per record; the others open their list.
-                link: if link.ends_with('/') {
+                // A prefix ending in "/" or "=" opens the record itself; the others open their list.
+                link: if link.ends_with('/') || link.ends_with('=') {
                     format!("{link}{id}")
                 } else {
                     (*link).to_string()

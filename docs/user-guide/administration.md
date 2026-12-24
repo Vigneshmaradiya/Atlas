@@ -32,10 +32,16 @@
 **once**. Failed calls are retried; the delivery log has **Send again**. Your receiver should verify the signature and ignore an
 event id it has already handled.
 
+## AI usage and cost
+
+**Administration > AI usage and cost** (`/ai/usage`, needs the AI settings permission) shows tokens per day, person and model, with filters,
+and a cost **estimate** from the price you enter per model; the default price in the AI settings covers any model without its own. Calls with no price at all are counted but left out of the cost. It is not a bill.
+
 ## Security and audit
 
 - Row-level security in the database keeps organisations apart. The server checks every action; the interface only hides.
 - Every state change writes an audit entry in the same transaction.
+- Secrets are stored sealed: the **SMTP password** (Administration > E-mail) and the AI provider key are encrypted with a server secret and never shown again. See [E-mail operations](../operations/email.md).
 - **Administration > Ledger integrity** verifies the hash chain over posted entries and the audit log. It proves that rows were not
   altered; it is not a compliance claim.
 - Your own account: account menu > **Profile** (name, language, signature, password, where you are signed in) and security settings.

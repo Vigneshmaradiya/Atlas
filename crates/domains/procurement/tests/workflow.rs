@@ -231,3 +231,54 @@ async fn requisitions_follow_the_workflow_when_one_is_active(pool: PgPool) {
         "below the condition one step is enough"
     );
 }
+
+/// A workflow published after an order was approved under the amount policy must not hide that approval or show "not started".
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn an_order_approved_before_the_workflow_keeps_its_policy_trail(pool: PgPool) {
+    let w = world(&pool, "wflate").await;
+    let r1 = approver_role(&pool, &w, "r1", "purchase_order.approve", w.approver).await;
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let id = create(
+        &mut tx,
+        &act(w.user),
+        input(&w, vec![line(w.p1, "1", "100")]),
+    )
+    .await
+    .unwrap()
+    .header
+    .id;
+    assert_eq!(
+        decide(&mut tx, &act(w.approver), id)
+            .await
+            .unwrap()
+            .header
+            .status,
+        "approved"
+    );
+    tx.commit().await.unwrap();
+    publish(&pool, &w, "purchase_order", vec![step(r1, None)]).await;
+
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    let p = progress(&mut tx, id, w.approver, true).await.unwrap();
+    assert_eq!(p.steps.len(), 1);
+    assert_eq!(
+        p.steps[0].decided_by,
+        Some(w.approver),
+        "decided, not waiting on the new workflow"
+    );
+    assert!(!p.can_act);
+    let s = signers(&mut tx, id).await.unwrap();
+    assert_eq!(
+        s.authorised.len(),
+        1,
+        "the printed order still names who authorised it"
+    );
+    let doc = workflow_doc(&mut tx, id).await.unwrap();
+    assert!(
+        atlas_workflow::timeline(&mut tx, &doc, w.approver, true)
+            .await
+            .unwrap()
+            .is_none(),
+        "no \"not started\" timeline for an order decided before the workflow"
+    );
+}

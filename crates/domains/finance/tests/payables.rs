@@ -999,6 +999,62 @@ async fn posting_waits_for_the_workflow_approval(pool: PgPool) {
     );
 }
 
+/// An invoice posted before its workflow was published has no instance: its timeline must be empty, not "not started".
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn an_invoice_posted_before_the_workflow_has_no_not_started_timeline(pool: PgPool) {
+    let w = world(&pool, "A", true).await;
+    let id = enter(&pool, &w, "INV-OLD", "60", "2", "2026-01-10", "2026-02-10")
+        .await
+        .unwrap();
+    assert_eq!(
+        post_inv(&pool, &w, w.bob, id, None, false)
+            .await
+            .unwrap()
+            .header
+            .status,
+        "posted"
+    );
+    let role: Uuid = sqlx::query_scalar(
+        "INSERT INTO roles (tenant_id, name) VALUES ($1, 'late-approver') RETURNING id",
+    )
+    .bind(w.tenant)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO role_permissions (tenant_id, role_id, permission_code) VALUES ($1, $2, 'supplier_invoice.post')")
+        .bind(w.tenant)
+        .bind(role)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let step = atlas_workflow::WorkflowStepInput {
+        name: None,
+        min_amount: None,
+        currency: None,
+        company_id: None,
+        warehouse_id: None,
+        approver_kind: "role".into(),
+        role_id: Some(role),
+        user_id: None,
+        mode: None,
+    };
+    let mut tx = begin_tenant(&pool, w.tenant).await.unwrap();
+    atlas_workflow::publish(
+        &mut tx,
+        &act(w.bob),
+        "supplier_invoice",
+        atlas_workflow::DefinitionInput { steps: vec![step] },
+    )
+    .await
+    .unwrap();
+    let doc = atlas_finance::ap::workflow_doc(&mut tx, id).await.unwrap();
+    assert!(!doc.open);
+    assert!(atlas_workflow::timeline(&mut tx, &doc, w.bob, true)
+        .await
+        .unwrap()
+        .is_none());
+}
+
 #[sqlx::test(migrations = "../../../database/migrations")]
 async fn supplier_invoice_tax_code_debits_input_tax_and_cancel_mirrors(pool: PgPool) {
     let w = world(&pool, "A", true).await;

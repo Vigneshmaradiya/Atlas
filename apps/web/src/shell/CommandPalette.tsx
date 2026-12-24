@@ -46,8 +46,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     staleTime: 30_000,
     queryFn: () => ok(api.GET('/search', { params: { query: { q: term } } })),
   })
-  // Saved reports and dashboards: the lists the Reports pages already load (they hold only what this person may see).
-  const reports = useQuery({ queryKey: ['saved-reports'], enabled: open && can('report.read'), staleTime: 30_000, queryFn: () => ok(api.GET('/saved-reports')) })
+  // Dashboards: the list the Dashboards page already loads (it holds only what this person may see). Saved reports come from the server search.
   const dashboards = useQuery({ queryKey: ['dashboards'], enabled: open && can('report.read'), staleTime: 30_000, queryFn: () => ok(api.GET('/dashboards')) })
 
   const q = text.trim()
@@ -69,7 +68,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     const mine = (name: string) => scoreEntry({ label: name, keywords: '' }, q) > 0
     const saved: Item[] = [
       ...(dashboards.data ?? []).filter((d) => mine(d.name)).slice(0, 3).map<Item>((d) => ({ id: `dashboard-${d.id}`, label: d.name, hint: 'Dashboard', to: `/dashboards?d=${d.id}`, icon: <FileText className="size-4" aria-hidden /> })),
-      ...(reports.data ?? []).filter((r) => mine(r.name)).slice(0, 3).map<Item>((r) => ({ id: `report-${r.id}`, label: r.name, hint: 'Saved report', to: '/reports', icon: <FileText className="size-4" aria-hidden /> })),
     ]
     // Pages the user opens by name come first (a page is what a short word usually means), then records and the rest.
     const pageItems = local.Pages.map((e) => ({ ...fromEntry(e), icon: (() => { const n = nav(e.to ?? ''); return n ? <n.icon className="size-4" aria-hidden /> : undefined })() }))
@@ -82,7 +80,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       { heading: 'Settings', items: local.Settings.map(fromEntry) },
       { heading: 'Help', items: local.Help.map(fromEntry) },
     ].filter((g) => g.items.length > 0)
-  }, [q, can, found.data, reports.data, dashboards.data, user])
+  }, [q, can, found.data, dashboards.data, user])
 
   const flat = groups.flatMap((g) => g.items)
   // A new search or a different number of results puts the highlight back on the first row.

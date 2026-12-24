@@ -867,6 +867,8 @@ fn workflow_doc_of(h: &InvoiceHeader) -> atlas_workflow::Doc<'static> {
         doc_type: "supplier_invoice",
         id: h.id,
         creator: h.created_by,
+        open: h.status == "draft",
+        settled: h.status != "draft",
         ctx: atlas_workflow::Ctx {
             amount: Some(h.total),
             currency: Some(h.currency.clone()),

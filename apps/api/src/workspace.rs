@@ -27,7 +27,7 @@ pub async fn search(
 ) -> Result<Json<Results>, ApiError> {
     let mut tx = s.tenant_tx(&user).await?;
     Ok(Json(
-        atlas_search::search(&mut tx, &user.permissions, &p.q).await?,
+        atlas_search::search(&mut tx, &user.permissions, user.user_id, &p.q).await?,
     ))
 }
 

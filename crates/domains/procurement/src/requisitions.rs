@@ -624,8 +624,8 @@ pub async fn workflow_doc(
     c: &mut PgConnection,
     id: Uuid,
 ) -> Result<atlas_workflow::Doc<'static>, ApiError> {
-    let (creator, amount, company, warehouse): (Uuid, Option<Decimal>, Uuid, Uuid) = sqlx::query_as(
-        "SELECT created_by, estimated_amount, company_id, warehouse_id FROM purchase_requisitions WHERE id = $1",
+    let (creator, amount, company, warehouse, open, settled): (Uuid, Option<Decimal>, Uuid, Uuid, bool, bool) = sqlx::query_as(
+        "SELECT created_by, estimated_amount, company_id, warehouse_id, status = 'submitted', status NOT IN ('draft', 'submitted') FROM purchase_requisitions WHERE id = $1",
     )
     .bind(id)
     .fetch_optional(&mut *c)
@@ -635,6 +635,8 @@ pub async fn workflow_doc(
         doc_type: "requisition",
         id,
         creator,
+        open,
+        settled,
         ctx: atlas_workflow::Ctx {
             amount,
             currency: None,
