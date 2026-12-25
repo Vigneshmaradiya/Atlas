@@ -40,14 +40,15 @@ For a public try-out server (ADR 0042). With `ATLAS_DEMO=1` and `ATLAS_SIGNUP=op
 | `ATLAS_DEMO_MAX_SIGNUPS_PER_HOUR` | Demo organisations made per hour across all addresses (default 60; also 5 an hour per address). |
 
 **Set `ATLAS_TRUST_PROXY` (1 behind Caddy or a tunnel).** Without it every request looks like it comes from the proxy, so the per-address
-limits cannot work and only the two hourly totals above protect the server. `scripts/install.sh --demo` will set it when a domain or tunnel
-is used (PR C of the free-hosting work); until then set it by hand.
+limits cannot work and only the two hourly totals above protect the server. `scripts/install.sh --demo --trust-proxy N` sets it (the self-host kit defaults to 1, Caddy alone); the deploy Compose files pass it, and every `ATLAS_DEMO*` /
+`ATLAS_SIGNUP` value, to both the API and the worker.
 
 **The shared demo organisation** must exist before the button works (until then it answers 503 with a hint). Seed it with
 `./scripts/demo-reset.sh` (Node 22+; the API running with `ATLAS_SIGNUP=open`; a few minutes). It seeds a new organisation through the API,
 replaces the old shared one with it (`atlas-api demo replace`: one transaction, so a failure leaves the old demo as it was), so the old demo stays
 usable while it runs. Run it every night so visitors'
-changes are undone; on a server use `ATLAS_CLI="docker compose exec -T api atlas-api"` so it reaches the database from inside the stack:
+changes are undone; on a server use `ATLAS_CLI="docker compose exec -T api atlas-api"` so it reaches the database from inside the stack (for the self-host kit simply
+`./scripts/demo-reset.sh --selfhost`, which also seeds from a node container, so Node is not needed on the server):
 
 ```
 0 3 * * *  cd /path/to/atlas && ATLAS_CLI="docker compose exec -T api atlas-api" ./scripts/demo-reset.sh >> /var/log/atlas-demo-reset.log 2>&1

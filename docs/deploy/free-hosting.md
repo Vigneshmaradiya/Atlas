@@ -1,5 +1,8 @@
 # Hosting Atlas publicly on a free tier
 
+> **Doing it?** The ranked paths and the ordered checklist are in [deploy-for-free.md](deploy-for-free.md); the zero-cost Oracle steps
+> (including a cloud-init script) are in [oracle-always-free.md](oracle-always-free.md). This page stays the provider reference.
+
 Prices and limits first checked on **2026-12-11** and re-checked on **2026-12-22** from each provider's own pages (source in the
 last column of the table). Anything I could not confirm from a provider page is marked **UNVERIFIED**. Limits change without
 notice: re-check before you commit. Read the "what not to do" note at the end first.
@@ -36,7 +39,7 @@ split that is reasonable is static web on Cloudflare Pages with the API and data
 
 | Provider | What is free (as stated by the provider) | Catches | Fits Atlas? | Source |
 |---|---|---|---|---|
-| Oracle Cloud Always Free | Arm A1: 2 OCPU + 12 GB total (one VM or two); 200 GB block+boot storage; 5 volume backups; 2 AMD micro VMs (1 GB, 1/8 OCPU); 10 TB/month outbound | Idle VMs can be reclaimed (7 days with CPU, network and, on A1, memory all under 20% at the 95th percentile). "Out of host capacity" is common for Arm in a region. Sign-up asks for a card for identity verification (**UNVERIFIED**: from Oracle's free-tier FAQ, the marketing page returned 403). Upgrading to pay-as-you-go stays $0 within the free limits and avoids reclamation. | **Yes (primary)** | docs.oracle.com Always Free Resources |
+| Oracle Cloud Always Free | Arm A1: 2 OCPU + 12 GB total (one VM or two) (re-checked 2026-12-25 on docs.oracle.com: 1,500 OCPU hours and 9,000 GB hours a month; Oracle's marketing page has said 4 OCPU / 24 GB, which the documentation does not state, so Atlas plans for 2 / 12); 200 GB block+boot storage; 5 volume backups; 2 AMD micro VMs (1 GB, 1/8 OCPU); 10 TB/month outbound | Idle VMs can be reclaimed (7 days with CPU, network and, on A1, memory all under 20% at the 95th percentile). "Out of host capacity" is common for Arm in a region. Sign-up asks for a card for identity verification (**UNVERIFIED**: from Oracle's free-tier FAQ, the marketing page returned 403). Upgrading to pay-as-you-go stays $0 within the free limits and avoids reclamation, but puts you where usage above the limits is billed (the owner's zero-bill plan does not upgrade). | **Yes (primary)** | docs.oracle.com Always Free Resources |
 | Fly.io | $1 credit with no card; $5 monthly usage once a card is added; up to 3 Machines | "All organizations require a credit card on file" appears on the same page; usage beyond the credit is billed. Small shared Machines are too small for the whole stack. | No | docs.fly.io/about/pricing |
 | Render | Free web service 512 MB, 750 h/month; free Postgres 256 MB RAM / 1 GB | Web service spins down after 15 min idle (about 1 min to wake). **Free Postgres expires 30 days after creation** (14 days grace) and has **no backups**. | No | render.com/docs/free |
 | Railway | Free plan: $5 credit/month, up to 1 vCPU / 0.5 GB per service, 3 services, **no custom domains**; no card | Services sleep after 5 to 10 min without outbound traffic. | No | railway.com/pricing |
@@ -80,13 +83,15 @@ a domain and create its DNS records, and own the backups. None of this can be do
    git clone https://github.com/vigneshmaradiya/atlas.git && cd atlas
    ./scripts/install.sh --build --domain atlas.example.com --admin "Your Company" you@example.com
    ```
-   `--build` compiles natively on arm64 (10 to 20 minutes the first time) and so works before any image is published. Once you have run
-   `scripts/release-images.sh` (multi-arch) you can drop `--build` and the VM will pull instead.
+   `--build` compiles natively on arm64 (10 to 20 minutes the first time) and so works before any image is published. Once the release workflow
+   (`.github/workflows/release-images.yml`) or `scripts/release-images.sh` (multi-arch) has published images you can drop `--build` and the VM will pull instead.
+   For a public try-out add `--demo` (see [deploy-for-free.md](deploy-for-free.md#what-demo-mode-does-on-this-server)); check the result with `./scripts/smoke.sh https://atlas.example.com`.
 7. **Backups (do this today).** `./scripts/backup.sh /home/ubuntu/backups`, a cron entry for it, and copy the files **and
    `deploy/.env`** off the VM (`scp`, or `rclone` to any free storage you own, for example Cloudflare R2's 10 GB free tier). Rehearse `./scripts/restore.sh` once.
 8. **Keep it alive.** Idle reclamation applies to the A1 shape; a lightly used ERP can look idle. Oracle's own policy
-   is the reference; a paid account upgrade (pay-as-you-go, still free within Always Free limits) removes the reclamation risk and is
-   worth it for anything people depend on.
+   is the reference. A paid upgrade removes the reclamation risk but ends the "cannot be billed" guarantee: choose deliberately
+   ([oracle-always-free.md](oracle-always-free.md#keep-it-alive-without-upgrading)). With `install.sh --demo` and the cloud-init script the steps
+   above collapse into [the walkthrough](oracle-always-free.md); this list stays as the manual route.
 
 ## Fallback path: a machine you own plus Cloudflare Tunnel
 

@@ -7,17 +7,30 @@ x-logging: &logging
   driver: json-file
   options: { max-size: "10m", max-file: "3" } # rotated, so logs cannot fill the disk
 
+# Demo mode and sign-up settings (ADR 0042, docs/deploy/organisations.md): the API and the worker must see the same values
+# (the worker's hourly sweep drops expired demo organisations and needs the shared demo address). All unset = demo mode off.
+x-shared-env: &shared-env
+  ATLAS_TRUST_PROXY: ${ATLAS_TRUST_PROXY:-1} # how many proxies append to X-Forwarded-For: Caddy alone is 1
+  ATLAS_SIGNUP: ${ATLAS_SIGNUP:-closed}
+  ATLAS_DEMO: ${ATLAS_DEMO:-}
+  ATLAS_DEMO_DAYS: ${ATLAS_DEMO_DAYS:-}
+  ATLAS_DEMO_ORG_SLUG: ${ATLAS_DEMO_ORG_SLUG:-}
+  ATLAS_DEMO_MAX_ORGS: ${ATLAS_DEMO_MAX_ORGS:-}
+  ATLAS_DEMO_MAX_USERS: ${ATLAS_DEMO_MAX_USERS:-}
+  ATLAS_DEMO_MAX_USERS_PER_ORG: ${ATLAS_DEMO_MAX_USERS_PER_ORG:-}
+  ATLAS_DEMO_MAX_STARTS_PER_HOUR: ${ATLAS_DEMO_MAX_STARTS_PER_HOUR:-}
+  ATLAS_DEMO_MAX_SIGNUPS_PER_HOUR: ${ATLAS_DEMO_MAX_SIGNUPS_PER_HOUR:-}
+
 x-api-env: &api-env
+  <<: *shared-env
   DATABASE_URL: postgres://atlas:${POSTGRES_PASSWORD:?run scripts/install.sh}@postgres:5432/atlas
   # The address people use for Atlas: the token issuer and the base of reset links. Never change it after people sign in.
   ATLAS_PUBLIC_URL: ${ATLAS_WEB_URL:?run scripts/install.sh}
   ATLAS_SIGNING_KEY: ${ATLAS_SIGNING_KEY:?run scripts/install.sh}
-  ATLAS_TRUST_PROXY: "1" # Caddy is the one proxy in front
   # true: the API applies pending migrations as it starts. scripts/upgrade.sh sets false and migrates in its own step (ADR 0027).
   ATLAS_AUTO_MIGRATE: ${ATLAS_AUTO_MIGRATE:-true}
   # Organisations and addresses (ADR 0022).
   ATLAS_BASE_DOMAIN: ${ATLAS_BASE_DOMAIN:-}
-  ATLAS_SIGNUP: ${ATLAS_SIGNUP:-closed}
   ATLAS_SIGNUP_CODE: ${ATLAS_SIGNUP_CODE:-}
   ATLAS_SIGNUP_LIMIT_PER_DAY: ${ATLAS_SIGNUP_LIMIT_PER_DAY:-200}
   # 64 hex characters (openssl rand -hex 32). Encrypts the AI provider key (ADR 0040) and the SMTP password (ADR 0039) an administrator pastes. Empty: they cannot be stored.
@@ -32,6 +45,15 @@ services:
       POSTGRES_USER: atlas
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/install.sh}
       POSTGRES_DB: atlas
+    # Memory settings: the defaults suit a 1 GB server. For a bigger one set the PG_* values in deploy/.env (install.sh --mem-gb N does).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-128MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-4GB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-4MB}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -57,6 +79,7 @@ services:
     depends_on:
       api: { condition: service_healthy } # so migrations have been applied
     environment:
+      <<: *shared-env
       DATABASE_URL: postgres://atlas:${POSTGRES_PASSWORD}@postgres:5432/atlas
       # The worker opens the sealed SMTP password to send mail (ADR 0039): the same secret as the API.
       ATLAS_SECRETS_KEY: ${ATLAS_SECRETS_KEY:-}

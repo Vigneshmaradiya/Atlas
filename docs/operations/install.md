@@ -23,6 +23,10 @@ is safe: an existing `deploy/.env` is kept. Use `--dry-run` to see what would ha
 (the pull is refused), the script says so and builds them from your checkout; the first build compiles the Rust API and needs
 more memory than running it does (the amount was not measured; a 1 GB server will likely fail to build it). A rebuild with the Docker cache warm took about two minutes on the test machine.
 
+Free try-outs: [Deploy for free](../deploy/deploy-for-free.md) ranks the ways (Codespaces, `./scripts/quickstart.sh` on your computer, an Oracle Always Free VM
+with `install.sh --demo`), and `./scripts/smoke.sh <url>` checks a running install from outside (it makes a test organisation only in demo mode, where it expires, or when you add `--create`; the run prints how to remove it). `install.sh --demo [--demo-days N] [--trust-proxy N] [--mem-gb N]`
+turns on demo mode (see [organisations.md](../deploy/organisations.md#demo-mode)); the PG_*/ATLAS_DEMO* settings are documented in `deploy/.env.example`.
+
 If you bring your own reverse proxy, use the root `docker-compose.prod.yml` instead: copy `.env.production.example` to `.env`,
 replace the `CHANGE_ME_*` value, append an `ATLAS_SIGNING_KEY` line (the comment in the file shows the command), and run
 `docker compose up -d`. Building from a source checkout: `COMPOSE_FILE=docker-compose.prod.yml:docker-compose.build.yml docker compose up -d --build`.

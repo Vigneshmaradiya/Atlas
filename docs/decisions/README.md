@@ -4,7 +4,7 @@ One file per material decision (architecture, a rule the code must keep, a depen
 
 ## Writing one
 
-- Name it `NNNN-short-title.md`. Numbers are sequential with no gaps; the next free number is **0043**. Never renumber on your own.
+- Name it `NNNN-short-title.md`. Numbers are sequential with no gaps; the next free number is **0044**. Never renumber on your own.
 - Start with `# NNNN: Title` and a `Status:` line (proposed, accepted, superseded by NNNN).
 - Say the context, the decision, what it costs, and what is deliberately not done. Keep it short; link code and other ADRs by number.
 - When a decision stops being true, change or remove the file in the same pull request and copy any still-true rule into the record that
@@ -29,7 +29,7 @@ Finance and tax: [0013](0013-finance-domain-review.md) finance review · [0015](
 
 Identity, organisations, operations: [0021](0021-native-identity.md) native identity · [0025](0025-remove-keycloak.md) Keycloak removed ·
 [0022](0022-organisations-and-domains.md) organisations and domains · [0026](0026-partner-network.md) partner network ·
-[0023](0023-deployment.md) deployment · [0027](0027-upgrades.md) upgrades · [0042](0042-demo-mode.md) demo mode.
+[0023](0023-deployment.md) deployment · [0027](0027-upgrades.md) upgrades · [0042](0042-demo-mode.md) demo mode · [0043](0043-free-hosting-kit.md) free hosting kit.
 
 Web, reporting, AI: [0010](0010-nextjs-web-frontend.md) Next.js · [0031](0031-design-system.md) design system ·
 [0034](0034-design-direction-2.md) design direction 2 · [0036](0036-dashboards.md) dashboards and reporting layer ·

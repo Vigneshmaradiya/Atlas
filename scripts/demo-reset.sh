@@ -12,10 +12,21 @@
 #   ATLAS_CLI              how to run an `atlas-api` command against the database (default: cargo run -q -p atlas-api --).
 #                          On a server: ATLAS_CLI="docker compose exec -T api atlas-api"
 #   DATABASE_URL           for the default ATLAS_CLI (read from .env when not set)
+#   --selfhost             the stack from deploy/docker-compose.yml (scripts/install.sh): seeds from a node container on its network and
+#                          runs the CLI in the api container; takes the shared address from deploy/.env. Needs only Docker (no Node, no .env).
 # Usage: ./scripts/demo-reset.sh          then, to run it every night at 03:00:
 #   0 3 * * *  cd /path/to/atlas && ./scripts/demo-reset.sh >> /var/log/atlas-demo-reset.log 2>&1
 set -e
 cd "$(dirname "$0")/.."
+SELF=""
+if [ "${1:-}" = "--selfhost" ]; then
+  SELF=" --selfhost"
+  [ -f deploy/.env ] || { echo "demo-reset: deploy/.env not found: run ./scripts/install.sh first" >&2; exit 1; }
+  ATLAS_DEMO_ORG_SLUG=$(grep '^ATLAS_DEMO_ORG_SLUG=.' deploy/.env | cut -d= -f2- || true); export ATLAS_DEMO_ORG_SLUG
+  # DATABASE_URL is set only so a development .env is not read; the CLI runs inside the api container, which has the real one.
+  export DATABASE_URL=unused ATLAS_API=http://api:3000 ATLAS_SEED_NETWORK=atlas-selfhost_default
+  here=$(pwd); export ATLAS_CLI="docker compose -f $here/deploy/docker-compose.yml exec -T api atlas-api"
+fi
 if [ -z "${DATABASE_URL:-}" ] && [ -f .env ]; then set -a; . ./.env; set +a; fi
 SLUG="${ATLAS_DEMO_ORG_SLUG:-atlas-demo}"
 export ATLAS_DEMO_ORG_SLUG="$SLUG"
@@ -42,4 +53,4 @@ echo "demo-reset: swapping it in as $SLUG"
 # shellcheck disable=SC2086 # ATLAS_CLI is a command line made of several words
 $CLI demo replace "$TMP"
 echo "demo-reset: done. Visitors now get $SLUG."
-echo "To run this every night:  0 3 * * *  cd $(pwd) && ./scripts/demo-reset.sh >> /var/log/atlas-demo-reset.log 2>&1"
+echo "To run this every night:  0 3 * * *  cd $(pwd) && ./scripts/demo-reset.sh$SELF >> /var/log/atlas-demo-reset.log 2>&1"

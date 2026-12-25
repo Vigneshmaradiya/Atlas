@@ -21,5 +21,5 @@ run; k2=$(val); [ "$(printf %s "$k2" | grep -cE '^[0-9a-f]{64}$')" = 1 ] || fail
 [ "$k2" != "$k" ] || fail "old file: same key as before removal"
 sed 's/^ATLAS_SECRETS_KEY=.*/ATLAS_SECRETS_KEY=/' "$T/deploy/.env" > "$T/e" && mv "$T/e" "$T/deploy/.env"
 run; [ "$(grep -c '^ATLAS_SECRETS_KEY=' "$T/deploy/.env")" = 1 ] && [ "$(printf %s "$(val)" | wc -c | tr -d ' ')" = 64 ] || fail "empty value not replaced"
-[ "$(stat -f %Lp "$T/deploy/.env" 2>/dev/null || stat -c %a "$T/deploy/.env")" = 600 ] || fail "deploy/.env is not mode 600"
+[ -n "$(find "$T/deploy/.env" -perm 600)" ] || fail "deploy/.env is not mode 600"
 echo "ok: install.sh generates ATLAS_SECRETS_KEY once"

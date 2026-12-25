@@ -1,0 +1,41 @@
+#cloud-config
+# Paste this into the Oracle "Create instance" form: Advanced options > Management > Cloud-init script (docs/deploy/oracle-always-free.md).
+# Ubuntu 24.04 (aarch64). EDIT the two values marked CHANGE ME in the bootstrap script below, then create the VM.
+# What it does on first boot, as root: opens ports 80 and 443 in the host firewall, installs Docker, fetches Atlas into /opt/atlas,
+# runs `install.sh --demo` (HTTPS for your DuckDNS name, demo mode, Postgres sized for 12 GB) and schedules the nightly backup and the
+# nightly demo reset. It stores NO secret (this text is readable from the VM's metadata): the install generates its own secrets in
+# /opt/atlas/deploy/.env. It does not create your organisation: after the first boot, SSH in and run the one command it prints.
+# Everything it does is logged to /var/log/atlas-bootstrap.log. NOT RUN: written from the docs, never executed on a real Oracle VM.
+package_update: true
+packages: [git, openssl, curl, ca-certificates, iptables-persistent]
+write_files:
+  - path: /usr/local/sbin/atlas-bootstrap.sh
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      set -eux
+      DOMAIN=CHANGE-ME.duckdns.org                                  # CHANGE ME: the DuckDNS name you chose (no https://)
+      REPO=https://github.com/vigneshmaradiya/atlas.git             # CHANGE ME only for a fork; a PRIVATE repo cannot be cloned here (see the doc)
+      REF=                                                          # a release tag to pin, for example v0.1.0 (empty: the default branch, whatever is newest)
+      # Refuse the placeholder BEFORE installing anything: install.sh keeps the first address it was given (it is the token issuer and
+      # cannot change later), so a wrong one here would stick.
+      case "$DOMAIN" in ""|CHANGE-ME*|*[!a-zA-Z0-9.-]*|.*|*.) echo "DOMAIN is not set to your DuckDNS name: nothing installed. Edit /usr/local/sbin/atlas-bootstrap.sh and run it again." >&2; exit 1 ;; esac
+      # Ubuntu images ship restrictive iptables rules: let the web ports in, and keep that across reboots.
+      iptables -I INPUT 5 -p tcp --dport 80 -j ACCEPT
+      iptables -I INPUT 5 -p tcp --dport 443 -j ACCEPT
+      netfilter-persistent save
+      curl -fsSL https://get.docker.com | sh
+      [ -d /opt/atlas ] || git clone --depth 1 ${REF:+--branch "$REF"} "$REPO" /opt/atlas
+      cd /opt/atlas
+      # 12 GB RAM: --mem-gb sizes Postgres. --trust-proxy 1: Caddy is the one proxy in front. No --admin here: see the doc.
+      ./scripts/install.sh --demo --domain "$DOMAIN" --mem-gb 12 --trust-proxy 1
+      echo "Atlas is installed. Now make YOUR organisation (it never expires) and load the demo, with the one command:"
+      echo "  cd /opt/atlas && sudo ./scripts/install.sh --demo --domain $DOMAIN --admin \"Your organisation\" you@example.com"
+  - path: /etc/cron.d/atlas
+    permissions: "0644"
+    content: |
+      # Backups 02:30 (kept 7 days; copy them OFF this machine, see docs/deploy/deploy-for-free.md), demo reset 03:00.
+      30 2 * * * root /opt/atlas/scripts/backup.sh /var/backups/atlas >> /var/log/atlas-backup.log 2>&1 && find /var/backups/atlas -name '*.dump' -mtime +7 -delete
+      0 3 * * * root cd /opt/atlas && ./scripts/demo-reset.sh --selfhost >> /var/log/atlas-demo-reset.log 2>&1
+runcmd:
+  - [sh, -c, "/usr/local/sbin/atlas-bootstrap.sh > /var/log/atlas-bootstrap.log 2>&1"]
