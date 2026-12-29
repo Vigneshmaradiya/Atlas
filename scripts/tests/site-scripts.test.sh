@@ -10,6 +10,10 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 # site-set-base on a copy of the repository's site/ and script
 mkdir -p "$tmp/repo/scripts"; cp -R site "$tmp/repo/site"; cp scripts/site-set-base.sh "$tmp/repo/scripts/"
 cd "$tmp/repo"
+# The checked-in site already carries its real address; the script rewrites the placeholder, so put the placeholder back in this copy.
+for f in $(grep -rlF 'https://vigneshmaradiya.github.io/Atlas' site); do
+  sed 's|https://vigneshmaradiya.github.io/Atlas|https://vigneshmaradiya.github.io/atlas|g' "$f" > "$f.t" && mv "$f.t" "$f"
+done
 before=$(cat site/index.html)
 bash scripts/site-set-base.sh 'https://a.example/x&y\z' >/dev/null
 [ "$(cat site/index.html)" = "$before" ] || fail "dry run changed a file"

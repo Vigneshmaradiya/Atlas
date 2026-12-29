@@ -2,9 +2,6 @@
 
 ## Reporting a vulnerability
 
-> The repository is private for now, and GitHub's private reporting only exists on public repositories. Until it is
-> public, contact the owner through their GitHub profile, [@Vigneshmaradiya](https://github.com/Vigneshmaradiya), and do not post details publicly. The process below applies from the day it is public.
-
 Please **do not** open a public issue. Use GitHub's private reporting: the **Security** tab of this repository,
 then **Report a vulnerability**. Include what you found, how to reproduce it, and the impact you expect.
 
