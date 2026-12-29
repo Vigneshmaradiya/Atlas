@@ -9,7 +9,7 @@
 set -euo pipefail
 REPO="${REPO:-Vigneshmaradiya/atlas}"
 HOMEPAGE_GIVEN="${HOMEPAGE:-}"
-HOMEPAGE="${HOMEPAGE:-https://vigneshmaradiya.github.io/atlas/}"
+HOMEPAGE="${HOMEPAGE:-https://vigneshmaradiya.github.io/Atlas/}"
 DESC="Open-source, self-hosted ERP: purchasing, stock, sales, finance, controlling and manufacturing on one auditable record. Rust (Axum, SQLx) API, PostgreSQL row-level security, React web app. Early stage. Apache-2.0."
 TOPICS="erp open-source-erp self-hosted rust axum sqlx postgresql multi-tenant row-level-security inventory-management accounting procurement manufacturing business-software docker-compose nextjs react typescript"
 # name|colour|description

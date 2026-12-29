@@ -31,4 +31,4 @@ User-agent: Applebot-Extended
 Allow: /
 
 # SITE_BASE placeholder: replace with the real address (scripts/site-set-base.sh).
-Sitemap: https://vigneshmaradiya.github.io/atlas/sitemap.xml
+Sitemap: https://vigneshmaradiya.github.io/Atlas/sitemap.xml

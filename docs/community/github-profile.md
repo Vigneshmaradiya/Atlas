@@ -16,7 +16,7 @@ It says what it is, the stack and the status in plain words. It makes no claim a
 
 ## Website
 
-The site in `site/` once published ([ADR 0044](../decisions/0044-static-public-site.md)). The script's default, `https://vigneshmaradiya.github.io/atlas/`, is only where GitHub Pages
+The site in `site/` once published ([ADR 0044](../decisions/0044-static-public-site.md)). The script's default, `https://vigneshmaradiya.github.io/Atlas/`, is only where GitHub Pages
 would serve it; if you use another address run `scripts/site-set-base.sh <address> --apply` and `HOMEPAGE=<address> scripts/github-setup.sh --apply`.
 
 ## Topics (18; GitHub allows 20)
