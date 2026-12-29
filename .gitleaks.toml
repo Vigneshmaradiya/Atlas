@@ -11,4 +11,6 @@ paths = [
   '''^crates/platform/identity/tests/fixtures/other_key\.pem$''',
   # Sample passwords for the sign-in unit tests (fake accounts such as ann@acme.test).
   '''^crates/platform/identity/src/native/tests\.rs$''',
+  # Mocked provider error text in a unit test ("Incorrect API key provided: bad-key-..."), not a credential.
+  '''^crates/platform/ai/src/connect\.rs$''',
 ]
