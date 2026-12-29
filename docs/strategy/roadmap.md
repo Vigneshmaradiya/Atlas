@@ -1,4 +1,4 @@
-# Roadmap to SAP-replacement breadth
+# Roadmap
 
 Date: 2026-12-09. Status: proposed; the order is a recommendation for the product owner. Builds on
 [ADR 0012](../decisions/0012-sap-style-module-map.md) (module map), [0009](../decisions/0009-extensibility.md). Gaps: [erpnext-gap-analysis.md](erpnext-gap-analysis.md). AI: [ADR 0014](../decisions/0014-ai-integration.md).
