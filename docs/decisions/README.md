@@ -29,7 +29,7 @@ Finance and tax: [0013](0013-finance-domain-review.md) finance review · [0015](
 
 Identity, organisations, operations: [0021](0021-native-identity.md) native identity · [0025](0025-remove-keycloak.md) Keycloak removed ·
 [0022](0022-organisations-and-domains.md) organisations and domains · [0026](0026-partner-network.md) partner network ·
-[0023](0023-deployment.md) deployment · [0027](0027-upgrades.md) upgrades · [0042](0042-demo-mode.md) demo mode · [0043](0043-free-hosting-kit.md) free hosting kit.
+[0023](0023-deployment.md) deployment · [0027](0027-upgrades.md) upgrades · [0042](0042-demo-mode.md) demo mode · [0043](0043-free-hosting-kit.md) free hosting kit · [0045](0045-hugging-face-space-demo.md) Hugging Face Space demo.
 
 Web, reporting, AI: [0010](0010-nextjs-web-frontend.md) Next.js · [0031](0031-design-system.md) design system ·
 [0034](0034-design-direction-2.md) design direction 2 · [0036](0036-dashboards.md) dashboards and reporting layer ·
