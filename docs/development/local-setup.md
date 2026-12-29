@@ -1,4 +1,7 @@
-# Local setup
+# Local development setup (Rust API, Postgres, Next.js web app)
+
+How to run every part of Atlas on your own computer for development. If you only want to see Atlas running, `./scripts/quickstart.sh` is faster
+([Deploy Atlas for free](../deploy/deploy-for-free.md)); `./scripts/doctor.sh` tells you which of the tools below are missing.
 
 Prerequisites: Rust (via rustup), Docker (OrbStack/Docker Desktop), Node 22+, `sqlx-cli`
 (`cargo install sqlx-cli --no-default-features --features postgres,rustls`), `jq` optional.

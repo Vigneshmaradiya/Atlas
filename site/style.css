@@ -1,0 +1,46 @@
+/* Atlas site: plain CSS, no build step, no JS, system fonts. Colours follow the app (warm dark hero, brass accent). */
+:root{--bg:#fbfaf7;--fg:#14181f;--muted:#4a5260;--card:#fff;--line:#e3dfd6;--accent:#9a3412;--hero:#14181f;--hero-fg:#f3f1ec;--gold:#e8b04a}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--fg:#f3f1ec;--muted:#b4b9c4;--card:#171b23;--line:#2a303b;--accent:#ff9a4d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.skip{position:absolute;left:-999px;top:0;background:var(--gold);color:#000;padding:.5rem 1rem;z-index:9}
+.skip:focus{left:0}
+.wrap{max-width:68rem;margin:0 auto;padding:0 1.25rem}
+header.site{background:var(--hero);color:var(--hero-fg)}
+header.site .wrap{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;padding-top:.9rem;padding-bottom:.9rem}
+header.site a{color:var(--hero-fg);text-decoration:none}
+header.site a:hover{text-decoration:underline}
+.brand{font-weight:800;font-size:1.15rem;display:flex;align-items:center;gap:.5rem;margin-right:auto}
+.brand img{width:1.5rem;height:1.5rem;background:#f3f1ec;border-radius:50%}
+nav ul{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;list-style:none;margin:0;padding:0}
+.hero{background:var(--hero);color:var(--hero-fg);padding:3rem 0 3.5rem}
+.hero h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.1;margin:0 0 1rem;letter-spacing:-.02em;max-width:22ch}
+.hero h1 span{color:var(--gold)}
+.hero p{max-width:46rem;font-size:1.15rem;color:#d8d5cd}
+.btns{display:flex;flex-wrap:wrap;gap:.75rem;margin:1.5rem 0 .5rem}
+.btn{display:inline-block;padding:.7rem 1.2rem;border-radius:.5rem;font-weight:700;text-decoration:none;border:2px solid var(--gold)}
+.btn.p{background:var(--gold);color:#14181f}
+.btn.s{color:var(--hero-fg)}
+.hero .note{font-size:.95rem}
+.hero .note a{color:var(--gold)}
+main{padding:2rem 0 3rem}
+h2{font-size:1.6rem;line-height:1.25;margin:2.5rem 0 .75rem}
+h3{margin:1.5rem 0 .25rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem;padding:0;list-style:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:.75rem;padding:1rem 1.1rem}
+.card h3{margin-top:0;font-size:1.05rem}
+figure{margin:1.5rem 0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:.5rem}
+figcaption{color:var(--muted);font-size:.9rem;margin-top:.35rem}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{border-bottom:1px solid var(--line);padding:.5rem .6rem;text-align:left;vertical-align:top}
+.tablewrap{overflow-x:auto}
+code,pre{font:.9rem ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--card);border:1px solid var(--line);border-radius:.5rem;padding:1rem;overflow-x:auto}
+details{border-bottom:1px solid var(--line);padding:.6rem 0}
+summary{cursor:pointer;font-weight:700}
+.status{border-left:4px solid var(--gold);background:var(--card);padding:.75rem 1rem;border-radius:.25rem}
+footer{border-top:1px solid var(--line);padding:1.5rem 0;color:var(--muted);font-size:.9rem}
+@media (max-width:30rem){.hero{padding:2rem 0}.btn{width:100%;text-align:center}}

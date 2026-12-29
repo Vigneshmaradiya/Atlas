@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas ERP: open-source, self-hosted ERP for purchasing, stock, sales and finance</title>
+<meta name="description" content="Atlas is an open-source ERP you run yourself: purchasing, stock, sales, finance, controlling and manufacturing on one auditable record. Rust, PostgreSQL, Apache-2.0. Early stage.">
+<!-- SITE_BASE placeholder: https://vigneshmaradiya.github.io/atlas is where GitHub Pages would serve this repository. Replace it everywhere with scripts/site-set-base.sh when the real address is known. -->
+<link rel="canonical" href="https://vigneshmaradiya.github.io/atlas/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Atlas ERP">
+<meta property="og:title" content="Atlas ERP: open-source, self-hosted ERP">
+<meta property="og:description" content="Purchasing, stock, sales, finance, controlling and manufacturing on one auditable record. Rust, PostgreSQL, Apache-2.0. Early stage.">
+<meta property="og:url" content="https://vigneshmaradiya.github.io/atlas/">
+<meta property="og:image" content="https://vigneshmaradiya.github.io/atlas/social-preview.png">
+<meta property="og:image:alt" content="Atlas ERP: one record for buying, stock, selling and the books">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Atlas ERP: open-source, self-hosted ERP">
+<meta name="twitter:description" content="Purchasing, stock, sales, finance, controlling and manufacturing on one auditable record. Early stage.">
+<meta name="twitter:image" content="https://vigneshmaradiya.github.io/atlas/social-preview.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Atlas ERP",
+  "description": "Open-source, self-hosted ERP covering purchasing, stock, sales, finance, controlling and manufacturing on one auditable record. Early stage.",
+  "url": "https://vigneshmaradiya.github.io/atlas/",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Linux, macOS (Docker)",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "codeRepository": "https://github.com/Vigneshmaradiya/atlas",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site"><div class="wrap">
+  <a class="brand" href="./"><img src="favicon.svg" alt="" width="24" height="24">Atlas ERP</a>
+  <nav aria-label="Main"><ul>
+    <li><a href="product.html">What works</a></li>
+    <li><a href="run.html">Run it</a></li>
+    <li><a href="contribute.html">Contribute</a></li>
+    <li><a href="https://github.com/Vigneshmaradiya/atlas">GitHub</a></li>
+  </ul></nav>
+</div></header>
+<div class="hero"><div class="wrap">
+  <h1>One record for buying, stock,<span> selling and the books.</span></h1>
+  <p>Atlas is an open-source ERP you run yourself: purchasing, stock, sales, finance, controlling and manufacturing on one auditable record. A Rust API, PostgreSQL with row-level security, and a React web app. Apache-2.0.</p>
+  <div class="btns">
+    <a class="btn p" href="run.html">Run it yourself</a>
+    <a class="btn s" href="https://github.com/Vigneshmaradiya/atlas">View the source</a>
+  </div>
+  <p class="note">Early stage. Not yet declared ready for production business operations. <a href="product.html">See what works today</a>.</p>
+</div></div>
+<main id="main"><div class="wrap">
+  <p class="status"><strong>Honest status.</strong> Several modules work end to end; others are a first slice. No domain expert (accounting, tax, legal, manufacturing) has reviewed the finance, sales, controlling or manufacturing rules, and Atlas makes no compliance or certification claim for any country.</p>
+
+  <h2>What Atlas does</h2>
+  <ul class="grid">
+    <li class="card"><h3>Procure to pay</h3><p>Requisitions, purchase orders approved by someone other than the author, partial goods receipts, supplier invoices with three-way match, payments.</p></li>
+    <li class="card"><h3>Stock</h3><p>An append-only movement ledger, warehouses, transfers, counts, reservations, reorder levels and low-stock alerts.</p></li>
+    <li class="card"><h3>Quote to cash</h3><p>Quotations, sales orders with a credit-limit check, deliveries that move stock, customer invoices and receipts.</p></li>
+    <li class="card"><h3>Finance and controlling</h3><p>Chart of accounts, periods, journals with reversal, trial balance, profit and loss, balance sheet, cost centres and budgets. Foundation level.</p></li>
+    <li class="card"><h3>Manufacturing</h3><p>Bills of materials, production orders, backflush completion and component shortages. No routings or costing yet.</p></li>
+    <li class="card"><h3>Optional AI, read-only</h3><p>Ask Atlas is off by default, sees only what the asking person may see, and has no write tools.</p></li>
+  </ul>
+
+  <h2>Built to be trusted</h2>
+  <ul>
+    <li>Tenant isolation is enforced by the database (row-level security), not only by application code.</li>
+    <li>Posted records cannot be edited; mistakes are reversed with an audit trail.</li>
+    <li>Money and quantities are decimals, never floating point.</li>
+    <li>Every business endpoint checks permissions on the server.</li>
+  </ul>
+
+  <h2>See it</h2>
+  <figure>
+    <img src="img/control-tower.jpg" width="1440" height="868" loading="lazy" alt="The Atlas control tower: revenue, expenses and net result for the last 30 days, each with its change on the previous 30 days">
+    <figcaption>The control tower, on demo data.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/purchase-order.jpg" width="1440" height="868" loading="lazy" alt="A partly received purchase order: the receipts posted against it, a reversal action, and the journal entry it led to">
+    <figcaption>A partly received purchase order and the journal entry it led to, on demo data.</figcaption>
+  </figure>
+
+  <h2>Questions</h2>
+  <details><summary>Is Atlas free?</summary><p>Yes. It is licensed under Apache-2.0 and you run it yourself. Hosting costs are yours; <a href="run.html">the free ways to run it</a> are listed, with their limits.</p></details>
+  <details><summary>Can I use it for my business today?</summary><p>Not yet declared ready for production. Try it, read the code, and judge for yourself. The roadmap lists what is missing, for example bank reconciliation and payroll.</p></details>
+  <details><summary>Is there a hosted demo?</summary><p>Not yet. The repository includes a demo mode and the steps to host one; running it locally takes one command.</p></details>
+  <details><summary>Does it need AI?</summary><p>No. Every workflow works with AI switched off, and it is off by default.</p></details>
+</div></main>
+<footer><div class="wrap"><p>Atlas ERP is licensed under the <a href="https://github.com/Vigneshmaradiya/atlas/blob/main/LICENSE">Apache License 2.0</a>. <a href="llms.txt">llms.txt</a> · <a href="https://github.com/Vigneshmaradiya/atlas/blob/main/docs/index.md">Documentation map</a> · <a href="https://github.com/Vigneshmaradiya/atlas/blob/main/SECURITY.md">Security</a></p></div></footer>
+</body>
+</html>

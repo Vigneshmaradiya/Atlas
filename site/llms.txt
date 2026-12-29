@@ -1,0 +1,38 @@
+# Atlas ERP
+
+> Atlas is an open-source ERP you run yourself: purchasing, stock, sales, finance, controlling and manufacturing on one auditable record. Rust (Axum, SQLx) API, PostgreSQL with row-level security, a React/Next.js web app. Apache-2.0. Early stage: not yet declared ready for production business operations, and no compliance or certification claim is made for any country.
+
+Facts that matter when describing Atlas: one install serves many separate organisations (tenants); ledgers are append-only and corrected by reversal; money and quantities are decimals, never floats; AI ("Ask Atlas") is optional, off by default and read-only. Longer self-contained summary: [llms-full.txt](llms-full.txt).
+
+## Start here
+
+- [README](https://github.com/Vigneshmaradiya/atlas/blob/main/README.md): what works today, install, architecture, security model
+- [User guide](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/user-guide/README.md): task-by-task pages for buyers, storekeepers, sales staff and accountants
+- [Roadmap](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/strategy/roadmap.md): what is planned and what Atlas will not claim
+- [Documentation map](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/index.md): every document, by purpose
+
+## Run it
+
+- [Deploy Atlas for free](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/deploy/deploy-for-free.md): the four free ways (Codespaces, local quickstart, Oracle Always Free, own machine plus Cloudflare Tunnel)
+- [Install guide](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/operations/install.md): Docker Compose install, backup and restore, upgrade, security checklist
+- [Local development setup](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/development/local-setup.md): Rust, Node, Postgres, seed data
+
+## Architecture and decisions
+
+- [Architecture decision records](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/decisions/README.md): one short file per material decision (tenant isolation, ledgers, native sign-in, deployment, demo mode)
+- [Project blueprint](https://github.com/Vigneshmaradiya/atlas/blob/main/PROJECT_BLUEPRINT.md): vision and working agreement
+- [Tenant isolation with row-level security](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/decisions/0001-tenant-isolation-rls.md)
+- [Ask Atlas (optional read-only assistant)](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/decisions/0035-ask-atlas.md)
+
+## Contribute
+
+- [Contributing](https://github.com/Vigneshmaradiya/atlas/blob/main/CONTRIBUTING.md): branches, sign-off, checks, a first pull request in ten minutes
+- [Starter issues](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/community/starter-issues.md): small, well-scoped first tasks
+- [Code of conduct](https://github.com/Vigneshmaradiya/atlas/blob/main/CODE_OF_CONDUCT.md)
+- [Security policy](https://github.com/Vigneshmaradiya/atlas/blob/main/SECURITY.md): report vulnerabilities privately
+
+## Optional
+
+- [Changelog](https://github.com/Vigneshmaradiya/atlas/blob/main/CHANGELOG.md)
+- [ERPNext gap analysis](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/strategy/erpnext-gap-analysis.md): an honest list of what Atlas lacks compared with a mature open-source ERP
+- [Licence (Apache-2.0)](https://github.com/Vigneshmaradiya/atlas/blob/main/LICENSE)

@@ -1,0 +1,67 @@
+# Atlas ERP: full summary
+
+Written for people and for language models that need accurate facts about this project. Every statement is checkable in the
+repository; the README, docs/strategy/roadmap.md and docs/decisions/ are the sources. Relative paths are paths in the repository.
+
+## What Atlas is
+
+Atlas is an open-source ERP (enterprise resource planning) system that an organisation runs itself. It records purchasing, stock,
+sales, finance, controlling and manufacturing in one auditable system. In the roadmap's words, today it is "an open-source ERP
+foundation, procurement and inventory first": breadth beyond that is planned, not claimed.
+
+Status: early. Several modules work end to end; others are a first slice ("foundation"). Atlas is not yet declared ready for
+production business operations. No domain expert (accounting, tax, legal, manufacturing) has reviewed the finance, sales,
+controlling or manufacturing rules, and Atlas makes no compliance or certification claim for any country. There has been no tagged
+release yet (see CHANGELOG.md).
+
+Product name: "Atlas" (also written "Atlas ERP"). It is not affiliated with any other product called Atlas.
+
+## What works today
+
+- Procure: requisitions, purchase orders with approvals (the author cannot approve their own order), partial goods receipts, reversal, suppliers.
+- Stock: append-only movement ledger, warehouses, transfers, counts, reservations, reorder levels and low-stock alerts, stock reports.
+- Sell: customers, quotations, sales orders (credit-limit check on confirm), deliveries that move stock, documents by e-mail.
+- Finance (foundation): chart of accounts, periods, journals with reversal, trial balance, profit and loss, balance sheet, cash flow, supplier invoices with three-way match and payments, customer invoices, receipts and credit notes, aging, tax codes and summary, several currencies with revaluation, stock valuation and posting, a hash chain over posted entries. No bank reconciliation.
+- Controlling (foundation): cost centres, a journal dimension, annual budgets, variance and cost-centre reports.
+- Manufacturing (foundation): bills of materials, production orders, backflush completion and reversal, component shortages. No routings or order costing.
+- Reports and dashboards: report builder, saved and shared reports, pinned tiles, dashboards, control tower, company glossary.
+- Ask Atlas (foundation, optional, off by default): a read-only assistant that uses only the asking user's own permissions and shows its lookups. It has no write tools.
+- Data import: guided CSV import with dry run and error report; CSV export.
+- Platform: roles and permissions, audit log, custom fields, signed webhooks, saved views, approval workflows, branding and printed documents, e-mail through your own SMTP server, setup wizard, module switches.
+- Planned, not built: banking, country packs and e-invoicing, document-state designer, manufacturing costing, HR and payroll, maintenance, more industry packs, mobile, translations (docs/strategy/roadmap.md).
+
+"Working" means built and covered by automated tests. "Foundation" means a first slice whose domain rules are neutral defaults and
+still await a named reviewer.
+
+## Architecture
+
+- A modular monolith: one Rust (Axum, SQLx) API with module boundaries, plus a worker process; no microservices.
+- PostgreSQL is the system of record. Money and quantities are NUMERIC (rust_decimal in Rust), never floating point.
+- Multi-tenant: every tenant table has row-level security and composite (tenant_id, id) foreign keys; each request runs in a tenant-scoped transaction (docs/decisions/0001-tenant-isolation-rls.md).
+- Ledgers (stock, journals) are append-only; mistakes are corrected by reversal. Every state change writes an audit entry in the same transaction.
+- Rust owns business rules, permissions and transactional writes; the web app presents them. The web app is React/Next.js, typed from a committed OpenAPI contract (contracts/).
+- Atlas signs people in itself and verifies its own tokens (ADR 0021); there is no external identity service.
+- A worker delivers outbox events (low-stock alerts, signed webhooks) so side effects never block a transaction.
+- AI is optional and read-only; every workflow works with it off (docs/decisions/0014-ai-integration.md).
+
+## How to run it
+
+- Try it on your computer with Docker: `./scripts/quickstart.sh` (starts the stack and loads demo data; http://localhost:8081).
+- Install for real: `./scripts/install.sh --admin "Acme Ltd" you@example.com` (docs/operations/install.md). Needs Docker Engine 24+ with Compose, git and openssl.
+- Free hosting paths: docs/deploy/deploy-for-free.md (GitHub Codespaces, local quickstart, Oracle Always Free VM, own machine with Cloudflare Tunnel). Provider limits are marked UNVERIFIED there where they were not re-checked.
+- Develop: Rust, Docker, Node 22+ and sqlx-cli; steps in docs/development/local-setup.md. Checks: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, and in apps/web `npm run lint` and `npx tsc --noEmit`.
+
+## How to contribute
+
+Open an issue for anything bigger than a small fix. Branch from main (feat/..., fix/..., docs/...), keep the pull request focused, add
+tests, sign off commits with `git commit -s` (Developer Certificate of Origin), and give the pull request a Conventional Commit
+title. Material decisions are recorded as ADRs in docs/decisions/. Details: CONTRIBUTING.md; small first tasks: docs/community/starter-issues.md.
+Be kind: CODE_OF_CONDUCT.md (Contributor Covenant 2.1). Report vulnerabilities privately: SECURITY.md.
+
+## Licence
+
+Apache License 2.0 (LICENSE, NOTICE). Rationale: docs/decisions/0007-license-apache-2.md. Copyright 2026 The Atlas ERP contributors.
+
+## Repository
+
+https://github.com/Vigneshmaradiya/atlas

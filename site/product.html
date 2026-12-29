@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What works today in Atlas ERP: modules and their honest status</title>
+<meta name="description" content="Which Atlas ERP modules work end to end (procurement, stock, sales, reports) and which are a first slice (finance, controlling, manufacturing), and what is planned.">
+<link rel="canonical" href="https://vigneshmaradiya.github.io/atlas/product.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<meta property="og:type" content="article">
+<meta property="og:title" content="What works today in Atlas ERP">
+<meta property="og:description" content="Modules and their honest status: working, foundation, planned.">
+<meta property="og:url" content="https://vigneshmaradiya.github.io/atlas/product.html">
+<meta property="og:image" content="https://vigneshmaradiya.github.io/atlas/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site"><div class="wrap">
+  <a class="brand" href="./"><img src="favicon.svg" alt="" width="24" height="24">Atlas ERP</a>
+  <nav aria-label="Main"><ul>
+    <li><a href="product.html" aria-current="page">What works</a></li>
+    <li><a href="run.html">Run it</a></li>
+    <li><a href="contribute.html">Contribute</a></li>
+    <li><a href="https://github.com/Vigneshmaradiya/atlas">GitHub</a></li>
+  </ul></nav>
+</div></header>
+<main id="main"><div class="wrap">
+  <h1>What works today</h1>
+  <p><em>Working</em> means built and covered by automated tests. <em>Foundation</em> means a first slice whose domain rules are neutral defaults, documented in an ADR and still awaiting a named reviewer. Source of truth: the <a href="https://github.com/Vigneshmaradiya/atlas/blob/main/README.md">README</a>.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th scope="col">Area</th><th scope="col">What is merged on main</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Procure</th><td>Requisitions, purchase orders with approvals (the author cannot approve their own order), partial goods receipts, reversal, suppliers</td><td>Working</td></tr>
+      <tr><th scope="row">Stock</th><td>Append-only movement ledger, warehouses, transfers, counts, reservations, reorder levels, low-stock alerts, stock reports</td><td>Working</td></tr>
+      <tr><th scope="row">Sell</th><td>Customers, quotations, sales orders with credit-limit check, deliveries that move stock, documents by e-mail</td><td>Working</td></tr>
+      <tr><th scope="row">Finance</th><td>Chart of accounts, periods, journals with reversal, financial statements, supplier and customer invoices, payments and receipts, tax codes, several currencies, stock valuation, a hash chain over posted entries. No bank reconciliation.</td><td>Foundation</td></tr>
+      <tr><th scope="row">Controlling</th><td>Cost centres, a journal dimension, annual budgets, variance reports</td><td>Foundation</td></tr>
+      <tr><th scope="row">Manufacturing</th><td>Bills of materials, production orders, backflush completion and reversal, component shortages. No routings or costing.</td><td>Foundation</td></tr>
+      <tr><th scope="row">Reports and dashboards</th><td>Report builder, saved and shared reports, dashboards, control tower, company glossary</td><td>Working</td></tr>
+      <tr><th scope="row">Ask Atlas</th><td>Optional, off by default, read-only, shows its lookups</td><td>Foundation</td></tr>
+      <tr><th scope="row">Data import</th><td>Guided CSV import with dry run and error report; CSV export</td><td>Working</td></tr>
+      <tr><th scope="row">Platform</th><td>Roles, audit log, custom fields, signed webhooks, approval workflows, branding, e-mail through your own SMTP, setup wizard</td><td>Working</td></tr>
+      <tr><th scope="row">Banking, country packs, e-invoicing, HR and payroll, maintenance, mobile, translations</th><td>See the roadmap</td><td>Planned</td></tr>
+    </tbody>
+  </table></div>
+  <figure>
+    <img src="img/stock.jpg" width="1440" height="868" loading="lazy" alt="The movement ledger of one product: each receipt and issue with the stock after it">
+    <figcaption>The stock ledger of one product, on demo data.</figcaption>
+  </figure>
+  <figure>
+    <img src="img/invoice.jpg" width="1440" height="868" loading="lazy" alt="The customer invoices list: each invoice with its customer, the sales order it bills, its dates and total">
+    <figcaption>Customer invoices, on demo data.</figcaption>
+  </figure>
+  <p>More: <a href="https://github.com/Vigneshmaradiya/atlas/blob/main/docs/strategy/roadmap.md">roadmap</a>, <a href="https://github.com/Vigneshmaradiya/atlas/blob/main/docs/strategy/erpnext-gap-analysis.md">gap analysis</a>, <a href="https://github.com/Vigneshmaradiya/atlas/blob/main/docs/user-guide/README.md">user guide</a>.</p>
+</div></main>
+<footer><div class="wrap"><p>Apache-2.0. <a href="./">Home</a> · <a href="llms.txt">llms.txt</a></p></div></footer>
+</body>
+</html>

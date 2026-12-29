@@ -1,0 +1,47 @@
+# Publishes site/ (plain HTML, no build step) to GitHub Pages. Like ci.yml and release-images.yml (ADR 0016) it is skipped while the
+# repository is private. Setup once, by the owner: Settings > Pages > Source = "GitHub Actions" (docs/community/github-profile.md).
+# Not run yet. Action SHAs were looked up with `gh api repos/<action>/commits/<tag> --jq .sha` on 2026-12-26; Dependabot keeps them current.
+# upload-pages-artifact and deploy-pages are kept on the same major version on purpose.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check the site
+        run: node scripts/check-site.mjs
+      # v6
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
+      # v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        with:
+          path: site
+      # v5
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

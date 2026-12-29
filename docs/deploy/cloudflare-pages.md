@@ -1,5 +1,9 @@
 # Web app on Cloudflare Pages (optional static export)
 
+> **Not the public website.** This page deploys the Atlas *application* (sign-in, the ERP screens) as static files in front of your API. The small
+> marketing and documentation site in `site/` (landing page for search engines, no API behind it) is a separate thing and needs no build:
+> on Cloudflare Pages set the root directory to `site` with no build command, or use GitHub Pages ([github-profile.md](../community/github-profile.md), [ADR 0044](../decisions/0044-static-public-site.md)).
+
 `apps/web` can be built as plain static files and served by Cloudflare Pages, with a small Pages Function forwarding `/api/*` to your
 Atlas API. The normal Next server build used by `deploy/` (Docker) is **unchanged**; the export is opt-in
 (`ATLAS_STATIC_EXPORT=1`, set by `npm run build:pages`).

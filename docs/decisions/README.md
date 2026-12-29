@@ -4,7 +4,7 @@ One file per material decision (architecture, a rule the code must keep, a depen
 
 ## Writing one
 
-- Name it `NNNN-short-title.md`. Numbers are sequential with no gaps; the next free number is **0044**. Never renumber on your own.
+- Name it `NNNN-short-title.md`. Numbers are sequential with no gaps; the next free number is **0045**. Never renumber on your own.
 - Start with `# NNNN: Title` and a `Status:` line (proposed, accepted, superseded by NNNN).
 - Say the context, the decision, what it costs, and what is deliberately not done. Keep it short; link code and other ADRs by number.
 - When a decision stops being true, change or remove the file in the same pull request and copy any still-true rule into the record that
@@ -33,4 +33,4 @@ Identity, organisations, operations: [0021](0021-native-identity.md) native iden
 
 Web, reporting, AI: [0010](0010-nextjs-web-frontend.md) Next.js · [0031](0031-design-system.md) design system ·
 [0034](0034-design-direction-2.md) design direction 2 · [0036](0036-dashboards.md) dashboards and reporting layer ·
-[0014](0014-ai-integration.md) AI integration · [0035](0035-ask-atlas.md) Ask Atlas · [0037](0037-glossary.md) company glossary · [0040](0040-ai-providers-and-key.md) AI providers and key.
+[0014](0014-ai-integration.md) AI integration · [0035](0035-ask-atlas.md) Ask Atlas · [0037](0037-glossary.md) company glossary · [0040](0040-ai-providers-and-key.md) AI providers and key · [0044](0044-static-public-site.md) static public site.

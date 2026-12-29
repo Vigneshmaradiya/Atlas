@@ -17,6 +17,29 @@ money, ledgers, audit) that every change must respect.
 4. Run the checks below locally, then open a PR. **The PR title must be a Conventional Commit** (it becomes the commit message).
 5. Atlas pays for no CI service. The checks run on your machine (and, once the repository is public, also on GitHub's free runners: [ADR 0016](docs/decisions/0016-free-local-checks.md)): `scripts/install-hooks.sh` once, then every push runs `scripts/check.sh` (and the DCO / Conventional Commit check). Paste the result in the PR. Code owners are asked to review. Maintainers **squash-merge**.
 
+## Your first pull request in about ten minutes
+
+A documentation fix needs no Rust, Docker or build, so it is the quickest way in. Small code tasks are listed in
+[docs/community/starter-issues.md](docs/community/starter-issues.md) (they become `good first issue` issues once the repository is public).
+
+1. **See it running (optional, 5 minutes of your time).** `./scripts/quickstart.sh` starts Atlas with demo data on http://localhost:8081
+   ([how it works](docs/deploy/deploy-for-free.md)), or open it in a browser with GitHub Codespaces from the badge on that page. Nothing to install in a Codespace, but its first build is slow.
+2. **Check your tools.** `./scripts/doctor.sh --docs` for a docs change, `./scripts/doctor.sh` for code; it says what is missing and changes nothing.
+3. **Fork and branch.** Fork the repository on GitHub, clone your fork, then `git switch -c docs/fix-install-typo`.
+4. **Make the change.** Edit one file. For code, [local setup](docs/development/local-setup.md) has the commands; run the checks below that touch what you changed.
+5. **Check links** in markdown you touched: `node scripts/check-md-links.mjs path/to/file.md`.
+6. **Commit with sign-off.** `git commit -s -m "docs: fix the install guide typo"` (the title is a Conventional Commit, see below).
+7. **Push and open the pull request** against `main`. Say what you changed, why, and what you ran (and what you did not).
+8. **Expect a reply within a few days.** A maintainer may ask for a small change; that is normal. Maintainers squash-merge, and you are credited in the commit.
+
+Not sure where to start, or stuck? Ask in the issue you picked or in Discussions; asking early is welcome.
+
+## Recognition
+
+Everyone whose pull request is merged is listed by GitHub as a contributor and credited in the squash commit and the release notes (`.github/release.yml`
+groups them by label). There is no separate contributor file to keep in step. Governance, who decides and how, is in
+[ADR 0006](docs/decisions/0006-repository-governance.md); security reports go to [SECURITY.md](SECURITY.md).
+
 ## Branches and merging
 
 - `main` is always releasable and protected: no direct pushes, PRs only, reviewed, linear history; the checks are `scripts/check.sh` (run on GitHub too once the repository is public) (a required approval is added once there is a second maintainer).

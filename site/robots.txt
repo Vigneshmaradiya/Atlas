@@ -1,0 +1,34 @@
+# Everything on this site is public documentation. All crawlers are welcome, including the common AI crawlers named below.
+# Listing them is a statement of intent, not a requirement: the wildcard group already allows them.
+User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+# SITE_BASE placeholder: replace with the real address (scripts/site-set-base.sh).
+Sitemap: https://vigneshmaradiya.github.io/atlas/sitemap.xml

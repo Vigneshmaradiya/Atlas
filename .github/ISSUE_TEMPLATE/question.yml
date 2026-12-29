@@ -1,0 +1,14 @@
+name: Question
+description: Ask how to use, install or understand Atlas
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: "Questions are also welcome in [Discussions](https://github.com/Vigneshmaradiya/atlas/discussions), where answers can be marked and found later. Please look at the [user guide](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/user-guide/faq.md) and the [install guide](https://github.com/Vigneshmaradiya/atlas/blob/main/docs/operations/install.md) first."
+  - type: textarea
+    id: question
+    attributes: { label: Your question, description: "What are you trying to do, and what have you tried?" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version or commit, description: "Optional." }

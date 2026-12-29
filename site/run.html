@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run Atlas ERP yourself: free ways to install and try it</title>
+<meta name="description" content="Four free ways to run Atlas ERP: GitHub Codespaces, a one-command local quickstart with Docker, an Oracle Always Free VM, or your own machine with a Cloudflare Tunnel.">
+<link rel="canonical" href="https://vigneshmaradiya.github.io/atlas/run.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Run Atlas ERP yourself">
+<meta property="og:description" content="Four free ways to run Atlas: Codespaces, local quickstart, Oracle Always Free, own machine with a tunnel.">
+<meta property="og:url" content="https://vigneshmaradiya.github.io/atlas/run.html">
+<meta property="og:image" content="https://vigneshmaradiya.github.io/atlas/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site"><div class="wrap">
+  <a class="brand" href="./"><img src="favicon.svg" alt="" width="24" height="24">Atlas ERP</a>
+  <nav aria-label="Main"><ul>
+    <li><a href="product.html">What works</a></li>
+    <li><a href="run.html" aria-current="page">Run it</a></li>
+    <li><a href="contribute.html">Contribute</a></li>
+    <li><a href="https://github.com/Vigneshmaradiya/atlas">GitHub</a></li>
+  </ul></nav>
+</div></header>
+<main id="main"><div class="wrap">
+  <h1>Run Atlas yourself</h1>
+  <p>Atlas is self-hosted: you run it, you own the data. These are the free ways, from nothing to install to a public server. Provider limits are the providers' and are marked unverified in the guide where they were not re-checked.</p>
+
+  <h2>Try it on your computer in one command</h2>
+  <p>You need Docker (Desktop or Engine with the Compose plugin) and about 4 GB of free memory. The first run builds or downloads images and loads demo data, which takes several minutes.</p>
+<pre><code>git clone https://github.com/Vigneshmaradiya/atlas.git
+cd atlas
+./scripts/quickstart.sh</code></pre>
+  <p>It listens on this computer only, at <code>http://localhost:8081</code>, and prints the demo sign-in. <code>./scripts/quickstart.sh --dry-run</code> checks everything and starts nothing.</p>
+
+  <h2>All four paths</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th scope="col">Path</th><th scope="col">You get</th><th scope="col">Good for</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">GitHub Codespaces</th><td>Atlas in a browser tab with demo data, within GitHub's free monthly quota</td><td>Looking around with nothing to install</td></tr>
+      <tr><th scope="row">Local quickstart</th><td>Atlas at localhost:8081 with demo data</td><td>Trying it properly, developing, a private pilot</td></tr>
+      <tr><th scope="row">Oracle Always Free VM</th><td>A public HTTPS address with demo mode</td><td>A public try-out server</td></tr>
+      <tr><th scope="row">Own machine plus Cloudflare Tunnel</th><td>A public HTTPS address from a machine you own</td><td>When you have a domain on Cloudflare</td></tr>
+    </tbody>
+  </table></div>
+  <p>Full guide with limits and what was and was not tested: <a href="https://github.com/Vigneshmaradiya/atlas/blob/main/docs/deploy/deploy-for-free.md">Deploy Atlas for free</a>. A real install with a first administrator: <a href="https://github.com/Vigneshmaradiya/atlas/blob/main/docs/operations/install.md">install guide</a>.</p>
+
+  <h2>Before you rely on it</h2>
+  <p class="status">Atlas is early and not yet declared ready for production business operations. Back up with <code>scripts/backup.sh</code>, read the security checklist in the install guide, and keep real data off a public demo.</p>
+</div></main>
+<footer><div class="wrap"><p>Apache-2.0. <a href="./">Home</a> · <a href="llms.txt">llms.txt</a></p></div></footer>
+</body>
+</html>

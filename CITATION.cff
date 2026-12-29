@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use Atlas ERP, please cite it as below."
+title: "Atlas ERP"
+type: software
+abstract: >-
+  Atlas is an open-source, self-hosted ERP covering purchasing, stock, sales, finance, controlling and manufacturing
+  on one auditable record. Rust API, PostgreSQL with row-level security, React/Next.js web app. Early stage.
+authors:
+  - name: "The Atlas ERP contributors"
+repository-code: "https://github.com/Vigneshmaradiya/atlas"
+license: Apache-2.0
+# No tagged release exists yet, so there is no version or date-released line. Add both (version: "x.y.z", date-released) with the first tag,
+# together with "version" in codemeta.json and "softwareVersion" in site/index.html.
+keywords:
+  - erp
+  - open source
+  - self-hosted
+  - rust
+  - postgresql
+  - multi-tenant

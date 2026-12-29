@@ -11,6 +11,10 @@ step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
 
 step "Decision records: references resolve"; scripts/check-adr-links.sh
+step "Public site and community docs: tags, links, llms.txt in step (ADR 0044)"
+node scripts/check-site.mjs
+node scripts/check-md-links.mjs docs/index.md docs/community/*.md CONTRIBUTING.md llms.txt llms-full.txt
+scripts/tests/github-setup.test.sh; scripts/tests/site-scripts.test.sh
 step "Migrations: upgrade-safety lint (ADR 0027)"; scripts/tests/check-migrations.test.sh; scripts/check-migrations.sh
 step "Rust: fmt";   cargo fmt --check
 step "Rust: clippy"; cargo clippy --workspace --all-targets -- -D warnings
