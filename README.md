@@ -3,7 +3,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Vigneshmaradiya/atlas)
 
-<!-- add CI badge after the repository is public -->
+[![CI](https://github.com/Vigneshmaradiya/Atlas/actions/workflows/ci.yml/badge.svg)](https://github.com/Vigneshmaradiya/Atlas/actions/workflows/ci.yml)
 
 **Atlas is an open-source ERP foundation, procurement and inventory first: self-hostable, written in Rust on PostgreSQL, with sales and finance on the same auditable record. One install serves many separate organisations, isolated by Postgres row-level security. AI is optional, off by default and read-only.**
 
@@ -51,6 +51,14 @@ What this means in practice:
 - It is a young project with a single maintainer so far. There is no published release, and no customer or production deployment is claimed.
 - Atlas makes no compliance or certification claim for any country. Country tax rules, statutory reporting and e-invoicing are not built.
 - Planned items are plans. The honest gap list against another open-source ERP is in [erpnext-gap-analysis.md](docs/strategy/erpnext-gap-analysis.md).
+
+## Help wanted
+
+Atlas needs people more than stars. Three ways in, smallest first:
+
+- **Pick a starter issue.** Small, well-described tasks (docs, help topics, shell scripts, tests) are labelled [`good first issue`](https://github.com/Vigneshmaradiya/Atlas/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and [`help wanted`](https://github.com/Vigneshmaradiya/Atlas/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). [CONTRIBUTING.md](CONTRIBUTING.md) says how.
+- **Review a domain.** No accountant, tax adviser or manufacturing practitioner has reviewed the Finance, tax and manufacturing defaults yet. If that is your field, tell us what is wrong or missing in [Discussions](https://github.com/Vigneshmaradiya/Atlas/discussions).
+- **Try an install.** Run the [quick start](#quick-start) or a [free deployment](docs/deploy/deploy-for-free.md) on your own machine and report what broke.
 
 ## Quick start
 
