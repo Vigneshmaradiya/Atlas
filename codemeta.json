@@ -5,6 +5,7 @@
   "description": "Open-source, self-hosted ERP covering purchasing, stock, sales, finance, controlling and manufacturing on one auditable record. Rust (Axum, SQLx) API, PostgreSQL with row-level security, React/Next.js web app. Early stage.",
   "codeRepository": "https://github.com/Vigneshmaradiya/atlas",
   "license": "https://spdx.org/licenses/Apache-2.0",
+  "version": "0.1.0",
   "programmingLanguage": ["Rust", "TypeScript"],
   "runtimePlatform": "Docker (Linux, macOS)",
   "applicationCategory": "Enterprise resource planning",

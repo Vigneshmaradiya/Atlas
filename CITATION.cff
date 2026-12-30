@@ -9,8 +9,8 @@ authors:
   - name: "The Atlas ERP contributors"
 repository-code: "https://github.com/Vigneshmaradiya/atlas"
 license: Apache-2.0
-# No tagged release exists yet, so there is no version or date-released line. Add both (version: "x.y.z", date-released) with the first tag,
-# together with "version" in codemeta.json and "softwareVersion" in site/index.html.
+version: "0.1.0"
+date-released: "2026-12-30"
 keywords:
   - erp
   - open source

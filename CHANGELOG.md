@@ -5,7 +5,9 @@ version in `Cargo.toml`. Upgrade steps: [docs/operations/upgrades.md](docs/opera
 
 ## [Unreleased]
 
-Atlas has not had a tagged release yet; this is what exists today.
+## [0.1.0] - 2026-12-30
+
+The first tagged release: an early preview, not declared ready for production business operations (see the status table in the README). This is what exists today.
 
 ### Added
 
