@@ -155,16 +155,20 @@ async fn the_test_mail_reports_the_real_server_answer(pool: PgPool) {
     .unwrap();
     assert!(!bad.ok && bad.error.is_some_and(|e| !e.is_empty()));
     // The recipient is never defaulted, and a bad one is refused before anything is sent.
-    assert!(send_test(
-        &pool,
-        w.tenant,
-        &act(w.user),
-        EmailTestInput {
-            to: "me@x.test\r\nBcc: z@x.test".into()
-        }
-    )
-    .await
-    .is_err());
+    for to in ["me@x.test\r\nBcc: z@x.test", "", "   "] {
+        let e = send_test(
+            &pool,
+            w.tenant,
+            &act(w.user),
+            EmailTestInput { to: to.into() },
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            matches!(&e, atlas_errors::ApiError::Invalid { field, .. } if field == "to"),
+            "{to:?}: {e:?}"
+        );
+    }
 }
 
 #[sqlx::test(migrations = "../../../database/migrations")]
