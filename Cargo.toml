@@ -8,6 +8,13 @@ version = "0.1.0"
 publish = false
 license = "Apache-2.0"
 
+# Smaller debug builds: line tables keep file:line in panics and backtraces; dropping variable-level debug info (and all debug info for
+# dependencies) cut a fresh workspace test build from 5.9 GB to 4.1 GB. For a debugger that shows variables: CARGO_PROFILE_DEV_DEBUG=2.
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+
 # Password hashing and RSA signing are far too slow unoptimised; optimise only those crates so debug builds stay quick (ADR 0021).
 [profile.dev.package.argon2]
 opt-level = 3
