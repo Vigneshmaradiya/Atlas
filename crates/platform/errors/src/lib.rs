@@ -23,6 +23,9 @@ pub enum ApiError {
     /// The password is right but is a temporary one: the caller must send a new password too (ADR 0021).
     #[error("choose a new password to continue")]
     PasswordChangeRequired,
+    /// The password is right and two-step verification is on: the caller must send `code` too (ADR 0047).
+    #[error("enter your verification code to continue")]
+    MfaRequired,
     /// Too many recent attempts (429).
     #[error("too many attempts, try again later")]
     TooManyRequests,
@@ -84,6 +87,7 @@ impl ApiError {
                 "password_change_required",
                 self.to_string(),
             ),
+            Self::MfaRequired => (StatusCode::UNAUTHORIZED, "mfa_required", self.to_string()),
             Self::TooManyRequests => (
                 StatusCode::TOO_MANY_REQUESTS,
                 "rate_limited",

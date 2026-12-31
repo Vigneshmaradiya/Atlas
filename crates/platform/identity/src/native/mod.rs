@@ -22,6 +22,9 @@ pub enum NativeError {
     InvalidCredentials,
     #[error("too many attempts")]
     Locked,
+    /// The password was right and the account has two-step verification on, but no code came with it.
+    #[error("a verification code is required")]
+    MfaRequired,
     /// The password was right but is a temporary one; the request must carry `new_password` as well.
     #[error("password change required")]
     PasswordChangeRequired,
@@ -108,6 +111,12 @@ macro_rules! tenant {
         "NULLIF(current_setting('app.tenant_id', true), '')::uuid"
     };
 }
+
+mod mfa;
+pub use mfa::{
+    confirm as mfa_confirm, disable as mfa_disable, enrol as mfa_enrol, status as mfa_status,
+    Enrolment, MfaStatus,
+};
 
 /// 244 random bits from the OS generator (two v4 UUIDs), the same way invitation tokens are made.
 /// A one-time password an administrator hands over; the person must replace it at first sign-in.
@@ -233,6 +242,19 @@ pub async fn login(
     req: LoginRequest<'_>,
     ctx: &ClientCtx<'_>,
 ) -> Result<Issued> {
+    login_with_code(pool, signer, req, None, None, ctx).await
+}
+
+/// `login` for callers that can check a second factor: `code` is a TOTP or recovery code (ADR 0047), `vault` opens the secret. An
+/// account with MFA on and no code answers `MfaRequired`; a wrong, replayed or reused code answers like a wrong password.
+pub async fn login_with_code(
+    pool: &PgPool,
+    signer: &Signer,
+    req: LoginRequest<'_>,
+    code: Option<&str>,
+    vault: Option<&atlas_ai::Vault>,
+    ctx: &ClientCtx<'_>,
+) -> Result<Issued> {
     let email = norm(req.email);
     limit_check(pool, "login", &email, ctx.ip, ctx.limit_by_ip).await?;
     // The one pre-tenant query: keyed on the email within this installation's issuer, one row at most.
@@ -281,6 +303,17 @@ pub async fn login(
         new_hash = Some(hash_password(new).await?);
     }
     let mut tx = begin_tenant(pool, cred.tenant_id).await?;
+    // Before anything is written: a wrong code must not replace a temporary password or start a session.
+    let second_factor = match mfa::check_login(&mut tx, vault, cred.tenant_id, cred.id, code).await
+    {
+        Ok(how) => how,
+        Err(NativeError::InvalidCredentials) => {
+            drop(tx);
+            limit_record(pool, "login", &email, ctx.ip, false).await;
+            return Err(NativeError::InvalidCredentials);
+        }
+        Err(e) => return Err(e),
+    };
     if let Some(h) = &new_hash {
         store_credential(&mut tx, cred.id, h, false).await?;
         audit(
@@ -298,7 +331,7 @@ pub async fn login(
         cred.id,
         "auth.login",
         ctx.request_id,
-        serde_json::json!({ "session": session_id.to_string(), "remember": req.remember }),
+        serde_json::json!({ "session": session_id.to_string(), "remember": req.remember, "second_factor": second_factor }),
     )
     .await?;
     tx.commit().await?;
@@ -904,6 +937,8 @@ pub use signup::*;
 
 #[cfg(test)]
 mod demo_tests;
+#[cfg(test)]
+mod mfa_tests;
 #[cfg(test)]
 mod signup_tests;
 #[cfg(test)]

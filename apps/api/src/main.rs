@@ -146,7 +146,7 @@ async fn with_id_in_error_body(res: Response, id: &str) -> Response {
         inventory::balances, inventory::movements, stock_reports::ledger, stock_reports::overview, inventory::low_stock, inventory::list_reorder_levels, inventory::set_reorder_level,
         system::health, system::livez, system::readyz, system::version, system::me, system::update_profile,
         native_auth::login, native_auth::refresh, native_auth::logout, native_auth::logout_all,
-        native_auth::sessions, native_auth::change_password, native_auth::forgot_password, native_auth::reset_password,
+        native_auth::sessions, native_auth::change_password, native_auth::mfa_status, native_auth::mfa_enrol, native_auth::mfa_confirm, native_auth::mfa_disable, native_auth::forgot_password, native_auth::reset_password,
         demo::try_demo, signup::config, signup::slug_available, signup::signup, signup::by_host, signup::logo, signup::join, signup::allowed,
         signup::get, signup::update, signup::add_domain, signup::verify_domain, signup::remove_domain,
         signup::list_requests, signup::approve, signup::reject,
@@ -213,7 +213,7 @@ async fn with_id_in_error_body(res: Response, id: &str) -> Response {
         system::Me, system::MeDemo, system::ProfileInput, atlas_administration::RoleInput, atlas_administration::ModuleRow, modules::ModuleInput, atlas_administration::UserRow, atlas_administration::UserPage, atlas_administration::RoleRow, atlas_administration::NewUser,
         users::CreatedUser, users::RolesInput, users::ActiveInput, users::PasswordReset, users::ResetLink, system::ErrorBody, system::ErrorDetail,
         native_auth::LoginBody, native_auth::Session, native_auth::SessionUser, native_auth::SessionView,
-        native_auth::ChangePasswordBody, native_auth::ForgotBody, native_auth::ResetBody,
+        native_auth::ChangePasswordBody, native_auth::MfaStatus, native_auth::MfaEnrolment, native_auth::MfaCodeBody, native_auth::MfaRecoveryCodes, native_auth::ForgotBody, native_auth::ResetBody,
         atlas_partners::PartnerLink, atlas_partners::PartnerInviteInput, atlas_partners::PartnerInvitation, atlas_partners::PartnerPreview, partners::TokenBody, partners::AcceptBody,
         atlas_partners::messages::PartnerSent, atlas_partners::messages::PoPartner, atlas_partners::messages::PoEvent,
         atlas_partners::incoming::IncomingSummary, atlas_partners::incoming::IncomingOrder, atlas_partners::incoming::IncomingLine,
@@ -364,6 +364,10 @@ fn routes(state: AppState) -> Router {
         .route("/auth/logout-all", post(native_auth::logout_all))
         .route("/auth/sessions", get(native_auth::sessions))
         .route("/auth/change-password", post(native_auth::change_password))
+        .route("/auth/mfa", get(native_auth::mfa_status))
+        .route("/auth/mfa/enrol", post(native_auth::mfa_enrol))
+        .route("/auth/mfa/confirm", post(native_auth::mfa_confirm))
+        .route("/auth/mfa/disable", post(native_auth::mfa_disable))
         .route("/auth/forgot-password", post(native_auth::forgot_password))
         .route("/auth/reset-password", post(native_auth::reset_password))
         .route("/signup/config", get(signup::config))

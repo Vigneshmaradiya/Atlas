@@ -67,12 +67,12 @@ async function failure(res: Response): Promise<AuthFailure> {
   return new AuthFailure(res.status, body?.error?.code ?? 'error', body?.error?.message ?? 'Something went wrong. Try again.', body?.error?.field, body?.error?.request_id)
 }
 
-/** Signs in. Throws AuthFailure. `newPassword` completes a first sign-in with a temporary password. */
-export async function signIn(email: string, password: string, remember: boolean, newPassword?: string, organisation?: string) {
+/** Signs in. Throws AuthFailure. `newPassword` completes a first sign-in with a temporary password; `code` is the two-step code (the API answers `mfa_required` without it). */
+export async function signIn(email: string, password: string, remember: boolean, newPassword?: string, organisation?: string, code?: string) {
   const res = await netFetch('/api/auth/login', {
     method: 'POST', credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, remember, new_password: newPassword, organisation }),
+    body: JSON.stringify({ email, password, remember, new_password: newPassword, organisation, code }),
   })
   if (!res.ok) throw await failure(res)
   apply(await res.json() as Issued)
