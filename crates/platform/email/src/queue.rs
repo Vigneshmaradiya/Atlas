@@ -511,7 +511,9 @@ pub async fn send_test(
     actor: &Actor<'_>,
     i: EmailTestInput,
 ) -> Result<EmailTestResult, ApiError> {
-    let to = address::parse(&i.to, "test recipient")?.to_string();
+    let to = address::parse(&i.to, "test recipient")
+        .map_err(|e| ApiError::invalid("to", e.to_string()))?
+        .to_string();
     let mut tx = begin_tenant(pool, tenant).await?;
     let s = settings::load(&mut tx, true)
         .await?
