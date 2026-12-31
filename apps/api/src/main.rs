@@ -148,7 +148,7 @@ async fn with_id_in_error_body(res: Response, id: &str) -> Response {
         native_auth::login, native_auth::refresh, native_auth::logout, native_auth::logout_all,
         native_auth::sessions, native_auth::change_password, native_auth::forgot_password, native_auth::reset_password,
         demo::try_demo, signup::config, signup::slug_available, signup::signup, signup::by_host, signup::logo, signup::join, signup::allowed,
-        signup::get, signup::update, signup::add_domain, signup::verify_domain, signup::remove_domain,
+        signup::get, signup::update, signup::add_domain, signup::verify_domain, signup::remove_domain, signup::delete_organisation,
         signup::list_requests, signup::approve, signup::reject,
         notifications::list, notifications::unread_count, notifications::mark_read, notifications::mark_all_read,
         workspace::search, workspace::home_summary,
@@ -219,7 +219,7 @@ async fn with_id_in_error_body(res: Response, id: &str) -> Response {
         atlas_partners::incoming::IncomingSummary, atlas_partners::incoming::IncomingOrder, atlas_partners::incoming::IncomingLine,
         atlas_partners::incoming::IncomingConfirmInput, atlas_partners::incoming::ConfirmLineInput, atlas_partners::incoming::IncomingRejectInput,
         atlas_partners::incoming::IncomingShipInput, atlas_partners::incoming::ShipLineInput, atlas_partners::incoming::IncomingInvoiceInput,
-        demo::TryBody, signup::SignupConfig, signup::SlugAnswer, signup::SignupBody, signup::PublicOrganisation, signup::JoinBody, signup::JoinAnswer,
+        demo::TryBody, signup::SignupConfig, signup::SlugAnswer, signup::SignupBody, signup::PublicOrganisation, signup::JoinBody, signup::JoinAnswer, signup::DeleteOrganisationBody,
         signup::OrganisationView, signup::DomainInput, atlas_onboarding::organisation::OrgSettings, atlas_onboarding::organisation::SettingsPatch,
         atlas_onboarding::organisation::DomainView, atlas_onboarding::organisation::JoinRequest,
         atlas_onboarding::setup::PackInfo, atlas_onboarding::setup::SetupInput, atlas_onboarding::setup::SetupRecord, atlas_onboarding::setup::SetupResult,
@@ -374,7 +374,12 @@ fn routes(state: AppState) -> Router {
         .route("/organisations/{slug}/logo", get(signup::logo))
         .route("/organisations/{slug}/join-requests", post(signup::join))
         .route("/domains/allowed", get(signup::allowed))
-        .route("/organisation", get(signup::get).patch(signup::update))
+        .route(
+            "/organisation",
+            get(signup::get)
+                .patch(signup::update)
+                .delete(signup::delete_organisation),
+        )
         .route("/organisation/domains", post(signup::add_domain))
         .route(
             "/organisation/domains/{id}/verify",

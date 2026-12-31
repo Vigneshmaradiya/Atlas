@@ -74,3 +74,34 @@ test('an unknown address shows the generic sign-in page', async ({ browser, base
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
   await context.close()
 })
+
+test('an administrator deletes the organisation by typing its name, and nobody can sign in to it afterwards', async ({ page, browser }) => {
+  const slug = `gone${Date.now().toString(36)}`
+  const email = `dee@${slug}.test`
+  const name = `Gone ${slug} Ltd`
+  await page.goto('/signup')
+  await page.getByLabel('Organisation name').fill(name)
+  await page.getByLabel('Address').fill(slug)
+  await page.getByLabel('Your name').fill('Dee Admin')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Create organisation' }).click()
+  await expect(page).toHaveURL(/\/setup$/)
+
+  await page.goto('/organisation')
+  const del = page.getByRole('button', { name: 'Delete organisation' })
+  await expect(del).toBeDisabled()
+  await page.getByLabel(`Type ${name} to confirm`).fill(name)
+  await del.click()
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
+
+  const again = await browser.newContext()
+  const tab = await again.newPage()
+  await tab.goto('/')
+  await tab.getByRole('button', { name: 'Sign in' }).click()
+  await tab.getByLabel('Email').fill(email)
+  await tab.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await tab.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(tab.locator('p[role="alert"]')).toContainText('email or password is not right')
+  await again.close()
+})

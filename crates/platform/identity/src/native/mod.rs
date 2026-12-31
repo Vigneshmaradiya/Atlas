@@ -240,6 +240,7 @@ pub async fn login(
         "SELECT u.id, u.tenant_id, u.subject, (u.active AND (u.expires_at IS NULL OR u.expires_at > now())) AS active, u.email, u.display_name, c.password_hash, c.must_change
          FROM users u JOIN user_credentials c ON c.tenant_id = u.tenant_id AND c.user_id = u.id
          WHERE lower(u.email) = $1 AND u.issuer = $2
+           AND u.tenant_id NOT IN (SELECT id FROM tenants WHERE deleted_at IS NOT NULL)
            AND ($3::text IS NULL OR u.tenant_id = (SELECT id FROM tenants WHERE slug = $3))",
     )
     .bind(&email)
@@ -485,7 +486,7 @@ async fn find_refresh(pool: &PgPool, raw: &str) -> Result<Option<RefreshRow>> {
     }
     Ok(sqlx::query_as(concat!(
         "SELECT t.id AS token_id, t.tenant_id, t.session_id, s.user_id, s.remember, t.used_at IS NOT NULL AS used,
-                (t.expires_at <= now() OR s.expires_at <= now()) AS dead, (u.active AND (u.expires_at IS NULL OR u.expires_at > now())) AS active, s.revoked_at IS NOT NULL AS revoked,
+                (t.expires_at <= now() OR s.expires_at <= now()) AS dead, (u.active AND (u.expires_at IS NULL OR u.expires_at > now()) AND NOT EXISTS (SELECT 1 FROM tenants d WHERE d.id = u.tenant_id AND d.deleted_at IS NOT NULL)) AS active, s.revoked_at IS NOT NULL AS revoked,
                 u.subject, u.email, u.display_name
          FROM refresh_tokens t
          JOIN auth_sessions s ON s.tenant_id = t.tenant_id AND s.id = t.session_id
@@ -814,7 +815,8 @@ pub async fn forgot_now(
 ) -> Result<()> {
     let found: Option<(Uuid, Uuid)> = sqlx::query_as(
         "SELECT u.tenant_id, u.id FROM users u JOIN user_credentials c ON c.tenant_id = u.tenant_id AND c.user_id = u.id
-         WHERE lower(u.email) = $1 AND u.issuer = $2 AND u.active",
+         WHERE lower(u.email) = $1 AND u.issuer = $2 AND u.active
+           AND u.tenant_id NOT IN (SELECT id FROM tenants WHERE deleted_at IS NOT NULL)",
     )
     .bind(email)
     .bind(issuer)
@@ -861,7 +863,7 @@ pub async fn reset_with_token(
          JOIN users u ON u.tenant_id = r.tenant_id AND u.id = r.user_id
          WHERE r.token_hash = ",
         hash!("$1"),
-        " AND r.used_at IS NULL AND r.expires_at > now() AND u.active"
+        " AND r.used_at IS NULL AND r.expires_at > now() AND u.active AND r.tenant_id NOT IN (SELECT id FROM tenants WHERE deleted_at IS NOT NULL)"
     ))
     .bind(token)
     .fetch_optional(pool)

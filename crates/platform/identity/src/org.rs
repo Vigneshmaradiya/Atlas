@@ -150,13 +150,15 @@ pub async fn slug_available(pool: &PgPool, slug: &str) -> Db<bool> {
 }
 
 const PUBLIC: &str = "SELECT t.name, t.slug, EXISTS (SELECT 1 FROM branding_logos l WHERE l.tenant_id = t.id) AS has_logo FROM tenants t";
+const LIVE: &str = "t.deleted_at IS NULL";
 
 async fn by_slug(pool: &PgPool, slug: &str) -> Db<Option<PublicOrg>> {
-    let row: Option<(String, String, bool)> =
-        sqlx::query_as(sqlx::AssertSqlSafe(format!("{PUBLIC} WHERE t.slug = $1")))
-            .bind(slug)
-            .fetch_optional(pool)
-            .await?;
+    let row: Option<(String, String, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{PUBLIC} WHERE t.slug = $1 AND {LIVE}"
+    )))
+    .bind(slug)
+    .fetch_optional(pool)
+    .await?;
     Ok(row.map(|(name, slug, has_logo)| PublicOrg {
         name,
         slug,
@@ -173,7 +175,7 @@ pub async fn resolve_host(pool: &PgPool, host: &str, base: Option<&str>) -> Db<O
         return by_slug(pool, &slug).await;
     }
     let row: Option<(String, String, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "{PUBLIC} JOIN tenant_domains d ON d.tenant_id = t.id WHERE d.domain = $1 AND d.verified_at IS NOT NULL AND t.slug IS NOT NULL"
+        "{PUBLIC} JOIN tenant_domains d ON d.tenant_id = t.id WHERE d.domain = $1 AND d.verified_at IS NOT NULL AND t.slug IS NOT NULL AND {LIVE}"
     )))
     .bind(&host)
     .fetch_optional(pool)
@@ -187,7 +189,7 @@ pub async fn resolve_host(pool: &PgPool, host: &str, base: Option<&str>) -> Db<O
 
 /// The logo of the organisation with this slug, for its sign-in page: (content type, bytes).
 pub async fn public_logo(pool: &PgPool, slug: &str) -> Db<Option<(String, Vec<u8>)>> {
-    sqlx::query_as("SELECT l.content_type, l.bytes FROM branding_logos l JOIN tenants t ON t.id = l.tenant_id WHERE t.slug = $1")
+    sqlx::query_as("SELECT l.content_type, l.bytes FROM branding_logos l JOIN tenants t ON t.id = l.tenant_id WHERE t.slug = $1 AND t.deleted_at IS NULL")
         .bind(slug)
         .fetch_optional(pool)
         .await

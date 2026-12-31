@@ -651,3 +651,49 @@ async fn a_user_of_another_issuer_is_adopted_when_their_first_password_is_set(po
         .await
         .unwrap();
 }
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_deleted_organisation_cannot_sign_in_refresh_or_reset_but_others_can(pool: PgPool) {
+    let (acme, _) = seed(&pool, "Acme", "ann@acme.test").await;
+    seed(&pool, "Beta", "bob@beta.test").await;
+    let first = sign_in(&pool, "ann@acme.test", PASSWORD).await.unwrap();
+    let subject = first.subject.clone();
+    assert!(crate::users::find_user(&pool, ISSUER, &subject)
+        .await
+        .unwrap()
+        .is_some());
+    let mut tx = begin_tenant(&pool, acme).await.unwrap();
+    sqlx::query("SELECT organisation_delete()")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    // Sign-in answers like a wrong password; the old refresh token and access token stop working; reset finds nobody.
+    assert!(matches!(
+        sign_in(&pool, "ann@acme.test", PASSWORD).await,
+        Err(NativeError::InvalidCredentials)
+    ));
+    assert!(refresh(&pool, &signer(), &first.refresh_token, &ctx())
+        .await
+        .is_err());
+    assert!(crate::users::find_user(&pool, ISSUER, &subject)
+        .await
+        .unwrap()
+        .is_none());
+    let sessions: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM auth_sessions WHERE tenant_id = $1 AND revoked_at IS NULL",
+    )
+    .bind(acme)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(sessions, 0);
+    // The other organisation is untouched.
+    sign_in(&pool, "bob@beta.test", PASSWORD).await.unwrap();
+    // Deleting twice is refused (the organisation is already gone).
+    let mut tx = begin_tenant(&pool, acme).await.unwrap();
+    assert!(sqlx::query("SELECT organisation_delete()")
+        .execute(&mut *tx)
+        .await
+        .is_err());
+}
