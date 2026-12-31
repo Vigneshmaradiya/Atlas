@@ -46,7 +46,7 @@ pub async fn sweep_due(pool: &PgPool, today: chrono::NaiveDate) -> Result<u64, S
         .execute(&mut *tx)
         .await
         .map_err(|e| e.to_string())?;
-    let tenants: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants")
+    let tenants: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants WHERE deleted_at IS NULL")
         .fetch_all(&mut *tx)
         .await
         .map_err(|e| e.to_string())?;
@@ -76,7 +76,7 @@ pub async fn fetch_rates(
         .execute(&mut *tx)
         .await
         .map_err(|e| e.to_string())?;
-    let tenants: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants")
+    let tenants: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants WHERE deleted_at IS NULL")
         .fetch_all(&mut *tx)
         .await
         .map_err(|e| e.to_string())?;
@@ -119,7 +119,7 @@ pub async fn purge_idempotency(pool: &PgPool) -> Result<u64, String> {
         .execute(&mut *tx)
         .await
         .map_err(|e| e.to_string())?;
-    let tenants: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants")
+    let tenants: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM tenants WHERE deleted_at IS NULL")
         .fetch_all(&mut *tx)
         .await
         .map_err(|e| e.to_string())?;

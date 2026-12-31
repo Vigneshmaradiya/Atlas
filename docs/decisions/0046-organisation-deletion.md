@@ -28,6 +28,10 @@ invitations changes except that deleting an organisation ends its partner links.
   session of the organisation, removes custom-domain claims (so the names are free and no certificate is issued), deletes open join
   requests (they hold password hashes), and sets `deleted_at`. `EXECUTE` is granted to `atlas_app` only. Deleting twice is a 404
   (the organisation is no longer reachable by its own users).
+- **Background work stops.** The worker's sweeps (due notifications, FX rates, idempotency purge) list only organisations with
+  `deleted_at IS NULL` (migration 0075 gives the worker role a column grant on `deleted_at`). `organisation_delete()` (replaced in 0075)
+  also switches off the organisation's webhook endpoints (their pending deliveries then fail as disabled) and marks unpublished outbox
+  events published, which is what drives queued e-mail and webhook fan-out, so none of it runs afterwards.
 - **A deleted organisation cannot sign in or be reached.** Every pre-tenant lookup refuses it: sign-in, refresh, forgot and reset
   password, token verification (`find_user`, which is how every request resolves its user, so an already issued access token stops
   working on the next call), join requests, user invitation acceptance, by-host, logo, and Caddy's `/domains/allowed`. All answer as if
