@@ -25,7 +25,7 @@ Procurement, stock, workflow: [0003](0003-purchase-order-rules.md) purchase orde
 Finance and tax: [0013](0013-finance-domain-review.md) finance review · [0015](0015-accounts-payable.md) accounts payable ·
 [0017](0017-accounts-receivable.md) accounts receivable · [0020](0020-tax-engine.md) tax · [0028](0028-ledger-hash-chain.md) ledger hash chain ·
 [0029](0029-fiscal-calendar-numbering.md) fiscal calendar and numbering · [0030](0030-multi-currency.md) multi-currency ·
-[0033](0033-exchange-differences.md) exchange differences · [0032](0032-financial-statements-and-dashboards.md) statements and control tower.
+[0033](0033-exchange-differences.md) exchange differences · [0032](0032-financial-statements-and-dashboards.md) statements and control tower · [0048](0048-bank-statement-import-and-reconciliation.md) bank reconciliation (proposed).
 
 Identity, organisations, operations: [0021](0021-native-identity.md) native identity · [0025](0025-remove-keycloak.md) Keycloak removed ·
 [0022](0022-organisations-and-domains.md) organisations and domains · [0026](0026-partner-network.md) partner network ·
