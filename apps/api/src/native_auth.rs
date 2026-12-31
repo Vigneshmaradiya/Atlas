@@ -540,9 +540,15 @@ pub async fn mfa_enrol(
     client: Client,
 ) -> Result<impl IntoResponse, ApiError> {
     client.require_xhr()?;
-    let e = native::mfa_enrol(&s.pool, &vault()?, user.tenant_id, user.user_id)
-        .await
-        .map_err(map)?;
+    let e = native::mfa_enrol(
+        &s.pool,
+        &vault()?,
+        user.tenant_id,
+        user.user_id,
+        Some(&client.rid),
+    )
+    .await
+    .map_err(map)?;
     Ok((
         [(header::CACHE_CONTROL, "no-store")],
         Json(MfaEnrolment {

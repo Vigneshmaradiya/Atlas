@@ -20,7 +20,7 @@ person's phone) is the smallest second factor that needs no email, SMS or vendor
 - **Storage.** `user_mfa` (one row per user, tenant table, RLS, composite FK): the secret sealed by `Vault` (AES-256-GCM, key
   `ATLAS_SECRETS_KEY`, tenant id as associated data, ADR 0040), `enabled`, `last_step`. The secret is shown once, at enrolment, and is
   never returned, logged or audited afterwards. Without `ATLAS_SECRETS_KEY` enrolment answers 503, and a user who already has MFA cannot
-  sign in until the key is restored (fails closed, never falls back to password only).
+  use a TOTP code until the key is restored (a recovery code still works; it never falls back to password only).
 - **Enrolment is two steps.** `POST /auth/mfa/enrol` stores a pending secret (`enabled = false`) and returns the secret and an
   `otpauth://` URI; `POST /auth/mfa/confirm` with a valid code turns it on and returns the recovery codes once. An unconfirmed
   enrolment has no effect on sign-in. Enrolling again before confirming replaces the pending secret; once enabled, enrolling is a 409.
@@ -34,6 +34,8 @@ person's phone) is the smallest second factor that needs no email, SMS or vendor
   same per-account and per-address limits as passwords (5 in 15 minutes, then 429), so guessing six digits is limited to 5 tries per
   window. The MFA check runs before anything is written (a temporary password is not replaced, no session is created) and the
   `auth.login` audit entry says whether a code or a recovery code was used. Refresh does not ask again: a session passed MFA once.
+- **Status codes for a wrong code.** At sign-in a wrong code is 401 `invalid_credentials`. At confirm and disable the caller is already signed in, so a wrong code is 422 on the `code` field, not 401: the web client treats a 401 as an ended session and would sign the person out (the same reason `change-password` answers 422 for a wrong current password). Lockout is 429 in both.
+- **Recovery codes without the key.** A recovery code is checked by hash, so it signs in even when `ATLAS_SECRETS_KEY` is missing; only a TOTP code needs the key (503 then). Starting enrolment is audited (`auth.mfa_enrol_started`, no secret). A right password without the `new_password` of a temporary-password account is not recorded as a success, so it cannot reset the failure count.
 - **Disable.** `POST /auth/mfa/disable` needs a current code or a recovery code, limited like sign-in (subject `mfa:<user id>`); it deletes
   the secret and the recovery codes and is audited. Enrol, confirm and disable need the `X-Requested-With` header.
 - **Rollout.** A new nullable-by-absence feature: no row means no MFA, so every existing account and every organisation that does not

@@ -290,7 +290,7 @@ pub async fn login_with_code(
     let mut new_hash = None;
     if cred.must_change {
         let Some(new) = req.new_password else {
-            limit_record(pool, "login", &email, ctx.ip, true).await;
+            // No success row: it would reset the failure count, and an account with MFA could be probed with wrong codes in between.
             return Err(NativeError::PasswordChangeRequired);
         };
         password::check_policy(new, &email, cred.display_name.as_deref())

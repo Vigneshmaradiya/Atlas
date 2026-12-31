@@ -123,7 +123,13 @@ pub async fn status(pool: &PgPool, tenant: Uuid, user: Uuid) -> Result<MfaStatus
 }
 
 /// Stores a pending secret (replacing an earlier unconfirmed one). Conflict when MFA is already on.
-pub async fn enrol(pool: &PgPool, vault: &Vault, tenant: Uuid, user: Uuid) -> Result<Enrolment> {
+pub async fn enrol(
+    pool: &PgPool,
+    vault: &Vault,
+    tenant: Uuid,
+    user: Uuid,
+    rid: Option<&str>,
+) -> Result<Enrolment> {
     let secret = b32_encode(&random(SECRET_BYTES)?);
     let sealed = vault.seal(tenant, &secret).map_err(vault_err)?;
     let mut tx = begin_tenant(pool, tenant).await?;
@@ -146,6 +152,14 @@ pub async fn enrol(pool: &PgPool, vault: &Vault, tenant: Uuid, user: Uuid) -> Re
             "two-step verification is already on; turn it off first".into(),
         ));
     }
+    audit(
+        &mut tx,
+        user,
+        "auth.mfa_enrol_started",
+        rid,
+        serde_json::json!({}),
+    )
+    .await?;
     tx.commit().await?;
     let label = format!("Atlas:{}", pct(&email.unwrap_or_default()));
     Ok(Enrolment {
@@ -161,7 +175,7 @@ pub async fn enrol(pool: &PgPool, vault: &Vault, tenant: Uuid, user: Uuid) -> Re
 /// `pending` selects the not-yet-confirmed secret (confirmation) instead of an enabled one.
 async fn spend(
     c: &mut PgConnection,
-    vault: &Vault,
+    vault: Option<&Vault>,
     tenant: Uuid,
     user: Uuid,
     code: &str,
@@ -182,6 +196,12 @@ async fn spend(
         .collect::<String>()
         .to_lowercase();
     if code.len() == 6 {
+        // The key is needed only here: a recovery code is checked by hash and works without it.
+        let vault = vault.ok_or_else(|| {
+            NativeError::Unavailable(
+                "the server has no ATLAS_SECRETS_KEY, so a verification code cannot be checked; use a recovery code".into(),
+            )
+        })?;
         let secret = b32_decode(&vault.open(tenant, &sealed).map_err(vault_err)?)
             .ok_or_else(|| NativeError::Internal("stored secret is not base32".into()))?;
         let Some(step) = matching_step(&secret, &code, at_step) else {
@@ -201,7 +221,8 @@ async fn spend(
         return Ok(None);
     }
     let n = sqlx::query(concat!(
-        "UPDATE user_mfa_recovery SET used_at = now() WHERE user_id = $1 AND used_at IS NULL AND code_hash = ", hash!("$2")
+        "UPDATE user_mfa_recovery SET used_at = now() WHERE user_id = $1 AND used_at IS NULL AND code_hash = ",
+        hash!("$2")
     ))
     .bind(user)
     .bind(&code)
@@ -229,11 +250,6 @@ pub(super) async fn check_login(
     let Some(code) = code.filter(|c| !c.trim().is_empty()) else {
         return Err(NativeError::MfaRequired);
     };
-    let vault = vault.ok_or_else(|| {
-        NativeError::Unavailable(
-            "the server has no ATLAS_SECRETS_KEY, so two-step sign-in cannot be checked".into(),
-        )
-    })?;
     match spend(c, vault, tenant, user, code, false, now_step()).await? {
         Some(how) => Ok(Some(how)),
         None => Err(NativeError::InvalidCredentials),
@@ -268,7 +284,7 @@ async fn confirm_at(
     let who = subject(user);
     limit_check(pool, "login", &who, ctx.ip, ctx.limit_by_ip).await?;
     let mut tx = begin_tenant(pool, tenant).await?;
-    if spend(&mut tx, vault, tenant, user, code, true, at_step)
+    if spend(&mut tx, Some(vault), tenant, user, code, true, at_step)
         .await?
         .is_none()
     {
@@ -327,7 +343,7 @@ pub async fn disable(
     let who = subject(user);
     limit_check(pool, "login", &who, ctx.ip, ctx.limit_by_ip).await?;
     let mut tx = begin_tenant(pool, tenant).await?;
-    if spend(&mut tx, vault, tenant, user, code, false, now_step())
+    if spend(&mut tx, Some(vault), tenant, user, code, false, now_step())
         .await?
         .is_none()
     {
