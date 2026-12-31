@@ -54,6 +54,12 @@ cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   #
 cd apps/web && npm run build && npm run lint
 ```
 
+### Keeping `target/` small
+A fresh `cargo test --workspace --no-run` is about 4 GB. A long-lived `target/` grows far past that (one reached 53 GB), because Cargo never
+deletes artifacts of old dependency versions, other branches or earlier clippy runs. When it passes about 10 GB run `cargo clean`
+(a full rebuild takes a few minutes). `CARGO_INCREMENTAL=0` saves a further ~250 MB per crate at the cost of slower rebuilds after a small edit.
+Each worktree with its own `target/` multiplies this: remove the worktree's `target/` when you remove the worktree.
+
 ## Changing the API
 Edit handlers, then `UPDATE_OPENAPI=1 cargo test -p atlas-api openapi` rewrites `contracts/openapi/atlas.json`
 (a normal test fails if it drifts), then `cd apps/web && npm run gen:api` regenerates the TypeScript types.
