@@ -347,6 +347,51 @@ pub async fn login_with_code(
     )
 }
 
+/// Seconds a request waits for another attempt on the same account before it gives up (so a stuck holder cannot pin the pool).
+const LOCK_WAIT_SECS: u32 = 3;
+
+/// Starts the critical section every second-factor guess runs in (ADR 0047): one owner connection, a per-account advisory lock
+/// (waiting at most `LOCK_WAIT_SECS`, then a clean `Unavailable`), and the failure limit checked under the lock, so parallel guesses
+/// queue and each sees the failures recorded before it. The caller checks the code, then ends with `reject` or `commit`.
+async fn guarded(
+    pool: &PgPool,
+    user: Uuid,
+    subject: &str,
+    ctx: &ClientCtx<'_>,
+) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("SELECT set_config('lock_timeout', $1, true)")
+        .bind(format!("{}s", LOCK_WAIT_SECS))
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("mfa-lock:{user}"))
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| match e {
+            // 55P03: lock_not_available, the wait above ran out.
+            sqlx::Error::Database(d) if d.code().as_deref() == Some("55P03") => {
+                NativeError::Unavailable(
+                    "too many attempts at once for this account; try again in a moment".into(),
+                )
+            }
+            e => e.into(),
+        })?;
+    limit_check(&mut *tx, "login", subject, ctx.ip, ctx.limit_by_ip).await?;
+    Ok(tx)
+}
+
+/// Ends a guarded attempt with a wrong code: records the failure and commits, so the next guess in the queue counts it.
+async fn reject(
+    mut tx: sqlx::Transaction<'static, sqlx::Postgres>,
+    subject: &str,
+    ip: &str,
+) -> Result<NativeError> {
+    limit_record(&mut *tx, "login", subject, ip, false).await;
+    tx.commit().await?;
+    Ok(NativeError::InvalidCredentials)
+}
+
 /// The second-factor step of sign-in (ADR 0047). For an account with MFA it runs limit check, code check and failure record
 /// under one per-account advisory lock, on one owner connection, so parallel guesses queue and each sees the failures before it:
 /// at most `MAX_FAILURES_PER_ACCOUNT` wrong codes are ever evaluated per window. (The password check has no such lock.)
@@ -366,18 +411,9 @@ async fn second_factor(
     if !on {
         return Ok(None);
     }
-    let mut lock = pool.begin().await?;
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-        .bind(format!("mfa-login:{}", cred.id))
-        .execute(&mut *lock)
-        .await?;
-    limit_check(&mut *lock, "login", email, ctx.ip, ctx.limit_by_ip).await?;
+    let mut lock = guarded(pool, cred.id, email, ctx).await?;
     match mfa::check_login(&mut lock, vault, cred.tenant_id, cred.id, code).await {
-        Err(NativeError::InvalidCredentials) => {
-            limit_record(&mut *lock, "login", email, ctx.ip, false).await;
-            lock.commit().await?;
-            Err(NativeError::InvalidCredentials)
-        }
+        Err(NativeError::InvalidCredentials) => Err(reject(lock, email, ctx.ip).await?),
         r => {
             let how = r?;
             lock.commit().await?;

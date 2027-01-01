@@ -256,6 +256,18 @@ pub(super) async fn check_login(
     }
 }
 
+/// Runs the rest of a guarded attempt under row-level security, as the request's organisation.
+async fn as_tenant(c: &mut PgConnection, tenant: Uuid) -> Result<()> {
+    sqlx::query("SET LOCAL ROLE atlas_app")
+        .execute(&mut *c)
+        .await?;
+    sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
+        .bind(tenant.to_string())
+        .execute(c)
+        .await?;
+    Ok(())
+}
+
 fn subject(user: Uuid) -> String {
     format!("mfa:{user}")
 }
@@ -282,15 +294,14 @@ async fn confirm_at(
     at_step: u64,
 ) -> Result<Vec<String>> {
     let who = subject(user);
-    limit_check(pool, "login", &who, ctx.ip, ctx.limit_by_ip).await?;
-    let mut tx = begin_tenant(pool, tenant).await?;
+    let mut tx = guarded(pool, user, &who, ctx).await?;
+    as_tenant(&mut tx, tenant).await?;
     if spend(&mut tx, Some(vault), tenant, user, code, true, at_step)
         .await?
         .is_none()
     {
-        drop(tx);
-        limit_record(pool, "login", &who, ctx.ip, false).await;
-        return Err(NativeError::InvalidCredentials);
+        sqlx::query("RESET ROLE").execute(&mut *tx).await?;
+        return Err(reject(tx, &who, ctx.ip).await?);
     }
     sqlx::query("UPDATE user_mfa SET enabled = true, confirmed_at = now() WHERE user_id = $1")
         .bind(user)
@@ -326,8 +337,9 @@ async fn confirm_at(
         serde_json::json!({}),
     )
     .await?;
+    sqlx::query("RESET ROLE").execute(&mut *tx).await?;
+    limit_record(&mut *tx, "login", &who, ctx.ip, true).await;
     tx.commit().await?;
-    limit_record(pool, "login", &who, ctx.ip, true).await;
     Ok(codes)
 }
 
@@ -341,15 +353,14 @@ pub async fn disable(
     ctx: &ClientCtx<'_>,
 ) -> Result<()> {
     let who = subject(user);
-    limit_check(pool, "login", &who, ctx.ip, ctx.limit_by_ip).await?;
-    let mut tx = begin_tenant(pool, tenant).await?;
+    let mut tx = guarded(pool, user, &who, ctx).await?;
+    as_tenant(&mut tx, tenant).await?;
     if spend(&mut tx, Some(vault), tenant, user, code, false, now_step())
         .await?
         .is_none()
     {
-        drop(tx);
-        limit_record(pool, "login", &who, ctx.ip, false).await;
-        return Err(NativeError::InvalidCredentials);
+        sqlx::query("RESET ROLE").execute(&mut *tx).await?;
+        return Err(reject(tx, &who, ctx.ip).await?);
     }
     for sql in [
         "DELETE FROM user_mfa_recovery WHERE user_id = $1",
@@ -365,8 +376,9 @@ pub async fn disable(
         serde_json::json!({}),
     )
     .await?;
+    sqlx::query("RESET ROLE").execute(&mut *tx).await?;
+    limit_record(&mut *tx, "login", &who, ctx.ip, true).await;
     tx.commit().await?;
-    limit_record(pool, "login", &who, ctx.ip, true).await;
     Ok(())
 }
 

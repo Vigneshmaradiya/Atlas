@@ -75,7 +75,7 @@ export default function Security({ embedded = false }: { embedded?: boolean }) {
         {recovery && (
           <div className="space-y-2 rounded-card border p-3">
             <p className="text-sm font-medium">Two-step verification is on. Save these recovery codes now: each works once, and they are not shown again.</p>
-            <ul className="grid grid-cols-2 gap-1 font-mono text-sm" aria-label="Recovery codes">{recovery.map((c) => <li key={c}>{c}</li>)}</ul>
+            <ul className="grid grid-cols-1 gap-1 font-mono text-sm sm:grid-cols-2" aria-label="Recovery codes">{recovery.map((c) => <li key={c} className="whitespace-nowrap">{c}</li>)}</ul>
             <Button variant="outline" onClick={() => setRecovery(undefined)}>I have saved them</Button>
           </div>
         )}
