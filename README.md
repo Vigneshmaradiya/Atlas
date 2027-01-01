@@ -43,7 +43,7 @@ Real screens from the seeded demo organisation (a fictional manufacturer; the fi
 | Reports and dashboards | Report builder, saved and shared reports, pinned tiles, dashboards, control tower, company glossary | Working |
 | Ask Atlas (AI) | Optional, off by default, read-only over the caller's own permissions, shows its lookups, per-user limits; no write tools. Tested with a built-in test model only | Foundation |
 | Data import | Guided CSV import (suppliers, products, customers, unit conversions, accounts, cost centres, opening stock, BOMs, opening balances) with dry run and error report; CSV export | Working |
-| Platform | Roles and permissions, audit log, custom fields, signed webhooks, saved views, approval workflows, branding and printed documents, e-mail through your own SMTP, setup wizard with four starter packs, module switches | Working |
+| Platform | Roles and permissions, two-step sign-in (TOTP authenticator app with recovery codes), deleting an organisation (typed confirmation; soft delete, an operator can restore it), audit log, custom fields, signed webhooks, saved views, approval workflows, branding and printed documents, e-mail through your own SMTP, setup wizard with four starter packs, module switches | Working |
 | Banking, country packs and e-invoicing, document-state designer, manufacturing costing, HR and payroll, maintenance, more industry packs, mobile, translations | See the [roadmap](docs/strategy/roadmap.md) | Planned |
 
 What this means in practice:

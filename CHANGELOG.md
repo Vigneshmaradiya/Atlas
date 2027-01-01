@@ -5,6 +5,22 @@ version in `Cargo.toml`. Upgrade steps: [docs/operations/upgrades.md](docs/opera
 
 ## [Unreleased]
 
+### Added
+
+- Organisation deletion (ADR 0046, migrations 0073 and 0075, #25): an administrator deletes their organisation after typing its name; it is a soft delete: sessions end at once, the organisation is unreachable and background work stops, the rows stay and an operator can restore it.
+- Two-step verification (ADR 0047, migration 0076, #26): optional TOTP with an authenticator app and 10 one-time recovery codes, set up on the Security page; sign-in asks for the code. Wrong codes use the same limits as passwords.
+- ADR 0048 (#23): a proposal for bank statement import and reconciliation. Nothing is built yet.
+
+### Changed
+
+- Turning two-step verification on signs the person out of their other sessions; sign-in, confirm and disable share one failure budget per account (5 in 15 minutes).
+
+### Fixed
+
+- A burst of parallel wrong passwords could all pass the failure limit; the check, the password verdict and the count now run under one per-email guard shared by sign-in, change-password, confirm and disable (ADR 0047). Change-password no longer needs two connections at once, which could stall the pool.
+- Small foundation fixes (#24): test-send field error, secrets-key test in the checks, link-check slugs.
+- js-yaml raised to a version without the uncontrolled resource consumption advisory (#22).
+
 ## [0.1.0] - 2026-12-30
 
 The first tagged release: an early preview, not declared ready for production business operations (see the status table in the README). This is what exists today.

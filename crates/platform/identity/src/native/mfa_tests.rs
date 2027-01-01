@@ -67,9 +67,17 @@ async fn turn_on(pool: &PgPool, t: Uuid, u: Uuid) -> (Vec<u8>, Vec<String>) {
         .otpauth_uri
         .starts_with("otpauth://totp/Atlas:mia%40acme.test?secret="));
     let secret = b32_decode(&e.secret).unwrap();
-    let codes = mfa_confirm(pool, &vault(), t, u, &hotp(&secret, now_step()), &ctx())
-        .await
-        .unwrap();
+    let codes = mfa_confirm(
+        pool,
+        &vault(),
+        t,
+        u,
+        &hotp(&secret, now_step()),
+        None,
+        &ctx(),
+    )
+    .await
+    .unwrap();
     (secret, codes)
 }
 
@@ -174,13 +182,21 @@ async fn confirm_with_a_wrong_code_leaves_it_off_and_disable_needs_a_current_cod
     let e = mfa_enrol(&pool, &vault(), t, u, None).await.unwrap();
     let secret = b32_decode(&e.secret).unwrap();
     assert!(matches!(
-        mfa_confirm(&pool, &vault(), t, u, "000000", &ctx()).await,
+        mfa_confirm(&pool, &vault(), t, u, "000000", None, &ctx()).await,
         Err(NativeError::InvalidCredentials)
     ));
     assert!(!mfa_status(&pool, t, u).await.unwrap().enabled);
-    mfa_confirm(&pool, &vault(), t, u, &hotp(&secret, now_step()), &ctx())
-        .await
-        .unwrap();
+    mfa_confirm(
+        &pool,
+        &vault(),
+        t,
+        u,
+        &hotp(&secret, now_step()),
+        None,
+        &ctx(),
+    )
+    .await
+    .unwrap();
 
     assert!(matches!(
         mfa_disable(&pool, &vault(), t, u, "000000", &ctx()).await,
@@ -407,4 +423,83 @@ async fn a_temporary_password_mfa_user_sets_a_password_with_a_code_or_a_recovery
     go_with(&pool, Some("yet another password"), Some(&codes[0]))
         .await
         .unwrap();
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn turning_mfa_on_ends_the_other_sessions_and_keeps_the_current_one(pool: PgPool) {
+    let (t, u) = seed(&pool).await;
+    let current = sign_in(&pool, None).await.unwrap();
+    let other = sign_in(&pool, None).await.unwrap();
+    let e = mfa_enrol(&pool, &vault(), t, u, None).await.unwrap();
+    let secret = b32_decode(&e.secret).unwrap();
+    mfa_confirm(
+        &pool,
+        &vault(),
+        t,
+        u,
+        &hotp(&secret, now_step()),
+        Some(current.session_id),
+        &ctx(),
+    )
+    .await
+    .unwrap();
+    let signer = Signer::from_pem(super::tokens::tests::TEST_KEY.as_bytes(), ISSUER).unwrap();
+    assert!(matches!(
+        refresh(&pool, &signer, &other.refresh_token, &ctx()).await,
+        Err(NativeError::InvalidToken)
+    ));
+    refresh(&pool, &signer, &current.refresh_token, &ctx())
+        .await
+        .unwrap();
+    let ended: i64 = sqlx::query_scalar(
+        "SELECT (metadata->>'other_sessions_ended')::bigint FROM audit_logs WHERE action = 'auth.mfa_enabled'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(ended, 1);
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn wrong_passwords_and_wrong_codes_share_one_failure_budget(pool: PgPool) {
+    let (t, u) = seed(&pool).await;
+    let e = mfa_enrol(&pool, &vault(), t, u, None).await.unwrap();
+    let secret = b32_decode(&e.secret).unwrap();
+    // Three wrong passwords, then two wrong codes at confirm: the sixth attempt of any kind is locked.
+    let signer = Signer::from_pem(super::tokens::tests::TEST_KEY.as_bytes(), ISSUER).unwrap();
+    for _ in 0..3 {
+        let r = login(
+            &pool,
+            &signer,
+            LoginRequest {
+                email: EMAIL,
+                password: "wrong password",
+                new_password: None,
+                remember: false,
+                organisation: None,
+            },
+            &ctx(),
+        )
+        .await;
+        assert!(matches!(r, Err(NativeError::InvalidCredentials)));
+    }
+    for _ in 0..2 {
+        let r = mfa_confirm(&pool, &vault(), t, u, "000000", None, &ctx()).await;
+        assert!(matches!(r, Err(NativeError::InvalidCredentials)));
+    }
+    let r = mfa_confirm(
+        &pool,
+        &vault(),
+        t,
+        u,
+        &hotp(&secret, now_step()),
+        None,
+        &ctx(),
+    )
+    .await;
+    assert!(matches!(r, Err(NativeError::Locked)));
+    assert!(matches!(
+        sign_in(&pool, None).await,
+        Err(NativeError::Locked)
+    ));
 }

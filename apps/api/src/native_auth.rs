@@ -590,12 +590,19 @@ pub async fn mfa_confirm(
     ApiJson(b): ApiJson<MfaCodeBody>,
 ) -> Result<impl IntoResponse, ApiError> {
     client.require_xhr()?;
+    let keep = match client.refresh_cookie.as_deref() {
+        Some(raw) => native::session_of(&s.pool, raw, user.user_id)
+            .await
+            .map_err(map)?,
+        None => None,
+    };
     let codes = native::mfa_confirm(
         &s.pool,
         &vault()?,
         user.tenant_id,
         user.user_id,
         &b.code,
+        keep,
         &client.ctx(),
     )
     .await

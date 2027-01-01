@@ -74,7 +74,7 @@ export default function Security({ embedded = false }: { embedded?: boolean }) {
         {mfa.error && <p role="alert" className="text-sm text-destructive">{mfa.error.message}</p>}
         {recovery && (
           <div className="space-y-2 rounded-card border p-3">
-            <p className="text-sm font-medium">Two-step verification is on. Save these recovery codes now: each works once, and they are not shown again.</p>
+            <p className="text-sm font-medium">Two-step verification is on. Save these recovery codes now: each works once, and they are not shown again. Your other devices were signed out.</p>
             <ul className="grid grid-cols-1 gap-1 font-mono text-sm sm:grid-cols-2" aria-label="Recovery codes">{recovery.map((c) => <li key={c} className="whitespace-nowrap">{c}</li>)}</ul>
             <Button variant="outline" onClick={() => setRecovery(undefined)}>I have saved them</Button>
           </div>
@@ -88,7 +88,7 @@ export default function Security({ embedded = false }: { embedded?: boolean }) {
         )}
         {setup && (
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); confirmMfa.mutate() }}>
-            <p className="text-sm">In your authenticator app add an account with this key (or <a className="underline" href={setup.otpauth_uri}>open the setup link</a> on your phone), then type the code it shows.</p>
+            <p className="text-sm">In your authenticator app add an account with this key (or <a className="underline" href={setup.otpauth_uri}>open the setup link</a> on your phone), then type the code it shows. Your other devices are signed out when you turn it on.</p>
             <p className="break-all font-mono text-sm" aria-label="Setup key">{setup.secret}</p>
             <div className="space-y-1.5"><Label htmlFor="mfa-code">Code from the app</Label><Input id="mfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} required /></div>
             {confirmMfa.error && <p role="alert" className="text-sm text-destructive">{confirmMfa.error.message}</p>}
