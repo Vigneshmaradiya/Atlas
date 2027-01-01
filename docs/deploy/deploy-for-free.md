@@ -106,9 +106,15 @@ cd /opt/atlas && sudo ./scripts/demo-reset.sh --selfhost     # a few minutes; th
 ### Release images
 
 `.github/workflows/release-images.yml` builds the API and web images for amd64 **and arm64** (what the Oracle VM needs) and pushes them to GHCR when you push a
-tag like `v0.1.0`, with `scripts/release-images.sh`. Like the other workflow it runs only once the repository is public (ADR 0016). **Not run**: no tag was pushed
-and no image published. After the first push, open the package on GitHub > Packages and set its visibility to Public, or pulls need a login (**UNVERIFIED**:
-GitHub's default for a first-time package). The first run builds arm64 under emulation and can take well over an hour; the job's timeout is 6 hours, and no build cache is configured (**not set up**: the `gha` cache needs extra setup, or a native arm64 runner and a manifest merge). Until the images exist `install.sh` falls back to building on the VM, which is slow on 2 OCPU but works.
+tag like `v0.1.0`. Each architecture is built on its own native runner (`ubuntu-24.04` and `ubuntu-24.04-arm`, free for public repositories; the first attempt built arm64
+under emulation and hit the 6 hour limit), with a per-image, per-architecture `gha` build cache. The per-arch images are pushed as `<version>-amd64` and `<version>-arm64`,
+and a last job joins them into `<version>` and `latest` for `ghcr.io/<owner>/atlas-api` and `atlas-web`. Like the other workflow it runs only once the repository is public
+(ADR 0016). **Not run**: no tag was pushed and no image published, so the timing (expected well under an hour, **UNVERIFIED**) and the cache are untested. After the first push,
+open the package on GitHub > Packages and set its visibility to Public, or pulls need a login (**UNVERIFIED**: GitHub's default for a first-time package).
+
+To retry without a new git tag: Actions > Release images > Run workflow, **from `main`**, with `tag` set to the version (for example `v0.1.0`). It refuses if `ghcr.io` already has that
+version tag, unless you tick `force`; `latest` only moves if you tick it (a tag push always moves it). `scripts/release-images.sh` is the manual, local equivalent (slow for arm64
+unless run on an arm machine). Until the images exist `install.sh` falls back to building on the VM, which is slow on 2 OCPU but works.
 
 ### Bring it down
 
