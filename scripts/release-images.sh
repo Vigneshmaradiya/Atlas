@@ -1,11 +1,13 @@
 #!/bin/sh
-# Builds the API and web images and pushes them to GHCR by hand (no hosted CI, ADR 0016). The owner runs this.
+# Builds the API and web images and pushes them to GHCR by hand, for a local rehearsal or when Actions is not available (ADR 0016).
+# The release workflow (.github/workflows/release-images.yml) does NOT call this: it builds each architecture on a native runner and
+# merges the manifests, because the emulated arm64 build below took over 6 hours on a hosted amd64 runner.
 #   One-time login: a GitHub personal access token (classic) with the write:packages scope, then
 #     echo "$GITHUB_TOKEN" | docker login ghcr.io -u <github-user> --password-stdin
 #   ./scripts/release-images.sh v0.1.0 [--push] [--latest]
 # Without --push it only builds (a rehearsal). Images: <repo>-api (also runs the worker) and <repo>-web.
 # Platforms: linux/amd64 and linux/arm64 (arm64 is what Oracle's free Ampere VMs and Raspberry Pis need); the first multi-arch
-# build is slow, because arm64 is emulated unless you build on an arm machine. Override with ATLAS_PLATFORMS.
+# build is slow (hours) because arm64 is emulated unless you build on an arm machine; use ATLAS_PLATFORMS=linux/arm64 there. Override with ATLAS_PLATFORMS.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 VERSION=${1:?usage: release-images.sh vX.Y.Z [--push] [--latest]}
