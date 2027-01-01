@@ -326,3 +326,85 @@ async fn starting_enrolment_is_audited_without_the_secret(pool: PgPool) {
     assert_eq!(rows[0].0.as_deref(), Some("rid-9"));
     assert!(!rows[0].1.to_string().contains(&e.secret));
 }
+
+async fn go_with(pool: &PgPool, new: Option<&str>, code: Option<&str>) -> Result<Issued> {
+    let signer = Signer::from_pem(super::tokens::tests::TEST_KEY.as_bytes(), ISSUER).unwrap();
+    let v = vault();
+    login_with_code(
+        pool,
+        &signer,
+        LoginRequest {
+            email: EMAIL,
+            password: PASSWORD,
+            new_password: new,
+            remember: false,
+            organisation: None,
+        },
+        code,
+        Some(&v),
+        &ctx(),
+    )
+    .await
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn an_mfa_user_in_a_deleted_organisation_gets_the_generic_failure(pool: PgPool) {
+    let (t, u) = seed(&pool).await;
+    turn_on(&pool, t, u).await;
+    sqlx::query("UPDATE tenants SET deleted_at = now() WHERE id = $1")
+        .bind(t)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(matches!(
+        go_with(&pool, None, None).await,
+        Err(NativeError::InvalidCredentials)
+    ));
+}
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn a_temporary_password_mfa_user_sets_a_password_with_a_code_or_a_recovery_code(
+    pool: PgPool,
+) {
+    let (t, u) = seed(&pool).await;
+    let (secret, codes) = turn_on(&pool, t, u).await;
+    // Back to the temporary password (its hash, must_change on).
+    let hash = hash_password(PASSWORD).await.unwrap();
+    let temp = |on: bool| {
+        sqlx::query(
+            "UPDATE user_credentials SET must_change = $2, password_hash = $3 WHERE user_id = $1",
+        )
+        .bind(u)
+        .bind(on)
+        .bind(hash.clone())
+        .execute(&pool)
+    };
+
+    // Two steps: password alone asks for a new one and spends nothing; then the same code still works.
+    temp(true).await.unwrap();
+    let code = hotp(&secret, now_step() + 1);
+    assert!(matches!(
+        go_with(&pool, None, Some(&code)).await,
+        Err(NativeError::PasswordChangeRequired)
+    ));
+    go_with(&pool, Some("another long password"), Some(&code))
+        .await
+        .unwrap();
+    // A wrong code does not replace the temporary password.
+    temp(true).await.unwrap();
+    assert!(matches!(
+        go_with(&pool, Some("yet another password"), Some("000000")).await,
+        Err(NativeError::InvalidCredentials)
+    ));
+    let must: bool =
+        sqlx::query_scalar("SELECT must_change FROM user_credentials WHERE user_id = $1")
+            .bind(u)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(must);
+    // A recovery code does the same.
+    go_with(&pool, Some("yet another password"), Some(&codes[0]))
+        .await
+        .unwrap();
+}
