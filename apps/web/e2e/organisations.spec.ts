@@ -38,7 +38,7 @@ test('sign up, run the wizard, sign out, then sign in on the organisation’s ow
 
   // Administration > Organisation shows the address.
   await page.goto('/organisation')
-  await expect(page.getByRole('heading', { name: 'Organisation' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Organisation', exact: true })).toBeVisible()
   await expect(page.getByText(`${slug}.localhost`).first()).toBeVisible()
 
   await page.getByRole('button', { name: /Account menu/ }).click()
