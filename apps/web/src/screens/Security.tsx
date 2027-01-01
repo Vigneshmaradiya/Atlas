@@ -81,7 +81,7 @@ export default function Security({ embedded = false }: { embedded?: boolean }) {
         )}
         {mfa.data && !mfa.data.enabled && !setup && !recovery && (
           <>
-            <p className="text-sm text-muted-foreground">Ask for a 6-digit code from an authenticator app (such as Google Authenticator, Authy or 1Password) each time you sign in.</p>
+            <p className="text-sm text-muted-foreground">Ask for a 6-digit code from an authenticator app (such as Google Authenticator, Authy or 1Password) each time you sign in. Your other devices are signed out when you turn it on.</p>
             <Button onClick={() => enrol.mutate()} disabled={enrol.isPending}>Set up two-step verification</Button>
             {enrol.error && <p role="alert" className="text-sm text-destructive">{enrol.error.message}</p>}
           </>

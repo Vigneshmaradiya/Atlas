@@ -268,32 +268,54 @@ async fn as_tenant(c: &mut PgConnection, tenant: Uuid) -> Result<()> {
     Ok(())
 }
 
-fn subject(user: Uuid) -> String {
-    format!("mfa:{user}")
+/// The failure budget an attempt counts under: the same subject as password sign-in (the account's email), so sign-in, confirm
+/// and disable share the 5 failures per window. An account without an email falls back to its own subject.
+async fn subject(pool: &PgPool, user: Uuid) -> Result<String> {
+    let email: Option<String> = sqlx::query_scalar("SELECT email FROM users WHERE id = $1")
+        .bind(user)
+        .fetch_one(pool)
+        .await?;
+    Ok(email
+        .map(|e| super::norm(&e))
+        .unwrap_or_else(|| format!("mfa:{user}")))
 }
 
-/// Turns MFA on with a first valid code. Returns the 10 recovery codes, once.
+/// Turns MFA on with a first valid code. Returns the 10 recovery codes, once. Ends the user's other sessions (all but `keep_session`):
+/// refresh never asks for a code, so a session opened before enrolment would otherwise skip the second factor.
 pub async fn confirm(
     pool: &PgPool,
     vault: &Vault,
     tenant: Uuid,
     user: Uuid,
     code: &str,
+    keep_session: Option<Uuid>,
     ctx: &ClientCtx<'_>,
 ) -> Result<Vec<String>> {
-    confirm_at(pool, vault, tenant, user, code, ctx, now_step()).await
+    confirm_at(
+        pool,
+        vault,
+        tenant,
+        user,
+        code,
+        keep_session,
+        ctx,
+        now_step(),
+    )
+    .await
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn confirm_at(
     pool: &PgPool,
     vault: &Vault,
     tenant: Uuid,
     user: Uuid,
     code: &str,
+    keep_session: Option<Uuid>,
     ctx: &ClientCtx<'_>,
     at_step: u64,
 ) -> Result<Vec<String>> {
-    let who = subject(user);
+    let who = subject(pool, user).await?;
     let mut tx = guarded(pool, user, &who, ctx).await?;
     as_tenant(&mut tx, tenant).await?;
     if spend(&mut tx, Some(vault), tenant, user, code, true, at_step)
@@ -329,12 +351,13 @@ async fn confirm_at(
             &h[12..16]
         ));
     }
+    let ended = super::revoke_sessions(&mut tx, user, keep_session, "logout_all").await?;
     audit(
         &mut tx,
         user,
         "auth.mfa_enabled",
         ctx.request_id,
-        serde_json::json!({}),
+        serde_json::json!({ "other_sessions_ended": ended }),
     )
     .await?;
     sqlx::query("RESET ROLE").execute(&mut *tx).await?;
@@ -352,7 +375,7 @@ pub async fn disable(
     code: &str,
     ctx: &ClientCtx<'_>,
 ) -> Result<()> {
-    let who = subject(user);
+    let who = subject(pool, user).await?;
     let mut tx = guarded(pool, user, &who, ctx).await?;
     as_tenant(&mut tx, tenant).await?;
     if spend(&mut tx, Some(vault), tenant, user, code, false, now_step())
