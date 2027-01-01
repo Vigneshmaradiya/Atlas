@@ -262,7 +262,16 @@ pub async fn login_with_code(
     ctx: &ClientCtx<'_>,
 ) -> Result<Issued> {
     let email = norm(req.email);
-    limit_check(pool, "login", &email, ctx.ip, ctx.limit_by_ip).await?;
+    // Check and count under the per-email lock, before the slow hash (a burst cannot pass the check together), then release it.
+    let mut gate = guarded(pool, &email, &email, ctx).await?;
+    let attempt: i64 = sqlx::query_scalar(
+        "INSERT INTO login_attempts (kind, subject, ip, succeeded) VALUES ('login', $1, $2, false) RETURNING id",
+    )
+    .bind(&email)
+    .bind(ctx.ip)
+    .fetch_one(&mut *gate)
+    .await?;
+    gate.commit().await?;
     // The one pre-tenant query: keyed on the email within this installation's issuer, one row at most.
     let cred: Option<Cred> = sqlx::query_as(
         "SELECT u.id, u.tenant_id, u.subject, (u.active AND (u.expires_at IS NULL OR u.expires_at > now())) AS active, u.email, u.display_name, c.password_hash, c.must_change
@@ -289,11 +298,14 @@ pub async fn login_with_code(
     let verified = blocking(move || password::verify(&given, &stored)).await?;
     let cred = match cred {
         Some(c) if verified && c.active => c,
-        _ => {
-            limit_record(pool, "login", &email, ctx.ip, false).await;
-            return Err(NativeError::InvalidCredentials);
-        }
+        // The failure is already recorded (above).
+        _ => return Err(NativeError::InvalidCredentials),
     };
+    // A right password takes the provisional failure back; what follows records its own outcome.
+    sqlx::query("DELETE FROM login_attempts WHERE id = $1")
+        .bind(attempt)
+        .execute(pool)
+        .await?;
     let mut new_hash = None;
     if cred.must_change {
         let Some(new) = req.new_password else {
@@ -355,7 +367,7 @@ const LOCK_WAIT_SECS: u32 = 3;
 /// queue and each sees the failures recorded before it. The caller checks the code, then ends with `reject` or `commit`.
 async fn guarded(
     pool: &PgPool,
-    user: Uuid,
+    lock: impl std::fmt::Display,
     subject: &str,
     ctx: &ClientCtx<'_>,
 ) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
@@ -365,7 +377,7 @@ async fn guarded(
         .execute(&mut *tx)
         .await?;
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-        .bind(format!("mfa-lock:{user}"))
+        .bind(format!("mfa-lock:{lock}"))
         .execute(&mut *tx)
         .await
         .map_err(|e| match e {
@@ -394,7 +406,7 @@ async fn reject(
 
 /// The second-factor step of sign-in (ADR 0047). For an account with MFA it runs limit check, code check and failure record
 /// under one per-account advisory lock, on one owner connection, so parallel guesses queue and each sees the failures before it:
-/// at most `MAX_FAILURES_PER_ACCOUNT` wrong codes are ever evaluated per window. (The password check has no such lock.)
+/// at most `MAX_FAILURES_PER_ACCOUNT` wrong codes are ever evaluated per window. The password check takes the same lock, per email, only around its check and record.
 async fn second_factor(
     pool: &PgPool,
     vault: Option<&atlas_ai::Vault>,
