@@ -275,7 +275,7 @@ pub async fn request_join(
     let email = email_ok(email)?;
     password::check_policy(password, &email, Some(&name)).map_err(NativeError::Policy)?;
     let t: Option<(Uuid, String, Option<Uuid>, Vec<String>)> = sqlx::query_as(
-        "SELECT id, join_policy, join_role_id, allowed_email_domains FROM tenants WHERE slug = $1",
+        "SELECT id, join_policy, join_role_id, allowed_email_domains FROM tenants WHERE slug = $1 AND deleted_at IS NULL",
     )
     .bind(slug.trim().to_lowercase())
     .fetch_optional(pool)

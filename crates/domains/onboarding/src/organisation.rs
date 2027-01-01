@@ -150,6 +150,45 @@ pub async fn update(
     Ok(after)
 }
 
+/// Deletes the caller's organisation (ADR 0046): a soft delete done by the `organisation_delete()` function (it also ends partner
+/// links and sessions). `confirm` must equal the organisation's name exactly (after trimming); the audit entry is written first,
+/// in the same transaction, so a failure leaves neither. The caller must not use the transaction's tenant afterwards.
+pub async fn delete(
+    c: &mut PgConnection,
+    actor: &Actor<'_>,
+    confirm: &str,
+) -> Result<(), ApiError> {
+    let now = get(&mut *c).await?;
+    if confirm.trim() != now.name {
+        return Err(ApiError::invalid(
+            "confirm",
+            "type the organisation's exact name to delete it",
+        ));
+    }
+    let tenant: Uuid = sqlx::query_scalar("SELECT id FROM tenants")
+        .fetch_one(&mut *c)
+        .await?;
+    actor
+        .record(
+            &mut *c,
+            "organisation.deleted",
+            "organisation",
+            tenant,
+            serde_json::json!({ "name": now.name, "slug": now.slug }),
+        )
+        .await?;
+    sqlx::query("SELECT organisation_delete()")
+        .execute(&mut *c)
+        .await
+        .map_err(
+            |e| match e.as_database_error().and_then(|d| d.code()).as_deref() {
+                Some("PA004") => ApiError::NotFound("organisation"),
+                _ => e.into(),
+            },
+        )?;
+    Ok(())
+}
+
 // ---- custom domains ----
 
 #[derive(Debug, Serialize, ToSchema)]
