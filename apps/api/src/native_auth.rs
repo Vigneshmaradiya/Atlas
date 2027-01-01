@@ -573,7 +573,7 @@ pub struct MfaRecoveryCodes {
 fn code_refused(e: NativeError) -> ApiError {
     match e {
         NativeError::InvalidCredentials => {
-            ApiError::invalid("code", "the code is not right, or was already used")
+            ApiError::invalid("code", "That code is not right, or was already used")
         }
         e => map(e),
     }

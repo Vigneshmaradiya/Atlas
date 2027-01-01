@@ -181,7 +181,7 @@ async fn audit(
 // ---- rate limiting and lockout (login_attempts: owner path only) ----
 
 async fn limit_check(
-    pool: &PgPool,
+    pool: impl sqlx::PgExecutor<'_>,
     kind: &str,
     subject: &str,
     ip: &str,
@@ -206,7 +206,13 @@ async fn limit_check(
     Ok(())
 }
 
-async fn limit_record(pool: &PgPool, kind: &str, subject: &str, ip: &str, succeeded: bool) {
+async fn limit_record(
+    pool: impl sqlx::PgExecutor<'_>,
+    kind: &str,
+    subject: &str,
+    ip: &str,
+    succeeded: bool,
+) {
     let r = sqlx::query(
         "INSERT INTO login_attempts (kind, subject, ip, succeeded) VALUES ($1, $2, $3, $4)",
     )
@@ -302,18 +308,9 @@ pub async fn login_with_code(
         }
         new_hash = Some(hash_password(new).await?);
     }
-    let mut tx = begin_tenant(pool, cred.tenant_id).await?;
     // Before anything is written: a wrong code must not replace a temporary password or start a session.
-    let second_factor = match mfa::check_login(&mut tx, vault, cred.tenant_id, cred.id, code).await
-    {
-        Ok(how) => how,
-        Err(NativeError::InvalidCredentials) => {
-            drop(tx);
-            limit_record(pool, "login", &email, ctx.ip, false).await;
-            return Err(NativeError::InvalidCredentials);
-        }
-        Err(e) => return Err(e),
-    };
+    let second_factor = second_factor(pool, vault, &cred, code, &email, ctx).await?;
+    let mut tx = begin_tenant(pool, cred.tenant_id).await?;
     if let Some(h) = &new_hash {
         store_credential(&mut tx, cred.id, h, false).await?;
         audit(
@@ -347,6 +344,45 @@ pub async fn login_with_code(
         cred.email,
         cred.display_name,
     )
+}
+
+/// The second-factor step of sign-in (ADR 0047). For an account with MFA it runs limit check, code check and failure record
+/// under one per-account advisory lock, on one owner connection, so parallel guesses queue and each sees the failures before it:
+/// at most `MAX_FAILURES_PER_ACCOUNT` wrong codes are ever evaluated per window. (The password check has no such lock.)
+async fn second_factor(
+    pool: &PgPool,
+    vault: Option<&atlas_ai::Vault>,
+    cred: &Cred,
+    code: Option<&str>,
+    email: &str,
+    ctx: &ClientCtx<'_>,
+) -> Result<Option<&'static str>> {
+    let on: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_mfa WHERE user_id = $1 AND enabled)")
+            .bind(cred.id)
+            .fetch_one(pool)
+            .await?;
+    if !on {
+        return Ok(None);
+    }
+    let mut lock = pool.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("mfa-login:{}", cred.id))
+        .execute(&mut *lock)
+        .await?;
+    limit_check(&mut *lock, "login", email, ctx.ip, ctx.limit_by_ip).await?;
+    match mfa::check_login(&mut lock, vault, cred.tenant_id, cred.id, code).await {
+        Err(NativeError::InvalidCredentials) => {
+            limit_record(&mut *lock, "login", email, ctx.ip, false).await;
+            lock.commit().await?;
+            Err(NativeError::InvalidCredentials)
+        }
+        r => {
+            let how = r?;
+            lock.commit().await?;
+            Ok(how)
+        }
+    }
 }
 
 /// Housekeeping on the owner path: old attempts, dead refresh tokens and old outbox mail go.
