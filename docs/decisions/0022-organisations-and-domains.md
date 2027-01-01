@@ -78,7 +78,7 @@ see no organisation and both succeed), so create the first organisation right af
   DNS plugin and replace the catch-all site (documented in `docs/deploy`).
 - **Public logo.** `GET /organisations/{slug}/logo` serves the branding logo without sign-in (so the sign-in page can show it), with a
   sandboxing Content-Security-Policy and `nosniff`. An organisation that does not want that does not upload a logo.
-- **Not built here:** partner invitations between organisations (ADR 0024), SMTP, MFA, billing and plans, organisation deletion,
+- **Not built here:** partner invitations between organisations (ADR 0024), SMTP, MFA, billing and plans, organisation deletion (built later: ADR 0046),
   moving a user between organisations.
 
 ## Threat notes

@@ -596,6 +596,44 @@ pub async fn remove_domain(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Deserialize, ToSchema)]
+pub struct DeleteOrganisationBody {
+    /// The organisation's exact name, typed by the person (ADR 0046).
+    pub confirm: String,
+}
+
+/// Deletes the organisation (a soft delete, ADR 0046): nobody can sign in any more, partner links and sessions end, ledgers and the
+/// audit log are kept. Needs `organisation.manage` and the exact name in `confirm` (422 otherwise).
+#[utoipa::path(delete, path = "/organisation", operation_id = "delete_organisation", security(("bearer" = [])), request_body = DeleteOrganisationBody, responses(
+    (status = 204, description = "Deleted"), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody), (status = 422, body = ErrorBody)))]
+pub async fn delete_organisation(
+    State(s): State<AppState>,
+    user: AuthUser,
+    Extension(rid): Extension<RequestId>,
+    ApiJson(b): ApiJson<DeleteOrganisationBody>,
+) -> Result<StatusCode, ApiError> {
+    user.authorize(
+        &s,
+        &rid.0,
+        "organisation.manage",
+        Scope::Tenant,
+        "organisation.delete",
+    )
+    .await?;
+    let mut tx = s.tenant_tx(&user).await?;
+    settings::delete(
+        &mut tx,
+        &Actor {
+            user_id: user.user_id,
+            request_id: &rid.0,
+        },
+        &b.confirm,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// People waiting to join. Needs `user.write`.
 #[utoipa::path(get, path = "/join-requests", operation_id = "list_join_requests", security(("bearer" = [])), responses(
     (status = 200, body = Vec<JoinRequest>), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]

@@ -2475,7 +2475,11 @@ export interface paths {
         get: operations["get_organisation"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Deletes the organisation (a soft delete, ADR 0046): nobody can sign in any more, partner links and sessions end, ledgers and the
+         *     audit log are kept. Needs `organisation.manage` and the exact name in `confirm` (422 otherwise).
+         */
+        delete: operations["delete_organisation"];
         options?: never;
         head?: never;
         /**
@@ -6208,6 +6212,10 @@ export interface components {
             steps: components["schemas"]["StepView"][];
             /** Format: int32 */
             version: number;
+        };
+        DeleteOrganisationBody: {
+            /** @description The organisation's exact name, typed by the person (ADR 0046). */
+            confirm: string;
         };
         Delivery: {
             /** Format: int32 */
@@ -17804,6 +17812,52 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_organisation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteOrganisationBody"];
+            };
+        };
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

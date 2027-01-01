@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
-import { ok } from '@/api/call'
+import { done, ok } from '@/api/call'
 import { api } from '@/api/client'
 import type { components } from '@/api/schema'
 import { ErrorState, MessageStrip, PageHeader, Section, TableSkeleton } from '@/components/page'
@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label'
 import { GuidePanel } from '@/components/guide'
 import { organisation as guide } from '@/help/organisation'
 import { OptionSelect } from '@/components/controls'
+import { signOut } from '@/auth-client'
 
 type View = components['schemas']['OrganisationView']
 type Domain = components['schemas']['DomainView']
@@ -31,6 +32,7 @@ export default function Organisation() {
       <Details key={q.data.slug ?? 'none'} v={q.data} onSaved={refresh} />
       <Domains v={q.data} onChanged={refresh} />
       <Joining v={q.data} roles={roles.data ?? []} onSaved={refresh} />
+      <DangerZone name={q.data.name} />
     </div>
   )
 }
@@ -108,6 +110,27 @@ function Domains({ v, onChanged }: { v: View; onChanged: () => void }) {
         <div className="min-w-56 flex-1 space-y-1.5"><Label htmlFor="d-name">Domain</Label><Input id="d-name" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="erp.acme.com" required /></div>
         <Button type="submit" disabled={add.isPending}>Add domain</Button>
         {add.error && <p role="alert" className="w-full text-sm text-destructive">{add.error.message}</p>}
+      </form>
+    </Section>
+  )
+}
+
+/** Deleting the organisation (ADR 0046): soft delete, so the person must type its exact name first. Signs out on success. */
+function DangerZone({ name }: { name: string }) {
+  const [confirm, setConfirm] = useState('')
+  const del = useMutation({
+    mutationFn: () => done(api.DELETE('/organisation', { body: { confirm } })),
+    onSuccess: () => { void signOut() },
+  })
+  return (
+    <Section title="Delete this organisation" description="Nobody will be able to sign in, and connections with partner organisations end. Your ledgers and audit log are kept, and an operator can restore the organisation.">
+      <form onSubmit={(e) => { e.preventDefault(); del.mutate() }} className="max-w-xl space-y-3" aria-label="Delete organisation">
+        <div className="space-y-1.5">
+          <Label htmlFor="o-del">Type <strong>{name}</strong> to confirm</Label>
+          <Input id="o-del" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" spellCheck={false} />
+        </div>
+        {del.error && <p role="alert" className="text-sm text-destructive">{del.error.message}</p>}
+        <Button type="submit" variant="destructive" disabled={del.isPending || confirm.trim() !== name}>Delete organisation</Button>
       </form>
     </Section>
   )

@@ -1028,3 +1028,31 @@ async fn standard_roles_carry_the_partner_permissions(pool: PgPool) {
     assert!(has("viewer", "partner.read") && !has("viewer", "partner.write"));
     assert!(!has("storekeeper", "partner.write"));
 }
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn deleting_an_organisation_revokes_its_partner_links_and_tells_the_other_side(pool: PgPool) {
+    let a = world(&pool, "Buyer").await;
+    let b = world(&pool, "Seller").await;
+    let key = connect(&pool, &a, &b).await;
+    let mut tx = begin_tenant(&pool, a.tenant).await.unwrap();
+    sqlx::query("SELECT organisation_delete()")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    let statuses: Vec<String> =
+        sqlx::query_scalar("SELECT status FROM partner_links WHERE link_key = $1")
+            .bind(key)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(statuses, ["revoked", "revoked"]);
+    let told: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_logs WHERE tenant_id = $1 AND action = 'partner.link_revoked_by_counterparty'",
+    )
+    .bind(b.tenant)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(told, 1);
+}

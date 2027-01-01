@@ -243,7 +243,7 @@ pub async fn revoke(
 pub async fn find_open(pool: &PgPool, token: &str) -> Result<Option<Open>, ApiError> {
     Ok(sqlx::query_as(concat!(
         "SELECT i.id, i.tenant_id, i.email, i.role_id, t.name AS organisation FROM invitations i JOIN tenants t ON t.id = i.tenant_id
-         WHERE i.token_hash = ", hash!("$1"), " AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()"
+         WHERE t.deleted_at IS NULL AND i.token_hash = ", hash!("$1"), " AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()"
     ))
     .bind(token)
     .fetch_optional(pool)

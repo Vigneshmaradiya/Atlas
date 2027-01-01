@@ -10888,6 +10888,60 @@
           }
         ]
       },
+      "delete": {
+        "tags": [
+          "signup"
+        ],
+        "summary": "Deletes the organisation (a soft delete, ADR 0046): nobody can sign in any more, partner links and sessions end, ledgers and the\naudit log are kept. Needs `organisation.manage` and the exact name in `confirm` (422 otherwise).",
+        "operationId": "delete_organisation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteOrganisationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
       "patch": {
         "tags": [
           "signup"
@@ -26950,6 +27004,18 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "DeleteOrganisationBody": {
+        "type": "object",
+        "required": [
+          "confirm"
+        ],
+        "properties": {
+          "confirm": {
+            "type": "string",
+            "description": "The organisation's exact name, typed by the person (ADR 0046)."
           }
         }
       },

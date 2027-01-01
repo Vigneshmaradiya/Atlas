@@ -20,7 +20,7 @@ pub async fn find_user(
     issuer: &str,
     subject: &str,
 ) -> Result<Option<User>, sqlx::Error> {
-    sqlx::query_as("SELECT id, tenant_id, active FROM users WHERE issuer = $1 AND subject = $2 AND (expires_at IS NULL OR expires_at > now())")
+    sqlx::query_as("SELECT id, tenant_id, active FROM users WHERE issuer = $1 AND subject = $2 AND (expires_at IS NULL OR expires_at > now()) AND tenant_id NOT IN (SELECT id FROM tenants WHERE deleted_at IS NOT NULL)")
         .bind(issuer)
         .bind(subject)
         .fetch_optional(pool)

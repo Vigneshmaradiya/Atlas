@@ -395,3 +395,56 @@ async fn an_approver_cannot_hand_out_a_role_they_do_not_hold(pool: PgPool) {
         .await
         .unwrap();
 }
+
+#[sqlx::test(migrations = "../../../database/migrations")]
+async fn deleting_needs_the_exact_name_is_audited_and_touches_only_this_organisation(pool: PgPool) {
+    let a = world(&pool, "Acme").await;
+    let b = world(&pool, "Beta").await;
+    let act = actor(a.admin);
+    for wrong in ["", "acme", "Beta", "Acme Ltd"] {
+        let mut tx = begin_tenant(&pool, a.tenant).await.unwrap();
+        let r = org::delete(&mut tx, &act, wrong).await;
+        assert!(
+            matches!(&r, Err(ApiError::Invalid { field, .. }) if field == "confirm"),
+            "{wrong:?}"
+        );
+    }
+    let live: i64 = sqlx::query_scalar("SELECT count(*) FROM tenants WHERE deleted_at IS NULL")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(live, 2);
+    let mut tx = begin_tenant(&pool, a.tenant).await.unwrap();
+    org::delete(&mut tx, &act, " Acme ").await.unwrap();
+    tx.commit().await.unwrap();
+    let deleted: Vec<String> =
+        sqlx::query_scalar("SELECT name FROM tenants WHERE deleted_at IS NOT NULL")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(deleted, ["Acme"]);
+    let audit = |t: Uuid| {
+        let p = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>(
+                "SELECT count(*) FROM audit_logs WHERE tenant_id = $1 AND action = 'organisation.deleted'",
+            )
+            .bind(t)
+            .fetch_one(&p)
+            .await
+            .unwrap()
+        }
+    };
+    assert_eq!((audit(a.tenant).await, audit(b.tenant).await), (1, 0));
+    // Deleted again: gone. Beta still works and cannot be deleted with Acme's name.
+    let mut tx = begin_tenant(&pool, a.tenant).await.unwrap();
+    assert!(matches!(
+        org::delete(&mut tx, &act, "Acme").await,
+        Err(ApiError::NotFound(_))
+    ));
+    let mut tx = begin_tenant(&pool, b.tenant).await.unwrap();
+    assert!(matches!(
+        org::delete(&mut tx, &actor(b.admin), "Acme").await,
+        Err(ApiError::Invalid { .. })
+    ));
+}
