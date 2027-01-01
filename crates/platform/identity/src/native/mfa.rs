@@ -257,7 +257,7 @@ pub(super) async fn check_login(
 }
 
 /// Runs the rest of a guarded attempt under row-level security, as the request's organisation.
-async fn as_tenant(c: &mut PgConnection, tenant: Uuid) -> Result<()> {
+pub(super) async fn as_tenant(c: &mut PgConnection, tenant: Uuid) -> Result<()> {
     sqlx::query("SET LOCAL ROLE atlas_app")
         .execute(&mut *c)
         .await?;
@@ -316,7 +316,7 @@ async fn confirm_at(
     at_step: u64,
 ) -> Result<Vec<String>> {
     let who = subject(pool, user).await?;
-    let mut tx = guarded(pool, user, &who, ctx).await?;
+    let mut tx = guarded(pool, &who, ctx).await?;
     as_tenant(&mut tx, tenant).await?;
     if spend(&mut tx, Some(vault), tenant, user, code, true, at_step)
         .await?
@@ -376,7 +376,7 @@ pub async fn disable(
     ctx: &ClientCtx<'_>,
 ) -> Result<()> {
     let who = subject(pool, user).await?;
-    let mut tx = guarded(pool, user, &who, ctx).await?;
+    let mut tx = guarded(pool, &who, ctx).await?;
     as_tenant(&mut tx, tenant).await?;
     if spend(&mut tx, Some(vault), tenant, user, code, false, now_step())
         .await?

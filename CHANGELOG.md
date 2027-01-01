@@ -17,7 +17,7 @@ version in `Cargo.toml`. Upgrade steps: [docs/operations/upgrades.md](docs/opera
 
 ### Fixed
 
-- A burst of parallel wrong passwords could all pass the failure limit; the check and the count now run under a per-email lock (ADR 0047).
+- A burst of parallel wrong passwords could all pass the failure limit; the check, the password verdict and the count now run under one per-email guard shared by sign-in, change-password, confirm and disable (ADR 0047). Change-password no longer needs two connections at once, which could stall the pool.
 - Small foundation fixes (#24): test-send field error, secrets-key test in the checks, link-check slugs.
 - js-yaml raised to a version without the uncontrolled resource consumption advisory (#22).
 

@@ -84,7 +84,7 @@ async fn a_held_lock_gives_a_clean_error_quickly_and_other_accounts_are_unaffect
     // A stuck holder: another connection keeps the first account's lock for the whole test.
     let mut holder = pool.begin().await.unwrap();
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-        .bind(format!("mfa-lock:{u1}"))
+        .bind("mfa-lock:a@acme.test".to_string())
         .execute(&mut *holder)
         .await
         .unwrap();

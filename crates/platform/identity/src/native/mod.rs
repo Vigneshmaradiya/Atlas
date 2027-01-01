@@ -262,16 +262,9 @@ pub async fn login_with_code(
     ctx: &ClientCtx<'_>,
 ) -> Result<Issued> {
     let email = norm(req.email);
-    // Check and count under the per-email lock, before the slow hash (a burst cannot pass the check together), then release it.
-    let mut gate = guarded(pool, &email, &email, ctx).await?;
-    let attempt: i64 = sqlx::query_scalar(
-        "INSERT INTO login_attempts (kind, subject, ip, succeeded) VALUES ('login', $1, $2, false) RETURNING id",
-    )
-    .bind(&email)
-    .bind(ctx.ip)
-    .fetch_one(&mut *gate)
-    .await?;
-    gate.commit().await?;
+    // One per-email critical section (ADR 0047): limit check, password, second factor and the failure record. Nothing is written
+    // before the verdict, so a dropped request leaves no row, and at most 5 wrong guesses are ever evaluated per window.
+    let mut gate = guarded(pool, &email, ctx).await?;
     // The one pre-tenant query: keyed on the email within this installation's issuer, one row at most.
     let cred: Option<Cred> = sqlx::query_as(
         "SELECT u.id, u.tenant_id, u.subject, (u.active AND (u.expires_at IS NULL OR u.expires_at > now())) AS active, u.email, u.display_name, c.password_hash, c.must_change
@@ -283,7 +276,7 @@ pub async fn login_with_code(
     .bind(&email)
     .bind(signer.issuer())
     .bind(req.organisation.map(|o| o.trim().to_lowercase()))
-    .fetch_optional(pool)
+    .fetch_optional(&mut *gate)
     .await?;
     // An unknown email is checked against a dummy hash of the same cost, so the two paths take the same time.
     let stored = cred
@@ -298,14 +291,8 @@ pub async fn login_with_code(
     let verified = blocking(move || password::verify(&given, &stored)).await?;
     let cred = match cred {
         Some(c) if verified && c.active => c,
-        // The failure is already recorded (above).
-        _ => return Err(NativeError::InvalidCredentials),
+        _ => return Err(reject(gate, &email, ctx.ip).await?),
     };
-    // A right password takes the provisional failure back; what follows records its own outcome.
-    sqlx::query("DELETE FROM login_attempts WHERE id = $1")
-        .bind(attempt)
-        .execute(pool)
-        .await?;
     let mut new_hash = None;
     if cred.must_change {
         let Some(new) = req.new_password else {
@@ -322,7 +309,11 @@ pub async fn login_with_code(
         new_hash = Some(hash_password(new).await?);
     }
     // Before anything is written: a wrong code must not replace a temporary password or start a session.
-    let second_factor = second_factor(pool, vault, &cred, code, &email, ctx).await?;
+    let second_factor = match second_factor(&mut gate, vault, &cred, code).await {
+        Err(NativeError::InvalidCredentials) => return Err(reject(gate, &email, ctx.ip).await?),
+        r => r?,
+    };
+    gate.commit().await?;
     let mut tx = begin_tenant(pool, cred.tenant_id).await?;
     if let Some(h) = &new_hash {
         store_credential(&mut tx, cred.id, h, false).await?;
@@ -359,79 +350,117 @@ pub async fn login_with_code(
     )
 }
 
-/// Seconds a request waits for another attempt on the same account before it gives up (so a stuck holder cannot pin the pool).
-const LOCK_WAIT_SECS: u32 = 3;
+/// Seconds the database lock is waited for once this process's own queue for the email has been passed. Short: the connection is held meanwhile.
+const LOCK_WAIT_SECS: u32 = 1;
+/// How long a request queues in this process for an email's turn (no pool connection is held while queueing).
+const QUEUE_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// Starts the critical section every second-factor guess runs in (ADR 0047): one owner connection, a per-account advisory lock
-/// (waiting at most `LOCK_WAIT_SECS`, then a clean `Unavailable`), and the failure limit checked under the lock, so parallel guesses
-/// queue and each sees the failures recorded before it. The caller checks the code, then ends with `reject` or `commit`.
-async fn guarded(
-    pool: &PgPool,
-    lock: impl std::fmt::Display,
-    subject: &str,
-    ctx: &ClientCtx<'_>,
-) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
-    let mut tx = pool.begin().await?;
+/// Per-email turns inside this process. Queueing here, not on a database lock, keeps waiting requests off the connection pool.
+static TURNS: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+> = std::sync::LazyLock::new(Default::default);
+
+struct Turn {
+    key: String,
+    held: Option<tokio::sync::OwnedMutexGuard<()>>,
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        self.held.take();
+        let mut m = TURNS.lock().unwrap_or_else(|e| e.into_inner());
+        if m.get(&self.key).is_some_and(|a| Arc::strong_count(a) == 1) {
+            m.remove(&self.key);
+        }
+    }
+}
+
+/// A guarded attempt (see `guarded`): one owner connection in a transaction, plus the email's turn. Dropping it rolls back
+/// and writes nothing.
+struct Gated {
+    tx: sqlx::Transaction<'static, sqlx::Postgres>,
+    _turn: Turn,
+}
+
+impl std::ops::Deref for Gated {
+    type Target = PgConnection;
+    fn deref(&self) -> &PgConnection {
+        &self.tx
+    }
+}
+
+impl std::ops::DerefMut for Gated {
+    fn deref_mut(&mut self) -> &mut PgConnection {
+        &mut self.tx
+    }
+}
+
+impl Gated {
+    async fn commit(self) -> Result<()> {
+        Ok(self.tx.commit().await?)
+    }
+}
+
+fn busy() -> NativeError {
+    NativeError::Unavailable(
+        "too many attempts at once for this account; try again in a moment".into(),
+    )
+}
+
+/// Starts the critical section every guess at one account's credentials runs in (ADR 0047), keyed on the account's email
+/// everywhere (sign-in, change password, confirm, disable) so they share one budget. Requests for an email queue in this process
+/// first (at most `QUEUE_WAIT`, no connection held), then take one connection and a per-email advisory lock (for several API
+/// processes; waiting at most `LOCK_WAIT_SECS`), with the failure limit checked under it: each guess sees the failures recorded
+/// before it. The caller decides, then ends with `reject` (records the failure) or `commit`. Anything else rolls back.
+async fn guarded(pool: &PgPool, subject: &str, ctx: &ClientCtx<'_>) -> Result<Gated> {
+    let lock = TURNS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(subject.to_owned())
+        .or_default()
+        .clone();
+    let held = tokio::time::timeout(QUEUE_WAIT, lock.lock_owned())
+        .await
+        .map_err(|_| busy())?;
+    let turn = Turn {
+        key: subject.to_owned(),
+        held: Some(held),
+    };
+    let mut tx = tokio::time::timeout(std::time::Duration::from_secs(2), pool.begin())
+        .await
+        .map_err(|_| busy())??;
     sqlx::query("SELECT set_config('lock_timeout', $1, true)")
         .bind(format!("{}s", LOCK_WAIT_SECS))
         .execute(&mut *tx)
         .await?;
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-        .bind(format!("mfa-lock:{lock}"))
+        .bind(format!("mfa-lock:{subject}"))
         .execute(&mut *tx)
         .await
         .map_err(|e| match e {
             // 55P03: lock_not_available, the wait above ran out.
-            sqlx::Error::Database(d) if d.code().as_deref() == Some("55P03") => {
-                NativeError::Unavailable(
-                    "too many attempts at once for this account; try again in a moment".into(),
-                )
-            }
+            sqlx::Error::Database(d) if d.code().as_deref() == Some("55P03") => busy(),
             e => e.into(),
         })?;
     limit_check(&mut *tx, "login", subject, ctx.ip, ctx.limit_by_ip).await?;
-    Ok(tx)
+    Ok(Gated { tx, _turn: turn })
 }
 
-/// Ends a guarded attempt with a wrong code: records the failure and commits, so the next guess in the queue counts it.
-async fn reject(
-    mut tx: sqlx::Transaction<'static, sqlx::Postgres>,
-    subject: &str,
-    ip: &str,
-) -> Result<NativeError> {
-    limit_record(&mut *tx, "login", subject, ip, false).await;
-    tx.commit().await?;
+/// Ends a guarded attempt with a wrong guess: records the failure and commits, so the next one in the queue counts it.
+async fn reject(mut g: Gated, subject: &str, ip: &str) -> Result<NativeError> {
+    limit_record(&mut *g.tx, "login", subject, ip, false).await;
+    g.commit().await?;
     Ok(NativeError::InvalidCredentials)
 }
 
-/// The second-factor step of sign-in (ADR 0047). For an account with MFA it runs limit check, code check and failure record
-/// under one per-account advisory lock, on one owner connection, so parallel guesses queue and each sees the failures before it:
-/// at most `MAX_FAILURES_PER_ACCOUNT` wrong codes are ever evaluated per window. The password check takes the same lock, per email, only around its check and record.
+/// The second-factor step of sign-in (ADR 0047), inside the attempt's guard. A wrong code answers `InvalidCredentials`.
 async fn second_factor(
-    pool: &PgPool,
+    gate: &mut Gated,
     vault: Option<&atlas_ai::Vault>,
     cred: &Cred,
     code: Option<&str>,
-    email: &str,
-    ctx: &ClientCtx<'_>,
 ) -> Result<Option<&'static str>> {
-    let on: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_mfa WHERE user_id = $1 AND enabled)")
-            .bind(cred.id)
-            .fetch_one(pool)
-            .await?;
-    if !on {
-        return Ok(None);
-    }
-    let mut lock = guarded(pool, cred.id, email, ctx).await?;
-    match mfa::check_login(&mut lock, vault, cred.tenant_id, cred.id, code).await {
-        Err(NativeError::InvalidCredentials) => Err(reject(lock, email, ctx.ip).await?),
-        r => {
-            let how = r?;
-            lock.commit().await?;
-            Ok(how)
-        }
-    }
+    mfa::check_login(gate, vault, cred.tenant_id, cred.id, code).await
 }
 
 /// Housekeeping on the owner path: old attempts, dead refresh tokens and old outbox mail go.
@@ -770,7 +799,16 @@ pub async fn change_password(
     keep_session: Option<Uuid>,
     ctx: &ClientCtx<'_>,
 ) -> Result<()> {
-    let mut tx = begin_tenant(pool, tenant_id).await?;
+    // Same guard and budget as sign-in, and one connection for the whole call (a second one, asked for while holding the first,
+    // deadlocks the pool under load). The email only names the budget; the row is read again under the guard.
+    let key: Option<String> = sqlx::query_scalar("SELECT email FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await?
+        .flatten();
+    let key = norm(&key.unwrap_or_default());
+    let mut tx = guarded(pool, &key, ctx).await?;
+    mfa::as_tenant(&mut tx, tenant_id).await?;
     let row: Option<(String, Option<String>, Option<String>)> = sqlx::query_as(
         "SELECT c.password_hash, u.email, u.display_name FROM user_credentials c JOIN users u ON u.tenant_id = c.tenant_id AND u.id = c.user_id
          WHERE c.user_id = $1",
@@ -782,16 +820,14 @@ pub async fn change_password(
         return Err(NativeError::InvalidCredentials);
     };
     let email = email.unwrap_or_default();
-    let key = norm(&email);
-    limit_check(pool, "login", &key, ctx.ip, ctx.limit_by_ip).await?;
     let given = if current.len() > MAX_PASSWORD_BYTES {
         String::new()
     } else {
         current.to_owned()
     };
     if !blocking(move || password::verify(&given, &stored)).await? {
-        limit_record(pool, "login", &key, ctx.ip, false).await;
-        return Err(NativeError::InvalidCredentials);
+        sqlx::query("RESET ROLE").execute(&mut *tx).await?;
+        return Err(reject(tx, &key, ctx.ip).await?);
     }
     password::check_policy(new, &email, name.as_deref()).map_err(NativeError::Policy)?;
     if new == current {
