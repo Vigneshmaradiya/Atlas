@@ -384,6 +384,8 @@ async fn adopt_in(
         "DELETE FROM tenant_domains WHERE tenant_id = $1",
         "DELETE FROM mail_outbox WHERE tenant_id = $1",
         "DELETE FROM password_resets WHERE tenant_id = $1",
+        "DELETE FROM user_mfa_recovery WHERE tenant_id = $1",
+        "DELETE FROM user_mfa WHERE tenant_id = $1",
         "UPDATE invitations SET revoked_at = now() WHERE tenant_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL",
         "UPDATE partner_links SET status = 'revoked', token_hash = NULL WHERE tenant_id = $1 AND status IN ('invited', 'active')",
         "UPDATE tenants SET join_policy = 'none' WHERE id = $1",

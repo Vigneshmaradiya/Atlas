@@ -33,6 +33,7 @@ pub fn map_in(e: NativeError, window_secs: u64) -> ApiError {
         NativeError::InvalidCredentials => ApiError::InvalidCredentials,
         NativeError::Locked => ApiError::RateLimited(window_secs.max(1)),
         NativeError::PasswordChangeRequired => ApiError::PasswordChangeRequired,
+        NativeError::MfaRequired => ApiError::MfaRequired,
         NativeError::Policy(m) => ApiError::Validation(m),
         NativeError::Conflict(m) => ApiError::Conflict(m),
         NativeError::InvalidToken => ApiError::Unauthorized,
@@ -200,6 +201,8 @@ pub struct LoginBody {
     pub remember: bool,
     /// The organisation's address (slug) when signing in on its own host (ADR 0022). Narrows the lookup to that organisation.
     pub organisation: Option<String>,
+    /// The 6-digit code from the authenticator app, or a recovery code, when two-step verification is on (ADR 0047).
+    pub code: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -241,7 +244,8 @@ pub(crate) fn respond(n: &NativeState, i: native::Issued) -> impl IntoResponse {
     )
 }
 
-/// Signs in with email and password. 401 with one message for every failure; 429 after repeated failures; 403
+/// Signs in with email and password (and `code` when two-step verification is on: without it 401 `mfa_required`; a wrong, replayed or
+/// used code is the same 401 as a wrong password). 401 with one message for every failure; 429 after repeated failures; 403
 /// `password_change_required` when the password is a temporary one (send `new_password` too).
 #[utoipa::path(post, path = "/auth/login", operation_id = "auth_login", request_body = LoginBody, responses(
     (status = 200, body = Session), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
@@ -259,9 +263,17 @@ pub async fn login(
         remember: b.remember,
         organisation: b.organisation.as_deref(),
     };
-    let issued = native::login(&s.pool, &n.signer, req, &client.ctx())
-        .await
-        .map_err(map)?;
+    let vault = atlas_ai::Vault::from_env().ok();
+    let issued = native::login_with_code(
+        &s.pool,
+        &n.signer,
+        req,
+        b.code.as_deref(),
+        vault.as_ref(),
+        &client.ctx(),
+    )
+    .await
+    .map_err(map)?;
     Ok(respond(n, issued))
 }
 
@@ -480,6 +492,143 @@ pub async fn reset_password(
         ),
         e => map(e),
     })?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct MfaStatus {
+    pub enabled: bool,
+    pub recovery_codes_left: i64,
+}
+
+/// Whether the caller has two-step verification on, and how many recovery codes are left.
+#[utoipa::path(get, path = "/auth/mfa", operation_id = "auth_mfa_status", security(("bearer" = [])), responses(
+    (status = 200, body = MfaStatus), (status = 401, body = ErrorBody)))]
+pub async fn mfa_status(
+    State(s): State<AppState>,
+    user: AuthUser,
+) -> Result<Json<MfaStatus>, ApiError> {
+    let m = native::mfa_status(&s.pool, user.tenant_id, user.user_id)
+        .await
+        .map_err(map)?;
+    Ok(Json(MfaStatus {
+        enabled: m.enabled,
+        recovery_codes_left: m.recovery_codes_left,
+    }))
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct MfaEnrolment {
+    /// The base32 secret, shown only now.
+    pub secret: String,
+    /// `otpauth://` link for a QR code.
+    pub otpauth_uri: String,
+}
+
+fn vault() -> Result<atlas_ai::Vault, ApiError> {
+    atlas_ai::Vault::from_env().map_err(|e| ApiError::Unavailable(e.0.into()))
+}
+
+/// Starts two-step enrolment: a new secret that does nothing until `/auth/mfa/confirm`. 409 when it is already on, 503 without
+/// `ATLAS_SECRETS_KEY`. Needs the `X-Requested-With` header.
+#[utoipa::path(post, path = "/auth/mfa/enrol", operation_id = "auth_mfa_enrol", security(("bearer" = [])), responses(
+    (status = 200, body = MfaEnrolment), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
+    (status = 409, body = ErrorBody), (status = 503, body = ErrorBody)))]
+pub async fn mfa_enrol(
+    State(s): State<AppState>,
+    user: AuthUser,
+    client: Client,
+) -> Result<impl IntoResponse, ApiError> {
+    client.require_xhr()?;
+    let e = native::mfa_enrol(
+        &s.pool,
+        &vault()?,
+        user.tenant_id,
+        user.user_id,
+        Some(&client.rid),
+    )
+    .await
+    .map_err(map)?;
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(MfaEnrolment {
+            secret: e.secret,
+            otpauth_uri: e.otpauth_uri,
+        }),
+    ))
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct MfaCodeBody {
+    pub code: String,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct MfaRecoveryCodes {
+    /// Ten single-use codes, shown only now.
+    pub recovery_codes: Vec<String>,
+}
+
+/// A caller who is signed in and gave a wrong code is refused this request (422), not signed out (401).
+fn code_refused(e: NativeError) -> ApiError {
+    match e {
+        NativeError::InvalidCredentials => {
+            ApiError::invalid("code", "That code is not right, or was already used")
+        }
+        e => map(e),
+    }
+}
+
+/// Turns two-step verification on with the first code from the app, and returns the recovery codes once. Rate limited.
+#[utoipa::path(post, path = "/auth/mfa/confirm", operation_id = "auth_mfa_confirm", security(("bearer" = [])), request_body = MfaCodeBody, responses(
+    (status = 200, body = MfaRecoveryCodes), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
+    (status = 422, body = ErrorBody), (status = 429, body = ErrorBody), (status = 503, body = ErrorBody)))]
+pub async fn mfa_confirm(
+    State(s): State<AppState>,
+    user: AuthUser,
+    client: Client,
+    ApiJson(b): ApiJson<MfaCodeBody>,
+) -> Result<impl IntoResponse, ApiError> {
+    client.require_xhr()?;
+    let codes = native::mfa_confirm(
+        &s.pool,
+        &vault()?,
+        user.tenant_id,
+        user.user_id,
+        &b.code,
+        &client.ctx(),
+    )
+    .await
+    .map_err(code_refused)?;
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(MfaRecoveryCodes {
+            recovery_codes: codes,
+        }),
+    ))
+}
+
+/// Turns two-step verification off. Needs a current code or an unused recovery code. Rate limited.
+#[utoipa::path(post, path = "/auth/mfa/disable", operation_id = "auth_mfa_disable", security(("bearer" = [])), request_body = MfaCodeBody, responses(
+    (status = 204, description = "Turned off"), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody),
+    (status = 422, body = ErrorBody), (status = 429, body = ErrorBody), (status = 503, body = ErrorBody)))]
+pub async fn mfa_disable(
+    State(s): State<AppState>,
+    user: AuthUser,
+    client: Client,
+    ApiJson(b): ApiJson<MfaCodeBody>,
+) -> Result<StatusCode, ApiError> {
+    client.require_xhr()?;
+    native::mfa_disable(
+        &s.pool,
+        &vault()?,
+        user.tenant_id,
+        user.user_id,
+        &b.code,
+        &client.ctx(),
+    )
+    .await
+    .map_err(code_refused)?;
     Ok(StatusCode::NO_CONTENT)
 }
 

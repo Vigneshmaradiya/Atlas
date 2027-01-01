@@ -22,6 +22,9 @@ pub enum NativeError {
     InvalidCredentials,
     #[error("too many attempts")]
     Locked,
+    /// The password was right and the account has two-step verification on, but no code came with it.
+    #[error("a verification code is required")]
+    MfaRequired,
     /// The password was right but is a temporary one; the request must carry `new_password` as well.
     #[error("password change required")]
     PasswordChangeRequired,
@@ -109,6 +112,12 @@ macro_rules! tenant {
     };
 }
 
+mod mfa;
+pub use mfa::{
+    confirm as mfa_confirm, disable as mfa_disable, enrol as mfa_enrol, status as mfa_status,
+    Enrolment, MfaStatus,
+};
+
 /// 244 random bits from the OS generator (two v4 UUIDs), the same way invitation tokens are made.
 /// A one-time password an administrator hands over; the person must replace it at first sign-in.
 pub fn temporary_password() -> String {
@@ -172,7 +181,7 @@ async fn audit(
 // ---- rate limiting and lockout (login_attempts: owner path only) ----
 
 async fn limit_check(
-    pool: &PgPool,
+    pool: impl sqlx::PgExecutor<'_>,
     kind: &str,
     subject: &str,
     ip: &str,
@@ -197,7 +206,13 @@ async fn limit_check(
     Ok(())
 }
 
-async fn limit_record(pool: &PgPool, kind: &str, subject: &str, ip: &str, succeeded: bool) {
+async fn limit_record(
+    pool: impl sqlx::PgExecutor<'_>,
+    kind: &str,
+    subject: &str,
+    ip: &str,
+    succeeded: bool,
+) {
     let r = sqlx::query(
         "INSERT INTO login_attempts (kind, subject, ip, succeeded) VALUES ($1, $2, $3, $4)",
     )
@@ -231,6 +246,19 @@ pub async fn login(
     pool: &PgPool,
     signer: &Signer,
     req: LoginRequest<'_>,
+    ctx: &ClientCtx<'_>,
+) -> Result<Issued> {
+    login_with_code(pool, signer, req, None, None, ctx).await
+}
+
+/// `login` for callers that can check a second factor: `code` is a TOTP or recovery code (ADR 0047), `vault` opens the secret. An
+/// account with MFA on and no code answers `MfaRequired`; a wrong, replayed or reused code answers like a wrong password.
+pub async fn login_with_code(
+    pool: &PgPool,
+    signer: &Signer,
+    req: LoginRequest<'_>,
+    code: Option<&str>,
+    vault: Option<&atlas_ai::Vault>,
     ctx: &ClientCtx<'_>,
 ) -> Result<Issued> {
     let email = norm(req.email);
@@ -269,7 +297,7 @@ pub async fn login(
     let mut new_hash = None;
     if cred.must_change {
         let Some(new) = req.new_password else {
-            limit_record(pool, "login", &email, ctx.ip, true).await;
+            // No success row: it would reset the failure count, and an account with MFA could be probed with wrong codes in between.
             return Err(NativeError::PasswordChangeRequired);
         };
         password::check_policy(new, &email, cred.display_name.as_deref())
@@ -281,6 +309,8 @@ pub async fn login(
         }
         new_hash = Some(hash_password(new).await?);
     }
+    // Before anything is written: a wrong code must not replace a temporary password or start a session.
+    let second_factor = second_factor(pool, vault, &cred, code, &email, ctx).await?;
     let mut tx = begin_tenant(pool, cred.tenant_id).await?;
     if let Some(h) = &new_hash {
         store_credential(&mut tx, cred.id, h, false).await?;
@@ -299,7 +329,7 @@ pub async fn login(
         cred.id,
         "auth.login",
         ctx.request_id,
-        serde_json::json!({ "session": session_id.to_string(), "remember": req.remember }),
+        serde_json::json!({ "session": session_id.to_string(), "remember": req.remember, "second_factor": second_factor }),
     )
     .await?;
     tx.commit().await?;
@@ -315,6 +345,81 @@ pub async fn login(
         cred.email,
         cred.display_name,
     )
+}
+
+/// Seconds a request waits for another attempt on the same account before it gives up (so a stuck holder cannot pin the pool).
+const LOCK_WAIT_SECS: u32 = 3;
+
+/// Starts the critical section every second-factor guess runs in (ADR 0047): one owner connection, a per-account advisory lock
+/// (waiting at most `LOCK_WAIT_SECS`, then a clean `Unavailable`), and the failure limit checked under the lock, so parallel guesses
+/// queue and each sees the failures recorded before it. The caller checks the code, then ends with `reject` or `commit`.
+async fn guarded(
+    pool: &PgPool,
+    user: Uuid,
+    subject: &str,
+    ctx: &ClientCtx<'_>,
+) -> Result<sqlx::Transaction<'static, sqlx::Postgres>> {
+    let mut tx = pool.begin().await?;
+    sqlx::query("SELECT set_config('lock_timeout', $1, true)")
+        .bind(format!("{}s", LOCK_WAIT_SECS))
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("mfa-lock:{user}"))
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| match e {
+            // 55P03: lock_not_available, the wait above ran out.
+            sqlx::Error::Database(d) if d.code().as_deref() == Some("55P03") => {
+                NativeError::Unavailable(
+                    "too many attempts at once for this account; try again in a moment".into(),
+                )
+            }
+            e => e.into(),
+        })?;
+    limit_check(&mut *tx, "login", subject, ctx.ip, ctx.limit_by_ip).await?;
+    Ok(tx)
+}
+
+/// Ends a guarded attempt with a wrong code: records the failure and commits, so the next guess in the queue counts it.
+async fn reject(
+    mut tx: sqlx::Transaction<'static, sqlx::Postgres>,
+    subject: &str,
+    ip: &str,
+) -> Result<NativeError> {
+    limit_record(&mut *tx, "login", subject, ip, false).await;
+    tx.commit().await?;
+    Ok(NativeError::InvalidCredentials)
+}
+
+/// The second-factor step of sign-in (ADR 0047). For an account with MFA it runs limit check, code check and failure record
+/// under one per-account advisory lock, on one owner connection, so parallel guesses queue and each sees the failures before it:
+/// at most `MAX_FAILURES_PER_ACCOUNT` wrong codes are ever evaluated per window. (The password check has no such lock.)
+async fn second_factor(
+    pool: &PgPool,
+    vault: Option<&atlas_ai::Vault>,
+    cred: &Cred,
+    code: Option<&str>,
+    email: &str,
+    ctx: &ClientCtx<'_>,
+) -> Result<Option<&'static str>> {
+    let on: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_mfa WHERE user_id = $1 AND enabled)")
+            .bind(cred.id)
+            .fetch_one(pool)
+            .await?;
+    if !on {
+        return Ok(None);
+    }
+    let mut lock = guarded(pool, cred.id, email, ctx).await?;
+    match mfa::check_login(&mut lock, vault, cred.tenant_id, cred.id, code).await {
+        Err(NativeError::InvalidCredentials) => Err(reject(lock, email, ctx.ip).await?),
+        r => {
+            let how = r?;
+            lock.commit().await?;
+            Ok(how)
+        }
+    }
 }
 
 /// Housekeeping on the owner path: old attempts, dead refresh tokens and old outbox mail go.
@@ -906,6 +1011,8 @@ pub use signup::*;
 
 #[cfg(test)]
 mod demo_tests;
+#[cfg(test)]
+mod mfa_tests;
 #[cfg(test)]
 mod signup_tests;
 #[cfg(test)]
